@@ -16,12 +16,18 @@ const navigation: Array<{ section?: string; label: string; icon: IconName; activ
   { label: "Arsip Ekspor", icon: "archive" },
 ];
 
-const steps = [
-  { title: "Data order dan alat", detail: "Seluruh data operasional September tersedia", status: "done" },
-  { title: "Import sumber data", detail: "3 file berhasil diproses tanpa baris gagal", status: "done" },
-  { title: "Validasi struktur data", detail: "2 catatan perlu diperbaiki sebelum diajukan", status: "current" },
-  { title: "Persetujuan Kepala Laboratorium", detail: "Menunggu penyelesaian validasi", status: "waiting" },
-  { title: "Tersedia di Portal SNSU", detail: "Ringkasan muncul setelah disetujui", status: "waiting" },
+const weeklyActivity = [
+  { label: "Minggu 1", incoming: 8, completed: 6 },
+  { label: "Minggu 2", incoming: 13, completed: 9 },
+  { label: "Minggu 3", incoming: 11, completed: 12 },
+  { label: "Minggu 4", incoming: 16, completed: 12 },
+];
+
+const instrumentTypes = [
+  { label: "Electronic Balance", value: 31 },
+  { label: "Mass Standard", value: 24 },
+  { label: "Load Cell", value: 18 },
+  { label: "Torque & lainnya", value: 27 },
 ];
 
 const recentOrders = [
@@ -54,7 +60,6 @@ export default function Home() {
     <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
       <div className="brand"><Image src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={48} height={48} priority/><div><strong>Lab SNSU Massa</strong><span>Satu SNSU</span></div><button type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
       <nav aria-label="Navigasi Laboratorium Massa">{navigation.map((item) => <div className="nav-entry" key={item.label}>{item.section ? <p>{item.section}</p> : null}<button className={item.active ? "active" : ""} type="button"><Icon name={item.icon}/><span>{item.label}</span>{item.active ? <i/> : null}</button></div>)}</nav>
-      <button className="portal-link" type="button"><span>←</span> Kembali ke Satu SNSU</button>
       <div className="sidebar-user"><span>FI</span><div><strong>Fadhli Ihsan</strong><small>Staf Lab SNSU Massa</small></div><button type="button" aria-label="Buka menu akun">⌄</button></div>
     </aside>
     {sidebarOpen ? <button className="scrim" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}/> : null}
@@ -74,7 +79,7 @@ export default function Home() {
         </div>
 
         <div className="workspace-grid">
-          <Panel className="steps-panel"><div className="section-header"><div><span>Progres bulan berjalan</span><h2>Alur laporan laboratorium</h2></div><button type="button">Segarkan ↻</button></div><p className="section-description">Selesaikan setiap tahap agar data Laboratorium Massa siap ditampilkan pada portal direktorat.</p><div className="steps">{steps.map((step, index) => <div className={`step ${step.status}`} key={step.title}><div className="step-line"><span>{step.status === "done" ? "✓" : index + 1}</span>{index < steps.length - 1 ? <i/> : null}</div><div><strong>{step.title}</strong><p>{step.detail}</p></div>{step.status === "current" ? <button type="button">Buka catatan</button> : null}</div>)}</div></Panel>
+          <Panel className="analytics-panel"><div className="section-header"><div><span>Aktivitas operasional</span><h2>Kinerja kalibrasi September</h2></div><button type="button">Lihat analisis →</button></div><p className="section-description">Perbandingan order masuk dan pekerjaan selesai, serta komposisi jenis alat yang ditangani laboratorium.</p><div className="analytics-body"><div className="weekly-activity"><div className="chart-legend"><span><i className="incoming-dot"/>Order masuk</span><span><i className="completed-dot"/>Selesai</span></div><div className="activity-bars">{weeklyActivity.map((week) => <div className="activity-column" key={week.label}><div className="bar-pair"><i className="incoming-bar" style={{ height: `${week.incoming * 7}px` }}><b>{week.incoming}</b></i><i className="completed-bar" style={{ height: `${week.completed * 7}px` }}><b>{week.completed}</b></i></div><span>{week.label}</span></div>)}</div></div><div className="instrument-breakdown"><h3>Jenis alat dilayani</h3>{instrumentTypes.map((item) => <div className="instrument-row" key={item.label}><div><span>{item.label}</span><strong>{item.value}%</strong></div><i><b style={{ width: `${item.value}%` }}/></i></div>)}</div></div><div className="analytics-footer"><span><small>Rata-rata turnaround</small><strong>17 hari</strong></span><span><small>Selesai tepat waktu</small><strong>89%</strong></span><span><small>Jatuh tempo 7 hari</small><strong className="warning-value">6 order</strong></span></div></Panel>
 
           <div className="right-column">
             <Panel className="period-panel"><div className="panel-title"><h3>Ringkasan periode</h3><span className="ready">Aktif</span></div><span className="period-label">Periode laporan</span><strong className="period-name">September 2026</strong><div className="period-detail"><span><i>48</i><small>Order</small></span><span><i>72</i><small>Alat</small></span><span><i>39</i><small>Laporan</small></span></div><div className="deadline"><span>⌁</span><div><small>Batas pengajuan</small><strong>30 September 2026</strong></div></div></Panel>

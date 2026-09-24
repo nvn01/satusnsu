@@ -63,17 +63,25 @@ button { color: inherit; }
 .heading-actions .primary { color: #fff; background: var(--teal); border: 1px solid var(--teal); box-shadow: 0 8px 18px rgb(8 127 115 / 16%); }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 15px; }
 .overview-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, .9fr); gap: 22px; }
-.welcome-panel { position: relative; display: flex; gap: 20px; min-height: 282px; padding: 30px; overflow: hidden; }
-.welcome-panel::after { position: absolute; right: -75px; bottom: -115px; width: 290px; height: 290px; content: ""; border: 36px solid #dff2ef; border-radius: 50%; }
-.welcome-icon { position: relative; z-index: 1; display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; color: #fff; background: var(--teal); border-radius: 50%; font-size: 24px; box-shadow: 0 7px 18px rgb(8 127 115 / 24%); }
-.welcome-copy { position: relative; z-index: 1; flex: 1; }
-.welcome-copy > span { color: var(--teal); font-size: 13px; font-weight: 650; }
-.welcome-copy h2 { margin: 8px 0 10px; font-size: clamp(24px, 2.6vw, 34px); letter-spacing: -.035em; }
-.welcome-copy > p { max-width: 730px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
-.welcome-stats { display: flex; gap: 44px; margin-top: 30px; }
-.welcome-stats span { display: grid; gap: 3px; }
-.welcome-stats small { color: var(--muted); font-size: 12px; }
-.welcome-stats strong { font-size: 25px; }
+.trend-panel { min-width: 0; min-height: 282px; padding: 26px 30px 20px; overflow: hidden; }
+.trend-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.trend-heading > div:first-child > span { color: var(--teal); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.trend-heading h2 { margin: 6px 0 0; font-size: clamp(22px, 2.1vw, 29px); letter-spacing: -.03em; }
+.trend-total { display: grid; flex: 0 0 auto; justify-items: end; gap: 2px; }
+.trend-total strong { color: var(--teal); font-size: 31px; line-height: 1; }
+.trend-total span { color: var(--muted); font-size: 10px; }
+.trend-chart { margin-top: 12px; }
+.trend-chart svg { display: block; width: 100%; height: 142px; overflow: hidden; }
+.trend-grid line { stroke: #e6ecec; stroke-width: 1; stroke-dasharray: 5 7; }
+.trend-area { fill: url(#trend-fill); }
+.trend-line { fill: none; stroke: var(--teal); stroke-width: 4; stroke-linecap: round; }
+.trend-points circle { fill: #fff; stroke: var(--teal); stroke-width: 4; }
+.trend-points circle:last-child { fill: var(--teal); stroke: #dff3f0; stroke-width: 7; }
+.trend-labels { display: grid; grid-template-columns: repeat(6, 1fr); margin: -2px 0 0; }
+.trend-labels span { display: grid; justify-items: center; gap: 1px; color: var(--muted); font-size: 10px; }
+.trend-labels span:first-child { justify-items: start; }
+.trend-labels span:last-child { justify-items: end; }
+.trend-labels small { color: var(--ink); font-size: 11px; font-weight: 700; }
 .side-summary { display: grid; align-content: start; gap: 14px; }
 .status-panel { padding: 21px 22px; }
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
@@ -195,10 +203,11 @@ td > button { display: grid; width: 29px; height: 29px; place-items: center; col
   .page-heading { align-items: flex-start; flex-direction: column; }
   .heading-actions { width: 100%; }
   .heading-actions button { flex: 1; justify-content: center; padding: 0 10px; font-size: 12px; }
-  .welcome-panel { min-height: 0; padding: 22px; }
-  .welcome-icon { width: 42px; height: 42px; flex-basis: 42px; }
-  .welcome-stats { gap: 20px; justify-content: space-between; }
-  .welcome-stats strong { font-size: 21px; }
+  .trend-panel { min-height: 0; padding: 21px 18px 17px; }
+  .trend-heading { gap: 12px; }
+  .trend-heading h2 { font-size: 19px; }
+  .trend-total strong { font-size: 25px; }
+  .trend-chart svg { height: 118px; }
   .side-summary, .right-column { grid-template-columns: 1fr; }
   .analytics-panel, .orders-panel { padding: 21px 18px; }
   .analytics-body { grid-template-columns: 1fr; }

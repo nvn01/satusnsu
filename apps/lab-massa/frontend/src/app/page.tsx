@@ -71,7 +71,19 @@ export default function Home() {
         <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><button className="secondary" type="button"><Icon name="import" size={18}/> Impor Excel</button><button className="primary" type="button">＋ Tambah Data</button></div></div>
 
         <div className="overview-grid">
-          <Panel className="welcome-panel"><div className="welcome-icon" aria-hidden="true">kg</div><div className="welcome-copy"><span>Kamis, 24 September 2026</span><h2>Ringkasan pekerjaan hari ini</h2><p>Prioritas hari ini adalah menyelesaikan dua perbaikan data dan enam permohonan yang mendekati batas waktu kalibrasi.</p><div className="welcome-stats"><span><small>Menunggu dikerjakan</small><strong>9</strong></span><span><small>Sedang dikerjakan</small><strong>14</strong></span><span><small>Selesai hari ini</small><strong>5</strong></span></div></div></Panel>
+          <Panel className="trend-panel">
+            <div className="trend-heading"><div><span>Enam bulan terakhir</span><h2>Tren penyelesaian kalibrasi</h2></div><div className="trend-total"><strong>39</strong><span>Selesai September</span></div></div>
+            <div className="trend-chart">
+              <svg viewBox="0 0 720 190" role="img" aria-label="Jumlah kalibrasi selesai dari April sampai September: 24, 28, 31, 35, 34, dan 39">
+                <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#67bdb2" stopOpacity="0.38"/><stop offset="100%" stopColor="#67bdb2" stopOpacity="0.03"/></linearGradient></defs>
+                <g className="trend-grid"><line x1="24" y1="30" x2="696" y2="30"/><line x1="24" y1="82" x2="696" y2="82"/><line x1="24" y1="134" x2="696" y2="134"/></g>
+                <path className="trend-area" d="M24 132 C70 128 96 116 154 110 S244 96 284 92 S390 66 414 64 S520 76 544 70 S650 36 696 30 L696 160 L24 160 Z"/>
+                <path className="trend-line" d="M24 132 C70 128 96 116 154 110 S244 96 284 92 S390 66 414 64 S520 76 544 70 S650 36 696 30"/>
+                <g className="trend-points"><circle cx="24" cy="132" r="5"/><circle cx="154" cy="110" r="5"/><circle cx="284" cy="92" r="5"/><circle cx="414" cy="64" r="5"/><circle cx="544" cy="70" r="5"/><circle cx="696" cy="30" r="6"/></g>
+              </svg>
+              <div className="trend-labels"><span>Apr<small>24</small></span><span>Mei<small>28</small></span><span>Jun<small>31</small></span><span>Jul<small>35</small></span><span>Agu<small>34</small></span><span>Sep<small>39</small></span></div>
+            </div>
+          </Panel>
           <div className="side-summary">
             <Panel className="status-panel"><div className="panel-title"><h3>Status data September</h3><span>Perlu ditinjau</span></div><div className="status-list"><div><span>Draf</span><strong>12</strong></div><div><span>Diajukan</span><strong>4</strong></div><div><span>Perlu perbaikan</span><strong className="danger">2</strong></div><div><span>Disetujui</span><strong className="success">30</strong></div></div></Panel>
             <div className="notice"><span>i</span><p><strong>2 permohonan mendekati batas waktu.</strong> Periksa jadwal kalibrasi sebelum 26 September 2026.</p></div>

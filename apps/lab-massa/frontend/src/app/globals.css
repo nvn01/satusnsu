@@ -62,27 +62,8 @@ button { color: inherit; }
 .heading-actions .secondary { color: var(--teal); background: #fff; border: 1px solid #9bc9c4; }
 .heading-actions .primary { color: #fff; background: var(--teal); border: 1px solid var(--teal); box-shadow: 0 8px 18px rgb(8 127 115 / 16%); }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 15px; }
-.overview-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, .9fr); gap: 22px; }
-.trend-panel { min-width: 0; min-height: 282px; padding: 26px 30px 20px; overflow: hidden; }
-.trend-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.trend-heading > div:first-child > span { color: var(--teal); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.trend-heading h2 { margin: 6px 0 0; font-size: clamp(22px, 2.1vw, 29px); letter-spacing: -.03em; }
-.trend-total { display: grid; flex: 0 0 auto; justify-items: end; gap: 2px; }
-.trend-total strong { color: var(--teal); font-size: 31px; line-height: 1; }
-.trend-total span { color: var(--muted); font-size: 10px; }
-.trend-chart { margin-top: 12px; }
-.trend-chart svg { display: block; width: 100%; height: 142px; overflow: hidden; }
-.trend-grid line { stroke: #e6ecec; stroke-width: 1; stroke-dasharray: 5 7; }
-.trend-area { fill: url(#trend-fill); }
-.trend-line { fill: none; stroke: var(--teal); stroke-width: 4; stroke-linecap: round; }
-.trend-points circle { fill: #fff; stroke: var(--teal); stroke-width: 4; }
-.trend-points circle:last-child { fill: var(--teal); stroke: #dff3f0; stroke-width: 7; }
-.trend-labels { display: grid; grid-template-columns: repeat(6, 1fr); margin: -2px 0 0; }
-.trend-labels span { display: grid; justify-items: center; gap: 1px; color: var(--muted); font-size: 10px; }
-.trend-labels span:first-child { justify-items: start; }
-.trend-labels span:last-child { justify-items: end; }
-.trend-labels small { color: var(--ink); font-size: 11px; font-weight: 700; }
-.side-summary { display: grid; align-content: start; gap: 14px; }
+.overview-grid { display: block; }
+.side-summary { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, .8fr); align-content: start; gap: 14px; }
 .status-panel { padding: 21px 22px; }
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
 .panel-title h3, .quick-panel h3 { margin: 0; font-size: 17px; }
@@ -174,7 +155,7 @@ td > button { display: grid; width: 29px; height: 29px; place-items: center; col
 @media (max-width: 1180px) {
   .sidebar { width: 250px; }
   .massa-app > main { margin-left: 250px; }
-  .overview-grid, .workspace-grid { grid-template-columns: 1fr; }
+  .workspace-grid { grid-template-columns: 1fr; }
   .side-summary { grid-template-columns: 1fr 1fr; }
   .right-column { grid-template-columns: 1fr 1fr; }
 }
@@ -203,11 +184,6 @@ td > button { display: grid; width: 29px; height: 29px; place-items: center; col
   .page-heading { align-items: flex-start; flex-direction: column; }
   .heading-actions { width: 100%; }
   .heading-actions button { flex: 1; justify-content: center; padding: 0 10px; font-size: 12px; }
-  .trend-panel { min-height: 0; padding: 21px 18px 17px; }
-  .trend-heading { gap: 12px; }
-  .trend-heading h2 { font-size: 19px; }
-  .trend-total strong { font-size: 25px; }
-  .trend-chart svg { height: 118px; }
   .side-summary, .right-column { grid-template-columns: 1fr; }
   .analytics-panel, .orders-panel { padding: 21px 18px; }
   .analytics-body { grid-template-columns: 1fr; }

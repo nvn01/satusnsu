@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Dashboard | Laboratorium SNSU Massa",
+  title: "Dasbor | Laboratorium SNSU Massa",
   description: "Aplikasi operasional Laboratorium SNSU Massa",
 };
 

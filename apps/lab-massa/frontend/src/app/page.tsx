@@ -1,8 +1,89 @@
+"use client";
+
+import Image from "next/image";
+import { useState, type ReactNode } from "react";
+
+type IconName = "dashboard" | "tools" | "order" | "calendar" | "report" | "import" | "history" | "archive";
+
+const navigation: Array<{ section?: string; label: string; icon: IconName; active?: boolean }> = [
+  { section: "Ruang kerja", label: "Dashboard", icon: "dashboard", active: true },
+  { label: "Daftar Alat", icon: "tools" },
+  { label: "Order Kalibrasi", icon: "order" },
+  { label: "Jadwal Kalibrasi", icon: "calendar" },
+  { label: "Laporan Hasil", icon: "report" },
+  { label: "Import Data", icon: "import" },
+  { section: "Pantauan & aktivitas", label: "Riwayat Validasi", icon: "history" },
+  { label: "Arsip Ekspor", icon: "archive" },
+];
+
+const steps = [
+  { title: "Data order dan alat", detail: "Seluruh data operasional September tersedia", status: "done" },
+  { title: "Import sumber data", detail: "3 file berhasil diproses tanpa baris gagal", status: "done" },
+  { title: "Validasi struktur data", detail: "2 catatan perlu diperbaiki sebelum diajukan", status: "current" },
+  { title: "Persetujuan Kepala Laboratorium", detail: "Menunggu penyelesaian validasi", status: "waiting" },
+  { title: "Tersedia di Portal SNSU", detail: "Ringkasan muncul setelah disetujui", status: "waiting" },
+];
+
+const recentOrders = [
+  { id: "MSS-2609-041", client: "PT Kalibrasi Nusantara", item: "Electronic Balance", date: "24 Sep 2026", status: "Diajukan" },
+  { id: "MSS-2609-040", client: "PT Prima Metrologi", item: "Mass Standard", date: "23 Sep 2026", status: "Perlu Perbaikan" },
+  { id: "MSS-2609-039", client: "CV Presisi Utama", item: "Load Cell", date: "22 Sep 2026", status: "Disetujui" },
+  { id: "MSS-2609-038", client: "PT Instrumen Jaya", item: "Torque Transducer", date: "21 Sep 2026", status: "Draf" },
+];
+
+function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  const props = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (name === "dashboard") return <svg {...props}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>;
+  if (name === "tools") return <svg {...props}><path d="M4 20h16M7 20V9h10v11M9 9V4h6v5M10 13h4"/></svg>;
+  if (name === "order") return <svg {...props}><path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h4"/></svg>;
+  if (name === "calendar") return <svg {...props}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M13 14h3M8 17h3"/></svg>;
+  if (name === "report") return <svg {...props}><path d="M5 3h10l4 4v14H5zM15 3v5h5M8 13h8M8 17h6"/></svg>;
+  if (name === "import") return <svg {...props}><path d="M12 3v12M8 11l4 4 4-4M4 19h16"/></svg>;
+  if (name === "history") return <svg {...props}><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>;
+  return <svg {...props}><path d="M4 7h16v14H4zM3 3h18v4H3zM9 11h6"/></svg>;
+}
+
+function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`panel ${className}`}>{children}</section>;
+}
+
 export default function Home() {
-  return (
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  return <div className="massa-app">
+    <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
+      <div className="brand"><Image src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={48} height={48} priority/><div><strong>Lab SNSU Massa</strong><span>Satu SNSU</span></div><button type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
+      <nav aria-label="Navigasi Laboratorium Massa">{navigation.map((item) => <div className="nav-entry" key={item.label}>{item.section ? <p>{item.section}</p> : null}<button className={item.active ? "active" : ""} type="button"><Icon name={item.icon}/><span>{item.label}</span>{item.active ? <i/> : null}</button></div>)}</nav>
+      <button className="portal-link" type="button"><span>←</span> Kembali ke Satu SNSU</button>
+      <div className="sidebar-user"><span>FI</span><div><strong>Fadhli Ihsan</strong><small>Staf Lab SNSU Massa</small></div><button type="button" aria-label="Buka menu akun">⌄</button></div>
+    </aside>
+    {sidebarOpen ? <button className="scrim" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}/> : null}
+
     <main>
-      <h1>Laboratorium SNSU Massa</h1>
-      <p>Application foundation is ready. Product interface work has not started.</p>
+      <header className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span/><span/><span/></button><div className="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Cari order, alat, atau laporan</span><kbd>Ctrl K</kbd></div><div className="top-actions"><button type="button" aria-label="Ubah tema">☾</button><button className="bell" type="button" aria-label="Notifikasi"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i/></button><div className="profile"><span>FI</span><div><strong>Fadhli Ihsan</strong><small>Lab Massa</small></div></div></div></header>
+
+      <div className="content">
+        <div className="page-heading"><div><span>Dashboard Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, order kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><button className="secondary" type="button"><Icon name="import" size={18}/> Import Excel</button><button className="primary" type="button">＋ Tambah Data</button></div></div>
+
+        <div className="overview-grid">
+          <Panel className="welcome-panel"><div className="welcome-icon" aria-hidden="true">✓</div><div className="welcome-copy"><span>Periode September 2026</span><h2>Selamat datang, Fadhli Ihsan</h2><p>Data operasional laboratorium sudah 82% lengkap. Selesaikan dua catatan validasi agar laporan dapat diajukan kepada Kepala Laboratorium.</p><div className="welcome-stats"><span><small>Order tercatat</small><strong>48</strong></span><span><small>Alat diproses</small><strong>72</strong></span><span><small>Laporan selesai</small><strong>39</strong></span></div></div></Panel>
+          <div className="side-summary">
+            <Panel className="status-panel"><div className="panel-title"><h3>Status data September</h3><span>Perlu ditinjau</span></div><div className="status-list"><div><span>Draf</span><strong>12</strong></div><div><span>Diajukan</span><strong>4</strong></div><div><span>Perlu perbaikan</span><strong className="danger">2</strong></div><div><span>Disetujui</span><strong className="success">30</strong></div></div></Panel>
+            <div className="notice"><span>i</span><p><strong>2 order mendekati batas waktu.</strong> Periksa jadwal kalibrasi sebelum 26 September 2026.</p></div>
+          </div>
+        </div>
+
+        <div className="workspace-grid">
+          <Panel className="steps-panel"><div className="section-header"><div><span>Progres bulan berjalan</span><h2>Alur laporan laboratorium</h2></div><button type="button">Segarkan ↻</button></div><p className="section-description">Selesaikan setiap tahap agar data Laboratorium Massa siap ditampilkan pada portal direktorat.</p><div className="steps">{steps.map((step, index) => <div className={`step ${step.status}`} key={step.title}><div className="step-line"><span>{step.status === "done" ? "✓" : index + 1}</span>{index < steps.length - 1 ? <i/> : null}</div><div><strong>{step.title}</strong><p>{step.detail}</p></div>{step.status === "current" ? <button type="button">Buka catatan</button> : null}</div>)}</div></Panel>
+
+          <div className="right-column">
+            <Panel className="period-panel"><div className="panel-title"><h3>Ringkasan periode</h3><span className="ready">Aktif</span></div><span className="period-label">Periode laporan</span><strong className="period-name">September 2026</strong><div className="period-detail"><span><i>48</i><small>Order</small></span><span><i>72</i><small>Alat</small></span><span><i>39</i><small>Laporan</small></span></div><div className="deadline"><span>⌁</span><div><small>Batas pengajuan</small><strong>30 September 2026</strong></div></div></Panel>
+            <Panel className="quick-panel"><h3>Aksi cepat</h3><button type="button"><Icon name="tools" size={18}/><span><strong>Tambah data alat</strong><small>Catat alat dan status kalibrasi</small></span>→</button><button type="button"><Icon name="report" size={18}/><span><strong>Buat laporan hasil</strong><small>Mulai dari order yang selesai</small></span>→</button></Panel>
+          </div>
+        </div>
+
+        <Panel className="orders-panel"><div className="section-header"><div><span>Aktivitas terbaru</span><h2>Order kalibrasi terakhir</h2></div><button type="button">Lihat semua order →</button></div><div className="table-wrap"><table><thead><tr><th>No. order</th><th>Pelanggan</th><th>Jenis alat</th><th>Tanggal</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td><strong>{order.id}</strong></td><td>{order.client}</td><td>{order.item}</td><td>{order.date}</td><td><span className={`status-badge ${order.status.toLowerCase().replaceAll(" ", "-")}`}>{order.status}</span></td><td><button type="button" aria-label={`Buka order ${order.id}`}>→</button></td></tr>)}</tbody></table></div></Panel>
+      </div>
     </main>
-  );
+  </div>;
 }

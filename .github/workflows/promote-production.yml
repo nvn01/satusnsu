@@ -1,0 +1,160 @@
+name: Promote Production Application
+
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: "Application or database image to promote"
+        required: true
+        type: choice
+        options:
+          - main-portal
+          - lab-panjang
+          - lab-massa
+          - lab-akustik-vibrasi
+          - lab-suhu
+          - lab-kimia
+          - database
+      version:
+        description: "Production tag, for example 1.2.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_REPOSITORY: novn01/satusnsu
+  STAGGING_TAG: stagging
+
+jobs:
+  promote:
+    name: Promote exact stagging manifest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate semantic version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid semantic version: $VERSION"
+            exit 1
+          fi
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Promote database image
+        if: inputs.application == 'database'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          docker buildx imagetools create \
+            --tag "$IMAGE_REPOSITORY:database-$VERSION" \
+            "$IMAGE_REPOSITORY:database-$STAGGING_TAG"
+          docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-$VERSION"
+
+      - name: Promote application web and API images
+        if: inputs.application != 'database'
+        env:
+          APPLICATION: ${{ inputs.application }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          for component in web api; do
+            docker buildx imagetools create \
+              --tag "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${VERSION}" \
+              "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${STAGGING_TAG}"
+            docker buildx imagetools inspect "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${VERSION}"
+          done
+
+  deploy-production:
+    name: Deploy promoted production version
+    needs: promote
+    if: vars.ENABLE_PRODUCTION_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Resolve deployment names
+        id: deployment
+        env:
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          case "$APPLICATION" in
+            main-portal) echo 'version_key=MAIN_PORTAL_VERSION' >> "$GITHUB_OUTPUT" ;;
+            lab-panjang) echo 'version_key=LAB_PANJANG_VERSION' >> "$GITHUB_OUTPUT" ;;
+            lab-massa) echo 'version_key=LAB_MASSA_VERSION' >> "$GITHUB_OUTPUT" ;;
+            lab-akustik-vibrasi) echo 'version_key=LAB_AKUSTIK_VIBRASI_VERSION' >> "$GITHUB_OUTPUT" ;;
+            lab-suhu) echo 'version_key=LAB_SUHU_VERSION' >> "$GITHUB_OUTPUT" ;;
+            lab-kimia) echo 'version_key=LAB_KIMIA_VERSION' >> "$GITHUB_OUTPUT" ;;
+            database) echo 'version_key=DATABASE_VERSION' >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.PRODUCTION_SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/production
+          chmod 600 ~/.ssh/production
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Copy deployment files
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" 'mkdir -p /docker/satusnsu/scripts'
+          scp -i ~/.ssh/production compose.production.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu/compose.production.yml"
+          scp -i ~/.ssh/production scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/update-version.sh"
+
+      - name: Login to Docker Hub on production
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          printf '%s' "$DOCKERHUB_TOKEN" | ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" "docker login -u '$DOCKERHUB_USERNAME' --password-stdin"
+
+      - name: Update version and deploy
+        env:
+          APPLICATION: ${{ inputs.application }}
+          VERSION: ${{ inputs.version }}
+          VERSION_KEY: ${{ steps.deployment.outputs.version_key }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" "
+            set -eu
+            cd /docker/satusnsu
+            chmod +x scripts/update-version.sh
+            scripts/update-version.sh .env.production '$VERSION_KEY' '$VERSION'
+            if [ '$APPLICATION' = 'database' ]; then
+              docker compose --env-file .env.production -f compose.production.yml --profile tools pull database-migrate
+              docker compose --env-file .env.production -f compose.production.yml --profile tools run --rm database-migrate
+            else
+              docker compose --env-file .env.production -f compose.production.yml pull '${APPLICATION}-web' '${APPLICATION}-api'
+              docker compose --env-file .env.production -f compose.production.yml up -d --no-deps --force-recreate '${APPLICATION}-api' '${APPLICATION}-web'
+            fi
+            docker compose --env-file .env.production -f compose.production.yml ps
+          "

@@ -1,0 +1,37 @@
+#!/usr/bin/env sh
+set -eu
+
+env_file="$1"
+key="$2"
+value="$3"
+
+case "$key" in
+  MAIN_PORTAL_VERSION|LAB_PANJANG_VERSION|LAB_MASSA_VERSION|LAB_AKUSTIK_VIBRASI_VERSION|LAB_SUHU_VERSION|LAB_KIMIA_VERSION|DATABASE_VERSION)
+    ;;
+  *)
+    echo "Unsupported version key: $key" >&2
+    exit 1
+    ;;
+esac
+
+if ! printf '%s\n' "$value" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+  echo "Invalid semantic version: $value" >&2
+  exit 1
+fi
+
+temporary_file="${env_file}.tmp"
+awk -v key="$key" -v value="$value" '
+  BEGIN { updated = 0 }
+  index($0, key "=") == 1 {
+    print key "=" value
+    updated = 1
+    next
+  }
+  { print }
+  END {
+    if (!updated) {
+      print key "=" value
+    }
+  }
+' "$env_file" > "$temporary_file"
+mv "$temporary_file" "$env_file"

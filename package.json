@@ -1,0 +1,15 @@
+{
+  "name": "satusnsu",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "db:format": "npm --prefix database run format",
+    "db:validate": "npm --prefix database run validate",
+    "db:migrate:dev": "npm --prefix database run migrate:dev",
+    "db:migrate:deploy": "npm --prefix database run migrate:deploy",
+    "db:studio": "npm --prefix database run studio"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

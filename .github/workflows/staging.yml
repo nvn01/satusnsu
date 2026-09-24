@@ -61,6 +61,7 @@ jobs:
           applications=(main-portal lab-panjang lab-massa lab-akustik-vibrasi lab-suhu lab-kimia)
           selected=()
           database_changed=false
+          initial_ui_only=false
 
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             if [[ "$REQUESTED_APPLICATION" == "all" ]]; then
@@ -73,8 +74,10 @@ jobs:
             fi
           else
             if [[ -z "${BEFORE_SHA:-}" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-              selected=("${applications[@]}")
-              database_changed=true
+              # The repository's first report-ready release contains only the
+              # implemented main portal and Lab Massa interfaces.
+              selected=(main-portal lab-massa)
+              initial_ui_only=true
             else
               changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA")"
               for application in "${applications[@]}"; do
@@ -93,9 +96,13 @@ jobs:
           for application in "${selected[@]}"; do
             app_matrix="$(jq -c --arg application "$application" '.include += [{application:$application}]' <<< "$app_matrix")"
             image_matrix="$(jq -c --arg application "$application" '.include += [
-              {application:$application, component:"web", context:("apps/" + $application + "/frontend"), dockerfile:("apps/" + $application + "/frontend/Dockerfile")},
-              {application:$application, component:"api", context:("apps/" + $application + "/backend"), dockerfile:("apps/" + $application + "/backend/Dockerfile")}
+              {application:$application, component:"web", context:("apps/" + $application + "/frontend"), dockerfile:("apps/" + $application + "/frontend/Dockerfile")}
             ]' <<< "$image_matrix")"
+            if [[ "$initial_ui_only" != true ]]; then
+              image_matrix="$(jq -c --arg application "$application" '.include += [
+                {application:$application, component:"api", context:("apps/" + $application + "/backend"), dockerfile:("apps/" + $application + "/backend/Dockerfile")}
+              ]' <<< "$image_matrix")"
+            fi
           done
 
           if (( ${#selected[@]} > 0 )); then

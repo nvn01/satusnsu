@@ -31,10 +31,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 }
 
 .brand-block { display: flex; min-height: 94px; align-items: center; gap: 13px; padding: 18px 22px; border-bottom: 1px solid #e6eef3; }
-.brand-mark { position: relative; display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; overflow: hidden; color: #fff; background: var(--blue); border-radius: 16px 5px; }
-.brand-mark span { position: relative; z-index: 2; font-size: 22px; font-weight: 800; }
-.brand-mark .orbit { position: absolute; width: 40px; height: 18px; border: 1.5px solid rgb(255 255 255 / 72%); border-radius: 50%; transform: rotate(35deg); }
-.brand-mark .orbit-two { transform: rotate(-35deg); }
+.brand-mark { width: 58px; height: 58px; flex: 0 0 58px; object-fit: contain; }
 .brand-block > div:nth-child(2) { min-width: 0; }
 .brand-block strong { display: block; color: var(--navy); font-size: 18px; letter-spacing: .02em; }
 .brand-block > div > span { display: block; margin-top: 3px; color: #78909d; font-size: 12px; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Image from "next/image";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
 type NavGroup = { label: string; icon: IconName; items?: string[] };
@@ -63,7 +64,7 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-      <div className="brand-block"><div className="brand-mark" aria-hidden="true"><span>S</span><i className="orbit orbit-one" /><i className="orbit orbit-two" /></div><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
+      <div className="brand-block"><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama"><p className="nav-label">Menu utama</p>{navigation.map((group) => <div className="nav-group" key={group.label}><button className={`nav-parent ${group.label === "Dashboard" ? "active" : ""}`} type="button"><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span>{group.items ? <Chevron /> : null}</button>{group.items ? <div className="nav-children">{group.items.map((item) => <button type="button" key={item}>{item}</button>)}</div> : null}</div>)}</nav>
       <div className="sidebar-user"><div className="avatar">DS</div><div><strong>Dyah Styarini</strong><span>Direktur SNSU MRB</span></div><button type="button" aria-label="Buka menu akun">⌄</button></div>
     </aside>

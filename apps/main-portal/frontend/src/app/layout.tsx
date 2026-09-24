@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Satu SNSU",
-  description: "SNSU operational data platform",
+  title: "Dashboard Kinerja | Satu SNSU",
+  description: "Portal data dan kinerja Direktorat SNSU",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

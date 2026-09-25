@@ -91,7 +91,7 @@ go test ./apps/main-portal/backend/... \
 # Prisma schema
 cd database
 npm ci
-DATABASE_URL='postgresql://user:password@localhost:5432/satusnsu?schema=public' npm run validate
+DATABASE_URL='postgresql://user:password@localhost:5432/satusnsu' npm run validate
 ```
 
 ## Compose stacks

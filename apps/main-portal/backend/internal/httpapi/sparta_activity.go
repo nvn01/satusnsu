@@ -1,0 +1,178 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+type activityDefinition struct {
+	Sheet   string
+	Title   string
+	DateKey string
+	Columns []string
+}
+
+var activityDefinitions = map[string]activityDefinition{
+	"pelaksana":      {"Daftar Pelaksana", "Catatan pelaksana", "Tanggal mulai kalibrasi", []string{"No. Order", "Alat Pelanggan", "Nama Pelaksana", "Tanggal mulai kalibrasi", "Tanggal selesai kalibrasi", "Tanggal laporan"}},
+	"penyelia":       {"Daftar Penyelia", "Catatan penyelia", "Tanggal penyeliaan", []string{"No. Order", "Alat Pelanggan", "Nama Penyelia", "Tanggal penyeliaan"}},
+	"target-selesai": {"Perubahan Target Selesai", "Perubahan target selesai", "Perubahan", []string{"ID Pendaftarankalibrasi Detil", "Perubahan", "Target Lama", "Target Baru", "Alasan Perubahan"}},
+	"target-terima":  {"Perubahan Target Terima Alat", "Perubahan target terima alat", "Perubahan", []string{"ID Pendaftarankalibrasi Detil", "Perubahan", "Target Datang Alat 1 (Lama)", "Target Datang Alat 1 (Baru)", "Target Datang Alat 2 (Lama)", "Target Datang Alat 2 (Baru)", "Alasan Perubahan"}},
+	"revisi":         {"Revisi Sertifikat", "Revisi sertifikat", "Tanggal Revisi", []string{"ID Pendaftarankalibrasi", "Revisi Ke", "Tanggal Pengesahan", "Tanggal Revisi", "Alasan", "Disetujui Direktur"}},
+	"billing":        {"Billing", "Baris tagihan", "Tanggal Tagih", []string{"No. Order", "Tagihan Ke", "Harga Final", "Tanggal Tagih", "Tanggal Bayar"}},
+}
+
+func (api *spartaAPI) activities(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := api.currentUser(r.Context(), r); err != nil {
+		writeJSON(w, 401, map[string]string{"error": "Silakan masuk"})
+		return
+	}
+	// These are source event counts, not unique orders or revenue.
+	rows, err := api.db.Query(r.Context(), `SELECT source_sheet,raw_data FROM import_rows
+		WHERE import_batch_id=(SELECT id FROM import_batches WHERE source_system='SPARTA' AND status='APPLIED'
+		ORDER BY source_as_of DESC NULLS LAST, uploaded_at DESC LIMIT 1)
+		AND source_sheet IN ('Daftar Pelaksana','Daftar Penyelia','Perubahan Target Selesai','Perubahan Target Terima Alat','Revisi Sertifikat','Billing')`)
+	if err != nil {
+		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+		return
+	}
+	defer rows.Close()
+	type activity struct {
+		Kind              string `json:"kind"`
+		Title             string `json:"title"`
+		Count             int    `json:"count"`
+		Monthly           []int  `json:"monthly"`
+		Undated           int    `json:"undated"`
+		PaymentDateFilled int    `json:"paymentDateFilled,omitempty"`
+	}
+	order := []string{"pelaksana", "penyelia", "target-selesai", "target-terima", "revisi", "billing"}
+	result := make([]*activity, 0, len(order))
+	bySheet := map[string]*activity{}
+	for _, kind := range order {
+		definition := activityDefinitions[kind]
+		entry := &activity{Kind: kind, Title: definition.Title, Monthly: make([]int, 12)}
+		result = append(result, entry)
+		bySheet[definition.Sheet] = entry
+	}
+	for rows.Next() {
+		var sheet string
+		var raw []byte
+		if err := rows.Scan(&sheet, &raw); err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+			return
+		}
+		entry := bySheet[sheet]
+		if entry == nil {
+			continue
+		}
+		var fields map[string]any
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+			return
+		}
+		entry.Count++
+		definition := activityDefinitions[entry.Kind]
+		monthFound := false
+		if date := fmt.Sprint(fields[definition.DateKey]); len(date) >= 7 && date[4] == '-' {
+			if month, err := strconv.Atoi(date[5:7]); err == nil && month >= 1 && month <= 12 {
+				entry.Monthly[month-1]++
+				monthFound = true
+			}
+		}
+		if !monthFound {
+			entry.Undated++
+		}
+		if entry.Kind == "billing" && fields["Tanggal Bayar"] != nil && strings.TrimSpace(fmt.Sprint(fields["Tanggal Bayar"])) != "" {
+			entry.PaymentDateFilled++
+		}
+	}
+	if rows.Err() != nil {
+		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"activities": result})
+}
+
+func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := api.currentUser(r.Context(), r); err != nil {
+		writeJSON(w, 401, map[string]string{"error": "Silakan masuk"})
+		return
+	}
+	kind := r.URL.Query().Get("kind")
+	definition, ok := activityDefinitions[kind]
+	if !ok {
+		writeJSON(w, 400, map[string]string{"error": "Jenis data tidak valid"})
+		return
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 || page > 10000 {
+		page = 1
+	}
+	month, _ := strconv.Atoi(r.URL.Query().Get("month"))
+	if month < 0 || month > 12 {
+		writeJSON(w, 400, map[string]string{"error": "Bulan tidak valid"})
+		return
+	}
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if len(search) > 120 {
+		writeJSON(w, 400, map[string]string{"error": "Pencarian terlalu panjang"})
+		return
+	}
+	const pageSize = 15
+	where := `import_batch_id=(SELECT id FROM import_batches WHERE source_system='SPARTA' AND status='APPLIED'
+		ORDER BY source_as_of DESC NULLS LAST, uploaded_at DESC LIMIT 1) AND source_sheet=$1`
+	args := []any{definition.Sheet}
+	if month > 0 {
+		args = append(args, fmt.Sprintf("2026-%02d", month))
+		where += fmt.Sprintf(` AND LEFT(raw_data->>'%s',7)=$%d`, definition.DateKey, len(args))
+	}
+	if search != "" {
+		args = append(args, "%"+strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search)+"%")
+		where += fmt.Sprintf(` AND raw_data::text ILIKE $%d`, len(args))
+	}
+	var total int
+	if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int FROM import_rows WHERE `+where, args...).Scan(&total); err != nil {
+		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+		return
+	}
+	args = append(args, pageSize, (page-1)*pageSize)
+	rows, err := api.db.Query(r.Context(), `SELECT source_row_number,raw_data FROM import_rows WHERE `+where+
+		fmt.Sprintf(` ORDER BY source_row_number DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
+	if err != nil {
+		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+		return
+	}
+	defer rows.Close()
+	type item struct {
+		SourceRow int            `json:"sourceRow"`
+		Fields    map[string]any `json:"fields"`
+	}
+	items := []item{}
+	for rows.Next() {
+		var sourceRow int
+		var raw []byte
+		if err := rows.Scan(&sourceRow, &raw); err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+			return
+		}
+		var all map[string]any
+		if err := json.Unmarshal(raw, &all); err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+			return
+		}
+		fields := map[string]any{}
+		for _, column := range definition.Columns {
+			fields[column] = all[column]
+		}
+		items = append(items, item{SourceRow: sourceRow, Fields: fields})
+	}
+	if rows.Err() != nil {
+		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"kind": kind, "title": definition.Title, "columns": definition.Columns, "total": total, "page": page, "pageSize": pageSize, "records": items})
+}

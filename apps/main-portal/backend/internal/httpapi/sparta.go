@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -33,11 +32,6 @@ type signedInUser struct {
 	JobTitle    string `json:"jobTitle"`
 }
 
-var sourceSheets = []string{
-	"Daftar Order", "Daftar Pelaksana", "Daftar Penyelia", "Billing",
-	"Perubahan Target Selesai", "Perubahan Target Terima Alat", "Revisi Sertifikat",
-}
-
 func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) {
 	api := &spartaAPI{db: db, application: "main-portal", cookieName: "satusnsu_main_session"}
 	if service == "lab-massa-api" {
@@ -49,7 +43,10 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)
 	mux.HandleFunc("GET /api/sparta/summary", api.summary)
-	mux.HandleFunc("GET /api/sparta/records", api.records)
+	mux.HandleFunc("GET /api/sparta/insights", api.insights)
+	mux.HandleFunc("GET /api/sparta/insight-records", api.insightRecords)
+	mux.HandleFunc("GET /api/sparta/activities", api.activities)
+	mux.HandleFunc("GET /api/sparta/activity-records", api.activityRecords)
 }
 
 func verifyArgon2ID(encoded, password string) bool {
@@ -251,73 +248,4 @@ func (api *spartaAPI) summary(w http.ResponseWriter, r *http.Request) {
 	var sourceAsOf *time.Time
 	_ = api.db.QueryRow(r.Context(), `SELECT max(source_as_of) FROM import_batches WHERE source_system='SPARTA' AND status='APPLIED'`).Scan(&sourceAsOf)
 	writeJSON(w, 200, map[string]any{"year": 2026, "through": through, "division": division, "total": total, "monthly": monthly, "byDivision": divisions, "sourceAsOf": sourceAsOf})
-}
-
-func (api *spartaAPI) records(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	if _, err := api.currentUser(r.Context(), r); err != nil {
-		writeJSON(w, 401, map[string]string{"error": "Silakan masuk"})
-		return
-	}
-	sheet := r.URL.Query().Get("sheet")
-	valid := false
-	for _, name := range sourceSheets {
-		if sheet == name {
-			valid = true
-			break
-		}
-	}
-	if !valid {
-		writeJSON(w, 400, map[string]string{"error": "Lembar tidak valid"})
-		return
-	}
-	page, err := strconv.Atoi(r.URL.Query().Get("page"))
-	if err != nil || page < 1 || page > 10000 {
-		page = 1
-	}
-	const pageSize = 25
-	condition := `r.import_batch_id=(SELECT id FROM import_batches WHERE source_system='SPARTA' AND status='APPLIED'
-        ORDER BY source_as_of DESC NULLS LAST, uploaded_at DESC LIMIT 1) AND r.source_sheet=$1`
-	if api.division == "massa" {
-		condition += ` AND EXISTS (SELECT 1 FROM sparta_certificate_facts f
-            JOIN import_rows source_order ON source_order.id=f.import_row_id
-            WHERE f.source_division='massa' AND (
-              (r.source_sheet='Daftar Order' AND r.id=source_order.id)
-              OR (r.source_sheet IN ('Daftar Pelaksana','Daftar Penyelia','Billing')
-                  AND r.raw_data->>'No. Order'=f.order_number)
-              OR (r.source_sheet IN ('Perubahan Target Selesai','Perubahan Target Terima Alat')
-                  AND r.raw_data->>'ID Pendaftarankalibrasi Detil'=f.source_detail_id)
-              OR (r.source_sheet='Revisi Sertifikat'
-                  AND r.raw_data->>'ID Pendaftarankalibrasi' IN (f.source_detail_id,source_order.raw_data->>'No. Registrasi'))
-            ))`
-	}
-	var total int
-	if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int FROM import_rows r WHERE `+condition, sheet).Scan(&total); err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
-	}
-	rows, err := api.db.Query(r.Context(), `SELECT r.source_row_number,r.raw_data FROM import_rows r WHERE `+condition+
-		` ORDER BY r.source_row_number LIMIT $2 OFFSET $3`, sheet, pageSize, (page-1)*pageSize)
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
-	}
-	type record struct {
-		SourceRowNumber int             `json:"sourceRowNumber"`
-		Fields          json.RawMessage `json:"fields"`
-	}
-	records := []record{}
-	for rows.Next() {
-		var item record
-		if rows.Scan(&item.SourceRowNumber, &item.Fields) == nil {
-			records = append(records, item)
-		}
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
-	}
-	writeJSON(w, 200, map[string]any{"sheet": sheet, "page": page, "pageSize": pageSize, "total": total, "records": records})
 }

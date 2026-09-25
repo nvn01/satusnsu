@@ -14,7 +14,7 @@ Sumber awal adalah berkas `rekap_data_kalibrasi_sertifikat_tahun_2026_18-09-26_0
 | Perubahan Target Terima Alat | 557 | `import_rows.raw_data` | ID Pendaftarankalibrasi Detil |
 | Revisi Sertifikat | 69 | `import_rows.raw_data` | ID Pendaftarankalibrasi pada lembar sumber |
 
-Seluruh 9.335 baris dan kolom asli disimpan di `import_rows`, satu kali di database pusat. `sparta_certificate_facts` hanya menyimpan kunci dan tanggal yang diperlukan untuk grafik. Dasbor utama, ringkasan grafik, dan rincian setiap lembar memerlukan login dan hak akses aplikasi. Portal utama dapat melihat semua lembar; Lab Massa hanya baris terkait Massa. Akun 00100, 00200, dan 00300 dapat membaca portal utama. Hak Lab Massa tetap terbatas pada 00200 sesuai seed awal. Sesi tersimpan sebagai hash token, bukan token mentah.
+Seluruh 9.335 baris dan kolom asli disimpan di `import_rows`, satu kali di database pusat. `sparta_certificate_facts` hanya menyimpan kunci dan tanggal yang diperlukan untuk grafik. Dasbor utama menampilkan agregat dari baris sertifikat dan membuka tabel terfilter ketika grafik diklik. Tabel menampilkan kolom yang relevan dengan grafik, bukan salinan tujuh lembar Excel. Rute lama `/data-sparta` mengarah kembali ke dasbor. Dasbor dan API rinci memerlukan login dan hak akses aplikasi. Portal utama dapat membaca seluruh bidang; Lab Massa hanya baris terkait Massa. Akun 00100, 00200, dan 00300 dapat membaca portal utama. Hak Lab Massa tetap terbatas pada 00200 sesuai seed awal. Sesi tersimpan sebagai hash token, bukan token mentah.
 
 ## Arti angka
 
@@ -23,6 +23,8 @@ Seluruh 9.335 baris dan kolom asli disimpan di `import_rows`, satu kali di datab
 - Grafik bulan dan bidang hanya menghitung sertifikat dalam ekspor. Kategori `Bidang SNSU` mengikuti nilai sumber; belum dipaksa ke lima aplikasi laboratorium awal.
 - Angka **864 order MRQ** dan **PNBP Rp571.475.000** pada PDF tidak boleh disamakan dengan banyaknya sertifikat atau penjumlahan kolom harga di berkas ini. Ekspor hanya berisi rincian yang sudah disahkan dan lembar Billing dapat memiliki lebih dari satu tagihan per order.
 - Ekspor tidak memiliki kolom sublingkup MRQ, Insitu, atau provinsi yang siap dipakai untuk merekonstruksi seluruh grafik PDF. Grafik tersebut menunggu pemetaan resmi.
+- Panel utama saat ini menghitung tren bulanan, sebaran bidang, nama alat, kantor pelanggan, durasi dari pendaftaran ke pengesahan, target selesai pada snapshot, status order pada sertifikat, dan keterisian tanggal survei. Panel target membandingkan tanggal pengesahan dengan **target terbaru pada ekspor**, bukan seluruh riwayat perubahan target. Keterisian tanggal survei bukan skor kepuasan.
+- Panel riwayat proses menghitung baris pada keenam lembar lain: pelaksana, penyelia, perubahan target selesai, perubahan target terima alat, revisi sertifikat, dan Billing. Setiap batang bulanan membuka baris sumber terkait. Baris tanpa tanggal grafik tetap masuk hitungan total. `Billing` berarti catatan tagihan, bukan realisasi PNBP; satu order dapat memiliki beberapa baris tagihan.
 
 ## Memuat snapshot
 

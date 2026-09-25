@@ -1,6 +1,6 @@
 # Satu SNSU
 
-Satu SNSU is an internal SNSU data collection and reporting platform. The repository contains an executive portal and five independently deployable laboratory applications. The main portal and Lab Massa currently have report-preview UIs; the remaining product flows and laboratory-specific measurement schemas are still being developed.
+Satu SNSU is an internal SNSU data and reporting platform. The repository contains an executive portal and five independently deployable laboratory applications. The main portal and Lab Massa show real certificate counts from a dated SPARTA export; their other dashboard panels remain clearly labeled prototypes.
 
 ## Repository and image names
 
@@ -61,14 +61,13 @@ The initial schema covers:
 - reports, certificates, revisions, billing events, surveys, and attachments;
 - staged Excel/CSV imports with row-level validation results;
 - approved portal records and metric publications with provenance.
-- laboratory-owned service scopes, CMC capabilities, published guides, and scientific papers;
-- the complete observed SI-MASDA MRB/TK component catalogue, source datasets, non-authoritative development series, lab responsibility map, versioned export rules, contribution approval, and submission history.
+- laboratory-owned service scopes, CMC capabilities, guides, and scientific papers informed by the MRB/TK reference analysis. The development SI-MASDA catalogue and its sample data remain in the research workspace, outside the application database.
 
 Laboratory-specific measurement values and technical report structures will receive separate migrations after representative workbooks have been collected and reviewed.
 
-The SI-MASDA ownership and calculation boundary is documented in [`docs/simasda-data-ownership.md`](docs/simasda-data-ownership.md). The metrology-service count is deliberately unresolved until BSN confirms whether its official unit is an order, service item, certificate, or customer instrument.
+The data boundary and possible future file export are documented in [`docs/data-model-boundary.md`](docs/data-model-boundary.md). The seven-sheet SPARTA import, its limits, and dashboard calculations are documented in [`docs/sparta-data-contract.md`](docs/sparta-data-contract.md). The metrology-service count is deliberately unresolved until BSN confirms whether its official unit is an order, service item, certificate, or customer instrument.
 
-The seed migration creates the five initial laboratories, all six applications, the base roles, and the three supplied accounts. Fadhli receives only Lab Massa access, Kelvin receives only Lab Suhu access, and Dyah receives the main portal director role. Each account must change its temporary password on first login.
+The seed migration creates the five initial laboratories, all six applications, the base roles, and the three supplied accounts. Fadhli receives Lab Massa access, Kelvin receives Lab Suhu access, and Dyah receives the main portal director role. All three can read the main portal. Both implemented applications open on a dedicated login page; the dashboard, SPARTA summary, and source-data table require a valid session. Laboratory access remains separate. Password replacement is marked in the account data but its self-service flow is still pending.
 
 ## Local verification
 
@@ -102,9 +101,9 @@ The full-stack Compose files describe the planned platform:
 - `compose.staging.yml`: Debian staging at Tailscale `100.100.20.3`.
 - `compose.production.yml`: OCI ARM64 production, bound to loopback for the existing Cloudflare Tunnel.
 
-`compose.ui-preview.yml` runs only the main portal and Lab Massa UIs on `ubserver3`. It uses fixed image tags, publishes diagnostic ports on loopback, and joins the existing `recon-production_internal` Docker network so the Cloudflare tunnel can reach the containers. It does not start an API or database.
+`compose.ui-preview.yml` is the current OCI prototype stack: one PostgreSQL instance, a migration job, two Go APIs, and the main portal and Lab Massa UIs. The web containers keep their existing aliases on the `recon-production_internal` tunnel network. PostgreSQL and APIs have no public host ports.
 
-For the current `0.0.2` preview, copy this file to `/docker/satusnsu-preview/compose.yml` on `ubserver3` and run `docker compose -f compose.yml up -d`. In the `recon-production-ubserver3` tunnel, add two published applications with an empty path:
+For the current version, copy this file to `/docker/satusnsu-preview/compose.yml` on `ubserver3` and keep the two existing published applications with an empty path:
 
 | Subdomain | Domain | Service URL |
 | --- | --- | --- |

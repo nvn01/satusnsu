@@ -171,62 +171,12 @@ enum KnowledgePublicationType {
   SCIENTIFIC_PAPER
 }
 
-enum InternalContributionStatus {
+enum LabRecordStatus {
   DRAFT
-  FORMAT_VALID
-  SUBMITTED
-  REVISION_REQUIRED
-  LAB_APPROVED
-  DIRECTORATE_APPROVED
-  INCLUDED_IN_AGGREGATE
-  EXPORTED_TO_SIMASDA
-}
-
-enum SiMasdaExternalStatus {
-  NOT_UPDATED
-  UNVERIFIED
-  VERIFIED
-  INVALID
-  UNKNOWN
-}
-
-enum SiMasdaSemanticState {
-  CONFIRMED
-  NEEDS_CONFIRMATION
-  SEMANTIC_MISMATCH
-}
-
-enum SiMasdaLabResponsibilityType {
-  CONTRIBUTOR
-  REFERENCE_ONLY
-}
-
-enum SiMasdaValueOrigin {
-  EXTERNAL_OBSERVED
-  INTERNAL_CALCULATED
-  MANUAL_ENTRY
-  FILE_IMPORT
-}
-
-enum SiMasdaAggregationBasis {
-  SERVICE_SCOPE
-  CMC_CAPABILITY
-  SERVICE_ORDER
-  SERVICE_ORDER_ITEM
-  CERTIFICATE
-  CUSTOMER_INSTRUMENT
-  PUBLICATION
-  MANUAL_VALUE
-  UNKNOWN
-}
-
-enum SiMasdaSubmissionStatus {
-  DRAFT
-  READY
-  EXPORTED
-  SUBMITTED
-  REVISION_REQUIRED
-  ACCEPTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
 }
 
 model Laboratory {
@@ -240,20 +190,17 @@ model Laboratory {
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  applications            Application[]
-  memberships             UserLabMembership[]
-  labAssets               LabAsset[]
-  orderItems              ServiceOrderItem[]
-  calibrationJobs         CalibrationJob[]
-  importBatches           ImportBatch[]
-  portalRecords           PortalRecord[]
-  metricPublications      PortalMetricPublication[]
-  serviceScopes           ServiceScope[]
-  cmcCapabilities         CmcCapability[]
-  knowledgePublications   KnowledgePublication[]
-  siMasdaResponsibilities SiMasdaComponentLabResponsibility[]
-  siMasdaContributions    SiMasdaLabContribution[]
-  siMasdaMappings         SiMasdaExportMapping[]
+  applications          Application[]
+  memberships           UserLabMembership[]
+  labAssets             LabAsset[]
+  orderItems            ServiceOrderItem[]
+  calibrationJobs       CalibrationJob[]
+  importBatches         ImportBatch[]
+  portalRecords         PortalRecord[]
+  metricPublications    PortalMetricPublication[]
+  serviceScopes         ServiceScope[]
+  cmcCapabilities       CmcCapability[]
+  knowledgePublications KnowledgePublication[]
 
   @@map("laboratories")
 }
@@ -273,22 +220,20 @@ model User {
   createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  memberships                  UserLabMembership[]
-  accessGrants                 AccessGrant[]             @relation("GrantUser")
-  grantsIssued                 AccessGrant[]             @relation("GrantIssuer")
-  refreshSessions              RefreshSession[]
-  authEvents                   AuthEvent[]
-  auditEvents                  AuditEvent[]
-  assetCustodies               LabAsset[]
-  staffAssignments             StaffAssignment[]
-  reportsAuthored              Report[]                  @relation("ReportAuthor")
-  reportsVerified              Report[]                  @relation("ReportVerifier")
-  reportsApproved              Report[]                  @relation("ReportApprover")
-  certificatesApproved         Certificate[]             @relation("CertificateApprover")
-  portalRecordsOwned           PortalRecord[]
-  metricPublicationsApproved   PortalMetricPublication[]
-  siMasdaContributionsApproved SiMasdaLabContribution[]  @relation("SiMasdaContributionApprover")
-  siMasdaSubmissionsCreated    SiMasdaSubmission[]       @relation("SiMasdaSubmissionCreator")
+  memberships                UserLabMembership[]
+  accessGrants               AccessGrant[]             @relation("GrantUser")
+  grantsIssued               AccessGrant[]             @relation("GrantIssuer")
+  refreshSessions            RefreshSession[]
+  authEvents                 AuthEvent[]
+  auditEvents                AuditEvent[]
+  assetCustodies             LabAsset[]
+  staffAssignments           StaffAssignment[]
+  reportsAuthored            Report[]                  @relation("ReportAuthor")
+  reportsVerified            Report[]                  @relation("ReportVerifier")
+  reportsApproved            Report[]                  @relation("ReportApprover")
+  certificatesApproved       Certificate[]             @relation("CertificateApprover")
+  portalRecordsOwned         PortalRecord[]
+  metricPublicationsApproved PortalMetricPublication[]
 
   @@map("users")
 }
@@ -833,6 +778,7 @@ model ImportBatch {
   sourceSystem     String       @map("source_system") @db.VarChar(32)
   originalFileName String?      @map("original_file_name")
   fileChecksum     String?      @map("file_checksum") @db.Char(64)
+  sourceAsOf       DateTime?    @map("source_as_of") @db.Timestamptz(6)
   status           ImportStatus @default(UPLOADED)
   totalRows        Int          @default(0) @map("total_rows")
   acceptedRows     Int          @default(0) @map("accepted_rows")
@@ -841,10 +787,12 @@ model ImportBatch {
   uploadedAt       DateTime     @default(now()) @map("uploaded_at") @db.Timestamptz(6)
   appliedAt        DateTime?    @map("applied_at") @db.Timestamptz(6)
 
-  laboratory  Laboratory?  @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
-  rows        ImportRow[]
-  attachments Attachment[]
+  laboratory             Laboratory?             @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  rows                   ImportRow[]
+  attachments            Attachment[]
+  spartaCertificateFacts SpartaCertificateFact[]
 
+  @@unique([sourceSystem, fileChecksum])
   @@index([laboratoryId, uploadedAt])
   @@index([sourceSystem, status])
   @@map("import_batches")
@@ -863,11 +811,38 @@ model ImportRow {
   targetEntityId   String?  @map("target_entity_id") @db.VarChar(128)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  importBatch           ImportBatch            @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  spartaCertificateFact SpartaCertificateFact?
 
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
   @@map("import_rows")
+}
+
+// One read-only analytics fact per SPARTA certificate detail. The full source
+// row and all six related sheets stay in import_rows, never in a lab-owned copy.
+model SpartaCertificateFact {
+  sourceDetailId       String   @id @map("source_detail_id") @db.VarChar(128)
+  importBatchId        String   @map("import_batch_id") @db.Uuid
+  importRowId          BigInt   @unique @map("import_row_id")
+  certificateNumber    String   @map("certificate_number") @db.VarChar(128)
+  orderNumber          String   @map("order_number") @db.VarChar(128)
+  sourceDivision       String   @map("source_division") @db.VarChar(64)
+  sourceStatus         String   @map("source_status") @db.VarChar(128)
+  registeredOn         DateTime @map("registered_on") @db.Date
+  authorizedOn         DateTime @map("authorized_on") @db.Date
+  estimatedPriceRupiah BigInt?  @map("estimated_price_rupiah")
+  billedPriceRupiah    BigInt?  @map("billed_price_rupiah")
+  sourceAsOf           DateTime @map("source_as_of") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  importRow   ImportRow   @relation(fields: [importRowId], references: [id], onDelete: Restrict)
+
+  @@index([sourceDivision, authorizedOn])
+  @@index([authorizedOn])
+  @@index([orderNumber])
+  @@map("sparta_certificate_facts")
 }
 
 model PortalRecord {
@@ -940,24 +915,24 @@ model PortalMetricPublication {
   @@map("portal_metric_publications")
 }
 
-// Laboratory-owned source records for SI-MASDA annual components.
+// Laboratory-owned operational records informed by the MRB/TK reference analysis.
 // These models intentionally stop before technical measurement readings.
 
 model ServiceScope {
-  id                     String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId           String                     @map("laboratory_id") @db.Uuid
-  scopeCode              String?                    @map("scope_code") @db.VarChar(128)
+  id                     String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId           String                @map("laboratory_id") @db.Uuid
+  scopeCode              String?               @map("scope_code") @db.VarChar(128)
   name                   String
-  serviceType            MetrologyServiceType?      @map("service_type")
-  accreditationState     AccreditationState         @map("accreditation_state")
-  accreditationNumber    String?                    @map("accreditation_number") @db.VarChar(128)
-  accreditedAt           DateTime?                  @map("accredited_at") @db.Date
-  accreditationExpiresAt DateTime?                  @map("accreditation_expires_at") @db.Date
-  status                 InternalContributionStatus @default(DRAFT)
-  sourceReference        String?                    @map("source_reference")
+  serviceType            MetrologyServiceType? @map("service_type")
+  accreditationState     AccreditationState    @map("accreditation_state")
+  accreditationNumber    String?               @map("accreditation_number") @db.VarChar(128)
+  accreditedAt           DateTime?             @map("accredited_at") @db.Date
+  accreditationExpiresAt DateTime?             @map("accreditation_expires_at") @db.Date
+  status                 LabRecordStatus       @default(DRAFT)
+  sourceReference        String?               @map("source_reference")
   notes                  String?
-  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
@@ -967,21 +942,21 @@ model ServiceScope {
 }
 
 model CmcCapability {
-  id               String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId     String                     @map("laboratory_id") @db.Uuid
-  capabilityCode   String?                    @map("capability_code") @db.VarChar(128)
+  id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId     String              @map("laboratory_id") @db.Uuid
+  capabilityCode   String?             @map("capability_code") @db.VarChar(128)
   title            String
-  measurementField String?                    @map("measurement_field")
-  recognitionState CmcRecognitionState        @map("recognition_state")
-  kcdbReference    String?                    @map("kcdb_reference") @db.VarChar(256)
-  proposedAt       DateTime?                  @map("proposed_at") @db.Date
-  recognizedAt     DateTime?                  @map("recognized_at") @db.Date
-  withdrawnAt      DateTime?                  @map("withdrawn_at") @db.Date
-  status           InternalContributionStatus @default(DRAFT)
-  sourceReference  String?                    @map("source_reference")
+  measurementField String?             @map("measurement_field")
+  recognitionState CmcRecognitionState @map("recognition_state")
+  kcdbReference    String?             @map("kcdb_reference") @db.VarChar(256)
+  proposedAt       DateTime?           @map("proposed_at") @db.Date
+  recognizedAt     DateTime?           @map("recognized_at") @db.Date
+  withdrawnAt      DateTime?           @map("withdrawn_at") @db.Date
+  status           LabRecordStatus     @default(DRAFT)
+  sourceReference  String?             @map("source_reference")
   notes            String?
-  createdAt        DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime                   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
@@ -991,216 +966,25 @@ model CmcCapability {
 }
 
 model KnowledgePublication {
-  id                  String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId        String?                    @map("laboratory_id") @db.Uuid
-  directorateCode     DirectorateCode            @map("directorate_code")
-  publicationType     KnowledgePublicationType   @map("publication_type")
+  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId        String?                  @map("laboratory_id") @db.Uuid
+  directorateCode     DirectorateCode          @map("directorate_code")
+  publicationType     KnowledgePublicationType @map("publication_type")
   title               String
-  documentNumber      String?                    @map("document_number") @db.VarChar(128)
-  doi                 String?                    @db.VarChar(256)
-  publicationUrl      String?                    @map("publication_url")
-  publishedAt         DateTime?                  @map("published_at") @db.Date
-  officiallyPublished Boolean                    @default(false) @map("officially_published")
-  status              InternalContributionStatus @default(DRAFT)
-  sourceReference     String?                    @map("source_reference")
+  documentNumber      String?                  @map("document_number") @db.VarChar(128)
+  doi                 String?                  @db.VarChar(256)
+  publicationUrl      String?                  @map("publication_url")
+  publishedAt         DateTime?                @map("published_at") @db.Date
+  officiallyPublished Boolean                  @default(false) @map("officially_published")
+  status              LabRecordStatus          @default(DRAFT)
+  sourceReference     String?                  @map("source_reference")
   notes               String?
-  createdAt           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime                   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                 @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   laboratory Laboratory? @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
   @@index([directorateCode, publicationType, publishedAt])
   @@index([laboratoryId, status])
   @@map("knowledge_publications")
-}
-
-model SiMasdaSourceDataset {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code              String   @unique @db.VarChar(128)
-  name              String
-  columns           String[] @default([])
-  sourceEnvironment String   @map("source_environment") @db.VarChar(64)
-  observedAt        DateTime @map("observed_at") @db.Timestamptz(6)
-  notes             String?
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  rows       SiMasdaSourceDatasetRow[]
-  components SiMasdaComponent[]
-
-  @@map("simasda_source_datasets")
-}
-
-model SiMasdaSourceDatasetRow {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  datasetId String   @map("dataset_id") @db.Uuid
-  year      Int      @db.SmallInt
-  rawData   Json     @map("raw_data")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  dataset SiMasdaSourceDataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
-
-  @@unique([datasetId, year])
-  @@map("simasda_source_dataset_rows")
-}
-
-model SiMasdaComponent {
-  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code                   String                 @unique @db.VarChar(32)
-  producerDirectorate    DirectorateCode        @map("producer_directorate")
-  title                  String
-  priority               Boolean                @default(true)
-  frequency              String                 @db.VarChar(32)
-  publicationAccess      String?                @map("publication_access") @db.VarChar(32)
-  publicationContent     String?                @map("publication_content") @db.VarChar(64)
-  temporaryData          Boolean                @default(false) @map("temporary_data")
-  statisticalScope       String?                @map("statistical_scope")
-  statisticalActivity    String?                @map("statistical_activity")
-  concept                String?
-  definition             String
-  classifications        String[]               @default([])
-  measure                String                 @db.VarChar(64)
-  unit                   String                 @db.VarChar(64)
-  importedDataPresent    Boolean                @default(false) @map("imported_data_present")
-  generatedSeriesPresent Boolean                @default(false) @map("generated_series_present")
-  sourceDatasetId        String?                @map("source_dataset_id") @db.Uuid
-  seriesMethod           String?                @map("series_method") @db.VarChar(64)
-  seriesColumn           String?                @map("series_column")
-  visualization          String?                @db.VarChar(64)
-  proposalStatus         String?                @map("proposal_status") @db.VarChar(64)
-  systemStatus           SiMasdaExternalStatus? @map("system_status")
-  walidataStatus         SiMasdaExternalStatus? @map("walidata_status")
-  semanticState          SiMasdaSemanticState   @default(NEEDS_CONFIRMATION) @map("semantic_state")
-  semanticNote           String?                @map("semantic_note")
-  publicUrl              String?                @map("public_url")
-  sourceEnvironment      String                 @map("source_environment") @db.VarChar(64)
-  sourceUpdatedAt        DateTime?              @map("source_updated_at") @db.Timestamptz(6)
-  lastObservedAt         DateTime               @map("last_observed_at") @db.Timestamptz(6)
-  hasDynamicTables       Boolean                @default(false) @map("has_dynamic_tables")
-  hasActivityMetadata    Boolean                @default(false) @map("has_activity_metadata")
-  isActive               Boolean                @default(true) @map("is_active")
-  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  sourceDataset       SiMasdaSourceDataset?               @relation(fields: [sourceDatasetId], references: [id], onDelete: SetNull)
-  labResponsibilities SiMasdaComponentLabResponsibility[]
-  observedSeries      SiMasdaSeriesValue[]
-  labContributions    SiMasdaLabContribution[]
-  exportMappings      SiMasdaExportMapping[]
-  submissions         SiMasdaSubmission[]
-
-  @@index([producerDirectorate, isActive])
-  @@map("simasda_components")
-}
-
-model SiMasdaComponentLabResponsibility {
-  componentId    String                       @map("component_id") @db.Uuid
-  laboratoryId   String                       @map("laboratory_id") @db.Uuid
-  responsibility SiMasdaLabResponsibilityType @default(CONTRIBUTOR)
-  canSubmit      Boolean                      @default(true) @map("can_submit")
-  canView        Boolean                      @default(true) @map("can_view")
-  coverageNote   String?                      @map("coverage_note")
-  createdAt      DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  component  SiMasdaComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
-  laboratory Laboratory       @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
-
-  @@id([componentId, laboratoryId])
-  @@index([laboratoryId, responsibility])
-  @@map("simasda_component_lab_responsibilities")
-}
-
-model SiMasdaSeriesValue {
-  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  componentId     String             @map("component_id") @db.Uuid
-  year            Int                @db.SmallInt
-  numericValue    Decimal            @map("numeric_value") @db.Decimal(24, 6)
-  valueOrigin     SiMasdaValueOrigin @default(EXTERNAL_OBSERVED) @map("value_origin")
-  isAuthoritative Boolean            @default(false) @map("is_authoritative")
-  sourceColumn    String?            @map("source_column")
-  sourceReference String?            @map("source_reference")
-  observedAt      DateTime           @map("observed_at") @db.Timestamptz(6)
-  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  component SiMasdaComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
-
-  @@unique([componentId, year, valueOrigin])
-  @@index([year])
-  @@map("simasda_series_values")
-}
-
-model SiMasdaLabContribution {
-  id                String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  componentId       String                     @map("component_id") @db.Uuid
-  laboratoryId      String                     @map("laboratory_id") @db.Uuid
-  year              Int                        @db.SmallInt
-  numericValue      Decimal                    @map("numeric_value") @db.Decimal(24, 6)
-  valueOrigin       SiMasdaValueOrigin         @map("value_origin")
-  status            InternalContributionStatus @default(DRAFT)
-  sourceRecordCount Int?                       @map("source_record_count")
-  sourceDescription String?                    @map("source_description")
-  approvedByUserId  String?                    @map("approved_by_user_id") @db.Uuid
-  approvedAt        DateTime?                  @map("approved_at") @db.Timestamptz(6)
-  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime                   @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  component  SiMasdaComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
-  laboratory Laboratory       @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
-  approvedBy User?            @relation("SiMasdaContributionApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([componentId, laboratoryId, year])
-  @@index([laboratoryId, year, status])
-  @@map("simasda_lab_contributions")
-}
-
-model SiMasdaExportMapping {
-  id                          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  componentId                 String                  @map("component_id") @db.Uuid
-  laboratoryId                String?                 @map("laboratory_id") @db.Uuid
-  scopeKey                    String                  @map("scope_key") @db.VarChar(128)
-  version                     Int                     @default(1)
-  sourceEntity                String                  @map("source_entity") @db.VarChar(128)
-  aggregationMethod           String                  @map("aggregation_method") @db.VarChar(64)
-  aggregationBasis            SiMasdaAggregationBasis @map("aggregation_basis")
-  filterDefinition            Json                    @default("{}") @map("filter_definition")
-  semanticState               SiMasdaSemanticState    @default(NEEDS_CONFIRMATION) @map("semantic_state")
-  mappingNote                 String?                 @map("mapping_note")
-  requiresLabApproval         Boolean                 @default(true) @map("requires_lab_approval")
-  requiresDirectorateApproval Boolean                 @default(true) @map("requires_directorate_approval")
-  isActive                    Boolean                 @default(true) @map("is_active")
-  createdAt                   DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                   DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  component  SiMasdaComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
-  laboratory Laboratory?      @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
-
-  @@unique([componentId, scopeKey, version])
-  @@index([laboratoryId, isActive])
-  @@map("simasda_export_mappings")
-}
-
-model SiMasdaSubmission {
-  id               String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  componentId      String                  @map("component_id") @db.Uuid
-  year             Int                     @db.SmallInt
-  numericValue     Decimal?                @map("numeric_value") @db.Decimal(24, 6)
-  exportFormat     String?                 @map("export_format") @db.VarChar(32)
-  fileReference    String?                 @map("file_reference")
-  status           SiMasdaSubmissionStatus @default(DRAFT)
-  systemStatus     SiMasdaExternalStatus?  @map("system_status")
-  walidataStatus   SiMasdaExternalStatus?  @map("walidata_status")
-  externalRecordId String?                 @map("external_record_id") @db.VarChar(128)
-  externalResponse Json?                   @map("external_response")
-  createdByUserId  String?                 @map("created_by_user_id") @db.Uuid
-  exportedAt       DateTime?               @map("exported_at") @db.Timestamptz(6)
-  submittedAt      DateTime?               @map("submitted_at") @db.Timestamptz(6)
-  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  component SiMasdaComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
-  createdBy User?            @relation("SiMasdaSubmissionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-
-  @@index([componentId, year, status])
-  @@index([year, status])
-  @@map("simasda_submissions")
 }

@@ -1,29 +1,91 @@
 name: satusnsu-preview
 
-# UI-only preview on ubserver3. The existing RECON tunnel reaches these
-# services through its Docker network; no API or database is started here.
+# Report-ready prototype on OCI. RECON's tunnel aliases remain unchanged.
 services:
-  data-web:
-    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_VERSION:-0.0.2}
+  postgres:
+    image: postgres:16-alpine
     restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [data]
+
+  database-migrate:
+    image: novn01/satusnsu:database-${DATABASE_VERSION:-0.0.3}
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  main-portal-api:
+    image: novn01/satusnsu:main-portal-api-${MAIN_PORTAL_VERSION:-0.0.3}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data, main-portal]
+
+  data-web:
+    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_VERSION:-0.0.3}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://main-portal-api:8080
     ports:
       - "127.0.0.1:3100:3000"
+    depends_on:
+      main-portal-api:
+        condition: service_healthy
     networks:
+      main-portal:
       recon-tunnel:
-        aliases:
-          - satusnsu-data
+        aliases: [satusnsu-data]
+
+  lab-massa-api:
+    image: novn01/satusnsu:lab-massa-api-${LAB_MASSA_VERSION:-0.0.3}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data, lab-massa]
 
   labmassa-web:
-    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_VERSION:-0.0.2}
+    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_VERSION:-0.0.3}
     restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://lab-massa-api:8080
     ports:
       - "127.0.0.1:3120:3000"
+    depends_on:
+      lab-massa-api:
+        condition: service_healthy
     networks:
+      lab-massa:
       recon-tunnel:
-        aliases:
-          - satusnsu-labmassa
+        aliases: [satusnsu-labmassa]
+
+volumes:
+  postgres-data:
 
 networks:
+  data:
+    internal: true
+  main-portal:
+  lab-massa:
   recon-tunnel:
     external: true
     name: recon-production_internal

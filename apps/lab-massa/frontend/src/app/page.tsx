@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import SpartaSummary from "./SpartaSummary";
 
 type IconName = "dashboard" | "tools" | "order" | "calendar" | "report" | "import" | "history" | "archive";
 
@@ -11,7 +13,6 @@ const navigation: Array<{ section?: string; label: string; icon: IconName; activ
   { label: "Permohonan Kalibrasi", icon: "order" },
   { label: "Jadwal Kalibrasi", icon: "calendar" },
   { label: "Laporan Hasil", icon: "report" },
-  { label: "Impor Data", icon: "import" },
   { section: "Pantauan & aktivitas", label: "Riwayat Validasi", icon: "history" },
   { label: "Arsip Ekspor", icon: "archive" },
 ];
@@ -55,25 +56,37 @@ function Panel({ children, className = "" }: { children: ReactNode; className?: 
 
 export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => { if (response.ok) setUser(await response.json()); else window.location.replace("/login"); })
+      .catch(() => window.location.replace("/login"));
+  }, []);
+  const initials = user?.displayName.split(" ").map((part) => part[0]).slice(0, 2).join("") ?? "··";
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    window.location.replace("/login");
+  }
 
   return <div className="massa-app">
     <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
       <div className="brand"><Image src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={48} height={48} priority/><div><strong>Laboratorium SNSU Massa</strong><span>Satu SNSU</span></div><button type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
       <nav aria-label="Navigasi Laboratorium Massa">{navigation.map((item) => <div className="nav-entry" key={item.label}>{item.section ? <p>{item.section}</p> : null}<button className={item.active ? "active" : ""} type="button"><Icon name={item.icon}/><span>{item.label}</span>{item.active ? <i/> : null}</button></div>)}</nav>
-      <div className="sidebar-user"><span>FI</span><div><strong>Fadhli Ihsan</strong><small>Staf Laboratorium Massa</small></div><button type="button" aria-label="Buka menu akun">⌄</button></div>
+      <div className="sidebar-user"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><button type="button" aria-label="Keluar dari akun" onClick={signOut}>Keluar</button></div>
     </aside>
     {sidebarOpen ? <button className="scrim" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}/> : null}
 
     <main>
-      <header className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span/><span/><span/></button><div className="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Cari permohonan, alat, atau laporan</span><kbd>Ctrl K</kbd></div><div className="top-actions"><button type="button" aria-label="Ubah tema">☾</button><button className="bell" type="button" aria-label="Notifikasi"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i/></button><div className="profile"><span>FI</span><div><strong>Fadhli Ihsan</strong><small>Laboratorium Massa</small></div></div></div></header>
+      <header className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span/><span/><span/></button><div className="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Cari permohonan, alat, atau laporan</span><kbd>Ctrl K</kbd></div><div className="top-actions"><button type="button" aria-label="Ubah tema">☾</button><button className="bell" type="button" aria-label="Notifikasi"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i/></button><div className="profile"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div></div></div></header>
 
       <div className="content">
-        <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><button className="secondary" type="button"><Icon name="import" size={18}/> Impor Excel</button><button className="primary" type="button">＋ Tambah Data</button></div></div>
+        <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><Link className="secondary" href="/data-sparta"><Icon name="archive" size={18}/> Lihat data SPARTA</Link><button className="primary" type="button">＋ Tambah Data</button></div></div>
+        <SpartaSummary massaOnly />
 
         <div className="overview-grid">
           <div className="side-summary">
             <Panel className="status-panel"><div className="panel-title"><h3>Status data September</h3><span>Perlu ditinjau</span></div><div className="status-list"><div><span>Draf</span><strong>12</strong></div><div><span>Diajukan</span><strong>4</strong></div><div><span>Perlu perbaikan</span><strong className="danger">2</strong></div><div><span>Disetujui</span><strong className="success">30</strong></div></div></Panel>
-            <div className="notice"><span>i</span><p><strong>2 permohonan mendekati batas waktu.</strong> Periksa jadwal kalibrasi sebelum 26 September 2026.</p></div>
+            <div className="notice"><span>i</span><p><strong>Dasbor dalam pengembangan.</strong> Bagian SPARTA di atas memakai data ekspor 2026. Panel operasional di bawah ini masih contoh.</p></div>
           </div>
         </div>
 

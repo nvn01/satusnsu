@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
+import SpartaSummary from "./SpartaSummary";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
 type NavGroup = { label: string; icon: IconName; items?: string[] };
@@ -62,19 +63,31 @@ function RevenueChart() {
 
 export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => { if (response.ok) setUser(await response.json()); else window.location.replace("/login"); })
+      .catch(() => window.location.replace("/login"));
+  }, []);
+  const initials = user?.displayName.split(" ").map((part) => part[0]).slice(0, 2).join("") ?? "··";
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    window.location.replace("/login");
+  }
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
       <div className="brand-block"><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama"><p className="nav-label">Menu utama</p>{navigation.map((group) => <div className="nav-group" key={group.label}><button className={`nav-parent ${group.label === "Dashboard" ? "active" : ""}`} type="button"><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span>{group.items ? <Chevron /> : null}</button>{group.items ? <div className="nav-children">{group.items.map((item) => <button type="button" key={item}>{item}</button>)}</div> : null}</div>)}</nav>
-      <div className="sidebar-user"><div className="avatar">DS</div><div><strong>Dyah Styarini</strong><span>Direktur SNSU MRB</span></div><button type="button" aria-label="Buka menu akun">⌄</button></div>
+      <div className="sidebar-user"><div className="avatar">{initials}</div><div><strong>{user?.displayName ?? "Memuat akun"}</strong><span>{user?.jobTitle ?? ""}</span></div><button type="button" aria-label="Keluar dari akun" onClick={signOut}>Keluar</button></div>
     </aside>
     {sidebarOpen ? <button className="sidebar-scrim" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)} /> : null}
 
     <main className="main-area">
-      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><span>Kamis</span><strong>24 September 2026</strong></div><div className="header-actions"><button type="button" aria-label="Pencarian"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" /></svg></button><button type="button" aria-label="Notifikasi" className="notification-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg><i /></button><div className="header-profile"><span>DS</span><div><strong>Dyah Styarini</strong><small>Direktur</small></div></div></div></div><div className="page-intro"><div><span className="page-kicker">Direktorat SNSU MRB</span><h1>Dashboard Kinerja SNSU</h1><p>Ringkasan layanan, sumber daya, mutu, kerja sama, dan keuangan.</p></div><div className="period-control"><label htmlFor="period">Periode laporan</label><select id="period" defaultValue="2026"><option value="2026">Januari – September 2026</option><option value="2025">Januari – Desember 2025</option></select></div></div></header>
+      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><span>Kamis</span><strong>24 September 2026</strong></div><div className="header-actions"><button type="button" aria-label="Pencarian"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" /></svg></button><button type="button" aria-label="Notifikasi" className="notification-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg><i /></button><div className="header-profile"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div></div></div></div><div className="page-intro"><div><span className="page-kicker">Direktorat SNSU MRB</span><h1>Dashboard Kinerja SNSU</h1><p>Ringkasan layanan, sumber daya, mutu, kerja sama, dan keuangan.</p></div><div className="period-control"><label htmlFor="period">Periode laporan</label><select id="period" defaultValue="2026"><option value="2026">Januari – September 2026</option><option value="2025">Januari – Desember 2025</option></select></div></div></header>
 
       <div className="dashboard-canvas">
-        <div className="status-banner"><div className="status-icon" aria-hidden="true">✓</div><div><strong>Data direktorat telah diperbarui</strong><span>Rekap terverifikasi sampai 18 September 2026</span></div><button type="button">Lihat riwayat data <span aria-hidden="true">→</span></button></div>
+        <SpartaSummary />
+        <div className="status-banner"><div className="status-icon" aria-hidden="true">i</div><div><strong>Dasbor dalam pengembangan</strong><span>Bagian SPARTA memakai data ekspor 2026. Indikator lain di bawahnya masih contoh sampai sumber datanya tersedia.</span></div><button type="button">Lihat riwayat data <span aria-hidden="true">→</span></button></div>
 
         <section className="dashboard-section"><SectionTitle eyebrow="Human resources" title="Sumber daya manusia" action="Buka analisis" /><div className="people-grid">
           <Card className="people-card personnel-card"><div className="card-top"><span>Jumlah pegawai</span><button type="button" aria-label="Lihat detail jumlah pegawai">↗</button></div><div className="big-value"><strong>126</strong><span>orang</span></div><div className="personnel-footer"><span><i />118 aktif</span><span>8 penugasan</span></div></Card>

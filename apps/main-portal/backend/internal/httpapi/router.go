@@ -5,13 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type databasePinger interface {
 	Ping(context.Context) error
 }
 
-func New(service string, database databasePinger) http.Handler {
+func New(service string, database *pgxpool.Pool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(response http.ResponseWriter, _ *http.Request) {
 		writeJSON(response, http.StatusOK, map[string]string{"status": "ok", "service": service})
@@ -25,6 +27,7 @@ func New(service string, database databasePinger) http.Handler {
 		}
 		writeJSON(response, http.StatusOK, map[string]string{"status": "ready", "service": service})
 	})
+	registerSpartaRoutes(mux, service, database)
 	return mux
 }
 

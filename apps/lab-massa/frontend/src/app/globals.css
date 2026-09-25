@@ -58,7 +58,7 @@ button { color: inherit; }
 .page-heading h1 { margin: 7px 0 6px; font-size: clamp(26px, 3vw, 38px); letter-spacing: -.035em; }
 .page-heading p { margin: 0; color: var(--muted); }
 .heading-actions { display: flex; gap: 10px; }
-.heading-actions button { display: flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 17px; border-radius: 10px; font-weight: 650; cursor: pointer; }
+.heading-actions button, .heading-actions a { display: flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 17px; border-radius: 10px; font-weight: 650; cursor: pointer; text-decoration: none; }
 .heading-actions .secondary { color: var(--teal); background: #fff; border: 1px solid #9bc9c4; }
 .heading-actions .primary { color: #fff; background: var(--teal); border: 1px solid var(--teal); box-shadow: 0 8px 18px rgb(8 127 115 / 16%); }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 15px; }
@@ -183,7 +183,7 @@ td > button { display: grid; width: 29px; height: 29px; place-items: center; col
   .content { padding: 24px 14px 40px; }
   .page-heading { align-items: flex-start; flex-direction: column; }
   .heading-actions { width: 100%; }
-  .heading-actions button { flex: 1; justify-content: center; padding: 0 10px; font-size: 12px; }
+  .heading-actions button, .heading-actions a { flex: 1; justify-content: center; padding: 0 10px; font-size: 12px; }
   .side-summary, .right-column { grid-template-columns: 1fr; }
   .analytics-panel, .orders-panel { padding: 21px 18px; }
   .analytics-body { grid-template-columns: 1fr; }

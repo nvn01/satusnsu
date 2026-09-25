@@ -159,7 +159,7 @@ export default function SpartaAnalytics() {
       </Panel>
     </div>
     <SpartaActivities />
-    <p className={styles.sourceNote}>Sumber: satu ekspor SPARTA per 18 September 2026. PNBP, jumlah permohonan masuk, sublingkup, insitu, dan provinsi belum ditampilkan karena belum dapat dihitung dengan tepat dari berkas ini.</p>
+    <p className={styles.sourceNote}>Sumber: satu ekspor SPARTA per 18 September 2026. Sejumlah tanggal proses pada lembar lain tercatat setelah tanggal ekspor dan ditampilkan sesuai sumber. PNBP, jumlah permohonan masuk, sublingkup, insitu, dan provinsi belum ditampilkan karena belum dapat dihitung dengan tepat dari berkas ini.</p>
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>

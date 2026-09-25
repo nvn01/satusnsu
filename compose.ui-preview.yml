@@ -4,7 +4,7 @@ name: satusnsu-preview
 # services through its Docker network; no API or database is started here.
 services:
   data-web:
-    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_VERSION:-0.0.1}
+    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_VERSION:-0.0.2}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3100:3000"
@@ -14,7 +14,7 @@ services:
           - satusnsu-data
 
   labmassa-web:
-    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_VERSION:-0.0.1}
+    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_VERSION:-0.0.2}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3120:3000"

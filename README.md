@@ -104,7 +104,7 @@ The full-stack Compose files describe the planned platform:
 
 `compose.ui-preview.yml` runs only the main portal and Lab Massa UIs on `ubserver3`. It uses fixed image tags, publishes diagnostic ports on loopback, and joins the existing `recon-production_internal` Docker network so the Cloudflare tunnel can reach the containers. It does not start an API or database.
 
-For the current `0.0.1` preview, copy this file to `/docker/satusnsu-preview/compose.yml` on `ubserver3` and run `docker compose -f compose.yml up -d`. In the `recon-production-ubserver3` tunnel, add two published applications with an empty path:
+For the current `0.0.2` preview, copy this file to `/docker/satusnsu-preview/compose.yml` on `ubserver3` and run `docker compose -f compose.yml up -d`. In the `recon-production-ubserver3` tunnel, add two published applications with an empty path:
 
 | Subdomain | Domain | Service URL |
 | --- | --- | --- |

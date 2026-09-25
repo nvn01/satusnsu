@@ -19,6 +19,14 @@ on:
         description: "Production tag, for example 1.2.1"
         required: true
         type: string
+      components:
+        description: "Promote the web UI alone or both web and API"
+        required: true
+        default: web-and-api
+        type: choice
+        options:
+          - web-only
+          - web-and-api
 
 permissions:
   contents: read
@@ -62,13 +70,19 @@ jobs:
             "$IMAGE_REPOSITORY:database-$STAGGING_TAG"
           docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-$VERSION"
 
-      - name: Promote application web and API images
+      - name: Promote application images
         if: inputs.application != 'database'
         env:
           APPLICATION: ${{ inputs.application }}
           VERSION: ${{ inputs.version }}
+          COMPONENTS: ${{ inputs.components }}
         run: |
-          for component in web api; do
+          if [ "$COMPONENTS" = 'web-only' ]; then
+            components=(web)
+          else
+            components=(web api)
+          fi
+          for component in "${components[@]}"; do
             docker buildx imagetools create \
               --tag "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${VERSION}" \
               "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${STAGGING_TAG}"
@@ -78,7 +92,7 @@ jobs:
   deploy-production:
     name: Deploy promoted production version
     needs: promote
-    if: vars.ENABLE_PRODUCTION_DEPLOY == 'true'
+    if: vars.ENABLE_PRODUCTION_DEPLOY == 'true' && inputs.components != 'web-only'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 

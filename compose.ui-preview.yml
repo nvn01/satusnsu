@@ -1,0 +1,29 @@
+name: satusnsu-preview
+
+# UI-only preview on ubserver3. The existing RECON tunnel reaches these
+# services through its Docker network; no API or database is started here.
+services:
+  data-web:
+    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_VERSION:-0.0.1}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3000"
+    networks:
+      recon-tunnel:
+        aliases:
+          - satusnsu-data
+
+  labmassa-web:
+    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_VERSION:-0.0.1}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3120:3000"
+    networks:
+      recon-tunnel:
+        aliases:
+          - satusnsu-labmassa
+
+networks:
+  recon-tunnel:
+    external: true
+    name: recon-production_internal

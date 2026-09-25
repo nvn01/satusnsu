@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import styles from "./sparta-analytics.module.css";
 
 type Activity = { kind: string; title: string; count: number; monthly: number[]; undated: number; paymentDateFilled?: number };
@@ -64,7 +65,7 @@ export default function SpartaActivities() {
         <div className={styles.activityMonths}><span>Jan</span><span>Jun</span><span>Des</span></div>
       </article>;
     })}</div>}
-    {active ? <div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="activity-title">
+    {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="activity-title">
       <div className={styles.detailTop}><div><small>RIWAYAT SPARTA · 2026</small><h2 id="activity-title">{active.activity.title}{active.month ? ` · ${months[active.month - 1]}` : ""}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
       <div className={styles.detailBody}><div className={styles.detailIntro}><p>Catatan yang membentuk angka pada grafik. Data sumber tetap dikelola di SPARTA.</p><span>{number(data?.total ?? 0)} catatan sesuai filter</span></div>
         <div className={styles.toolbar}><label><span>Cari dalam catatan</span><input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); setSelected(null); setLoading(true); setDetailError(""); }} placeholder="Cari nomor, tanggal, atau alasan…" /></label><div className={styles.filterBadge}>{active.month ? months[active.month - 1] : "Seluruh bulan"}</div></div>
@@ -74,6 +75,6 @@ export default function SpartaActivities() {
         </div>
         {selected ? <section className={styles.recordDetail}><div><span>BARIS SUMBER {selected.sourceRow}</span><h3>{active.activity.title}</h3></div><button type="button" onClick={() => setSelected(null)} aria-label="Tutup rincian baris">×</button><dl>{data?.columns.map(column => <div key={column}><dt>{column}</dt><dd>{show(selected.fields[column])}</dd></div>)}</dl></section> : null}
       </div>
-    </div> : null}
+    </div>, document.body) : null}
   </section>;
 }

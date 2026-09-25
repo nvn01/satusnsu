@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 
@@ -160,7 +161,7 @@ export default function SpartaAnalytics() {
     <SpartaActivities />
     <p className={styles.sourceNote}>Sumber: satu ekspor SPARTA per 18 September 2026. PNBP, jumlah permohonan masuk, sublingkup, insitu, dan provinsi belum ditampilkan karena belum dapat dihitung dengan tepat dari berkas ini.</p>
 
-    {active ? <div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
       <div className={styles.detailBody}><div className={styles.detailIntro}><p>{active.description}</p><span>{number(detail?.total ?? 0)} sertifikat sesuai filter</span></div>
         <div className={styles.toolbar}><label><span>Cari sertifikat, order, kantor, atau alat</span><input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); setSelected(null); setDetailLoading(true); setDetailError(""); }} placeholder="Cari dalam rincian ini…" /></label><div className={styles.filterBadge}>Filter: {active.title}</div></div>
@@ -172,6 +173,6 @@ export default function SpartaAnalytics() {
         </div>
         {selected ? <section className={styles.recordDetail}><div><span>RINCIAN SERTIFIKAT</span><h3>{selected.certificate}</h3></div><button type="button" onClick={() => setSelected(null)} aria-label="Tutup rincian sertifikat">×</button><dl><div><dt>No. order</dt><dd>{selected.order}</dd></div><div><dt>Bidang</dt><dd>{displayDivision(selected.division)}</dd></div><div><dt>Kantor pelanggan</dt><dd>{selected.customer || "–"}</dd></div><div><dt>Alat</dt><dd>{selected.instrument || "–"}</dd></div><div><dt>Merk / model</dt><dd>{selected.brand || "–"} / {selected.model || "–"}</dd></div><div><dt>Tanggal daftar</dt><dd>{date(selected.registered)}</dd></div><div><dt>Target selesai</dt><dd>{date(selected.target)}</dd></div><div><dt>Tanggal pengesahan</dt><dd>{date(selected.authorized)}</dd></div><div><dt>Status SPARTA</dt><dd>{selected.status}</dd></div></dl><small>Baris {selected.sourceRow} pada lembar Daftar Order · perubahan data dilakukan di SPARTA.</small></section> : null}
       </div>
-    </div> : null}
+    </div>, document.body) : null}
   </>;
 }

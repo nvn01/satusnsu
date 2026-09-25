@@ -1,6 +1,6 @@
 # Satu SNSU
 
-Satu SNSU is an internal SNSU data collection and reporting platform. The repository contains an executive portal and five independently deployable laboratory applications. This repository currently provides the application foundations, database model, and release pipeline; product UI and laboratory-specific measurement schemas are intentionally deferred.
+Satu SNSU is an internal SNSU data collection and reporting platform. The repository contains an executive portal and five independently deployable laboratory applications. The main portal and Lab Massa currently have report-preview UIs; the remaining product flows and laboratory-specific measurement schemas are still being developed.
 
 ## Repository and image names
 
@@ -97,10 +97,19 @@ DATABASE_URL='postgresql://user:password@localhost:5432/satusnsu?schema=public' 
 
 ## Compose stacks
 
-The two Compose files describe the complete platform:
+The full-stack Compose files describe the planned platform:
 
 - `compose.staging.yml`: Debian staging at Tailscale `100.100.20.3`.
 - `compose.production.yml`: OCI ARM64 production, bound to loopback for the existing Cloudflare Tunnel.
+
+`compose.ui-preview.yml` runs only the main portal and Lab Massa UIs on `ubserver3`. It uses fixed image tags, publishes diagnostic ports on loopback, and joins the existing `recon-production_internal` Docker network so the Cloudflare tunnel can reach the containers. It does not start an API or database.
+
+For the current `0.0.1` preview, copy this file to `/docker/satusnsu-preview/compose.yml` on `ubserver3` and run `docker compose -f compose.yml up -d`. In the `recon-production-ubserver3` tunnel, add two published applications with an empty path:
+
+| Subdomain | Domain | Service URL |
+| --- | --- | --- |
+| `data` | `satusnsu.site` | `http://satusnsu-data:3000` |
+| `labmassa` | `satusnsu.site` | `http://satusnsu-labmassa:3000` |
 
 Copy the matching example environment file on its target server and replace the database credentials there:
 

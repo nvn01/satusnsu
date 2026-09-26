@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import CertificateSummary from "./CertificateSummary";
 import CertificateHistory from "./CertificateHistory";
 
@@ -18,27 +18,6 @@ const navigation: Array<{ section?: string; label: string; icon: IconName; activ
   { label: "Arsip Ekspor", icon: "archive" },
 ];
 
-const weeklyActivity = [
-  { label: "Minggu 1", incoming: 8, completed: 6 },
-  { label: "Minggu 2", incoming: 13, completed: 9 },
-  { label: "Minggu 3", incoming: 11, completed: 12 },
-  { label: "Minggu 4", incoming: 16, completed: 12 },
-];
-
-const instrumentTypes = [
-  { label: "Timbangan elektronik", value: 31 },
-  { label: "Standar massa", value: 24 },
-  { label: "Sel beban", value: 18 },
-  { label: "Transduser torsi dan lainnya", value: 27 },
-];
-
-const recentRequests = [
-  { id: "MSS-2609-041", pemohon: "PT Kalibrasi Nusantara", alat: "Timbangan elektronik", tanggal: "24 Sep 2026", status: "Diajukan" },
-  { id: "MSS-2609-040", pemohon: "PT Prima Metrologi", alat: "Standar massa", tanggal: "23 Sep 2026", status: "Perlu Perbaikan" },
-  { id: "MSS-2609-039", pemohon: "CV Presisi Utama", alat: "Sel beban", tanggal: "22 Sep 2026", status: "Disetujui" },
-  { id: "MSS-2609-038", pemohon: "PT Instrumen Jaya", alat: "Transduser torsi", tanggal: "21 Sep 2026", status: "Draf" },
-];
-
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const props = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   if (name === "dashboard") return <svg {...props}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>;
@@ -49,10 +28,6 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   if (name === "import") return <svg {...props}><path d="M12 3v12M8 11l4 4 4-4M4 19h16"/></svg>;
   if (name === "history") return <svg {...props}><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>;
   return <svg {...props}><path d="M4 7h16v14H4zM3 3h18v4H3zM9 11h6"/></svg>;
-}
-
-function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`panel ${className}`}>{children}</section>;
 }
 
 export default function Home() {
@@ -73,35 +48,16 @@ export default function Home() {
     <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
       <div className="brand"><Image src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={48} height={48} priority/><div><strong>Laboratorium SNSU Massa</strong><span>Satu SNSU</span></div><button type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
       <nav aria-label="Navigasi Laboratorium Massa">{navigation.map((item) => <div className="nav-entry" key={item.label}>{item.section ? <p>{item.section}</p> : null}<button className={item.active ? "active" : ""} type="button"><Icon name={item.icon}/><span>{item.label}</span>{item.active ? <i/> : null}</button></div>)}</nav>
-      <div className="sidebar-user"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><button type="button" aria-label="Keluar dari akun" onClick={signOut}>Keluar</button></div>
     </aside>
     {sidebarOpen ? <button className="scrim" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}/> : null}
 
     <main>
-      <header className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span/><span/><span/></button><div className="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Cari permohonan, alat, atau laporan</span><kbd>Ctrl K</kbd></div><div className="top-actions"><button type="button" aria-label="Ubah tema">☾</button><button className="bell" type="button" aria-label="Notifikasi"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i/></button><div className="profile"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div></div></div></header>
+      <header className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span/><span/><span/></button><strong className="topbar-title">Laboratorium SNSU Massa</strong><div className="top-actions"><details className="account-menu"><summary className="profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><span className="account-chevron" aria-hidden="true">⌄</span></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut}>Keluar</button></div></details></div></header>
 
       <div className="content">
-        <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><Link className="secondary" href="/sertifikat"><Icon name="archive" size={18}/> Daftar sertifikat</Link><button className="primary" type="button">＋ Tambah Data</button></div></div>
+        <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Ringkasan sertifikat kalibrasi yang sudah tercatat.</p></div><div className="heading-actions"><Link className="secondary" href="/sertifikat"><Icon name="archive" size={18}/> Daftar sertifikat</Link></div></div>
         <CertificateSummary />
         <CertificateHistory />
-
-        <div className="overview-grid">
-          <div className="side-summary">
-            <Panel className="status-panel"><div className="panel-title"><h3>Status data September</h3><span>Perlu ditinjau</span></div><div className="status-list"><div><span>Draf</span><strong>12</strong></div><div><span>Diajukan</span><strong>4</strong></div><div><span>Perlu perbaikan</span><strong className="danger">2</strong></div><div><span>Disetujui</span><strong className="success">30</strong></div></div></Panel>
-            <div className="notice"><span>i</span><p><strong>Dasbor dalam pengembangan.</strong> Ringkasan sertifikat di atas memakai data yang sudah tercatat. Panel operasional di bawah ini masih contoh.</p></div>
-          </div>
-        </div>
-
-        <div className="workspace-grid">
-          <Panel className="analytics-panel"><div className="section-header"><div><span>Aktivitas operasional</span><h2>Kinerja kalibrasi September</h2></div><button type="button">Lihat analisis →</button></div><p className="section-description">Perbandingan permohonan masuk dan pekerjaan selesai, serta komposisi jenis alat yang ditangani laboratorium.</p><div className="analytics-body"><div className="weekly-activity"><div className="chart-legend"><span><i className="incoming-dot"/>Permohonan masuk</span><span><i className="completed-dot"/>Selesai</span></div><div className="activity-bars">{weeklyActivity.map((week) => <div className="activity-column" key={week.label}><div className="bar-pair"><i className="incoming-bar" style={{ height: `${week.incoming * 7}px` }}><b>{week.incoming}</b></i><i className="completed-bar" style={{ height: `${week.completed * 7}px` }}><b>{week.completed}</b></i></div><span>{week.label}</span></div>)}</div></div><div className="instrument-breakdown"><h3>Jenis alat dilayani</h3>{instrumentTypes.map((item) => <div className="instrument-row" key={item.label}><div><span>{item.label}</span><strong>{item.value}%</strong></div><i><b style={{ width: `${item.value}%` }}/></i></div>)}</div></div><div className="analytics-footer"><span><small>Rata-rata waktu penyelesaian</small><strong>17 hari</strong></span><span><small>Selesai tepat waktu</small><strong>89%</strong></span><span><small>Jatuh tempo 7 hari</small><strong className="warning-value">6 permohonan</strong></span></div></Panel>
-
-          <div className="right-column">
-            <Panel className="period-panel"><div className="panel-title"><h3>Ringkasan periode</h3><span className="ready">Aktif</span></div><span className="period-label">Periode laporan</span><strong className="period-name">September 2026</strong><div className="period-detail"><span><i>48</i><small>Permohonan</small></span><span><i>72</i><small>Alat</small></span><span><i>39</i><small>Laporan</small></span></div><div className="deadline"><span>⌁</span><div><small>Batas pengajuan</small><strong>30 September 2026</strong></div></div></Panel>
-            <Panel className="quick-panel"><h3>Aksi cepat</h3><button type="button"><Icon name="tools" size={18}/><span><strong>Tambah data alat</strong><small>Catat alat dan status kalibrasi</small></span>→</button><button type="button"><Icon name="report" size={18}/><span><strong>Buat laporan hasil</strong><small>Mulai dari permohonan yang selesai</small></span>→</button></Panel>
-          </div>
-        </div>
-
-        <Panel className="orders-panel"><div className="section-header"><div><span>Aktivitas terbaru</span><h2>Permohonan kalibrasi terakhir</h2></div><button type="button">Lihat semua permohonan →</button></div><div className="table-wrap"><table><thead><tr><th>No. permohonan</th><th>Pemohon</th><th>Jenis alat</th><th>Tanggal</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead><tbody>{recentRequests.map((request) => <tr key={request.id}><td><strong>{request.id}</strong></td><td>{request.pemohon}</td><td>{request.alat}</td><td>{request.tanggal}</td><td><span className={`status-badge ${request.status.toLowerCase().replaceAll(" ", "-")}`}>{request.status}</span></td><td><button type="button" aria-label={`Buka permohonan ${request.id}`}>→</button></td></tr>)}</tbody></table></div></Panel>
       </div>
     </main>
   </div>;

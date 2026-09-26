@@ -50,16 +50,10 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .nav-children button { padding: 7px 0; color: #738793; text-align: left; background: none; border: 0; cursor: pointer; font-size: 12px; }
 .nav-children button:hover { color: var(--blue-deep); }
 
-.sidebar-user { display: grid; grid-template-columns: 42px 1fr 22px; align-items: center; gap: 10px; margin: 0 14px 16px; padding: 13px; background: #f4f9fc; border: 1px solid #e0ebf1; border-radius: 13px; }
-.avatar, .header-profile > span { display: grid; place-items: center; color: #fff; background: #6257d4; border-radius: 12px; font-weight: 800; }
-.avatar { width: 42px; height: 42px; }
-.sidebar-user strong, .sidebar-user span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-user strong { color: #2e4553; font-size: 12px; }
-.sidebar-user span { margin-top: 4px; color: #81929c; font-size: 10px; }
-.sidebar-user button { color: #718692; background: none; border: 0; }
+.header-profile > span:first-child { display: grid; place-items: center; color: #fff; background: #6257d4; border-radius: 12px; font-weight: 800; }
 
 .main-area { min-height: 100vh; margin-left: var(--sidebar-width); }
-.top-header { position: relative; min-height: 236px; padding: 0 34px; color: #fff; background: linear-gradient(118deg, #148edb 0%, #239eef 68%, #1489d5 100%); border-radius: 0 0 26px 26px; }
+.top-header { position: relative; z-index: 5; min-height: 236px; padding: 0 34px; color: #fff; background: linear-gradient(118deg, #148edb 0%, #239eef 68%, #1489d5 100%); border-radius: 0 0 26px 26px; }
 .top-header::after { position: absolute; right: 3%; bottom: 0; width: 320px; height: 180px; content: ""; opacity: .3; background: radial-gradient(circle at 30% 30%, transparent 0 22%, rgb(255 255 255 / 18%) 23% 24%, transparent 25% 38%, rgb(255 255 255 / 13%) 39% 40%, transparent 41%); pointer-events: none; }
 .topbar { position: relative; z-index: 1; display: flex; min-height: 78px; align-items: center; border-bottom: 1px solid rgb(255 255 255 / 22%); }
 .menu-button { display: none; width: 42px; height: 42px; place-items: center; gap: 4px; padding: 10px; background: rgb(255 255 255 / 14%); border: 1px solid rgb(255 255 255 / 30%); border-radius: 10px; }
@@ -71,11 +65,21 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .header-actions > button { position: relative; display: grid; width: 40px; height: 40px; place-items: center; color: #fff; background: rgb(255 255 255 / 13%); border: 1px solid rgb(255 255 255 / 25%); border-radius: 11px; }
 .header-actions svg { width: 19px; height: 19px; fill: none; stroke: currentcolor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .notification-button i { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; background: #ffcf4d; border: 2px solid #1f99e7; border-radius: 50%; }
-.header-profile { display: flex; align-items: center; gap: 9px; margin-left: 6px; padding-left: 15px; border-left: 1px solid rgb(255 255 255 / 25%); }
-.header-profile > span { width: 39px; height: 39px; background: rgb(255 255 255 / 24%); border: 1px solid rgb(255 255 255 / 32%); border-radius: 50%; font-size: 12px; }
+.account-menu { position: relative; }
+.header-profile { display: flex; align-items: center; gap: 9px; margin-left: 6px; padding: 6px 8px 6px 15px; border: 0; border-left: 1px solid rgb(255 255 255 / 25%); border-radius: 8px; cursor: pointer; list-style: none; }
+.header-profile::-webkit-details-marker { display: none; }
+.header-profile:hover, .account-menu[open] .header-profile { background: rgb(255 255 255 / 14%); }
+.header-profile:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.header-profile > span:first-child { width: 39px; height: 39px; flex: 0 0 39px; background: rgb(255 255 255 / 24%); border: 1px solid rgb(255 255 255 / 32%); border-radius: 50%; font-size: 12px; }
 .header-profile strong, .header-profile small { display: block; }
 .header-profile strong { font-size: 12px; }
 .header-profile small { margin-top: 2px; opacity: .72; font-size: 10px; }
+.account-chevron { opacity: .85; font-size: 18px; line-height: 1; }
+.account-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; display: grid; min-width: 220px; padding: 13px; color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 35px rgb(13 57 81 / 20%); }
+.account-popover strong { font-size: 13px; }
+.account-popover small { margin-top: 3px; color: var(--muted); font-size: 11px; }
+.account-popover button { margin-top: 12px; padding: 10px 12px; color: #a43131; text-align: left; background: #fff5f4; border: 1px solid #f1d8d5; border-radius: 8px; cursor: pointer; font-weight: 700; }
+.account-popover button:hover { background: #ffeae7; }
 
 .page-intro { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; padding-top: 34px; }
 .page-kicker { font-size: 12px; font-weight: 800; letter-spacing: .12em; opacity: .82; text-transform: uppercase; }

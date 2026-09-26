@@ -30,7 +30,7 @@ export default function LoginPage() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body?.error ?? "Nomor pegawai atau kata sandi tidak cocok.");
+        throw new Error(body?.error ?? "Username atau kata sandi tidak cocok.");
       }
       window.location.replace("/");
     } catch (cause) {
@@ -52,11 +52,11 @@ export default function LoginPage() {
       <section className={styles.formPanel}>
         <span className={styles.eyebrow}>AKSES DATA DAN KINERJA</span>
         <h1>Selamat datang</h1>
-        <p>Masukkan nomor pegawai dan kata sandi untuk membuka dasbor SNSU.</p>
+        <p>Masukkan username dan kata sandi untuk membuka dasbor SNSU.</p>
         <form onSubmit={submit}>
           <h2>Masuk</h2>
-          <label htmlFor="username">Nomor pegawai</label>
-          <input id="username" name="username" autoComplete="username" inputMode="numeric" placeholder="Nomor pegawai" value={username} onChange={event => setUsername(event.target.value)} required />
+          <label htmlFor="username">Username</label>
+          <input id="username" name="username" autoComplete="username" placeholder="Username" value={username} onChange={event => setUsername(event.target.value)} required />
           <label htmlFor="password">Kata sandi</label>
           <div className={styles.passwordField}><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Kata sandi" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>{showPassword ? "Sembunyikan" : "Lihat"}</button></div>
           {error ? <p className={styles.error} role="alert">{error}</p> : null}

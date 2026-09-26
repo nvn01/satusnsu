@@ -4,7 +4,63 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
+
+func (api *spartaAPI) certificateSummary(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := api.currentUser(r.Context(), r); err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
+		return
+	}
+	year := 2026
+	if raw := r.URL.Query().Get("year"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 2000 || parsed > 2100 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun tidak valid"})
+			return
+		}
+		year = parsed
+	}
+	through := time.Date(year, 12, 31, 0, 0, 0, 0, time.UTC)
+	if raw := r.URL.Query().Get("through"); raw != "" {
+		parsed, err := time.Parse("2006-01-02", raw)
+		if err != nil || parsed.Year() != year {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tanggal tidak valid"})
+			return
+		}
+		through = parsed
+	}
+	rows, err := api.db.Query(r.Context(), `
+		SELECT EXTRACT(MONTH FROM authorized_on)::int, count(*)::int
+		FROM certificate_facts
+		WHERE authorized_on >= make_date($1,1,1) AND authorized_on <= $2::date
+		  AND ($3='' OR measurement_field=$3)
+		GROUP BY 1 ORDER BY 1`, year, through.Format("2006-01-02"), api.division)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Ringkasan belum tersedia"})
+		return
+	}
+	defer rows.Close()
+	monthly := make([]int, 12)
+	for rows.Next() {
+		var month, count int
+		if err := rows.Scan(&month, &count); err != nil || month < 1 || month > 12 {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Ringkasan belum tersedia"})
+			return
+		}
+		monthly[month-1] = count
+	}
+	if rows.Err() != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Ringkasan belum tersedia"})
+		return
+	}
+	total := 0
+	for _, count := range monthly {
+		total += count
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"year": year, "through": through.Format("2006-01-02"), "total": total, "monthly": monthly})
+}
 
 type certificateYear struct {
 	Year     int `json:"year"`

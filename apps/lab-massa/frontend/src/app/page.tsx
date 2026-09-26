@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import SpartaSummary from "./SpartaSummary";
+import CertificateSummary from "./CertificateSummary";
 import CertificateHistory from "./CertificateHistory";
 
 type IconName = "dashboard" | "tools" | "order" | "calendar" | "report" | "import" | "history" | "archive";
@@ -82,13 +82,13 @@ export default function Home() {
 
       <div className="content">
         <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><Link className="secondary" href="/sertifikat"><Icon name="archive" size={18}/> Daftar sertifikat</Link><button className="primary" type="button">＋ Tambah Data</button></div></div>
-        <SpartaSummary massaOnly />
+        <CertificateSummary />
         <CertificateHistory />
 
         <div className="overview-grid">
           <div className="side-summary">
             <Panel className="status-panel"><div className="panel-title"><h3>Status data September</h3><span>Perlu ditinjau</span></div><div className="status-list"><div><span>Draf</span><strong>12</strong></div><div><span>Diajukan</span><strong>4</strong></div><div><span>Perlu perbaikan</span><strong className="danger">2</strong></div><div><span>Disetujui</span><strong className="success">30</strong></div></div></Panel>
-            <div className="notice"><span>i</span><p><strong>Dasbor dalam pengembangan.</strong> Bagian SPARTA di atas memakai data ekspor 2026. Panel operasional di bawah ini masih contoh.</p></div>
+            <div className="notice"><span>i</span><p><strong>Dasbor dalam pengembangan.</strong> Ringkasan sertifikat di atas memakai data yang sudah tercatat. Panel operasional di bawah ini masih contoh.</p></div>
           </div>
         </div>
 

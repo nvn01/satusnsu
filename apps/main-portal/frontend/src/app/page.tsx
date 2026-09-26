@@ -32,6 +32,8 @@ function Icon({ name }: { name: IconName }) {
 export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   useEffect(() => {
     fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => { if (response.ok) setUser(await response.json()); else window.location.replace("/login"); })
@@ -39,8 +41,17 @@ export default function Home() {
   }, []);
   const initials = user?.displayName.split(" ").map((part) => part[0]).slice(0, 2).join("") ?? "··";
   async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
-    window.location.replace("/login");
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("Logout gagal");
+      window.location.replace("/login");
+    } catch {
+      setSignOutError("Gagal keluar. Coba lagi.");
+      setSigningOut(false);
+    }
   }
   const today = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(new Date());
 
@@ -51,7 +62,7 @@ export default function Home() {
     </aside>
     {sidebarOpen ? <button className="sidebar-scrim" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)} /> : null}
     <main className="main-area">
-      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut}>Keluar</button></div></details></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Ringkasan sertifikat yang tersedia untuk tahun 2026.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Snapshot 18 September 2026</span></div></div></header>
+      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Ringkasan sertifikat yang tersedia untuk tahun 2026.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Snapshot 18 September 2026</span></div></div></header>
       <div className="dashboard-canvas"><CertificateHistory /><SpartaAnalytics /></div>
     </main>
   </div>;

@@ -168,7 +168,10 @@ func (api *spartaAPI) me(w http.ResponseWriter, r *http.Request) {
 func (api *spartaAPI) logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(api.cookieName); err == nil {
 		digest := sha256.Sum256([]byte(cookie.Value))
-		_, _ = api.db.Exec(r.Context(), `UPDATE refresh_sessions SET revoked_at=now() WHERE token_hash=$1`, hex.EncodeToString(digest[:]))
+		if _, err := api.db.Exec(r.Context(), `UPDATE refresh_sessions SET revoked_at=now() WHERE token_hash=$1`, hex.EncodeToString(digest[:])); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Gagal keluar. Coba lagi."})
+			return
+		}
 	}
 	http.SetCookie(w, &http.Cookie{Name: api.cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	w.Header().Set("Cache-Control", "no-store")

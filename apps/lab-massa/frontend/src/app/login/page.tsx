@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import styles from "./login.module.css";
+
+const photos = ["/snsu-building.jpg", "/bsn-building.png", "/snsu-office.jpg"];
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -10,6 +12,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [slide, setSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlide((current) => (current + 1) % photos.length), 5000);
+    return () => window.clearTimeout(timer);
+  }, [slide]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -17,14 +25,12 @@ export default function LoginPage() {
     setError("");
     try {
       const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ username: username.trim(), password }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        credentials: "same-origin", body: JSON.stringify({ username: username.trim(), password }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body?.error ?? "Akun atau kata sandi tidak cocok.");
+        throw new Error(body?.error ?? "Nomor pegawai atau kata sandi tidak cocok.");
       }
       window.location.replace("/");
     } catch (cause) {
@@ -34,23 +40,29 @@ export default function LoginPage() {
   }
 
   return <main className={styles.shell}>
-    <section className={styles.left}>
-      <div className={styles.brand}><Image src="/snsu-si-logo.png" alt="Logo SI" width={40} height={40} priority /><strong>SATU SNSU</strong></div>
-      <div className={styles.formArea}>
-        <div className={styles.identity}><Image src="/snsu-si-logo.png" alt="Satuan Internasional" width={72} height={72} /><span>DATA &amp; KINERJA</span></div>
-        <h1>Masuk ke Laboratorium SNSU Massa</h1>
-        <p className={styles.description}>Lihat data dan kegiatan Laboratorium SNSU Massa dalam satu tempat.</p>
+    <header className={styles.masthead}>
+      <div className={styles.brand}><Image src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={60} height={60} priority /><div><strong>SATU SNSU</strong><span>Laboratorium SNSU Massa</span></div></div>
+      <div className={styles.unit}><span>Aplikasi data laboratorium</span><strong>SNSU MASSA</strong></div>
+    </header>
+    <div className={styles.content}>
+      <aside className={styles.visual} aria-label="Foto lingkungan SNSU">
+        {photos.map((photo, index) => <Image key={photo} src={photo} alt="" fill sizes="(max-width: 920px) 100vw, 56vw" priority={index === 0} loading={index === 0 ? undefined : "eager"} className={`${styles.photo} ${slide === index ? styles.active : ""}`} />)}
+        <div className={styles.visualOverlay}><div className={styles.dots} aria-label="Pilih foto">{photos.map((photo, index) => <button key={photo} type="button" aria-label={`Tampilkan foto ${index + 1}`} aria-current={slide === index ? "true" : undefined} className={slide === index ? styles.current : ""} onClick={() => setSlide(index)} />)}</div></div>
+      </aside>
+      <section className={styles.formPanel}>
+        <span className={styles.eyebrow}>AKSES LABORATORIUM MASSA</span>
+        <h1>Selamat datang</h1>
+        <p>Masukkan nomor pegawai dan kata sandi untuk membuka dasbor laboratorium.</p>
         <form onSubmit={submit}>
+          <h2>Masuk</h2>
           <label htmlFor="username">Nomor pegawai</label>
-          <input id="username" name="username" autoComplete="username" inputMode="numeric" placeholder="Masukkan nomor pegawai" value={username} onChange={(event) => setUsername(event.target.value)} required />
+          <input id="username" name="username" autoComplete="username" inputMode="numeric" placeholder="Nomor pegawai" value={username} onChange={event => setUsername(event.target.value)} required />
           <label htmlFor="password">Kata sandi</label>
-          <div className={styles.passwordField}><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Masukkan kata sandi" value={password} onChange={(event) => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>{showPassword ? "Sembunyikan" : "Lihat"}</button></div>
+          <div className={styles.passwordField}><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Kata sandi" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>{showPassword ? "Sembunyikan" : "Lihat"}</button></div>
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           <button className={styles.submit} disabled={busy} type="submit">{busy ? "Memeriksa akun…" : "Masuk"}</button>
         </form>
-      </div>
-      <p className={styles.footer}>Portal internal Laboratorium SNSU Massa</p>
-    </section>
-    <aside className={styles.visual}><Image src="/metrology-login.png" alt="Kegiatan di laboratorium metrologi" fill sizes="(max-width: 850px) 100vw, 48vw" priority /><div className={styles.caption}><span>SATU SNSU</span><strong>Data Laboratorium Massa yang mudah ditinjau.</strong><p>Laboratorium SNSU Massa</p></div></aside>
+      </section>
+    </div>
   </main>;
 }

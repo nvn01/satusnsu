@@ -81,7 +81,7 @@ export default function Home() {
       <header className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span/><span/><span/></button><div className="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Cari permohonan, alat, atau laporan</span><kbd>Ctrl K</kbd></div><div className="top-actions"><button type="button" aria-label="Ubah tema">☾</button><button className="bell" type="button" aria-label="Notifikasi"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i/></button><div className="profile"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div></div></div></header>
 
       <div className="content">
-        <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><Link className="secondary" href="/data-sparta"><Icon name="archive" size={18}/> Lihat data SPARTA</Link><button className="primary" type="button">＋ Tambah Data</button></div></div>
+        <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><Link className="secondary" href="/sertifikat"><Icon name="archive" size={18}/> Daftar sertifikat</Link><button className="primary" type="button">＋ Tambah Data</button></div></div>
         <SpartaSummary massaOnly />
         <CertificateHistory />
 

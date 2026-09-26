@@ -29,7 +29,7 @@ export default function SpartaSummary({ massaOnly = false }: { massaOnly?: boole
   const maxMonth = Math.max(...(summary?.monthly ?? [1]), 1);
   const divisions = Object.entries(summary?.byDivision ?? {}).sort((a,b) => b[1]-a[1]);
   return <section className={styles.section}>
-    <div className={styles.heading}><div><span>REKAP SPARTA · 2026</span><h2>Sertifikat kalibrasi yang disahkan</h2><p>Hitungan berdasarkan tanggal pengesahan pada ekspor SPARTA 18 September 2026.</p></div><Link href="/data-sparta">Lihat data sumber →</Link></div>
+    <div className={styles.heading}><div><span>SERTIFIKAT · 2026</span><h2>Sertifikat kalibrasi yang disahkan</h2><p>Hitungan berdasarkan tanggal pengesahan. Sumber saat ini: ekspor SPARTA 18 September 2026.</p></div><Link href="/sertifikat?tahun=2026">Buka daftar sertifikat →</Link></div>
     {error ? <p className={styles.unavailable}>Data SPARTA belum tersedia.</p> : !summary ? <p className={styles.unavailable}>Memuat data…</p> :
       <div className={`${styles.content} ${massaOnly ? styles.massaContent : ""}`}>
         <div className={styles.total}><small>{massaOnly ? "Laboratorium Massa" : "Seluruh bidang pada ekspor"}</small><strong>{summary.total.toLocaleString("id-ID")}</strong><span>sertifikat disahkan pada 2026</span>{massaOnly && july !== null ? <p><b>{july.toLocaleString("id-ID")}</b> sampai 8 Juli 2026, sesuai angka sertifikat pada PDF MRQ.</p> : null}</div>

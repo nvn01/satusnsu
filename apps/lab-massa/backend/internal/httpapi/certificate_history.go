@@ -57,13 +57,19 @@ func (api *spartaAPI) certificateHistory(w http.ResponseWriter, r *http.Request)
 }
 
 type certificateRecord struct {
-	Certificate string `json:"certificate"`
-	Order       string `json:"order"`
-	Field       string `json:"field"`
-	Directorate string `json:"directorate"`
-	Relation    string `json:"relation"`
-	Owner       string `json:"owner"`
-	Authorized  string `json:"authorized"`
+	Certificate    string `json:"certificate"`
+	Order          string `json:"order"`
+	Field          string `json:"field"`
+	Directorate    string `json:"directorate"`
+	Relation       string `json:"relation"`
+	Owner          string `json:"owner"`
+	Registration   string `json:"registration"`
+	OwnerCity      string `json:"ownerCity"`
+	RequestingLab  string `json:"requestingLab"`
+	CalibrationLab string `json:"calibrationLab"`
+	ReceivedUpk    string `json:"receivedUpk"`
+	Source         string `json:"source"`
+	Authorized     string `json:"authorized"`
 }
 
 func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request) {
@@ -95,15 +101,18 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	rows, err := api.db.Query(r.Context(), `
-		SELECT certificate_number, order_number, measurement_field,
-		       COALESCE(directorate_code::text,''), COALESCE(customer_relation_code,''),
-		       COALESCE(customer_owner_name,''), authorized_on::text
-		FROM certificate_facts
-		WHERE authorized_on >= make_date($1,1,1) AND authorized_on < make_date($1+1,1,1)
-		  AND ($2='' OR measurement_field=$2)
-		  AND ($3='' OR certificate_number ILIKE '%'||$3||'%' OR order_number ILIKE '%'||$3||'%'
-		       OR COALESCE(customer_owner_name,'') ILIKE '%'||$3||'%')
-		ORDER BY authorized_on DESC, certificate_number DESC LIMIT 25 OFFSET $4`,
+		SELECT f.certificate_number, f.order_number, f.measurement_field,
+		       COALESCE(f.directorate_code::text,''), COALESCE(f.customer_relation_code,''),
+		       COALESCE(f.customer_owner_name,''), COALESCE(f.registration_number,''),
+		       COALESCE(f.customer_owner_city,''), COALESCE(f.requesting_lab_name,''),
+		       COALESCE(f.calibration_lab_code,''), COALESCE(f.received_upk_on::text,''),
+		       COALESCE(b.source_system,''), f.authorized_on::text
+		FROM certificate_facts f JOIN import_batches b ON b.id=f.import_batch_id
+		WHERE f.authorized_on >= make_date($1,1,1) AND f.authorized_on < make_date($1+1,1,1)
+		  AND ($2='' OR f.measurement_field=$2)
+		  AND ($3='' OR f.certificate_number ILIKE '%'||$3||'%' OR f.order_number ILIKE '%'||$3||'%'
+		       OR COALESCE(f.customer_owner_name,'') ILIKE '%'||$3||'%')
+		ORDER BY f.authorized_on DESC, f.certificate_number DESC LIMIT 25 OFFSET $4`,
 		year, api.division, search, (page-1)*25)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
@@ -114,7 +123,9 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 	for rows.Next() {
 		var record certificateRecord
 		if err := rows.Scan(&record.Certificate, &record.Order, &record.Field,
-			&record.Directorate, &record.Relation, &record.Owner, &record.Authorized); err != nil {
+			&record.Directorate, &record.Relation, &record.Owner, &record.Registration,
+			&record.OwnerCity, &record.RequestingLab, &record.CalibrationLab,
+			&record.ReceivedUpk, &record.Source, &record.Authorized); err != nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 			return
 		}

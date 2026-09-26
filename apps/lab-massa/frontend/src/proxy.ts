@@ -18,4 +18,4 @@ export async function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL("/login", request.url));
 }
 
-export const config = { matcher: ["/", "/data-sparta"] };
+export const config = { matcher: ["/", "/data-sparta", "/sertifikat"] };

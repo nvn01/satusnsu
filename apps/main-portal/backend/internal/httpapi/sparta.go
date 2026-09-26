@@ -46,6 +46,8 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("GET /api/sparta/insights", api.insights)
 	mux.HandleFunc("GET /api/sparta/insight-records", api.insightRecords)
 	mux.HandleFunc("GET /api/sparta/activities", api.activities)
+	mux.HandleFunc("GET /api/certificates/history", api.certificateHistory)
+	mux.HandleFunc("GET /api/certificates/records", api.certificateRecords)
 	mux.HandleFunc("GET /api/sparta/activity-records", api.activityRecords)
 }
 

@@ -6,7 +6,7 @@ Sumber awal adalah berkas `rekap_data_kalibrasi_sertifikat_tahun_2026_18-09-26_0
 
 | Lembar | Baris | Penyimpanan | Penghubung |
 | --- | ---: | --- | --- |
-| Daftar Order | 1.775 | `import_rows.raw_data` dan `sparta_certificate_facts` | ID Pendaftarankalibrasi Detil; No. Order |
+| Daftar Order | 1.775 | `import_rows.raw_data` dan `certificate_facts` | No. Sertifikat; ID Pendaftarankalibrasi Detil; No. Order |
 | Daftar Pelaksana | 2.111 | `import_rows.raw_data` | No. Order |
 | Daftar Penyelia | 1.779 | `import_rows.raw_data` | No. Order |
 | Billing | 2.382 | `import_rows.raw_data` | No. Order |
@@ -14,7 +14,7 @@ Sumber awal adalah berkas `rekap_data_kalibrasi_sertifikat_tahun_2026_18-09-26_0
 | Perubahan Target Terima Alat | 557 | `import_rows.raw_data` | ID Pendaftarankalibrasi Detil |
 | Revisi Sertifikat | 69 | `import_rows.raw_data` | ID Pendaftarankalibrasi pada lembar sumber |
 
-Seluruh 9.335 baris dan kolom asli disimpan di `import_rows`, satu kali di database pusat. `sparta_certificate_facts` hanya menyimpan kunci dan tanggal yang diperlukan untuk grafik. Dasbor utama menampilkan agregat dari baris sertifikat dan membuka tabel terfilter ketika grafik diklik. Tabel menampilkan kolom yang relevan dengan grafik, bukan salinan tujuh lembar Excel. Rute lama `/data-sparta` mengarah kembali ke dasbor. Dasbor dan API rinci memerlukan login dan hak akses aplikasi. Portal utama dapat membaca seluruh bidang; Lab Massa hanya baris terkait Massa. Akun 00100, 00200, dan 00300 dapat membaca portal utama. Hak Lab Massa tetap terbatas pada 00200 sesuai seed awal. Sesi tersimpan sebagai hash token, bukan token mentah.
+Seluruh 9.335 baris dan kolom asli disimpan di `import_rows`, satu kali di database pusat. `certificate_facts` menyimpan fakta sertifikat lintas sumber untuk grafik. `sparta_certificate_facts` sekarang hanya view kompatibilitas baca untuk API 2026 lama, bukan kumpulan data kedua. Aturan gabung dengan berkas historis dijelaskan di [model data lintas sumber](data-model-and-imports.md). Dasbor utama menampilkan agregat dari baris sertifikat dan membuka tabel terfilter ketika grafik diklik. Tabel menampilkan kolom yang relevan dengan grafik, bukan salinan tujuh lembar Excel. Rute lama `/data-sparta` mengarah kembali ke dasbor. Dasbor dan API rinci memerlukan login dan hak akses aplikasi. Portal utama dapat membaca seluruh bidang; Lab Massa hanya baris terkait Massa. Akun 00100, 00200, dan 00300 dapat membaca portal utama. Hak Lab Massa tetap terbatas pada 00200 sesuai seed awal. Sesi tersimpan sebagai hash token, bukan token mentah.
 
 ## Arti angka
 
@@ -30,4 +30,4 @@ Seluruh 9.335 baris dan kolom asli disimpan di `import_rows`, satu kali di datab
 
 Skrip persiapan dan SQL berisi data sumber berada di `C:\Project\job\work\sparta-analysis`, di luar repositori aplikasi. Skrip memeriksa nama dan jumlah kolom, kunci unik sertifikat, tanggal, serta jumlah baris. SQL impor bersifat idempoten menurut SHA-256 berkas dan baris sumber. Jalankan migrasi sebelum impor. Untuk snapshot baru, lakukan pemeriksaan ulang format dan angka; jangan menyalin tabel SPARTA per lab.
 
-Setelah impor, cek `import_rows=9335`, `sparta_certificate_facts=1775`, `massa=488`, dan `massa sampai 2026-07-08=329`. Pada uji database bersih, menjalankan SQL impor dua kali menghasilkan jumlah baris yang tetap sama.
+Setelah impor snapshot September pada database yang belum memuat berkas lain, cek `import_rows=9335`, `certificate_facts=1775`, `massa=488`, dan `massa sampai 2026-07-08=329`. Pada uji database bersih, menjalankan SQL impor dua kali menghasilkan jumlah baris yang tetap sama.

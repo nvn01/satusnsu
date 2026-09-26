@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import SpartaAnalytics from "./SpartaAnalytics";
+import CertificateHistory from "./CertificateHistory";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
 type NavGroup = { label: string; icon: IconName; items?: string[] };
@@ -51,8 +52,8 @@ export default function Home() {
     </aside>
     {sidebarOpen ? <button className="sidebar-scrim" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)} /> : null}
     <main className="main-area">
-      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><div className="header-profile"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div></div></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Ringkasan dari data SPARTA yang tersedia pada ekspor 2026.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Ekspor 2026 · 18 September</span></div></div></header>
-      <div className="dashboard-canvas"><SpartaAnalytics /></div>
+      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><div className="header-profile"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div></div></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Ringkasan sertifikat yang tersedia untuk tahun 2026.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Snapshot 18 September 2026</span></div></div></header>
+      <div className="dashboard-canvas"><CertificateHistory /><SpartaAnalytics /></div>
     </main>
   </div>;
 }

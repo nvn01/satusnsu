@@ -120,6 +120,7 @@ enum PortalSection {
 enum PortalRecordCategory {
   CMC
   KEY_COMPARISON
+  INTERLABORATORY_COMPARISON
   PEER_REVIEW
   NEW_DEVELOPMENT
   RECALIBRATION
@@ -141,6 +142,9 @@ enum PortalRecordCategory {
   PNBP
   GRANT
   MAINTENANCE
+  STAKEHOLDER_NEED
+  SNI_SUPPORT
+  RISK_REGISTER
 }
 
 enum MetrologyServiceType {
@@ -408,27 +412,28 @@ model CustomerContact {
 }
 
 model LabAsset {
-  id                     String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId           String      @map("laboratory_id") @db.Uuid
-  custodianUserId        String?     @map("custodian_user_id") @db.Uuid
-  assetCode              String      @unique @map("asset_code") @db.VarChar(64)
-  name                   String
-  category               String?     @db.VarChar(128)
-  manufacturer           String?
-  model                  String?
-  serialNumber           String?     @map("serial_number")
-  measurementRange       String?     @map("measurement_range")
-  unit                   String?     @db.VarChar(64)
-  location               String?
-  acquiredAt             DateTime?   @map("acquired_at") @db.Date
-  status                 AssetStatus @default(ACTIVE)
-  lastCalibrationAt      DateTime?   @map("last_calibration_at") @db.Date
-  nextCalibrationDueAt   DateTime?   @map("next_calibration_due_at") @db.Date
-  calibrationCertificate String?     @map("calibration_certificate")
-  notes                  String?
-  metadata               Json        @default("{}")
-  createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id                       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId             String      @map("laboratory_id") @db.Uuid
+  custodianUserId          String?     @map("custodian_user_id") @db.Uuid
+  assetCode                String      @unique @map("asset_code") @db.VarChar(64)
+  name                     String
+  category                 String?     @db.VarChar(128)
+  manufacturer             String?
+  model                    String?
+  serialNumber             String?     @map("serial_number")
+  measurementRange         String?     @map("measurement_range")
+  unit                     String?     @db.VarChar(64)
+  location                 String?
+  acquiredAt               DateTime?   @map("acquired_at") @db.Date
+  status                   AssetStatus @default(ACTIVE)
+  lastCalibrationAt        DateTime?   @map("last_calibration_at") @db.Date
+  nextCalibrationDueAt     DateTime?   @map("next_calibration_due_at") @db.Date
+  calibrationIntervalYears Decimal?    @map("calibration_interval_years") @db.Decimal(6, 2)
+  calibrationCertificate   String?     @map("calibration_certificate")
+  notes                    String?
+  metadata                 Json        @default("{}")
+  createdAt                DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   laboratory   Laboratory         @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
   custodian    User?              @relation(fields: [custodianUserId], references: [id], onDelete: SetNull)
@@ -787,10 +792,10 @@ model ImportBatch {
   uploadedAt       DateTime     @default(now()) @map("uploaded_at") @db.Timestamptz(6)
   appliedAt        DateTime?    @map("applied_at") @db.Timestamptz(6)
 
-  laboratory             Laboratory?             @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
-  rows                   ImportRow[]
-  attachments            Attachment[]
-  spartaCertificateFacts SpartaCertificateFact[]
+  laboratory       Laboratory?       @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  rows             ImportRow[]
+  attachments      Attachment[]
+  certificateFacts CertificateFact[]
 
   @@unique([sourceSystem, fileChecksum])
   @@index([laboratoryId, uploadedAt])
@@ -811,38 +816,52 @@ model ImportRow {
   targetEntityId   String?  @map("target_entity_id") @db.VarChar(128)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  importBatch           ImportBatch            @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
-  spartaCertificateFact SpartaCertificateFact?
+  importBatch     ImportBatch      @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  certificateFact CertificateFact?
 
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
+  @@index([targetEntityType, targetEntityId])
   @@map("import_rows")
 }
 
-// One read-only analytics fact per SPARTA certificate detail. The full source
-// row and all six related sheets stay in import_rows, never in a lab-owned copy.
-model SpartaCertificateFact {
-  sourceDetailId       String   @id @map("source_detail_id") @db.VarChar(128)
-  importBatchId        String   @map("import_batch_id") @db.Uuid
-  importRowId          BigInt   @unique @map("import_row_id")
-  certificateNumber    String   @map("certificate_number") @db.VarChar(128)
-  orderNumber          String   @map("order_number") @db.VarChar(128)
-  sourceDivision       String   @map("source_division") @db.VarChar(64)
-  sourceStatus         String   @map("source_status") @db.VarChar(128)
-  registeredOn         DateTime @map("registered_on") @db.Date
-  authorizedOn         DateTime @map("authorized_on") @db.Date
-  estimatedPriceRupiah BigInt?  @map("estimated_price_rupiah")
-  billedPriceRupiah    BigInt?  @map("billed_price_rupiah")
-  sourceAsOf           DateTime @map("source_as_of") @db.Timestamptz(6)
-  updatedAt            DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+// One analytics fact per certificate number, regardless of the workbook/system.
+// Original source rows and their changing column layouts stay in import_rows.
+model CertificateFact {
+  certificateNumber            String           @id @map("certificate_number") @db.VarChar(128)
+  sourceDetailId               String?          @unique @map("source_detail_id") @db.VarChar(128)
+  registrationNumber           String?          @map("registration_number") @db.VarChar(128)
+  importBatchId                String           @map("import_batch_id") @db.Uuid
+  importRowId                  BigInt           @unique @map("import_row_id")
+  orderNumber                  String           @map("order_number") @db.VarChar(128)
+  measurementField             String           @map("measurement_field") @db.VarChar(64)
+  workflowStatusText           String?          @map("workflow_status_text") @db.VarChar(128)
+  directorateCode              DirectorateCode? @map("directorate_code")
+  customerRelationCode         String?          @map("customer_relation_code") @db.VarChar(32)
+  requestingLabName            String?          @map("requesting_lab_name")
+  customerOwnerName            String?          @map("customer_owner_name")
+  customerOwnerAddress         String?          @map("customer_owner_address")
+  customerOwnerCity            String?          @map("customer_owner_city")
+  ownerCategoryCode            String?          @map("owner_category_code") @db.VarChar(32)
+  governmentAgencyName         String?          @map("government_agency_name")
+  governmentAgencyAbbreviation String?          @map("government_agency_abbreviation")
+  calibrationLabCode           String?          @map("calibration_lab_code") @db.VarChar(64)
+  registeredOn                 DateTime?        @map("registered_on") @db.Date
+  receivedUpkOn                DateTime?        @map("received_upk_on") @db.Date
+  authorizedOn                 DateTime         @map("authorized_on") @db.Date
+  estimatedPriceRupiah         BigInt?          @map("estimated_price_rupiah")
+  billedPriceRupiah            BigInt?          @map("billed_price_rupiah")
+  sourceAsOf                   DateTime         @map("source_as_of") @db.Timestamptz(6)
+  updatedAt                    DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
   importRow   ImportRow   @relation(fields: [importRowId], references: [id], onDelete: Restrict)
 
-  @@index([sourceDivision, authorizedOn])
+  @@index([measurementField, authorizedOn])
   @@index([authorizedOn])
   @@index([orderNumber])
-  @@map("sparta_certificate_facts")
+  @@index([directorateCode, authorizedOn])
+  @@map("certificate_facts")
 }
 
 model PortalRecord {
@@ -855,6 +874,10 @@ model PortalRecord {
   description      String?
   organizationName String?              @map("organization_name")
   referenceNumber  String?              @map("reference_number") @db.VarChar(128)
+  reportingYear    Int?                 @map("reporting_year")
+  measurementField String?              @map("measurement_field") @db.VarChar(128)
+  personInCharge   String?              @map("person_in_charge")
+  progressText     String?              @map("progress_text")
   startsAt         DateTime?            @map("starts_at") @db.Date
   endsAt           DateTime?            @map("ends_at") @db.Date
   amountRupiah     BigInt?              @map("amount_rupiah")
@@ -942,21 +965,24 @@ model ServiceScope {
 }
 
 model CmcCapability {
-  id               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId     String              @map("laboratory_id") @db.Uuid
-  capabilityCode   String?             @map("capability_code") @db.VarChar(128)
-  title            String
-  measurementField String?             @map("measurement_field")
-  recognitionState CmcRecognitionState @map("recognition_state")
-  kcdbReference    String?             @map("kcdb_reference") @db.VarChar(256)
-  proposedAt       DateTime?           @map("proposed_at") @db.Date
-  recognizedAt     DateTime?           @map("recognized_at") @db.Date
-  withdrawnAt      DateTime?           @map("withdrawn_at") @db.Date
-  status           LabRecordStatus     @default(DRAFT)
-  sourceReference  String?             @map("source_reference")
-  notes            String?
-  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId       String              @map("laboratory_id") @db.Uuid
+  capabilityCode     String?             @map("capability_code") @db.VarChar(128)
+  title              String
+  measurementField   String?             @map("measurement_field")
+  recognitionState   CmcRecognitionState @map("recognition_state")
+  kcdbReference      String?             @map("kcdb_reference") @db.VarChar(256)
+  proposedAt         DateTime?           @map("proposed_at") @db.Date
+  submittedAt        DateTime?           @map("submitted_at") @db.Date
+  submissionYear     Int?                @map("submission_year")
+  externalStatusText String?             @map("external_status_text")
+  recognizedAt       DateTime?           @map("recognized_at") @db.Date
+  withdrawnAt        DateTime?           @map("withdrawn_at") @db.Date
+  status             LabRecordStatus     @default(DRAFT)
+  sourceReference    String?             @map("source_reference")
+  notes              String?
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
@@ -971,6 +997,8 @@ model KnowledgePublication {
   directorateCode     DirectorateCode          @map("directorate_code")
   publicationType     KnowledgePublicationType @map("publication_type")
   title               String
+  authorsText         String?                  @map("authors_text")
+  progressText        String?                  @map("progress_text")
   documentNumber      String?                  @map("document_number") @db.VarChar(128)
   doi                 String?                  @db.VarChar(256)
   publicationUrl      String?                  @map("publication_url")

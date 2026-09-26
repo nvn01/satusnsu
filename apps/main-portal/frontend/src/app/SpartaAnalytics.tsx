@@ -103,7 +103,7 @@ export default function SpartaAnalytics() {
   if (error) return <div role="alert" className={styles.loadState}>{error}</div>;
   if (!data) return <div className={styles.loadState}>Memuat ringkasan SPARTA…</div>;
   return <>
-    <div className={styles.sourceLine}><span><i /> DATA SPARTA · 2026</span><span>Snapshot {sourceDate} · klik grafik untuk melihat baris pembentuknya</span></div>
+    <div className={styles.sourceLine}><span><i /> DATA SERTIFIKAT · 2026</span><span>Sumber: ekspor SPARTA, {sourceDate} · klik grafik untuk melihat baris pembentuknya</span></div>
     <div className={styles.kpiGrid}>
       <button type="button" className={`${styles.kpi} ${styles.kpiPrimary}`} onClick={showAll}><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Seluruh bidang pada ekspor <b>↗</b></small></button>
       <button type="button" className={styles.kpi} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}><span>Bidang Massa</span><strong>{number(data.divisions.find(item => item.name === "massa")?.count ?? 0)}</strong><small>Bagian dari {number(data.total)} sertifikat <b>↗</b></small></button>

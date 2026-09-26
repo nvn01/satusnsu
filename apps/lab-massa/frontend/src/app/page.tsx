@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import SpartaSummary from "./SpartaSummary";
+import CertificateHistory from "./CertificateHistory";
 
 type IconName = "dashboard" | "tools" | "order" | "calendar" | "report" | "import" | "history" | "archive";
 
@@ -82,6 +83,7 @@ export default function Home() {
       <div className="content">
         <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Pantau data alat, permohonan kalibrasi, validasi, dan laporan dalam satu ruang kerja.</p></div><div className="heading-actions"><Link className="secondary" href="/data-sparta"><Icon name="archive" size={18}/> Lihat data SPARTA</Link><button className="primary" type="button">＋ Tambah Data</button></div></div>
         <SpartaSummary massaOnly />
+        <CertificateHistory />
 
         <div className="overview-grid">
           <div className="side-summary">

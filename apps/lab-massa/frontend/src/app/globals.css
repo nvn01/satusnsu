@@ -53,7 +53,8 @@ button { color: inherit; }
 .profile::-webkit-details-marker { display: none; }
 .profile:hover, .account-menu[open] .profile { background: var(--teal-soft); }
 .profile:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-.account-chevron { color: var(--teal); font-size: 18px; line-height: 1; }
+.account-chevron { width: 16px; height: 16px; flex: 0 0 16px; color: var(--teal); transition: transform .18s ease; }
+.account-menu[open] .account-chevron { transform: rotate(180deg); }
 .account-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; display: grid; min-width: 220px; padding: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 35px rgb(14 65 59 / 18%); }
 .account-popover strong { font-size: 13px; }
 .account-popover small { margin-top: 3px; color: var(--muted); font-size: 11px; }

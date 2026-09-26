@@ -74,7 +74,8 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .header-profile strong, .header-profile small { display: block; }
 .header-profile strong { font-size: 12px; }
 .header-profile small { margin-top: 2px; opacity: .72; font-size: 10px; }
-.account-chevron { opacity: .85; font-size: 18px; line-height: 1; }
+.account-chevron { width: 16px; height: 16px; flex: 0 0 16px; opacity: .85; transition: transform .18s ease; }
+.account-menu[open] .account-chevron { transform: rotate(180deg); }
 .account-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; display: grid; min-width: 220px; padding: 13px; color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 35px rgb(13 57 81 / 20%); }
 .account-popover strong { font-size: 13px; }
 .account-popover small { margin-top: 3px; color: var(--muted); font-size: 11px; }

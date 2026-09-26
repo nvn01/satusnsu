@@ -38,7 +38,7 @@ export default function LoginPage() {
     </header>
     <div className={styles.content}>
       <aside className={styles.visual} aria-label="Ilustrasi analis Laboratorium SNSU Massa">
-        <Image src="/lab-massa-analyst.png" alt="Analis laboratorium dengan anak timbangan dan neraca presisi" fill sizes="(max-width: 920px) 100vw, 56vw" priority className={styles.illustration} />
+        <Image src="/lab-massa-analyst-v2.png" alt="Analis laki-laki Laboratorium SNSU Massa dengan anak timbangan dan neraca presisi" fill sizes="(max-width: 920px) 100vw, 56vw" priority className={styles.illustration} />
       </aside>
       <section className={styles.formPanel}>
         <span className={styles.eyebrow}>AKSES LABORATORIUM MASSA</span>

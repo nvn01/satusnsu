@@ -28,6 +28,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: satusnsu-stagging-${{ github.ref }}
@@ -337,11 +338,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Connect to Tailscale
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
+          ping: 100.100.20.3
 
       - name: Login to Docker Hub for manifest verification
         uses: docker/login-action@v3
@@ -349,14 +351,11 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Configure SSH
+      - name: Trust staging SSH host
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/staging
-          chmod 600 ~/.ssh/staging
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Copy deployment files
@@ -364,9 +363,11 @@ jobs:
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
         run: |
-          ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" 'mkdir -p /docker/satusnsu/scripts /docker/satusnsu/.staging-tested'
-          scp -i ~/.ssh/staging compose.staging.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu/compose.staging.yml"
-          scp -i ~/.ssh/staging scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/update-version.sh"
+          ssh "$SSH_USER@$SSH_HOST" 'mkdir -p /docker/satusnsu/scripts /docker/satusnsu/.staging-tested'
+          scp compose.staging.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu/compose.staging.yml"
+          scp scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/update-version.sh"
+          scp scripts/verify-preview-backup.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/verify-preview-backup.sh"
+          scp scripts/regression-staging.py "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/regression-staging.py"
 
       - name: Login to Docker Hub on staging
         env:
@@ -375,7 +376,7 @@ jobs:
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
         run: |
-          printf '%s' "$DOCKERHUB_TOKEN" | ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "docker login -u '$DOCKERHUB_USERNAME' --password-stdin"
+          printf '%s' "$DOCKERHUB_TOKEN" | ssh "$SSH_USER@$SSH_HOST" "docker login -u '$DOCKERHUB_USERNAME' --password-stdin"
 
       - name: Migrate and deploy staging
         env:
@@ -397,33 +398,56 @@ jobs:
               lab-kimia) key=LAB_KIMIA_VERSION ;;
               *) exit 1 ;;
             esac
-            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && sh scripts/update-version.sh .env.staging '$key' 'git-$SOURCE_SHA' && sh scripts/update-version.sh .env.staging '${key%_VERSION}_WEB_VERSION' 'git-$SOURCE_SHA'"
+            ssh "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && sh scripts/update-version.sh .env.staging '$key' 'git-$SOURCE_SHA' && sh scripts/update-version.sh .env.staging '${key%_VERSION}_WEB_VERSION' 'git-$SOURCE_SHA'"
           done
           if [ "$DATABASE_CHANGED" = true ]; then
-            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && sh scripts/update-version.sh .env.staging DATABASE_VERSION 'git-$SOURCE_SHA'"
+            ssh "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && sh scripts/update-version.sh .env.staging DATABASE_VERSION 'git-$SOURCE_SHA'"
           fi
-          ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" '
+          ssh "$SSH_USER@$SSH_HOST" '
             set -eu
             cd /docker/satusnsu
             docker compose --env-file .env.staging -f compose.staging.yml up -d postgres
           '
           if [ "$DATABASE_CHANGED" = true ]; then
-            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" '
+            ssh "$SSH_USER@$SSH_HOST" '
               set -eu
+              umask 077
               cd /docker/satusnsu
+              test -f .env.staging
+              test "$(docker inspect -f "{{index .Config.Labels \"com.docker.compose.project\"}}" satusnsu-staging-postgres-1)" = satusnsu-staging
+              mkdir -p backups
+              backup=backups/before-database-$(date -u +%Y%m%dT%H%M%SZ).dump
+              docker compose --env-file .env.staging -f compose.staging.yml exec -T postgres sh -c '\''pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc'\'' > "$backup"
+              test -s "$backup"
+              docker compose --env-file .env.staging -f compose.staging.yml exec -T postgres pg_restore -l < "$backup" >/dev/null
+              bash scripts/verify-preview-backup.sh "$backup" .env.staging compose.staging.yml
               docker compose --env-file .env.staging -f compose.staging.yml --profile tools pull database-migrate
               docker compose --env-file .env.staging -f compose.staging.yml --profile tools run --rm database-migrate
             '
           fi
           for application in $APPLICATIONS; do
-            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "
+            ssh "$SSH_USER@$SSH_HOST" "
               set -eu
               cd /docker/satusnsu
               docker compose --env-file .env.staging -f compose.staging.yml pull '${application}-api' '${application}-web'
               docker compose --env-file .env.staging -f compose.staging.yml up -d --no-deps --force-recreate '${application}-api' '${application}-web'
             "
           done
-          ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" 'cd /docker/satusnsu && docker compose --env-file .env.staging -f compose.staging.yml ps'
+          ssh "$SSH_USER@$SSH_HOST" 'cd /docker/satusnsu && docker compose --env-file .env.staging -f compose.staging.yml ps'
+
+      - name: Authenticated staging regression
+        if: >-
+          ${{
+            contains(needs.changes.outputs.applications, 'main-portal') ||
+            contains(needs.changes.outputs.applications, 'lab-massa') ||
+            needs.changes.outputs.database_changed == 'true'
+          }}
+        env:
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          ssh "$SSH_USER@$SSH_HOST" \
+            'cd /docker/satusnsu && python3 scripts/regression-staging.py'
 
       - name: Smoke test and record staging manifests
         env:
@@ -450,17 +474,17 @@ jobs:
               sleep 3
             done
             [ "$healthy" = true ]
-            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && docker compose --env-file .env.staging -f compose.staging.yml exec -T '${application}-api' wget -qO- http://127.0.0.1:8080/readyz >/dev/null"
+            ssh "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && docker compose --env-file .env.staging -f compose.staging.yml exec -T '${application}-api' wget -qO- http://127.0.0.1:8080/readyz >/dev/null"
             if [ "$application" = main-portal ] || [ "$application" = lab-massa ]; then
               [ "$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' "http://$SSH_HOST:$port/api/auth/me")" = 401 ]
             fi
             web_hash="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${application}-web-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
             api_hash="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${application}-api-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
             printf '%s %s %s\n' "$SOURCE_SHA" "$web_hash" "$api_hash" > "staging-marker-$application"
-            scp -i ~/.ssh/staging "staging-marker-$application" "$SSH_USER@$SSH_HOST:/docker/satusnsu/.staging-tested/$application"
+            scp "staging-marker-$application" "$SSH_USER@$SSH_HOST:/docker/satusnsu/.staging-tested/$application"
           done
           if [ "$DATABASE_CHANGED" = true ]; then
             database_hash="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:database-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
             printf '%s %s\n' "$SOURCE_SHA" "$database_hash" > staging-marker-database
-            scp -i ~/.ssh/staging staging-marker-database "$SSH_USER@$SSH_HOST:/docker/satusnsu/.staging-tested/database"
+            scp staging-marker-database "$SSH_USER@$SSH_HOST:/docker/satusnsu/.staging-tested/database"
           fi

@@ -15,6 +15,7 @@ coverage/
 
 # Generated and temporary files
 *.log
+__pycache__/
 .DS_Store
 Thumbs.db
 .idea/

@@ -2,10 +2,12 @@
 set -euo pipefail
 
 backup="${1:?backup path required}"
+env_file="${2:-.env}"
+compose_file="${3:-compose.yml}"
 test -s "$backup"
 
 sql='SELECT concat_ws(chr(124), (SELECT count(*) FROM import_rows), (SELECT count(*) FROM certificate_facts), (SELECT count(*) FROM "_prisma_migrations"))'
-live_counts="$(docker compose --env-file .env -f compose.yml exec -T postgres \
+live_counts="$(docker compose --env-file "$env_file" -f "$compose_file" exec -T postgres \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "$1"' sh "$sql")"
 
 restore_container="satusnsu-restore-check-$$"

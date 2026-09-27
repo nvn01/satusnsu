@@ -35,6 +35,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: satusnsu-production
@@ -65,20 +66,18 @@ jobs:
           fi
 
       - name: Connect to Tailscale
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
+          ping: 100.100.20.3
 
-      - name: Configure staging SSH
+      - name: Trust staging SSH host
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/staging
-          chmod 600 ~/.ssh/staging
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Login to Docker Hub
@@ -100,7 +99,7 @@ jobs:
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
         run: |
           set -euo pipefail
-          marker="$(ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cat /docker/satusnsu/.staging-tested/$APPLICATION")"
+          marker="$(ssh "$SSH_USER@$SSH_HOST" "cat /docker/satusnsu/.staging-tested/$APPLICATION")"
           read -r tested_sha tested_first tested_second <<< "$marker"
           [ "$tested_sha" = "$SOURCE_SHA" ]
           if [ "$APPLICATION" = database ]; then
@@ -190,11 +189,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Connect to Tailscale
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
+          ping: 100.100.20.2
 
       - name: Resolve deployment names
         id: deployment
@@ -208,14 +208,11 @@ jobs:
             *) exit 1 ;;
           esac
 
-      - name: Configure SSH
+      - name: Trust Oracle SSH host
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.PRODUCTION_SSH_PRIVATE_KEY }}
           SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/production
-          chmod 600 ~/.ssh/production
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Copy deployment files
@@ -223,7 +220,7 @@ jobs:
           SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
           SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
         run: |
-          ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" '
+          ssh "$SSH_USER@$SSH_HOST" '
             set -eu
             cd /docker/satusnsu-preview
             test -f compose.yml && test -f .env
@@ -231,9 +228,9 @@ jobs:
             mkdir -p scripts rollback
             cp compose.yml rollback/compose-before-$(date -u +%Y%m%dT%H%M%SZ).yml
           '
-          scp -i ~/.ssh/production compose.ui-preview.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/compose.yml"
-          scp -i ~/.ssh/production scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/update-version.sh"
-          scp -i ~/.ssh/production scripts/verify-preview-backup.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/verify-preview-backup.sh"
+          scp compose.ui-preview.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/compose.yml"
+          scp scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/update-version.sh"
+          scp scripts/verify-preview-backup.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/verify-preview-backup.sh"
 
       - name: Login to Docker Hub on production
         env:
@@ -242,7 +239,7 @@ jobs:
           SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
           SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
         run: |
-          printf '%s' "$DOCKERHUB_TOKEN" | ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" "docker login -u '$DOCKERHUB_USERNAME' --password-stdin"
+          printf '%s' "$DOCKERHUB_TOKEN" | ssh "$SSH_USER@$SSH_HOST" "docker login -u '$DOCKERHUB_USERNAME' --password-stdin"
 
       - name: Update version and deploy
         env:
@@ -256,7 +253,7 @@ jobs:
           SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" "
+          ssh "$SSH_USER@$SSH_HOST" "
             set -eu
             umask 077
             cd /docker/satusnsu-preview

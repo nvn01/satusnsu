@@ -21,6 +21,10 @@ novn01/satusnsu:lab-massa-web-stagging
 novn01/satusnsu:lab-massa-api-stagging
 ```
 
+Each build also receives a `git-<full SHA>` tag. Staging pins the web and API
+images to that tag; `stagging` remains a moving convenience tag and is never the
+source for production promotion.
+
 ## Applications
 
 | Application | Production address | Staging address |
@@ -99,9 +103,9 @@ DATABASE_URL='postgresql://user:password@localhost:5432/satusnsu' npm run valida
 The full-stack Compose files describe the planned platform:
 
 - `compose.staging.yml`: Debian staging at Tailscale `100.100.20.3`.
-- `compose.production.yml`: OCI ARM64 production, bound to loopback for the existing Cloudflare Tunnel.
+- `compose.production.yml`: reserved full-stack OCI topology for a later, reviewed migration.
 
-`compose.ui-preview.yml` is the current OCI prototype stack: one PostgreSQL instance, a migration job, two Go APIs, and the main portal and Lab Massa UIs. The web containers keep their existing aliases on the `recon-production_internal` tunnel network. PostgreSQL and APIs have no public host ports.
+`compose.ui-preview.yml` is the current OCI production stack: one PostgreSQL instance, a migration job, two Go APIs, and the main portal and Lab Massa UIs. The web containers keep their existing aliases on the `recon-production_internal` tunnel network. PostgreSQL and APIs have no public host ports. The active Compose project is `satusnsu-preview` in `/docker/satusnsu-preview`, using its existing `postgres-data` volume. The production promotion workflow deploys only to that project; it never starts the separate full-stack project.
 
 For the current version, copy this file to `/docker/satusnsu-preview/compose.yml` on `ubserver3` and keep the two existing published applications with an empty path:
 
@@ -127,15 +131,19 @@ The pipeline follows the existing homelab release pattern:
 local development
   -> GitHub Actions checks
   -> multi-platform Docker build (linux/amd64 and linux/arm64)
-  -> private staging tags
-  -> optional Debian staging deploy
-  -> manual promotion of the exact tested image manifests
+  -> private moving and Git SHA tags
+  -> Debian staging deploy, smoke checks, and tested-manifest record
+  -> manual promotion from the recorded Git SHA manifests
   -> optional OCI production deploy
 ```
 
-Pushes to `main` detect changed applications. Every changed frontend is linted, typechecked, and built; every changed backend is tested and vetted. Database changes validate the Prisma schema and build the migration image. Production promotion retags the existing staging manifest without rebuilding it.
+Pushes to `main` detect changed applications. Every changed frontend is linted, typechecked, and built; every changed backend is tested and vetted. Database changes validate the Prisma schema and build the migration image. A successful Debian deployment pins the changed services to `git-<SHA>`, checks web `/healthz` and API `/readyz`, checks unauthenticated `/api/auth/me` through the web for the implemented portal and Lab Massa, and records the exact manifest hashes. A manual promotion requires that full SHA and rejects a source tag whose manifest differs from the staging record. It retags without rebuilding.
 
-Automatic SSH deployment stays disabled until the matching repository variable is set to `true`.
+`web-only` promotion updates only the web version and deploys only the web container when Oracle deployment is selected. A full application promotion updates both web and API versions. Application deployment saves the previous environment file and automatically restores its versions if pull, startup, or smoke checks fail. A database promotion makes a restricted custom-format `pg_dump` backup and checks its archive listing before applying migrations. Database rollback is a separate, reviewed restore operation; schema/data migration cannot be made automatically reversible by retagging an image.
+
+The production workflow targets only the current `compose.ui-preview.yml` stack and supports main portal, Lab Massa, and database promotion. The other four laboratory applications remain outside the Oracle release until their data and workflows are reviewed. On 27 September 2026, a fresh Oracle database backup was restored to an isolated PostgreSQL 16 copy on the same host; `import_rows` and `certificate_facts` matched at 21,770 and 12,082. This confirms that backup is restorable, but does not validate a future schema migration. The workflow requires a Debian staging manifest marker for the exact Git SHA before promotion.
+
+Automatic SSH deployment stays disabled unless a manual dispatch selects `deploy_to_staging` or `deploy_to_oracle`, or the matching repository variable is set to `true`. Promotion requires the Debian staging record for the requested Git SHA. A normal push builds images without starting either deployment.
 
 For the first production bootstrap, promote and deploy the `database` image before the six applications. That starts PostgreSQL, applies the immutable migrations, and loads the initial access data. Application promotions can then recreate only the selected application's API and web services.
 
@@ -158,7 +166,7 @@ For the first production bootstrap, promote and deploy the `database` image befo
 
 | Variable | Initial value | Effect |
 | --- | --- | --- |
-| `ENABLE_STAGING_DEPLOY` | `false` | When `true`, a successful staging build deploys the complete stack to Debian. |
-| `ENABLE_PRODUCTION_DEPLOY` | `false` | When `true`, manual image promotion also deploys the selected version to production. |
+| `ENABLE_STAGING_DEPLOY` | `false` | When `true`, a successful build deploys only changed services to Debian. Manual dispatch can instead select `deploy_to_staging`. |
+| `ENABLE_PRODUCTION_DEPLOY` | `false` | When `true`, manual image promotion also deploys the selected version to the active Oracle preview stack. Manual dispatch can instead select `deploy_to_oracle`. |
 
 When an official server becomes available, change the production SSH secrets to that server and move the OCI host values into the staging secrets. The application images and Compose topology do not need to change.

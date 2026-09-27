@@ -6,7 +6,7 @@ key="$2"
 value="$3"
 
 case "$key" in
-  MAIN_PORTAL_VERSION|LAB_PANJANG_VERSION|LAB_MASSA_VERSION|LAB_AKUSTIK_VIBRASI_VERSION|LAB_SUHU_VERSION|LAB_KIMIA_VERSION|DATABASE_VERSION)
+  MAIN_PORTAL_VERSION|MAIN_PORTAL_WEB_VERSION|LAB_PANJANG_VERSION|LAB_PANJANG_WEB_VERSION|LAB_MASSA_VERSION|LAB_MASSA_WEB_VERSION|LAB_AKUSTIK_VIBRASI_VERSION|LAB_AKUSTIK_VIBRASI_WEB_VERSION|LAB_SUHU_VERSION|LAB_SUHU_WEB_VERSION|LAB_KIMIA_VERSION|LAB_KIMIA_WEB_VERSION|DATABASE_VERSION)
     ;;
   *)
     echo "Unsupported version key: $key" >&2
@@ -14,8 +14,8 @@ case "$key" in
     ;;
 esac
 
-if ! printf '%s\n' "$value" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-  echo "Invalid semantic version: $value" >&2
+if ! printf '%s\n' "$value" | grep -Eq '^([0-9]+\.[0-9]+\.[0-9]+|git-[0-9a-f]{40})$'; then
+  echo "Invalid image version: $value" >&2
   exit 1
 fi
 

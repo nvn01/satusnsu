@@ -172,7 +172,10 @@ func (api *spartaAPI) me(w http.ResponseWriter, r *http.Request) {
 func (api *spartaAPI) logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(api.cookieName); err == nil {
 		digest := sha256.Sum256([]byte(cookie.Value))
-		_, _ = api.db.Exec(r.Context(), `UPDATE refresh_sessions SET revoked_at=now() WHERE token_hash=$1`, hex.EncodeToString(digest[:]))
+		if _, err := api.db.Exec(r.Context(), `UPDATE refresh_sessions SET revoked_at=now() WHERE token_hash=$1`, hex.EncodeToString(digest[:])); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Gagal keluar. Coba lagi."})
+			return
+		}
 	}
 	http.SetCookie(w, &http.Cookie{Name: api.cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	w.Header().Set("Cache-Control", "no-store")
@@ -287,11 +290,20 @@ func (api *spartaAPI) records(w http.ResponseWriter, r *http.Request) {
             WHERE f.source_division='massa' AND (
               (r.source_sheet='Daftar Order' AND r.id=source_order.id)
               OR (r.source_sheet IN ('Daftar Pelaksana','Daftar Penyelia','Billing')
-                  AND r.raw_data->>'No. Order'=f.order_number)
+                  AND r.raw_data->>'No. Order'=f.order_number
+                  AND (SELECT count(*) FROM sparta_certificate_facts candidate
+                       WHERE candidate.order_number=f.order_number)=1)
               OR (r.source_sheet IN ('Perubahan Target Selesai','Perubahan Target Terima Alat')
                   AND r.raw_data->>'ID Pendaftarankalibrasi Detil'=f.source_detail_id)
               OR (r.source_sheet='Revisi Sertifikat'
-                  AND r.raw_data->>'ID Pendaftarankalibrasi' IN (f.source_detail_id,source_order.raw_data->>'No. Registrasi'))
+                  AND (substring(COALESCE(r.raw_data->>'File Lama','') from 'S[.][0-9]{2}-[0-9]{4}') IS NULL
+                    OR substring(COALESCE(r.raw_data->>'File Baru','') from 'S[.][0-9]{2}-[0-9]{4}') IS NULL
+                    OR substring(COALESCE(r.raw_data->>'File Lama','') from 'S[.][0-9]{2}-[0-9]{4}')
+                       = substring(COALESCE(r.raw_data->>'File Baru','') from 'S[.][0-9]{2}-[0-9]{4}'))
+                  AND COALESCE(
+                    substring(COALESCE(r.raw_data->>'File Lama','') from 'S[.][0-9]{2}-[0-9]{4}'),
+                    substring(COALESCE(r.raw_data->>'File Baru','') from 'S[.][0-9]{2}-[0-9]{4}')
+                  )=f.certificate_number)
             ))`
 	}
 	var total int

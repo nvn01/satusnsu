@@ -47,7 +47,7 @@ services:
 
   main-portal-web:
     <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:main-portal-web-${MAIN_PORTAL_VERSION:-0.1.0}
+    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:main-portal-web-${MAIN_PORTAL_WEB_VERSION:-${MAIN_PORTAL_VERSION:-0.1.0}}
     environment:
       API_INTERNAL_URL: http://main-portal-api:8080
     ports:
@@ -64,7 +64,7 @@ services:
 
   lab-panjang-web:
     <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-panjang-web-${LAB_PANJANG_VERSION:-0.1.0}
+    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-panjang-web-${LAB_PANJANG_WEB_VERSION:-${LAB_PANJANG_VERSION:-0.1.0}}
     environment:
       API_INTERNAL_URL: http://lab-panjang-api:8080
     ports:
@@ -81,7 +81,7 @@ services:
 
   lab-massa-web:
     <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-massa-web-${LAB_MASSA_VERSION:-0.1.0}
+    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-massa-web-${LAB_MASSA_WEB_VERSION:-${LAB_MASSA_VERSION:-0.1.0}}
     environment:
       API_INTERNAL_URL: http://lab-massa-api:8080
     ports:
@@ -98,7 +98,7 @@ services:
 
   lab-akustik-vibrasi-web:
     <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-akustik-vibrasi-web-${LAB_AKUSTIK_VIBRASI_VERSION:-0.1.0}
+    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-akustik-vibrasi-web-${LAB_AKUSTIK_VIBRASI_WEB_VERSION:-${LAB_AKUSTIK_VIBRASI_VERSION:-0.1.0}}
     environment:
       API_INTERNAL_URL: http://lab-akustik-vibrasi-api:8080
     ports:
@@ -115,7 +115,7 @@ services:
 
   lab-suhu-web:
     <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-suhu-web-${LAB_SUHU_VERSION:-0.1.0}
+    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-suhu-web-${LAB_SUHU_WEB_VERSION:-${LAB_SUHU_VERSION:-0.1.0}}
     environment:
       API_INTERNAL_URL: http://lab-suhu-api:8080
     ports:
@@ -132,7 +132,7 @@ services:
 
   lab-kimia-web:
     <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-kimia-web-${LAB_KIMIA_VERSION:-0.1.0}
+    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-kimia-web-${LAB_KIMIA_WEB_VERSION:-${LAB_KIMIA_VERSION:-0.1.0}}
     environment:
       API_INTERNAL_URL: http://lab-kimia-api:8080
     ports:

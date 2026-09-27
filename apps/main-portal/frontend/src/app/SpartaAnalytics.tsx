@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
+import ValidatedActivities from "./ValidatedActivities";
 
 type Item = { name: string; count: number };
 type TargetDivision = { name: string; total: number; known: number; onTime: number };
@@ -158,6 +159,7 @@ export default function SpartaAnalytics() {
         <div className={styles.surveyActions}><button type="button" onClick={() => open("survey", "terisi", "Tanggal survei terisi", "Baris sertifikat dengan tanggal survei.")}>Lihat yang terisi ↗</button><button type="button" onClick={() => open("survey", "belum", "Tanggal survei belum terisi", "Baris sertifikat tanpa tanggal survei pada ekspor.")}>Lihat yang belum ↗</button></div>
       </Panel>
     </div>
+    <ValidatedActivities />
     <SpartaActivities />
     <p className={styles.sourceNote}>Sumber: satu ekspor SPARTA per 18 September 2026. Sejumlah tanggal proses pada lembar lain tercatat setelah tanggal ekspor dan ditampilkan sesuai sumber. PNBP, jumlah permohonan masuk, sublingkup, insitu, dan provinsi belum ditampilkan karena belum dapat dihitung dengan tepat dari berkas ini.</p>
 

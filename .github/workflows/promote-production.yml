@@ -9,14 +9,14 @@ on:
         type: choice
         options:
           - main-portal
-          - lab-panjang
           - lab-massa
-          - lab-akustik-vibrasi
-          - lab-suhu
-          - lab-kimia
           - database
       version:
         description: "Production tag, for example 1.2.1"
+        required: true
+        type: string
+      source_sha:
+        description: "Full Git SHA that passed Debian staging"
         required: true
         type: string
       components:
@@ -27,17 +27,25 @@ on:
         options:
           - web-only
           - web-and-api
+      deploy_to_oracle:
+        description: "Deploy the promoted version to the active Oracle preview stack"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
+concurrency:
+  group: satusnsu-production
+  cancel-in-progress: false
+
 env:
   IMAGE_REPOSITORY: novn01/satusnsu
-  STAGGING_TAG: stagging
 
 jobs:
   promote:
-    name: Promote exact stagging manifest
+    name: Promote staging-tested Git manifest
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -45,11 +53,33 @@ jobs:
       - name: Validate semantic version
         env:
           VERSION: ${{ inputs.version }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid semantic version: $VERSION"
             exit 1
           fi
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid Git SHA"
+            exit 1
+          fi
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Configure staging SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/staging
+          chmod 600 ~/.ssh/staging
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
       - name: Login to Docker Hub
         uses: docker/login-action@v3
@@ -60,14 +90,70 @@ jobs:
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Verify exact manifests passed staging
+        id: tested
+        env:
+          APPLICATION: ${{ inputs.application }}
+          COMPONENTS: ${{ inputs.components }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          set -euo pipefail
+          marker="$(ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cat /docker/satusnsu/.staging-tested/$APPLICATION")"
+          read -r tested_sha tested_first tested_second <<< "$marker"
+          [ "$tested_sha" = "$SOURCE_SHA" ]
+          if [ "$APPLICATION" = database ]; then
+            current="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:database-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            [ "$current" = "$tested_first" ]
+          else
+            current="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-web-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            [ "$current" = "$tested_first" ]
+            if [ "$COMPONENTS" = web-and-api ]; then
+              current="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-api-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+              [ "$current" = "$tested_second" ]
+            fi
+          fi
+          echo "first=$tested_first" >> "$GITHUB_OUTPUT"
+          echo "second=$tested_second" >> "$GITHUB_OUTPUT"
+
+      - name: Reject an existing version with different manifests
+        env:
+          APPLICATION: ${{ inputs.application }}
+          COMPONENTS: ${{ inputs.components }}
+          VERSION: ${{ inputs.version }}
+          FIRST_DIGEST: ${{ steps.tested.outputs.first }}
+          SECOND_DIGEST: ${{ steps.tested.outputs.second }}
+        run: |
+          set -euo pipefail
+          if [ "$APPLICATION" = database ]; then
+            targets=("database-$VERSION:$FIRST_DIGEST")
+          elif [ "$COMPONENTS" = web-only ]; then
+            targets=("${APPLICATION}-web-$VERSION:$FIRST_DIGEST")
+          else
+            targets=("${APPLICATION}-web-$VERSION:$FIRST_DIGEST" "${APPLICATION}-api-$VERSION:$SECOND_DIGEST")
+          fi
+          for target in "${targets[@]}"; do
+            tag="${target%%:*}"
+            expected="${target#*:}"
+            if docker buildx imagetools inspect "$IMAGE_REPOSITORY:$tag" >/dev/null 2>&1; then
+              actual="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:$tag" | sha256sum | cut -d' ' -f1)"
+              if [ "$actual" != "$expected" ]; then
+                echo "Version tag already exists with a different manifest: $tag" >&2
+                exit 1
+              fi
+            fi
+          done
+
       - name: Promote database image
         if: inputs.application == 'database'
         env:
           VERSION: ${{ inputs.version }}
+          TESTED_DIGEST: ${{ steps.tested.outputs.first }}
         run: |
           docker buildx imagetools create \
             --tag "$IMAGE_REPOSITORY:database-$VERSION" \
-            "$IMAGE_REPOSITORY:database-$STAGGING_TAG"
+            "$IMAGE_REPOSITORY@sha256:$TESTED_DIGEST"
           docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-$VERSION"
 
       - name: Promote application images
@@ -76,6 +162,8 @@ jobs:
           APPLICATION: ${{ inputs.application }}
           VERSION: ${{ inputs.version }}
           COMPONENTS: ${{ inputs.components }}
+          WEB_DIGEST: ${{ steps.tested.outputs.first }}
+          API_DIGEST: ${{ steps.tested.outputs.second }}
         run: |
           if [ "$COMPONENTS" = 'web-only' ]; then
             components=(web)
@@ -83,16 +171,17 @@ jobs:
             components=(web api)
           fi
           for component in "${components[@]}"; do
+            if [ "$component" = web ]; then digest="$WEB_DIGEST"; else digest="$API_DIGEST"; fi
             docker buildx imagetools create \
               --tag "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${VERSION}" \
-              "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${STAGGING_TAG}"
+              "$IMAGE_REPOSITORY@sha256:$digest"
             docker buildx imagetools inspect "$IMAGE_REPOSITORY:${APPLICATION}-${component}-${VERSION}"
           done
 
   deploy-production:
     name: Deploy promoted production version
     needs: promote
-    if: vars.ENABLE_PRODUCTION_DEPLOY == 'true' && inputs.components != 'web-only'
+    if: vars.ENABLE_PRODUCTION_DEPLOY == 'true' || inputs.deploy_to_oracle == true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -113,13 +202,10 @@ jobs:
           APPLICATION: ${{ inputs.application }}
         run: |
           case "$APPLICATION" in
-            main-portal) echo 'version_key=MAIN_PORTAL_VERSION' >> "$GITHUB_OUTPUT" ;;
-            lab-panjang) echo 'version_key=LAB_PANJANG_VERSION' >> "$GITHUB_OUTPUT" ;;
-            lab-massa) echo 'version_key=LAB_MASSA_VERSION' >> "$GITHUB_OUTPUT" ;;
-            lab-akustik-vibrasi) echo 'version_key=LAB_AKUSTIK_VIBRASI_VERSION' >> "$GITHUB_OUTPUT" ;;
-            lab-suhu) echo 'version_key=LAB_SUHU_VERSION' >> "$GITHUB_OUTPUT" ;;
-            lab-kimia) echo 'version_key=LAB_KIMIA_VERSION' >> "$GITHUB_OUTPUT" ;;
+            main-portal) echo 'version_key=MAIN_PORTAL_VERSION' >> "$GITHUB_OUTPUT"; echo 'web_service=data-web' >> "$GITHUB_OUTPUT"; echo 'port=3100' >> "$GITHUB_OUTPUT" ;;
+            lab-massa) echo 'version_key=LAB_MASSA_VERSION' >> "$GITHUB_OUTPUT"; echo 'web_service=labmassa-web' >> "$GITHUB_OUTPUT"; echo 'port=3120' >> "$GITHUB_OUTPUT" ;;
             database) echo 'version_key=DATABASE_VERSION' >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
           esac
 
       - name: Configure SSH
@@ -137,9 +223,17 @@ jobs:
           SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
           SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
         run: |
-          ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" 'mkdir -p /docker/satusnsu/scripts'
-          scp -i ~/.ssh/production compose.production.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu/compose.production.yml"
-          scp -i ~/.ssh/production scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/update-version.sh"
+          ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" '
+            set -eu
+            cd /docker/satusnsu-preview
+            test -f compose.yml && test -f .env
+            test "$(docker inspect -f "{{index .Config.Labels \"com.docker.compose.project\"}}" satusnsu-preview-postgres-1)" = satusnsu-preview
+            mkdir -p scripts rollback
+            cp compose.yml rollback/compose-before-$(date -u +%Y%m%dT%H%M%SZ).yml
+          '
+          scp -i ~/.ssh/production compose.ui-preview.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/compose.yml"
+          scp -i ~/.ssh/production scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/update-version.sh"
+          scp -i ~/.ssh/production scripts/verify-preview-backup.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/verify-preview-backup.sh"
 
       - name: Login to Docker Hub on production
         env:
@@ -154,21 +248,63 @@ jobs:
         env:
           APPLICATION: ${{ inputs.application }}
           VERSION: ${{ inputs.version }}
+          COMPONENTS: ${{ inputs.components }}
           VERSION_KEY: ${{ steps.deployment.outputs.version_key }}
+          WEB_SERVICE: ${{ steps.deployment.outputs.web_service }}
+          PORT: ${{ steps.deployment.outputs.port }}
           SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
           SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
         run: |
+          set -euo pipefail
           ssh -i ~/.ssh/production "$SSH_USER@$SSH_HOST" "
             set -eu
-            cd /docker/satusnsu
+            umask 077
+            cd /docker/satusnsu-preview
             chmod +x scripts/update-version.sh
-            scripts/update-version.sh .env.production '$VERSION_KEY' '$VERSION'
             if [ '$APPLICATION' = 'database' ]; then
-              docker compose --env-file .env.production -f compose.production.yml --profile tools pull database-migrate
-              docker compose --env-file .env.production -f compose.production.yml --profile tools run --rm database-migrate
+              mkdir -p backups
+              chmod 700 backups
+              docker compose --env-file .env -f compose.yml up -d postgres
+              backup=backups/before-database-$VERSION-\$(date -u +%Y%m%dT%H%M%SZ).dump
+              docker compose --env-file .env -f compose.yml exec -T postgres sh -c 'pg_dump -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Fc' > \"\$backup\"
+              test -s \"\$backup\"
+              docker compose --env-file .env -f compose.yml exec -T postgres pg_restore -l < \"\$backup\" >/dev/null
+              bash scripts/verify-preview-backup.sh \"\$backup\"
+              scripts/update-version.sh .env '$VERSION_KEY' '$VERSION'
+              docker compose --env-file .env -f compose.yml --profile tools pull database-migrate
+              docker compose --env-file .env -f compose.yml --profile tools run --rm database-migrate
             else
-              docker compose --env-file .env.production -f compose.production.yml pull '${APPLICATION}-web' '${APPLICATION}-api'
-              docker compose --env-file .env.production -f compose.production.yml up -d --no-deps --force-recreate '${APPLICATION}-api' '${APPLICATION}-web'
+              mkdir -p rollback
+              chmod 700 rollback
+              previous=rollback/env-$APPLICATION-$VERSION-\$(date -u +%Y%m%dT%H%M%SZ)
+              cp .env \"\$previous\"
+              rollback_app() {
+                cp \"\$previous\" .env
+                docker compose --env-file .env -f compose.yml pull '${APPLICATION}-api' '$WEB_SERVICE'
+                docker compose --env-file .env -f compose.yml up -d --no-deps --force-recreate '${APPLICATION}-api' '$WEB_SERVICE'
+              }
+              trap rollback_app EXIT
+              if [ '$COMPONENTS' = 'web-only' ]; then
+                scripts/update-version.sh .env '${VERSION_KEY%_VERSION}_WEB_VERSION' '$VERSION'
+                docker compose --env-file .env -f compose.yml pull '$WEB_SERVICE'
+                docker compose --env-file .env -f compose.yml up -d --no-deps --force-recreate '$WEB_SERVICE'
+              else
+                scripts/update-version.sh .env '$VERSION_KEY' '$VERSION'
+                scripts/update-version.sh .env '${VERSION_KEY%_VERSION}_WEB_VERSION' '$VERSION'
+                docker compose --env-file .env -f compose.yml pull '${APPLICATION}-api' '$WEB_SERVICE'
+                docker compose --env-file .env -f compose.yml up -d --no-deps --force-recreate '${APPLICATION}-api' '$WEB_SERVICE'
+              fi
+              attempts=0
+              until curl --max-time 5 -fsS 'http://127.0.0.1:$PORT/healthz' >/dev/null; do
+                attempts=\$((attempts + 1))
+                if [ \"\$attempts\" -ge 20 ]; then exit 1; fi
+                sleep 3
+              done
+              docker compose --env-file .env -f compose.yml exec -T '${APPLICATION}-api' wget -qO- http://127.0.0.1:8080/readyz >/dev/null
+              if [ '$APPLICATION' = main-portal ] || [ '$APPLICATION' = lab-massa ]; then
+                test \"\$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:$PORT/api/auth/me')\" = 401
+              fi
+              trap - EXIT
             fi
-            docker compose --env-file .env.production -f compose.production.yml ps
+            docker compose --env-file .env -f compose.yml ps
           "

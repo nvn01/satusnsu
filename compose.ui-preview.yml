@@ -39,7 +39,7 @@ services:
     networks: [data, main-portal]
 
   data-web:
-    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_VERSION:-0.0.3}
+    image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_WEB_VERSION:-${MAIN_PORTAL_VERSION:-0.0.3}}
     restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://main-portal-api:8080
@@ -64,7 +64,7 @@ services:
     networks: [data, lab-massa]
 
   labmassa-web:
-    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_VERSION:-0.0.3}
+    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_WEB_VERSION:-${LAB_MASSA_VERSION:-0.0.3}}
     restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://lab-massa-api:8080

@@ -20,6 +20,11 @@ on:
           - lab-suhu
           - lab-kimia
           - database
+      deploy_to_staging:
+        description: "Deploy selected images to Debian and record tested manifests"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -41,6 +46,7 @@ jobs:
       image_matrix: ${{ steps.matrix.outputs.image_matrix }}
       has_apps: ${{ steps.matrix.outputs.has_apps }}
       database_changed: ${{ steps.matrix.outputs.database_changed }}
+      applications: ${{ steps.matrix.outputs.applications }}
 
     steps:
       - name: Checkout
@@ -61,7 +67,6 @@ jobs:
           applications=(main-portal lab-panjang lab-massa lab-akustik-vibrasi lab-suhu lab-kimia)
           selected=()
           database_changed=false
-          initial_ui_only=false
 
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             if [[ "$REQUESTED_APPLICATION" == "all" ]]; then
@@ -74,10 +79,8 @@ jobs:
             fi
           else
             if [[ -z "${BEFORE_SHA:-}" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-              # The repository's first report-ready release contains only the
-              # implemented main portal and Lab Massa interfaces.
               selected=(main-portal lab-massa)
-              initial_ui_only=true
+              database_changed=true
             else
               changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA")"
               for application in "${applications[@]}"; do
@@ -98,11 +101,9 @@ jobs:
             image_matrix="$(jq -c --arg application "$application" '.include += [
               {application:$application, component:"web", context:("apps/" + $application + "/frontend"), dockerfile:("apps/" + $application + "/frontend/Dockerfile")}
             ]' <<< "$image_matrix")"
-            if [[ "$initial_ui_only" != true ]]; then
-              image_matrix="$(jq -c --arg application "$application" '.include += [
-                {application:$application, component:"api", context:("apps/" + $application + "/backend"), dockerfile:("apps/" + $application + "/backend/Dockerfile")}
-              ]' <<< "$image_matrix")"
-            fi
+            image_matrix="$(jq -c --arg application "$application" '.include += [
+              {application:$application, component:"api", context:("apps/" + $application + "/backend"), dockerfile:("apps/" + $application + "/backend/Dockerfile")}
+            ]' <<< "$image_matrix")"
           done
 
           if (( ${#selected[@]} > 0 )); then
@@ -111,6 +112,7 @@ jobs:
             echo "has_apps=false" >> "$GITHUB_OUTPUT"
           fi
           echo "database_changed=$database_changed" >> "$GITHUB_OUTPUT"
+          echo "applications=${selected[*]}" >> "$GITHUB_OUTPUT"
           echo "app_matrix=$app_matrix" >> "$GITHUB_OUTPUT"
           echo "image_matrix=$image_matrix" >> "$GITHUB_OUTPUT"
 
@@ -240,7 +242,9 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ env.IMAGE_REPOSITORY }}:${{ matrix.application }}-${{ matrix.component }}-${{ env.STAGGING_TAG }}
+          tags: |
+            ${{ env.IMAGE_REPOSITORY }}:${{ matrix.application }}-${{ matrix.component }}-${{ env.STAGGING_TAG }}
+            ${{ env.IMAGE_REPOSITORY }}:${{ matrix.application }}-${{ matrix.component }}-git-${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.application }}-${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.application }}-${{ matrix.component }}
 
@@ -279,7 +283,9 @@ jobs:
           file: database/Dockerfile
           push: true
           platforms: linux/${{ matrix.architecture }}
-          tags: ${{ env.IMAGE_REPOSITORY }}:database-${{ env.STAGGING_TAG }}-${{ matrix.architecture }}
+          tags: |
+            ${{ env.IMAGE_REPOSITORY }}:database-${{ env.STAGGING_TAG }}-${{ matrix.architecture }}
+            ${{ env.IMAGE_REPOSITORY }}:database-git-${{ github.sha }}-${{ matrix.architecture }}
           cache-from: type=gha,scope=database-${{ matrix.architecture }}
           cache-to: type=gha,mode=max,scope=database-${{ matrix.architecture }}
 
@@ -305,16 +311,21 @@ jobs:
             --tag "$IMAGE_REPOSITORY:database-$STAGGING_TAG" \
             "$IMAGE_REPOSITORY:database-$STAGGING_TAG-amd64" \
             "$IMAGE_REPOSITORY:database-$STAGGING_TAG-arm64"
+          docker buildx imagetools create \
+            --tag "$IMAGE_REPOSITORY:database-git-${{ github.sha }}" \
+            "$IMAGE_REPOSITORY:database-git-${{ github.sha }}-amd64" \
+            "$IMAGE_REPOSITORY:database-git-${{ github.sha }}-arm64"
           docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-$STAGGING_TAG"
 
   deploy-staging:
-    name: Deploy complete staging stack
+    name: Deploy changed staging services
     needs: [changes, build-images, build-database-manifest]
     if: >-
       ${{
         always() &&
-        vars.ENABLE_STAGING_DEPLOY == 'true' &&
+        (vars.ENABLE_STAGING_DEPLOY == 'true' || inputs.deploy_to_staging == true) &&
         needs.changes.result == 'success' &&
+        (needs.changes.outputs.has_apps == 'true' || needs.changes.outputs.database_changed == 'true') &&
         (needs.build-images.result == 'success' || needs.build-images.result == 'skipped') &&
         (needs.build-database-manifest.result == 'success' || needs.build-database-manifest.result == 'skipped')
       }}
@@ -332,6 +343,12 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
+      - name: Login to Docker Hub for manifest verification
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
@@ -347,8 +364,9 @@ jobs:
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
         run: |
-          ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" 'mkdir -p /docker/satusnsu'
+          ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" 'mkdir -p /docker/satusnsu/scripts /docker/satusnsu/.staging-tested'
           scp -i ~/.ssh/staging compose.staging.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu/compose.staging.yml"
+          scp -i ~/.ssh/staging scripts/update-version.sh "$SSH_USER@$SSH_HOST:/docker/satusnsu/scripts/update-version.sh"
 
       - name: Login to Docker Hub on staging
         env:
@@ -363,12 +381,86 @@ jobs:
         env:
           SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
           SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+          SOURCE_SHA: ${{ github.sha }}
+          APPLICATIONS: ${{ needs.changes.outputs.applications }}
+          DATABASE_CHANGED: ${{ needs.changes.outputs.database_changed }}
         run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          for application in $APPLICATIONS; do
+            case "$application" in
+              main-portal) key=MAIN_PORTAL_VERSION ;;
+              lab-panjang) key=LAB_PANJANG_VERSION ;;
+              lab-massa) key=LAB_MASSA_VERSION ;;
+              lab-akustik-vibrasi) key=LAB_AKUSTIK_VIBRASI_VERSION ;;
+              lab-suhu) key=LAB_SUHU_VERSION ;;
+              lab-kimia) key=LAB_KIMIA_VERSION ;;
+              *) exit 1 ;;
+            esac
+            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && sh scripts/update-version.sh .env.staging '$key' 'git-$SOURCE_SHA' && sh scripts/update-version.sh .env.staging '${key%_VERSION}_WEB_VERSION' 'git-$SOURCE_SHA'"
+          done
+          if [ "$DATABASE_CHANGED" = true ]; then
+            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && sh scripts/update-version.sh .env.staging DATABASE_VERSION 'git-$SOURCE_SHA'"
+          fi
           ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" '
             set -eu
             cd /docker/satusnsu
-            docker compose --env-file .env.staging -f compose.staging.yml --profile tools pull
-            docker compose --env-file .env.staging -f compose.staging.yml --profile tools run --rm database-migrate
-            docker compose --env-file .env.staging -f compose.staging.yml up -d --remove-orphans
-            docker compose --env-file .env.staging -f compose.staging.yml ps
+            docker compose --env-file .env.staging -f compose.staging.yml up -d postgres
           '
+          if [ "$DATABASE_CHANGED" = true ]; then
+            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" '
+              set -eu
+              cd /docker/satusnsu
+              docker compose --env-file .env.staging -f compose.staging.yml --profile tools pull database-migrate
+              docker compose --env-file .env.staging -f compose.staging.yml --profile tools run --rm database-migrate
+            '
+          fi
+          for application in $APPLICATIONS; do
+            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "
+              set -eu
+              cd /docker/satusnsu
+              docker compose --env-file .env.staging -f compose.staging.yml pull '${application}-api' '${application}-web'
+              docker compose --env-file .env.staging -f compose.staging.yml up -d --no-deps --force-recreate '${application}-api' '${application}-web'
+            "
+          done
+          ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" 'cd /docker/satusnsu && docker compose --env-file .env.staging -f compose.staging.yml ps'
+
+      - name: Smoke test and record staging manifests
+        env:
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+          SOURCE_SHA: ${{ github.sha }}
+          APPLICATIONS: ${{ needs.changes.outputs.applications }}
+          DATABASE_CHANGED: ${{ needs.changes.outputs.database_changed }}
+        run: |
+          set -euo pipefail
+          for application in $APPLICATIONS; do
+            case "$application" in
+              main-portal) port=3100 ;;
+              lab-panjang) port=3110 ;;
+              lab-massa) port=3120 ;;
+              lab-akustik-vibrasi) port=3130 ;;
+              lab-suhu) port=3140 ;;
+              lab-kimia) port=3150 ;;
+              *) exit 1 ;;
+            esac
+            healthy=false
+            for attempt in {1..20}; do
+              if curl --max-time 5 -fsS "http://$SSH_HOST:$port/healthz" >/dev/null; then healthy=true; break; fi
+              sleep 3
+            done
+            [ "$healthy" = true ]
+            ssh -i ~/.ssh/staging "$SSH_USER@$SSH_HOST" "cd /docker/satusnsu && docker compose --env-file .env.staging -f compose.staging.yml exec -T '${application}-api' wget -qO- http://127.0.0.1:8080/readyz >/dev/null"
+            if [ "$application" = main-portal ] || [ "$application" = lab-massa ]; then
+              [ "$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' "http://$SSH_HOST:$port/api/auth/me")" = 401 ]
+            fi
+            web_hash="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${application}-web-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            api_hash="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${application}-api-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            printf '%s %s %s\n' "$SOURCE_SHA" "$web_hash" "$api_hash" > "staging-marker-$application"
+            scp -i ~/.ssh/staging "staging-marker-$application" "$SSH_USER@$SSH_HOST:/docker/satusnsu/.staging-tested/$application"
+          done
+          if [ "$DATABASE_CHANGED" = true ]; then
+            database_hash="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:database-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            printf '%s %s\n' "$SOURCE_SHA" "$database_hash" > staging-marker-database
+            scp -i ~/.ssh/staging staging-marker-database "$SSH_USER@$SSH_HOST:/docker/satusnsu/.staging-tested/database"
+          fi

@@ -143,9 +143,11 @@ Pushes to `main` detect changed applications. Every changed frontend is linted, 
 
 The production workflow targets only the current `compose.ui-preview.yml` stack and supports main portal, Lab Massa, and database promotion. The other four laboratory applications remain outside the Oracle release until their data and workflows are reviewed. On 27 September 2026, a fresh Oracle database backup was restored to an isolated PostgreSQL 16 copy on the same host; `import_rows` and `certificate_facts` matched at 21,770 and 12,082. This confirms that backup is restorable, but does not validate a future schema migration. The workflow requires a Debian staging manifest marker for the exact Git SHA before promotion.
 
+Release `531b657` passed GitHub Actions checks and multi-architecture image builds. The same four manifest digests ran on Debian and were manually promoted to portal `0.0.10` and Lab Massa `0.0.8` on the existing Oracle stack. Live domain, session, access-boundary, analytics, drill-down, and database-count checks passed. GitHub currently has Docker Hub secrets but no Tailscale OAuth or staging/production SSH secrets, so the SSH deployment jobs cannot run until those credentials are configured. The 27 September staging and Oracle deployment used the existing Tailscale SSH access and recorded its commands and checks in the job workspace release audit.
+
 Automatic SSH deployment stays disabled unless a manual dispatch selects `deploy_to_staging` or `deploy_to_oracle`, or the matching repository variable is set to `true`. Promotion requires the Debian staging record for the requested Git SHA. A normal push builds images without starting either deployment.
 
-For the first production bootstrap, promote and deploy the `database` image before the six applications. That starts PostgreSQL, applies the immutable migrations, and loads the initial access data. Application promotions can then recreate only the selected application's API and web services.
+The Oracle preview database is already running with nine applied migrations. Promote a database image only for a separately tested migration, after a fresh backup and restore check. Application promotions recreate only the selected application's API and web services.
 
 ### GitHub Actions secrets
 

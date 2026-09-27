@@ -277,8 +277,7 @@ jobs:
               cp .env \"\$previous\"
               rollback_app() {
                 cp \"\$previous\" .env
-                docker compose --env-file .env -f compose.yml pull '${APPLICATION}-api' '$WEB_SERVICE'
-                docker compose --env-file .env -f compose.yml up -d --no-deps --force-recreate '${APPLICATION}-api' '$WEB_SERVICE'
+                docker compose --env-file .env -f compose.yml up -d --no-deps --pull never --force-recreate '${APPLICATION}-api' '$WEB_SERVICE'
               }
               trap rollback_app EXIT
               if [ '$COMPONENTS' = 'web-only' ]; then

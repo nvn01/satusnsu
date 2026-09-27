@@ -19,7 +19,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    networks: [data]
+    networks: [data, tableplus-access]
 
   database-migrate:
     image: novn01/satusnsu:database-${DATABASE_VERSION:-0.0.3}
@@ -87,6 +87,7 @@ volumes:
 networks:
   data:
     internal: true
+  tableplus-access:
   main-portal:
   lab-massa:
   recon-tunnel:

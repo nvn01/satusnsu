@@ -1,24 +1,20 @@
 package httpapi
 
 import (
-	"encoding/json"
+	"database/sql"
 	"errors"
-	"fmt"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// This adapter reads one immutable export batch. Source rows remain the event
-// identity; an order or registration ID is never assumed to identify a single
-// certificate without checking the snapshot.
+// Source rows remain the event identity. Only unambiguous links to a
+// certificate are included in charts; the rest remain visible for auditing.
 type activityCertificate struct {
 	Number       string
 	Order        string
-	Detail       string
 	Field        string
 	AuthorizedOn time.Time
 }
@@ -27,7 +23,8 @@ type linkedActivity struct {
 	Kind        string
 	Sheet       string
 	SourceRow   int
-	Raw         map[string]any
+	Actor       string
+	Reason      string
 	Certificate *activityCertificate
 	JoinStatus  string
 	EventDate   *time.Time
@@ -41,85 +38,15 @@ type activitySnapshot struct {
 	Events       []linkedActivity `json:"-"`
 }
 
-var activitySheets = []string{
-	"Daftar Pelaksana", "Daftar Penyelia", "Billing",
-	"Perubahan Target Selesai", "Perubahan Target Terima Alat", "Revisi Sertifikat",
-}
-
 var activityKinds = map[string]struct {
-	Sheet     string
-	Label     string
-	DateKey   string
-	ActorKey  string
-	ReasonKey string
+	Label string
 }{
-	"pelaksana":      {"Daftar Pelaksana", "Catatan pelaksana", "Tanggal mulai kalibrasi", "Nama Pelaksana", ""},
-	"penyelia":       {"Daftar Penyelia", "Catatan penyelia", "Tanggal penyeliaan", "Nama Penyelia", ""},
-	"billing":        {"Billing", "Baris tagihan", "Tanggal Tagih", "", ""},
-	"target-selesai": {"Perubahan Target Selesai", "Perubahan target selesai", "Perubahan", "", "Alasan Perubahan"},
-	"target-terima":  {"Perubahan Target Terima Alat", "Perubahan target terima alat", "Perubahan", "", "Alasan Perubahan"},
-	"revisi":         {"Revisi Sertifikat", "Revisi sertifikat", "Tanggal Revisi", "", "Alasan"},
-}
-
-var documentNumberPattern = regexp.MustCompile(`S\.[0-9]{2}-[0-9]{4}`)
-
-func activityText(raw map[string]any, field string) string {
-	value := raw[field]
-	if value == nil {
-		return ""
-	}
-	return strings.TrimSpace(fmt.Sprint(value))
-}
-
-func activityDate(raw map[string]any, field string) *time.Time {
-	value := activityText(raw, field)
-	if len(value) < 10 {
-		return nil
-	}
-	parsed, err := time.Parse("2006-01-02", value[:10])
-	if err != nil {
-		return nil
-	}
-	return &parsed
-}
-
-func resolveActivity(sheet string, raw map[string]any,
-	byOrder, byDetail map[string][]*activityCertificate,
-	byNumber map[string]*activityCertificate,
-) (*activityCertificate, string) {
-	if sheet == "Revisi Sertifikat" {
-		oldNumber := documentNumberPattern.FindString(activityText(raw, "File Lama"))
-		newNumber := documentNumberPattern.FindString(activityText(raw, "File Baru"))
-		if oldNumber != "" && newNumber != "" && oldNumber != newNumber {
-			return nil, "ambiguous"
-		}
-		if oldNumber == "" {
-			oldNumber = newNumber
-		}
-		if certificate := byNumber[oldNumber]; certificate != nil {
-			return certificate, "linked"
-		}
-		return nil, "unmatched"
-	}
-	var candidates []*activityCertificate
-	switch sheet {
-	case "Daftar Pelaksana", "Daftar Penyelia", "Billing":
-		if order := activityText(raw, "No. Order"); order != "" {
-			candidates = byOrder[order]
-		}
-	case "Perubahan Target Selesai", "Perubahan Target Terima Alat":
-		if detail := activityText(raw, "ID Pendaftarankalibrasi Detil"); detail != "" {
-			candidates = byDetail[detail]
-		}
-	}
-	switch len(candidates) {
-	case 0:
-		return nil, "unmatched"
-	case 1:
-		return candidates[0], "linked"
-	default:
-		return nil, "ambiguous"
-	}
+	"pelaksana":      {"Catatan pelaksana"},
+	"penyelia":       {"Catatan penyelia"},
+	"billing":        {"Baris tagihan"},
+	"target-selesai": {"Perubahan target selesai"},
+	"target-terima":  {"Perubahan target terima alat"},
+	"revisi":         {"Revisi sertifikat"},
 }
 
 func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, error) {
@@ -132,93 +59,79 @@ func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, e
 	if err != nil {
 		return result, err
 	}
-	byOrder := map[string][]*activityCertificate{}
-	byDetail := map[string][]*activityCertificate{}
-	byNumber := map[string]*activityCertificate{}
-	rows, err := api.db.Query(r.Context(), `SELECT raw_data FROM import_rows
-		WHERE import_batch_id=$1::uuid AND source_sheet='Daftar Order'`, batchID)
+	err = api.db.QueryRow(r.Context(), `SELECT count(*) FROM certificate_facts
+		WHERE import_batch_id=$1::uuid`, batchID).Scan(&result.Certificates)
+	if err != nil {
+		return result, err
+	}
+	rows, err := api.db.Query(r.Context(), `SELECT DISTINCT lower(measurement_field)
+		FROM certificate_facts WHERE import_batch_id=$1::uuid
+		ORDER BY lower(measurement_field)`, batchID)
 	if err != nil {
 		return result, err
 	}
 	for rows.Next() {
-		var rawBytes []byte
-		if err := rows.Scan(&rawBytes); err != nil {
+		var field string
+		if err := rows.Scan(&field); err != nil {
 			rows.Close()
 			return result, err
 		}
-		var raw map[string]any
-		if err := json.Unmarshal(rawBytes, &raw); err != nil {
-			rows.Close()
-			return result, err
-		}
-		authorized := activityDate(raw, "Tgl Pengesahan")
-		if authorized == nil {
-			rows.Close()
-			return result, errors.New("invalid certificate authorization date")
-		}
-		certificate := &activityCertificate{
-			Number:       activityText(raw, "No. Sertifikat"),
-			Order:        activityText(raw, "No. Order"),
-			Detail:       activityText(raw, "ID Pendaftarankalibrasi Detil"),
-			Field:        strings.ToLower(activityText(raw, "Bidang SNSU")),
-			AuthorizedOn: *authorized,
-		}
-		if certificate.Number == "" || byNumber[certificate.Number] != nil {
-			rows.Close()
-			return result, errors.New("duplicate or missing certificate number")
-		}
-		byNumber[certificate.Number] = certificate
-		if certificate.Order != "" {
-			byOrder[certificate.Order] = append(byOrder[certificate.Order], certificate)
-		}
-		if certificate.Detail != "" {
-			byDetail[certificate.Detail] = append(byDetail[certificate.Detail], certificate)
-		}
+		result.Fields = append(result.Fields, field)
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
 		return result, err
 	}
-	result.Certificates = len(byNumber)
-	fieldSet := map[string]bool{}
-	for _, certificate := range byNumber {
-		fieldSet[certificate.Field] = true
-	}
-	for field := range fieldSet {
-		result.Fields = append(result.Fields, field)
-	}
-	sort.Strings(result.Fields)
-	rows, err = api.db.Query(r.Context(), `SELECT source_sheet,source_row_number,raw_data
-		FROM import_rows WHERE import_batch_id=$1::uuid
-		AND source_sheet=ANY($2::text[]) ORDER BY source_sheet,source_row_number`, batchID, activitySheets)
+	rows, err = api.db.Query(r.Context(), `SELECT a.kind,r.source_sheet,r.source_row_number,
+		a.actor_name,a.reason,a.join_status,a.event_on,
+		c.certificate_number,c.order_number,lower(c.measurement_field),c.authorized_on
+		FROM service_activity_facts a
+		JOIN import_rows r ON r.id=a.import_row_id
+		LEFT JOIN certificate_facts c ON c.certificate_number=a.certificate_number
+		WHERE r.import_batch_id=$1::uuid ORDER BY r.source_sheet,r.source_row_number`, batchID)
 	if err != nil {
 		return result, err
 	}
 	for rows.Next() {
 		var event linkedActivity
-		var rawBytes []byte
-		if err := rows.Scan(&event.Sheet, &event.SourceRow, &rawBytes); err != nil {
+		var actor, reason, number, order, field sql.NullString
+		var eventOn, authorized sql.NullTime
+		if err := rows.Scan(&event.Kind, &event.Sheet, &event.SourceRow,
+			&actor, &reason, &event.JoinStatus, &eventOn,
+			&number, &order, &field, &authorized); err != nil {
 			rows.Close()
 			return result, err
 		}
-		if err := json.Unmarshal(rawBytes, &event.Raw); err != nil {
-			rows.Close()
-			return result, err
+		event.Actor, event.Reason = actor.String, reason.String
+		if eventOn.Valid {
+			event.EventDate = &eventOn.Time
 		}
-		for kind, definition := range activityKinds {
-			if event.Sheet == definition.Sheet {
-				event.Kind = kind
-				event.EventDate = activityDate(event.Raw, definition.DateKey)
-				break
+		if number.Valid && authorized.Valid {
+			event.Certificate = &activityCertificate{
+				Number: number.String, Order: order.String,
+				Field: field.String, AuthorizedOn: authorized.Time,
 			}
 		}
-		event.Certificate, event.JoinStatus = resolveActivity(event.Sheet, event.Raw, byOrder, byDetail, byNumber)
 		result.Events = append(result.Events, event)
 	}
 	err = rows.Err()
 	rows.Close()
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	var sourceRows int
+	err = api.db.QueryRow(r.Context(), `SELECT count(*) FROM import_rows
+		WHERE import_batch_id=$1::uuid AND source_sheet IN
+		('Daftar Pelaksana','Daftar Penyelia','Billing','Perubahan Target Selesai',
+		 'Perubahan Target Terima Alat','Revisi Sertifikat')`, batchID).Scan(&sourceRows)
+	if err != nil {
+		return result, err
+	}
+	if sourceRows != len(result.Events) {
+		return result, errors.New("service activity normalization incomplete")
+	}
+	return result, nil
 }
 
 func activityFilters(w http.ResponseWriter, r *http.Request, sourceAsOf time.Time) (time.Time, string, bool) {
@@ -313,7 +226,7 @@ func (api *spartaAPI) validatedActivities(w http.ResponseWriter, r *http.Request
 			item.Quarterly[quarter]++
 			item.Count++
 			if people := peopleByKind[event.Kind]; people != nil {
-				name := activityText(event.Raw, activityKinds[event.Kind].ActorKey)
+				name := event.Actor
 				if name == "" {
 					name = "Tanpa nama petugas"
 				}
@@ -396,7 +309,6 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 	const pageSize = 25
 	total := 0
 	result := []record{}
-	definition := activityKinds[kind]
 	for _, event := range snapshot.Events {
 		if event.Kind != kind || !activityInPeriod(event, through, field) ||
 			(quarter != 0 && (int(event.EventDate.Month())-1)/3+1 != quarter) {
@@ -404,8 +316,7 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 		}
 		if search != "" && !strings.Contains(strings.ToLower(strings.Join([]string{
 			event.Certificate.Number, event.Certificate.Order,
-			activityText(event.Raw, definition.ActorKey),
-			activityText(event.Raw, definition.ReasonKey),
+			event.Actor, event.Reason,
 		}, " ")), search) {
 			continue
 		}
@@ -414,8 +325,8 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 				Certificate: event.Certificate.Number, Order: event.Certificate.Order,
 				Field: event.Certificate.Field, EventDate: event.EventDate.Format("2006-01-02"),
 				Authorized:  event.Certificate.AuthorizedOn.Format("2006-01-02"),
-				Actor:       activityText(event.Raw, definition.ActorKey),
-				Reason:      activityText(event.Raw, definition.ReasonKey),
+				Actor:       event.Actor,
+				Reason:      event.Reason,
 				SourceSheet: event.Sheet, SourceRow: event.SourceRow,
 			})
 		}

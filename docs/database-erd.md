@@ -1,6 +1,6 @@
 # Diagram relasi database SATU SNSU
 
-Sumber: [`database/schema.prisma`](../database/schema.prisma), 26 September 2026. Diagram dibagi menurut area agar terbaca. Entitas yang muncul berulang tetap tabel yang sama. Kolom yang ditampilkan adalah kunci dan contoh atribut penting, bukan semua kolom. Simbol PK pada `UserLabMembership` menandai kunci gabungan.
+Sumber: [`database/schema.prisma`](../database/schema.prisma), 27 September 2026. Diagram dibagi menurut area agar terbaca. Entitas yang muncul berulang tetap tabel yang sama. Kolom yang ditampilkan adalah kunci dan contoh atribut penting, bukan semua kolom. Simbol PK pada `UserLabMembership` menandai kunci gabungan.
 
 ## Akses dan organisasi
 
@@ -354,6 +354,16 @@ erDiagram
         string workflowStatusText
         enum directorateCode
     }
+    ServiceActivityFact {
+        string id PK
+        bigint importRowId FK
+        string certificateNumber FK
+        string kind
+        date eventOn
+        string actorName
+        string joinStatus
+        bigint amountRupiah
+    }
     Laboratory {
         string id PK
         string code
@@ -366,6 +376,8 @@ erDiagram
     ImportBatch ||--o{ ImportRow : "importBatchId"
     ImportBatch ||--o{ CertificateFact : "importBatchId"
     ImportRow ||--o| CertificateFact : "importRowId"
+    ImportRow ||--o| ServiceActivityFact : "importRowId"
+    CertificateFact o|--o{ ServiceActivityFact : "certificateNumber"
 ```
 
 ## Konten dan indikator
@@ -456,4 +468,4 @@ erDiagram
 
 ## Batas relasi analitik
 
-`CertificateFact` mengacu ke `ImportBatch` dan `ImportRow` melalui kunci asing. `certificateNumber` menjadi identitas tunggal lintas berkas. Hubungannya dengan `Certificate` operasional bersifat **pencocokan bisnis berdasarkan nomor sertifikat**, belum kunci asing; jangan menjumlahkan dua tabel tersebut tanpa deduplikasi. `ImportRow.rawData` mempertahankan kolom asal yang berubah antar sumber. `PortalMetricPublication` menyimpan angka agregat yang disetujui, bukan transaksi layanan.
+`CertificateFact` mengacu ke `ImportBatch` dan `ImportRow` melalui kunci asing. `certificateNumber` menjadi identitas tunggal lintas berkas. Hubungannya dengan `Certificate` operasional bersifat **pencocokan bisnis berdasarkan nomor sertifikat**, belum kunci asing; jangan menjumlahkan dua tabel tersebut tanpa deduplikasi. `ImportRow.rawData` mempertahankan kolom asal yang berubah antar sumber. `ServiceActivityFact` menyimpan satu kejadian per baris impor: baris ambigu atau tanpa pasangan tetap ada, tetapi tidak dihitung sebagai aktivitas sertifikat. Setiap impor SPARTA berikutnya harus mengisi fakta aktivitas sebelum dasbor memakainya. `PortalMetricPublication` menyimpan angka agregat yang disetujui, bukan transaksi layanan; indeks uniknya memperlakukan `laboratoryId` kosong sebagai satu cakupan direktorat.

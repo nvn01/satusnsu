@@ -55,7 +55,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .main-area { min-height: 100vh; margin-left: var(--sidebar-width); }
 .top-header { position: relative; z-index: 5; min-height: 236px; padding: 0 34px; color: #fff; background: linear-gradient(118deg, #148edb 0%, #239eef 68%, #1489d5 100%); border-radius: 0 0 26px 26px; }
 .top-header::after { position: absolute; right: 3%; bottom: 0; width: 320px; height: 180px; content: ""; opacity: .3; background: radial-gradient(circle at 30% 30%, transparent 0 22%, rgb(255 255 255 / 18%) 23% 24%, transparent 25% 38%, rgb(255 255 255 / 13%) 39% 40%, transparent 41%); pointer-events: none; }
-.topbar { position: relative; z-index: 1; display: flex; min-height: 78px; align-items: center; border-bottom: 1px solid rgb(255 255 255 / 22%); }
+.topbar { position: relative; z-index: 2; display: flex; min-height: 78px; align-items: center; border-bottom: 1px solid rgb(255 255 255 / 22%); }
 .menu-button { display: none; width: 42px; height: 42px; place-items: center; gap: 4px; padding: 10px; background: rgb(255 255 255 / 14%); border: 1px solid rgb(255 255 255 / 30%); border-radius: 10px; }
 .menu-button span { width: 18px; height: 2px; background: #fff; }
 .date-block { display: flex; align-items: baseline; gap: 10px; }

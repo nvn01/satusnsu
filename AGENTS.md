@@ -25,10 +25,10 @@
 
 ## Delivery environments
 
-- Staging: Debian VM at Tailscale `100.100.20.3`.
-- Initial production: `ubserver3`, OCI ARM64 at Tailscale `100.100.20.2`, through the existing Cloudflare Tunnel.
-- Later: move production to the approved server and make `ubserver3` staging.
-- Promote the exact multi-architecture image manifest tested in staging; never rebuild production separately.
+- Current release: GitHub Actions builds multi-architecture candidate images, promotes the exact registry manifest to a production tag, deploys to Oracle, and tests the running API and application there. Do not run Debian staging tests or deploy to Debian for this project now.
+- Initial production: `ubserver3`, OCI ARM64 at Tailscale `100.100.20.2`, through the existing Cloudflare Tunnel. Browser API requests use the application domain, not Oracle's public IP.
+- Later: use the approved BSN/PUSDATIN production server and its CI/CD policy when defined.
+- Never rebuild a separate production image. Keep the deployed image pinned and preserve the previous image for rollback.
 
 ## Change rules
 

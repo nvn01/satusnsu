@@ -1,4 +1,4 @@
-name: Build and Deploy Stagging
+name: Build Candidate Images
 
 on:
   push:
@@ -20,12 +20,6 @@ on:
           - lab-suhu
           - lab-kimia
           - database
-      deploy_to_staging:
-        description: "Deploy selected images to Debian and record tested manifests"
-        required: false
-        default: false
-        type: boolean
-
 permissions:
   contents: read
   id-token: write
@@ -319,17 +313,9 @@ jobs:
           docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-$STAGGING_TAG"
 
   deploy-staging:
-    name: Deploy changed staging services
+    name: Legacy Debian deployment (disabled)
     needs: [changes, build-images, build-database-manifest]
-    if: >-
-      ${{
-        always() &&
-        (vars.ENABLE_STAGING_DEPLOY == 'true' || inputs.deploy_to_staging == true) &&
-        needs.changes.result == 'success' &&
-        (needs.changes.outputs.has_apps == 'true' || needs.changes.outputs.database_changed == 'true') &&
-        (needs.build-images.result == 'success' || needs.build-images.result == 'skipped') &&
-        (needs.build-database-manifest.result == 'success' || needs.build-database-manifest.result == 'skipped')
-      }}
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 

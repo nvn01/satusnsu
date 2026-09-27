@@ -16,7 +16,7 @@ on:
         required: true
         type: string
       source_sha:
-        description: "Full Git SHA that passed Debian staging"
+        description: "Full Git SHA built and pushed by GitHub Actions"
         required: true
         type: string
       components:
@@ -30,7 +30,7 @@ on:
       deploy_to_oracle:
         description: "Deploy the promoted version to the active Oracle preview stack"
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -46,7 +46,7 @@ env:
 
 jobs:
   promote:
-    name: Promote staging-tested Git manifest
+    name: Promote CI-built Git manifest
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -65,21 +65,6 @@ jobs:
             exit 1
           fi
 
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v4
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TS_AUDIENCE }}
-          tags: tag:ci
-          ping: 100.100.20.3
-
-      - name: Trust staging SSH host
-        env:
-          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
-        run: |
-          install -m 700 -d ~/.ssh
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
-
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
@@ -89,40 +74,38 @@ jobs:
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Verify exact manifests passed staging
-        id: tested
+      - name: Resolve built image manifests
+        id: candidate
         env:
           APPLICATION: ${{ inputs.application }}
           COMPONENTS: ${{ inputs.components }}
           SOURCE_SHA: ${{ inputs.source_sha }}
-          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
-          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
         run: |
           set -euo pipefail
-          marker="$(ssh "$SSH_USER@$SSH_HOST" "cat /docker/satusnsu/.staging-tested/$APPLICATION")"
-          read -r tested_sha tested_first tested_second <<< "$marker"
-          [ "$tested_sha" = "$SOURCE_SHA" ]
           if [ "$APPLICATION" = database ]; then
-            current="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:database-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
-            [ "$current" = "$tested_first" ]
+            first="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:database-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            staging="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:database-stagging" | sha256sum | cut -d' ' -f1)"
+            [ "$first" = "$staging" ]
           else
-            current="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-web-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
-            [ "$current" = "$tested_first" ]
+            first="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-web-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+            staging="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-web-stagging" | sha256sum | cut -d' ' -f1)"
+            [ "$first" = "$staging" ]
             if [ "$COMPONENTS" = web-and-api ]; then
-              current="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-api-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
-              [ "$current" = "$tested_second" ]
+              second="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-api-git-$SOURCE_SHA" | sha256sum | cut -d' ' -f1)"
+              staging="$(docker buildx imagetools inspect --raw "$IMAGE_REPOSITORY:${APPLICATION}-api-stagging" | sha256sum | cut -d' ' -f1)"
+              [ "$second" = "$staging" ]
             fi
           fi
-          echo "first=$tested_first" >> "$GITHUB_OUTPUT"
-          echo "second=$tested_second" >> "$GITHUB_OUTPUT"
+          echo "first=$first" >> "$GITHUB_OUTPUT"
+          echo "second=${second:-}" >> "$GITHUB_OUTPUT"
 
       - name: Reject an existing version with different manifests
         env:
           APPLICATION: ${{ inputs.application }}
           COMPONENTS: ${{ inputs.components }}
           VERSION: ${{ inputs.version }}
-          FIRST_DIGEST: ${{ steps.tested.outputs.first }}
-          SECOND_DIGEST: ${{ steps.tested.outputs.second }}
+          FIRST_DIGEST: ${{ steps.candidate.outputs.first }}
+          SECOND_DIGEST: ${{ steps.candidate.outputs.second }}
         run: |
           set -euo pipefail
           if [ "$APPLICATION" = database ]; then
@@ -148,7 +131,7 @@ jobs:
         if: inputs.application == 'database'
         env:
           VERSION: ${{ inputs.version }}
-          TESTED_DIGEST: ${{ steps.tested.outputs.first }}
+          TESTED_DIGEST: ${{ steps.candidate.outputs.first }}
         run: |
           docker buildx imagetools create \
             --tag "$IMAGE_REPOSITORY:database-$VERSION" \
@@ -161,8 +144,8 @@ jobs:
           APPLICATION: ${{ inputs.application }}
           VERSION: ${{ inputs.version }}
           COMPONENTS: ${{ inputs.components }}
-          WEB_DIGEST: ${{ steps.tested.outputs.first }}
-          API_DIGEST: ${{ steps.tested.outputs.second }}
+          WEB_DIGEST: ${{ steps.candidate.outputs.first }}
+          API_DIGEST: ${{ steps.candidate.outputs.second }}
         run: |
           if [ "$COMPONENTS" = 'web-only' ]; then
             components=(web)

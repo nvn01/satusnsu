@@ -41,10 +41,11 @@ function Bars({ items, unit = "count", maxRows = 0 }: { items: Value[]; unit?: "
 
 function Donut({ items, unit = "count" }: { items: Value[]; unit?: "count" | "money" }) {
   const total = sum(items);
-  let position = 0;
-  const gradient = items.filter(item => item.value > 0).map((item, index) => {
-    const from = position; position += item.value / Math.max(total, 1) * 100;
-    return `${colors[index % colors.length]} ${from}% ${position}%`;
+  const positive = items.filter(item => item.value > 0);
+  const gradient = positive.map((item, index) => {
+    const from = sum(positive.slice(0, index)) / Math.max(total, 1) * 100;
+    const to = (sum(positive.slice(0, index)) + item.value) / Math.max(total, 1) * 100;
+    return `${colors[index % colors.length]} ${from}% ${to}%`;
   }).join(", ");
   if (!total) return <p className={styles.empty}>Belum ada baris pada periode ini.</p>;
   return <div className={styles.donutWrap}><div className={styles.donut} style={{ background: `conic-gradient(${gradient})` }}><div><strong>{unit === "money" ? rupiah(total) : number(total)}</strong><small>{unit === "money" ? "bertanggal bayar" : "baris"}</small></div></div><div className={styles.legend}>{items.filter(item => item.value > 0).map((item, index) => <div key={item.name}><i style={{ background: colors[index % colors.length] }} /><span>{item.name}</span><strong>{unit === "money" ? rupiah(item.value) : number(item.value)}</strong></div>)}</div></div>;
@@ -60,7 +61,7 @@ function MonthBars({ values, second, secondLabel }: { values: number[]; second?:
 
 function ScopeComparison({ request, certificate }: { request: Value[]; certificate: Value[] }) {
   const max = Math.max(1, ...request.map(item => item.value));
-  return <div className={styles.compare}>{request.map((item, i) => {
+  return <div className={styles.compare}>{request.map(item => {
     const issued = certificate.find(row => row.name === item.name)?.value ?? 0;
     return <div className={styles.compareRow} key={item.name}><span>{item.name}</span><div><i style={{ width: `${item.value / max * 100}%` }} /><b style={{ width: `${issued / max * 100}%` }} /></div><strong>{number(item.value)} / {number(issued)}</strong></div>;
   })}</div>;

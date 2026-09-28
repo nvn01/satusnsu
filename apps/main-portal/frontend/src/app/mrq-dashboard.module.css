@@ -85,10 +85,26 @@
 .keyBtn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; background: #f5fafd; border: 1px solid #dfeef6; border-radius: 6px; font-size: 11px; color: #365c74; cursor: pointer; font-family: inherit; }
 .keyBtn:hover { background: #e3f3fc; border-color: #96cae8; }
 .mapContainer { display: grid; gap: 12px; }
-.mapBox { width: 100%; position: relative; background: #eaf6fc; border: 1px solid #cce2ef; border-radius: 12px; overflow: hidden; }
-.mapSvg { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 400; }
-.mapMarker { cursor: pointer; transition: opacity .15s ease; }
-.mapMarker:hover circle { stroke: #163950; stroke-width: 2.5px; }
+.mapFrame { width: 100%; position: relative; background: #bcbcbc; border: 1px solid #d0d7de; border-radius: 12px; overflow: hidden; box-shadow: inset 0 1px 3px rgba(15, 23, 42, .08); }
+.mapControls { position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; gap: 4px; padding: 3px; background: rgba(255, 255, 255, .94); border: 1px solid #d4dde6; border-radius: 9px; box-shadow: 0 4px 12px rgba(15, 23, 42, .12); }
+.mapControlBtn, .mapControlActive { padding: 5px 10px; border: 0; border-radius: 6px; font-size: 11px; font-weight: 700; font-family: inherit; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.mapControlBtn { background: transparent; color: #475569; }
+.mapControlBtn:hover { background: #f1f5f9; color: #0f172a; }
+.mapControlActive { background: #1a73e8; color: #fff; }
+.mapTooltip { position: absolute; top: 12px; left: 12px; z-index: 2; display: grid; gap: 2px; padding: 9px 12px; background: rgba(255, 255, 255, .96); border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 8px 20px rgba(15, 23, 42, .15); pointer-events: none; }
+.mapTooltip strong { font-size: 12.5px; color: #1e293b; }
+.mapTooltip span { font-size: 11.5px; font-weight: 700; color: #1a73e8; }
+.mapTooltip small { font-size: 10px; color: #64748b; }
+.mapSvg { display: block; width: 100%; height: auto; aspect-ratio: 1100 / 393; }
+.mapProvinceInteractive { cursor: pointer; transition: fill .12s ease; }
+.mapCountryLabel { font-size: 12px; font-weight: 700; fill: #525252; paint-order: stroke; stroke: rgba(255, 255, 255, .84); stroke-width: 2.5px; stroke-linejoin: round; }
+.mapCountrySmallLabel { font-size: 10px; font-weight: 700; fill: #585858; paint-order: stroke; stroke: rgba(255, 255, 255, .8); stroke-width: 2.1px; stroke-linejoin: round; }
+.mapStateLabel { font-size: 8px; font-weight: 700; letter-spacing: .07em; fill: #686868; paint-order: stroke; stroke: rgba(255, 255, 255, .82); stroke-width: 2.1px; stroke-linejoin: round; }
+.mapSeaLabel { font-size: 9.2px; font-weight: 500; fill: #969696; }
+.mapMarker { cursor: pointer; outline: none; }
+.mapLegendBar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; background: #fff; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #475569; }
+.mapScale { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; color: #334155; }
+.mapMetaHint { font-size: 11px; color: #64748b; }
 .mapChips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 115px; overflow: auto; }
 .mapChip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; background: #f4f9fc; border: 1px solid #d7e8f2; border-radius: 999px; font-size: 11px; color: #244b63; cursor: pointer; font-family: inherit; }
 .mapChip:hover { background: #e1f1fb; border-color: #8bc2e5; }

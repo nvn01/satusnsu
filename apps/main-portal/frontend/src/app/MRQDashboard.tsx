@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  INDONESIA_PROVINCE_PATHS,
+  MAP_HEIGHT,
+  MAP_LABELS,
+  MAP_WIDTH,
+  NEIGHBOR_PATHS,
+  PROVINCE_COORDS,
+} from "./indonesiaMapTemplate";
 import styles from "./mrq-dashboard.module.css";
 
 type Value = { name: string; value: number };
@@ -349,48 +357,6 @@ function CustomerSplit({
   );
 }
 
-// SVG coordinates (viewBox 0..1000 x 0..420) positioned on the Indonesian archipelago silhouette.
-const provinceSvgCoords: Record<string, { x: number; y: number; dx?: number; dy?: number }> = {
-  Aceh: { x: 82, y: 92, dx: 0, dy: -16 },
-  "Sumatera Utara": { x: 118, y: 132, dx: -14, dy: -16 },
-  "Sumatera Barat": { x: 144, y: 205, dx: -18, dy: 18 },
-  Riau: { x: 168, y: 168, dx: 12, dy: -14 },
-  "Kepulauan Riau": { x: 222, y: 162, dx: 14, dy: -12 },
-  Jambi: { x: 188, y: 215, dx: 12, dy: -10 },
-  Bengkulu: { x: 170, y: 252, dx: -16, dy: 16 },
-  "Sumatera Selatan": { x: 214, y: 248, dx: 14, dy: -12 },
-  "Bangka Belitung": { x: 258, y: 232, dx: 14, dy: -10 },
-  Lampung: { x: 226, y: 286, dx: -22, dy: 18 },
-  Banten: { x: 266, y: 318, dx: -44, dy: 22 },
-  "DKI Jakarta": { x: 292, y: 308, dx: -18, dy: -24 },
-  "Jawa Barat": { x: 316, y: 326, dx: 0, dy: 26 },
-  "Jawa Tengah": { x: 368, y: 328, dx: 0, dy: -22 },
-  "DI Yogyakarta": { x: 374, y: 344, dx: 0, dy: 24 },
-  "Jawa Timur": { x: 424, y: 336, dx: 24, dy: -20 },
-  Bali: { x: 476, y: 350, dx: 0, dy: 20 },
-  "Nusa Tenggara Barat": { x: 518, y: 354, dx: 0, dy: 20 },
-  "Nusa Tenggara Timur": { x: 604, y: 366, dx: 0, dy: 20 },
-  "Kalimantan Barat": { x: 342, y: 186, dx: -12, dy: -14 },
-  "Kalimantan Tengah": { x: 398, y: 214, dx: 0, dy: 18 },
-  "Kalimantan Selatan": { x: 442, y: 238, dx: 18, dy: 16 },
-  "Kalimantan Timur": { x: 462, y: 178, dx: 18, dy: -12 },
-  "Kalimantan Utara": { x: 466, y: 126, dx: 16, dy: -12 },
-  "Sulawesi Utara": { x: 632, y: 142, dx: 16, dy: -12 },
-  Gorontalo: { x: 596, y: 156, dx: 0, dy: -14 },
-  "Sulawesi Tengah": { x: 568, y: 198, dx: 16, dy: -10 },
-  "Sulawesi Barat": { x: 534, y: 226, dx: -16, dy: 14 },
-  "Sulawesi Selatan": { x: 554, y: 258, dx: -12, dy: 20 },
-  "Sulawesi Tenggara": { x: 598, y: 254, dx: 18, dy: 16 },
-  "Maluku Utara": { x: 702, y: 162, dx: 14, dy: -12 },
-  Maluku: { x: 726, y: 248, dx: 14, dy: 16 },
-  "Papua Barat Daya": { x: 792, y: 196, dx: -10, dy: -14 },
-  "Papua Barat": { x: 826, y: 212, dx: 0, dy: -14 },
-  "Papua Tengah": { x: 878, y: 238, dx: 0, dy: -14 },
-  "Papua Pegunungan": { x: 916, y: 248, dx: 0, dy: -14 },
-  "Papua Selatan": { x: 928, y: 296, dx: 0, dy: 18 },
-  Papua: { x: 942, y: 216, dx: 0, dy: -14 },
-};
-
 function ProvinceMap({
   items,
   onSelectProvince,
@@ -398,162 +364,185 @@ function ProvinceMap({
   items: Value[];
   onSelectProvince: (province: string) => void;
 }) {
-  const plot = items.filter(item => provinceSvgCoords[item.name] && item.value > 0);
+  const [hovered, setHovered] = useState<Value | null>(null);
+  const [focusRegion, setFocusRegion] = useState<"all" | "west">("all");
+  const plot = items.filter(item => PROVINCE_COORDS[item.name] && item.value > 0);
+  const totalOrders = sum(plot);
   const max = Math.max(1, ...plot.map(item => item.value));
+  const min = plot.length ? Math.min(...plot.map(item => item.value)) : 1;
+  const byProvince = new Map(plot.map(item => [item.name, item]));
+  const viewBox = focusRegion === "west" ? "140 155 370 198" : `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`;
+
   return (
     <div className={styles.mapContainer}>
-      <div className={styles.mapBox}>
+      <div className={styles.mapFrame}>
+        <div className={styles.mapControls} role="group" aria-label="Pilih cakupan peta">
+          <button
+            type="button"
+            className={focusRegion === "all" ? styles.mapControlActive : styles.mapControlBtn}
+            onClick={() => setFocusRegion("all")}
+          >
+            Seluruh Indonesia
+          </button>
+          <button
+            type="button"
+            className={focusRegion === "west" ? styles.mapControlActive : styles.mapControlBtn}
+            onClick={() => setFocusRegion("west")}
+          >
+            Fokus Jawa & Sumatera
+          </button>
+        </div>
+
+        {hovered ? (
+          <div className={styles.mapTooltip} role="status" aria-live="polite">
+            <strong>{hovered.name}</strong>
+            <span>
+              {number(hovered.value)} order ({((hovered.value / Math.max(totalOrders, 1)) * 100).toFixed(1).replace(".", ",")}%)
+            </span>
+            <small>Klik untuk membuka tabel sumber ↗</small>
+          </div>
+        ) : null}
+
         <svg
-          viewBox="0 0 1000 400"
+          viewBox={viewBox}
           className={styles.mapSvg}
           role="img"
           aria-label="Peta sebaran order kalibrasi per provinsi di Indonesia"
         >
-          <defs>
-            <linearGradient id="seaGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#e8f4fc" />
-              <stop offset="100%" stopColor="#f4fafe" />
-            </linearGradient>
-            <linearGradient id="landGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#cfe6f5" />
-              <stop offset="100%" stopColor="#badbf0" />
-            </linearGradient>
-          </defs>
+          <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#bcbcbc" />
 
-          <rect width="1000" height="400" fill="url(#seaGrad)" rx="10" />
-
-          {/* Equator and subtle graticules */}
-          <line x1="0" y1="180" x2="1000" y2="180" stroke="#c3ddec" strokeDasharray="5 5" strokeWidth="1" />
-          <line x1="250" y1="0" x2="250" y2="400" stroke="#d7eaf5" strokeDasharray="3 5" strokeWidth="1" />
-          <line x1="500" y1="0" x2="500" y2="400" stroke="#d7eaf5" strokeDasharray="3 5" strokeWidth="1" />
-          <line x1="750" y1="0" x2="750" y2="400" stroke="#d7eaf5" strokeDasharray="3 5" strokeWidth="1" />
-          <text x="14" y="174" fill="#7fa6be" fontSize="9" fontWeight="700">GARIS KHATULISTIWA (0°)</text>
-
-          {/* Indonesian Archipelago Landmasses */}
-          <g fill="url(#landGrad)" stroke="#7eb0d1" strokeWidth="1.4" strokeLinejoin="round">
-            {/* Sumatera */}
-            <path d="M 64 74 L 95 78 L 134 114 L 176 150 L 214 196 L 242 238 L 240 282 L 216 296 L 184 268 L 146 224 L 108 172 L 74 118 Z" />
-            {/* Kepulauan Riau & Bangka Belitung */}
-            <path d="M 214 154 L 234 156 L 236 170 L 216 168 Z" />
-            <path d="M 248 218 L 274 224 L 272 244 L 250 238 Z" />
-            <path d="M 282 232 L 298 236 L 296 250 L 280 246 Z" />
-            {/* Jawa & Madura */}
-            <path d="M 252 310 L 296 304 L 348 314 L 404 318 L 454 326 L 460 344 L 402 346 L 340 340 L 286 332 L 250 326 Z" />
-            <path d="M 426 312 L 456 314 L 454 322 L 424 320 Z" />
-            {/* Bali, NTB, NTT */}
-            <path d="M 468 340 L 488 342 L 486 354 L 466 352 Z" />
-            <path d="M 498 344 L 542 346 L 540 358 L 496 356 Z" />
-            <path d="M 554 348 L 612 350 L 610 362 L 552 360 Z" />
-            <path d="M 562 368 L 592 372 L 588 382 L 558 378 Z" />
-            <path d="M 618 358 L 658 352 L 662 366 L 620 372 Z" />
-            {/* Kalimantan */}
-            <path d="M 328 156 L 368 136 L 418 128 L 458 106 L 484 122 L 476 162 L 492 188 L 468 224 L 452 256 L 414 252 L 372 246 L 336 218 L 322 184 Z" />
-            {/* Sulawesi */}
-            <path d="M 554 146 L 638 134 L 644 148 L 578 162 L 574 188 L 618 184 L 620 200 L 578 206 L 612 248 L 594 268 L 568 226 L 558 272 L 538 268 L 542 214 L 528 196 L 544 166 Z" />
-            {/* Maluku Utara & Maluku */}
-            <path d="M 692 138 L 714 142 L 718 178 L 698 184 L 688 162 Z" />
-            <path d="M 684 226 L 748 228 L 752 244 L 686 242 Z" />
-            <path d="M 728 262 L 752 268 L 748 282 L 724 276 Z" />
-            {/* Papua */}
-            <path d="M 776 184 L 822 178 L 842 198 L 826 222 L 856 206 L 918 196 L 966 208 L 968 312 L 916 318 L 898 286 L 852 262 L 814 236 L 774 208 Z" />
+          {/* Neighboring countries (Malaysia, Singapore, Brunei, Timor-Leste, PNG, Philippines, Christmas Island, etc.) */}
+          <g fill="#efefef" stroke="#d5d5d5" strokeWidth="0.7" strokeLinejoin="round">
+            {NEIGHBOR_PATHS.map(neighbor => (
+              <path key={neighbor.name} d={neighbor.d} />
+            ))}
           </g>
 
-          {/* Island group labels */}
-          <g fill="#5b88a6" fontSize="10" fontWeight="800" letterSpacing="1.5" opacity="0.75">
-            <text x="115" y="255">SUMATERA</text>
-            <text x="330" y="376">JAWA</text>
-            <text x="368" y="195">KALIMANTAN</text>
-            <text x="548" y="126">SULAWESI</text>
-            <text x="690" y="214">MALUKU</text>
-            <text x="868" y="248">PAPUA</text>
+          {/* Indonesian 1:10m province boundaries */}
+          <g stroke="#d4d4d4" strokeWidth="0.85" strokeLinejoin="round">
+            {INDONESIA_PROVINCE_PATHS.map(prov => {
+              const stat = byProvince.get(prov.name);
+              const isHovered = hovered?.name === prov.name;
+              return (
+                <path
+                  key={prov.name}
+                  d={prov.d}
+                  fill={isHovered ? "#e8f0fe" : "#f7f7f7"}
+                  className={stat ? styles.mapProvinceInteractive : undefined}
+                  onMouseEnter={stat ? () => setHovered(stat) : undefined}
+                  onMouseLeave={stat ? () => setHovered(prev => (prev?.name === prov.name ? null : prev)) : undefined}
+                  onClick={stat ? () => onSelectProvince(prov.name) : undefined}
+                >
+                  <title>
+                    {stat
+                      ? `${prov.name}: ${number(stat.value)} order (klik untuk lihat tabel sumber)`
+                      : prov.name}
+                  </title>
+                </path>
+              );
+            })}
           </g>
 
-          {/* Interactive Province Bubbles */}
-          {plot.map((item, idx) => {
-            const coord = provinceSvgCoords[item.name];
-            const radius = 7 + Math.sqrt(item.value / max) * 17;
-            const color = colors[idx % colors.length];
-            const labelX = coord.x + (coord.dx ?? 0);
-            const labelY = coord.y + (coord.dy ?? -16);
-            const showPermanentLabel = idx < 6;
-            return (
-              <g
-                key={item.name}
-                className={styles.mapMarker}
-                onClick={() => onSelectProvince(item.name)}
-                role="button"
-                tabIndex={0}
-                aria-label={`${item.name}: ${number(item.value)} order`}
-                onKeyDown={e => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelectProvince(item.name);
-                  }
-                }}
-              >
-                <title>{`${item.name}: ${number(item.value)} order (klik untuk melihat tabel sumber)`}</title>
-                {showPermanentLabel ? (
-                  <line
-                    x1={coord.x}
-                    y1={coord.y}
-                    x2={labelX}
-                    y2={labelY}
-                    stroke="#173c55"
-                    strokeWidth="1.2"
-                    strokeDasharray="2 2"
-                    opacity="0.55"
+          {/* Geographic labels (countries, provinces, and seas) */}
+          <g textAnchor="middle" pointerEvents="none">
+            {MAP_LABELS.map(label => {
+              const cls =
+                label.type === "country"
+                  ? styles.mapCountryLabel
+                  : label.type === "countrySmall"
+                  ? styles.mapCountrySmallLabel
+                  : label.type === "sea"
+                  ? styles.mapSeaLabel
+                  : styles.mapStateLabel;
+              const lines = label.text.split("\n");
+              if (lines.length === 1) {
+                return (
+                  <text key={`${label.text}-${label.x}`} x={label.x} y={label.y} className={cls}>
+                    {label.text}
+                  </text>
+                );
+              }
+              return (
+                <text key={`${label.text}-${label.x}`} x={label.x} y={label.y - 4} className={cls}>
+                  {lines.map((line, idx) => (
+                    <tspan key={line} x={label.x} dy={idx === 0 ? 0 : 9.5}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              );
+            })}
+          </g>
+
+          {/* Proportional Google Looker Studio translucent blue bubbles plotted at real [lon, lat] */}
+          <g>
+            {plot.map(item => {
+              const coord = PROVINCE_COORDS[item.name];
+              const radius = 2.6 + Math.sqrt(item.value / max) * 23.5;
+              const isHovered = hovered?.name === item.name;
+              return (
+                <g
+                  key={item.name}
+                  className={styles.mapMarker}
+                  onClick={() => onSelectProvince(item.name)}
+                  onMouseEnter={() => setHovered(item)}
+                  onMouseLeave={() => setHovered(prev => (prev?.name === item.name ? null : prev))}
+                  onFocus={() => setHovered(item)}
+                  onBlur={() => setHovered(prev => (prev?.name === item.name ? null : prev))}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${item.name}: ${number(item.value)} order`}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectProvince(item.name);
+                    }
+                  }}
+                >
+                  <title>{`${item.name}: ${number(item.value)} order (klik untuk melihat tabel sumber)`}</title>
+                  <circle
+                    cx={coord.x}
+                    cy={coord.y}
+                    r={Math.max(radius, 6)}
+                    fill="transparent"
                   />
-                ) : null}
-                <circle
-                  cx={coord.x}
-                  cy={coord.y}
-                  r={radius + 4}
-                  fill={color}
-                  opacity="0.22"
-                />
-                <circle
-                  cx={coord.x}
-                  cy={coord.y}
-                  r={radius}
-                  fill={color}
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                  opacity="0.9"
-                />
-                {showPermanentLabel ? (
-                  <g transform={`translate(${labelX}, ${labelY})`}>
-                    <rect
-                      x="-52"
-                      y="-11"
-                      width="104"
-                      height="19"
-                      rx="5"
-                      fill="#163950"
-                      opacity="0.92"
-                    />
-                    <text
-                      x="0"
-                      y="2"
-                      textAnchor="middle"
-                      fill="#ffffff"
-                      fontSize="9.5"
-                      fontWeight="700"
-                    >
-                      {`${item.name}: ${number(item.value)}`}
-                    </text>
-                  </g>
-                ) : null}
-              </g>
-            );
-          })}
+                  <circle
+                    cx={coord.x}
+                    cy={coord.y}
+                    r={radius.toFixed(1)}
+                    fill={isHovered ? "rgba(26, 115, 232, 0.62)" : "rgba(66, 133, 244, 0.45)"}
+                    stroke={isHovered ? "#174ea6" : "#4285f4"}
+                    strokeWidth={isHovered ? "2" : "1.35"}
+                  />
+                </g>
+              );
+            })}
+          </g>
         </svg>
+
+        <div className={styles.mapLegendBar}>
+          <div className={styles.mapScale} aria-label={`Skala ukuran gelembung dari ${number(min)} sampai ${number(max)} order`}>
+            <span>{number(min)}</span>
+            <svg width="38" height="18" viewBox="0 0 38 18" aria-hidden="true">
+              <circle cx="6" cy="9" r="2.8" fill="#757575" />
+              <circle cx="25" cy="9" r="7.8" fill="#757575" />
+            </svg>
+            <span>{number(max)}</span>
+          </div>
+          <span className={styles.mapMetaHint}>
+            Klik gelembung pada peta atau pilih provinsi di bawah untuk melihat rincian baris tabel sumber
+          </span>
+        </div>
       </div>
+
       <div className={styles.mapChips} aria-label="Pilih provinsi untuk melihat data">
         {plot.map((item, idx) => (
           <button
             key={item.name}
             type="button"
             className={styles.mapChip}
+            onMouseEnter={() => setHovered(item)}
+            onMouseLeave={() => setHovered(prev => (prev?.name === item.name ? null : prev))}
             onClick={() => onSelectProvince(item.name)}
           >
             <i style={{ background: colors[idx % colors.length] }} />
@@ -1135,6 +1124,7 @@ export default function MRQDashboard() {
         <Chart
           title="Order Per Provinsi Se-Indonesia"
           note={`${number(data.provinceKnown)} dari ${number(data.requestTotal)} permohonan (${Math.round((data.provinceKnown / Math.max(data.requestTotal, 1)) * 100)}%) berhasil dipetakan ke provinsi dari alamat/kota pemilik.${data.provinceUnknown ? ` ${number(data.provinceUnknown)} belum terpetakan.` : ""} Klik provinsi untuk melihat daftar permohonan.`}
+          wide
           onOpen={() =>
             openDrill({
               metric: "requests",
@@ -1160,7 +1150,8 @@ export default function MRQDashboard() {
 
         <Chart
           title="Peta Order Per Provinsi"
-          note="Peta kepulauan Indonesia dengan gelembung proporsional per provinsi. Klik titik provinsi pada peta atau tombol provinsi di bawah peta untuk membuka rincian order."
+          note="Peta geografis 38 provinsi Indonesia (Web Mercator EPSG:3857) dengan gelembung proporsional per provinsi. Klik gelembung provinsi pada peta atau tombol provinsi di bawah peta untuk membuka rincian order."
+          wide
           onOpen={() =>
             openDrill({
               metric: "requests",

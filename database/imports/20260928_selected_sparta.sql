@@ -143,7 +143,7 @@ INSERT INTO permohonan_layanan (
   no_order,no_registrasi,nomor_sertifikat_sumber,email_pemohon,
   nama_pemilik,alamat_pemilik,nama_alat,merek,model,nomor_seri,parameter,
   status_sumber,status_analitik,tanggal_daftar,tanggal_pengesahan_sumber,
-  tanggal_terima_upk,tanggal_terima_lab,target_selesai,insitu,kode_pnbp,
+  tanggal_terima_upk,tanggal_terima_lab,target_selesai,insitu,rincian_pnbp_sumber,
   harga_estimasi_rupiah,dihapus_di_sumber,import_batch_id
 )
 SELECT 'SPARTA',r.source_row_number::text,'kalibrasi',l.id,r.bidang,k.id,
@@ -206,7 +206,7 @@ ON CONFLICT (sumber,id_sumber) DO UPDATE SET
   tanggal_terima_lab=EXCLUDED.tanggal_terima_lab,
   target_selesai=EXCLUDED.target_selesai,
   insitu=EXCLUDED.insitu,
-  kode_pnbp=EXCLUDED.kode_pnbp,
+  rincian_pnbp_sumber=EXCLUDED.rincian_pnbp_sumber,
   harga_estimasi_rupiah=EXCLUDED.harga_estimasi_rupiah,
   dihapus_di_sumber=EXCLUDED.dihapus_di_sumber,
   import_batch_id=EXCLUDED.import_batch_id,

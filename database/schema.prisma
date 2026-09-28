@@ -562,7 +562,7 @@ model PermohonanLayanan {
   tanggalTerimaLab    DateTime? @map("tanggal_terima_lab") @db.Date
   targetSelesai       DateTime? @map("target_selesai") @db.Date
   insitu              Boolean?
-  kodePnbp           String?   @map("kode_pnbp") @db.VarChar(64)
+  rincianPnbpSumber  String?   @map("rincian_pnbp_sumber")
   hargaEstimasiRupiah BigInt?   @map("harga_estimasi_rupiah")
   dihapusDiSumber     Boolean   @default(false) @map("dihapus_di_sumber")
   importBatchId       String    @map("import_batch_id") @db.Uuid

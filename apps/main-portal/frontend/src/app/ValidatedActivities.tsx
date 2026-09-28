@@ -22,7 +22,15 @@ type Records = { total: number; page: number; pageSize: number; records: EventRe
 type Selection = { chart: Chart; quarter: number };
 
 const quarters = ["TW I", "TW II", "TW III", "TW IV"];
-const palette = ["#1386cf", "#49bfac", "#f0a335", "#836cdb", "#ec7793", "#88bc55"];
+const cardAccents: Record<string, string> = {
+  pelaksana: "#1386cf",
+  penyelia: "#2ea89c",
+  target_selesai: "#df9228",
+  target_terima: "#df9228",
+  revisi: "#5674b8",
+  tagihan: "#1386cf",
+};
+const fallbackAccents = ["#1386cf", "#2ea89c", "#df9228", "#df9228", "#5674b8", "#1386cf"];
 const number = (value: number) => value.toLocaleString("id-ID");
 const display = (value: string) => value ? value.replaceAll("&", " & ").toUpperCase() : "Semua bidang";
 
@@ -104,11 +112,11 @@ export default function ValidatedActivities() {
     </div>
     <div className={styles.grid}>{summary.charts.map((chart, cardIdx) => {
       const max = Math.max(...chart.quarterly, 1);
-      const accent = palette[cardIdx % palette.length];
+      const accent = cardAccents[chart.kind] ?? fallbackAccents[cardIdx % fallbackAccents.length];
       return <article className={styles.card} key={chart.kind} style={{ borderTop: `3px solid ${accent}` }}>
         <button type="button" className={styles.cardTitle} onClick={() => open(chart)}><span>{chart.label}</span><b aria-hidden="true" style={{ color: accent }}>↗</b></button>
         <strong style={{ color: accent }}>{number(chart.count)}</strong><small>kejadian bertanggal sampai {summary.through}</small>
-        <div className={styles.bars} role="group" aria-label={`${chart.label} menurut triwulan`}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart, index + 1)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: palette[(cardIdx + index) % palette.length] }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</div>
+        <div className={styles.bars} role="group" aria-label={`${chart.label} menurut triwulan`}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart, index + 1)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent, opacity: count === max ? 1 : 0.68 }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</div>
         <p>{number(chart.linkedRows)} dari {number(chart.sourceRows)} kejadian terkait sertifikat 2026 terbit; {number(chart.outsideScope)} di luar cakupan sertifikat, {number(chart.unmatched)} tanpa permohonan.</p>
       </article>;
     })}</div>

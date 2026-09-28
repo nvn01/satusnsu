@@ -59,7 +59,26 @@ type DrillFilter = {
 };
 
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const colors = ["#1386cf", "#49bfac", "#f0a335", "#836cdb", "#ec7793", "#729cc1", "#88bc55", "#e07a5f"];
+const colors = ["#1386cf", "#49bfac", "#f0a335", "#6877c9", "#3d9bc9", "#389e90", "#d9825b", "#8aa4b8"];
+const categoryColors: Record<string, string> = {
+  Massa: "#1386cf",
+  Tekanan: "#49bfac",
+  Gaya: "#f0a335",
+  Volume: "#6877c9",
+  Torsi: "#3d9bc9",
+  Densitas: "#389e90",
+  Flow: "#d9825b",
+  Lainnya: "#8aa4b8",
+  bersertifikat: "#1386cf",
+  diproses: "#49bfac",
+  dibatalkan: "#f0a335",
+  ditolak: "#6877c9",
+  Eksternal: "#1386cf",
+  "Internal/antar lab": "#49bfac",
+  "Tidak diketahui": "#f0a335",
+};
+const rankColor = (idx: number) => (idx === 0 ? "#1386cf" : idx === 1 ? "#49bfac" : idx === 2 ? "#f0a335" : "#6b9ac4");
+const itemColor = (name: string, idx: number) => categoryColors[name] ?? rankColor(idx);
 const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 const number = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 const shortDate = (s: string) => s ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${s}T12:00:00Z`)) : "belum ada";
@@ -105,6 +124,7 @@ function Bars({
 }) {
   const visible = maxRows ? items.slice(0, maxRows) : items;
   const max = Math.max(1, ...visible.map(item => item.value));
+  const total = Math.max(1, sum(visible));
   if (!visible.some(item => item.value)) return <p className={styles.empty}>Belum ada baris pada periode ini.</p>;
   return (
     <div className={styles.bars}>
@@ -118,9 +138,10 @@ function Bars({
         >
           <span title={item.name}>{item.name}</span>
           <div className={styles.track}>
-            <i style={{ width: `${Math.max((item.value / max) * 100, item.value ? 1.5 : 0)}%`, background: colors[index % colors.length] }} />
+            <i style={{ width: `${Math.max((item.value / max) * 100, item.value ? 1.5 : 0)}%`, background: itemColor(item.name, index) }} />
           </div>
           <strong>{unit === "money" ? rupiah(item.value) : number(item.value)}</strong>
+          <small className={styles.barPct}>{Math.round((item.value / total) * 100)}%</small>
         </button>
       ))}
     </div>
@@ -144,7 +165,7 @@ function Donut({
     .map((item, index) => {
       const from = (sum(positive.slice(0, index)) / Math.max(total, 1)) * 100;
       const to = ((sum(positive.slice(0, index)) + item.value) / Math.max(total, 1)) * 100;
-      return `${colors[index % colors.length]} ${from}% ${to}%`;
+      return `${itemColor(item.name, index)} ${from}% ${to}%`;
     })
     .join(", ");
   if (!total) return <p className={styles.empty}>Belum ada baris pada periode ini.</p>;
@@ -171,7 +192,7 @@ function Donut({
             onClick={() => onSelect(item)}
             title={`Lihat rincian ${item.name}`}
           >
-            <i style={{ background: colors[index % colors.length] }} />
+            <i style={{ background: itemColor(item.name, index) }} />
             <span>{item.name}</span>
             <strong>{unit === "money" ? rupiah(item.value) : number(item.value)}</strong>
           </button>
@@ -191,28 +212,31 @@ function MonthBars({
   const max = Math.max(1, ...values);
   return (
     <div className={styles.monthBars} role="group" aria-label="Grafik batang bulanan">
-      {months.map((month, i) => (
-        <button
-          key={month}
-          type="button"
-          className={styles.monthItem}
-          onClick={() => onSelectMonth(i + 1)}
-          title={`Klik untuk melihat rincian bulan ${month} (${number(values[i])})`}
-        >
-          <div className={styles.monthColumns}>
-            <div className={styles.monthColumn}>
-              <strong>{values[i] ? number(values[i]) : ""}</strong>
-              <i
-                style={{
-                  height: `${(values[i] / max) * 100}%`,
-                  background: `linear-gradient(180deg, ${colors[i % colors.length]}, ${colors[(i + 1) % colors.length]})`,
-                }}
-              />
+      {months.map((month, i) => {
+        const isPeak = values[i] > 0 && values[i] === max;
+        return (
+          <button
+            key={month}
+            type="button"
+            className={styles.monthItem}
+            onClick={() => onSelectMonth(i + 1)}
+            title={`Klik untuk melihat rincian bulan ${month} (${number(values[i])})`}
+          >
+            <div className={styles.monthColumns}>
+              <div className={styles.monthColumn}>
+                <strong>{values[i] ? number(values[i]) : ""}</strong>
+                <i
+                  style={{
+                    height: `${(values[i] / max) * 100}%`,
+                    background: isPeak ? "#49bfac" : "#1386cf",
+                  }}
+                />
+              </div>
             </div>
-          </div>
-          <small>{month}</small>
-        </button>
-      ))}
+            <small>{month}</small>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -545,7 +569,7 @@ function ProvinceMap({
             onMouseLeave={() => setHovered(prev => (prev?.name === item.name ? null : prev))}
             onClick={() => onSelectProvince(item.name)}
           >
-            <i style={{ background: colors[idx % colors.length] }} />
+            <i style={{ background: rankColor(idx) }} />
             <span>{item.name}</span>
             <strong>{number(item.value)}</strong>
           </button>
@@ -789,7 +813,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "pnbp",
               title: "Grand Total Tagihan Bertanggal Bayar 2026",
-              description: "Seluruh 433 baris tagihan unik bertanggal bayar yang membentuk Grand Total indikasi PNBP MRQ.",
+              description: `Seluruh ${number(data.paidBillingCount)} baris tagihan unik bertanggal bayar yang membentuk Grand Total indikasi PNBP MRQ.`,
               badge: "Grand Total PNBP",
             })
           }
@@ -801,7 +825,7 @@ export default function MRQDashboard() {
               openDrill({
                 metric: "pnbp",
                 title: "Grand Total Tagihan Bertanggal Bayar 2026",
-                description: "Seluruh 433 baris tagihan unik bertanggal bayar yang membentuk Grand Total indikasi PNBP MRQ.",
+                description: `Seluruh ${number(data.paidBillingCount)} baris tagihan unik bertanggal bayar yang membentuk Grand Total indikasi PNBP MRQ.`,
                 badge: "Grand Total PNBP",
               })
             }

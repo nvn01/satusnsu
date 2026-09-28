@@ -22,7 +22,7 @@ type activityCertificate struct {
 type linkedActivity struct {
 	Kind        string
 	Sheet       string
-	SourceRow   int
+	SourceRow   string
 	Actor       string
 	Reason      string
 	Certificate *activityCertificate
@@ -32,6 +32,7 @@ type linkedActivity struct {
 
 type activitySnapshot struct {
 	Checksum     string           `json:"checksum"`
+	SourceFile   string           `json:"sourceFile"`
 	SourceAsOf   time.Time        `json:"sourceAsOf"`
 	Certificates int              `json:"certificates"`
 	Fields       []string         `json:"fields"`
@@ -51,22 +52,26 @@ var activityKinds = map[string]struct {
 
 func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, error) {
 	var result activitySnapshot
-	var batchID string
-	err := api.db.QueryRow(r.Context(), `SELECT id::text,file_checksum,source_as_of
-		FROM import_batches WHERE source_system='SPARTA' AND status='APPLIED'
-		ORDER BY source_as_of DESC NULLS LAST,uploaded_at DESC LIMIT 1`).
-		Scan(&batchID, &result.Checksum, &result.SourceAsOf)
+	err := api.db.QueryRow(r.Context(), `SELECT b.file_checksum,b.original_file_name
+		FROM import_batches b
+		WHERE b.source_system='SPARTA' AND b.status='APPLIED'
+		  AND EXISTS (SELECT 1 FROM aktivitas_layanan a WHERE a.import_batch_id=b.id)
+		ORDER BY b.applied_at DESC NULLS LAST,b.uploaded_at DESC LIMIT 1`).
+		Scan(&result.Checksum, &result.SourceFile)
 	if err != nil {
 		return result, err
 	}
-	err = api.db.QueryRow(r.Context(), `SELECT count(*) FROM certificate_facts
-		WHERE import_batch_id=$1::uuid`, batchID).Scan(&result.Certificates)
+	err = api.db.QueryRow(r.Context(), `SELECT count(*),max(source_as_of)
+		FROM certificate_facts
+		WHERE authorized_on >= DATE '2026-01-01' AND authorized_on < DATE '2027-01-01'`).
+		Scan(&result.Certificates, &result.SourceAsOf)
 	if err != nil {
 		return result, err
 	}
 	rows, err := api.db.Query(r.Context(), `SELECT DISTINCT lower(measurement_field)
-		FROM certificate_facts WHERE import_batch_id=$1::uuid
-		ORDER BY lower(measurement_field)`, batchID)
+		FROM certificate_facts
+		WHERE authorized_on >= DATE '2026-01-01' AND authorized_on < DATE '2027-01-01'
+		ORDER BY lower(measurement_field)`)
 	if err != nil {
 		return result, err
 	}
@@ -83,25 +88,40 @@ func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, e
 	if err != nil {
 		return result, err
 	}
-	rows, err = api.db.Query(r.Context(), `SELECT a.kind,r.source_sheet,r.source_row_number,
-		a.actor_name,a.reason,a.join_status,a.event_on,
+	rows, err = api.db.Query(r.Context(), `SELECT a.jenis,a.tabel_sumber,a.id_sumber,
+		a.nama_aktor,a.alasan,a.tanggal_kejadian,
+		CASE WHEN a.permohonan_id IS NULL THEN 'unmatched'
+		     WHEN c.certificate_number IS NULL THEN 'outside-scope'
+		     ELSE 'linked' END,
 		c.certificate_number,c.order_number,lower(c.measurement_field),c.authorized_on
-		FROM service_activity_facts a
-		JOIN import_rows r ON r.id=a.import_row_id
-		LEFT JOIN certificate_facts c ON c.certificate_number=a.certificate_number
-		WHERE r.import_batch_id=$1::uuid ORDER BY r.source_sheet,r.source_row_number`, batchID)
+		FROM aktivitas_layanan a
+		LEFT JOIN permohonan_layanan p ON p.id=a.permohonan_id
+		LEFT JOIN certificate_facts c ON c.permohonan_id=p.id
+		  AND c.authorized_on >= DATE '2026-01-01' AND c.authorized_on < DATE '2027-01-01'
+		WHERE a.dihapus_di_sumber=false
+		  AND (p.id IS NULL OR p.dihapus_di_sumber=false)
+		  AND (a.tanggal_kejadian IS NULL OR a.tanggal_kejadian <= $1::date)
+		  AND ((a.tanggal_kejadian >= DATE '2026-01-01')
+		    OR (c.authorized_on >= DATE '2026-01-01' AND c.authorized_on < DATE '2027-01-01'))
+		ORDER BY a.tabel_sumber,a.id_sumber`, result.SourceAsOf.In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02"))
 	if err != nil {
 		return result, err
 	}
 	for rows.Next() {
 		var event linkedActivity
+		var sourceKind string
 		var actor, reason, number, order, field sql.NullString
 		var eventOn, authorized sql.NullTime
-		if err := rows.Scan(&event.Kind, &event.Sheet, &event.SourceRow,
-			&actor, &reason, &event.JoinStatus, &eventOn,
+		if err := rows.Scan(&sourceKind, &event.Sheet, &event.SourceRow,
+			&actor, &reason, &eventOn, &event.JoinStatus,
 			&number, &order, &field, &authorized); err != nil {
 			rows.Close()
 			return result, err
+		}
+		event.Kind = canonicalActivityKind(sourceKind)
+		if event.Kind == "" {
+			rows.Close()
+			return result, errors.New("unknown service activity kind")
 		}
 		event.Actor, event.Reason = actor.String, reason.String
 		if eventOn.Valid {
@@ -120,18 +140,24 @@ func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, e
 	if err != nil {
 		return result, err
 	}
-	var sourceRows int
-	err = api.db.QueryRow(r.Context(), `SELECT count(*) FROM import_rows
-		WHERE import_batch_id=$1::uuid AND source_sheet IN
-		('Daftar Pelaksana','Daftar Penyelia','Billing','Perubahan Target Selesai',
-		 'Perubahan Target Terima Alat','Revisi Sertifikat')`, batchID).Scan(&sourceRows)
-	if err != nil {
-		return result, err
-	}
-	if sourceRows != len(result.Events) {
-		return result, errors.New("service activity normalization incomplete")
-	}
 	return result, nil
+}
+
+func canonicalActivityKind(kind string) string {
+	switch kind {
+	case "pelaksana", "penyelia":
+		return kind
+	case "tagihan":
+		return "billing"
+	case "target_selesai":
+		return "target-selesai"
+	case "target_terima_alat":
+		return "target-terima"
+	case "revisi_sertifikat":
+		return "revisi"
+	default:
+		return ""
+	}
 }
 
 func activityFilters(w http.ResponseWriter, r *http.Request, sourceAsOf time.Time) (time.Time, string, bool) {
@@ -154,6 +180,7 @@ func activityFilters(w http.ResponseWriter, r *http.Request, sourceAsOf time.Tim
 
 func activityInPeriod(event linkedActivity, through time.Time, field string) bool {
 	if event.Certificate == nil || event.EventDate == nil ||
+		event.Certificate.AuthorizedOn.Year() != 2026 ||
 		event.Certificate.AuthorizedOn.After(through) || event.EventDate.After(through) ||
 		event.EventDate.Year() != 2026 {
 		return false
@@ -182,16 +209,17 @@ func (api *spartaAPI) validatedActivities(w http.ResponseWriter, r *http.Request
 		Quarterly [4]int `json:"quarterly"`
 	}
 	type chart struct {
-		Kind       string   `json:"kind"`
-		Label      string   `json:"label"`
-		Count      int      `json:"count"`
-		Quarterly  [4]int   `json:"quarterly"`
-		People     []person `json:"people,omitempty"`
-		SourceRows int      `json:"sourceRows"`
-		LinkedRows int      `json:"linkedRows"`
-		Ambiguous  int      `json:"ambiguous"`
-		Unmatched  int      `json:"unmatched"`
-		Undated    int      `json:"undated"`
+		Kind         string   `json:"kind"`
+		Label        string   `json:"label"`
+		Count        int      `json:"count"`
+		Quarterly    [4]int   `json:"quarterly"`
+		People       []person `json:"people,omitempty"`
+		SourceRows   int      `json:"sourceRows"`
+		LinkedRows   int      `json:"linkedRows"`
+		Ambiguous    int      `json:"ambiguous"`
+		Unmatched    int      `json:"unmatched"`
+		OutsideScope int      `json:"outsideScope"`
+		Undated      int      `json:"undated"`
 	}
 	order := []string{"pelaksana", "penyelia", "target-selesai", "target-terima", "revisi", "billing"}
 	charts := make([]*chart, 0, len(order))
@@ -212,6 +240,8 @@ func (api *spartaAPI) validatedActivities(w http.ResponseWriter, r *http.Request
 			item.Ambiguous++
 		case "unmatched":
 			item.Unmatched++
+		case "outside-scope":
+			item.OutsideScope++
 		}
 		if event.Certificate == nil || event.Certificate.AuthorizedOn.After(through) ||
 			(field != "" && event.Certificate.Field != field) {
@@ -254,9 +284,10 @@ func (api *spartaAPI) validatedActivities(w http.ResponseWriter, r *http.Request
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"year": 2026, "through": through.Format("2006-01-02"), "field": field,
-		"source": map[string]any{"system": "SPARTA workbook snapshot", "sha256": snapshot.Checksum,
-			"asOf": snapshot.SourceAsOf, "certificateRows": snapshot.Certificates},
-		"unit": "linked source event rows", "fields": snapshot.Fields, "charts": charts,
+		"source": map[string]any{"system": "SPARTA", "file": snapshot.SourceFile,
+			"sha256": snapshot.Checksum, "asOf": snapshot.SourceAsOf,
+			"certificateRows": snapshot.Certificates},
+		"unit": "source event rows linked to published 2026 certificates", "fields": snapshot.Fields, "charts": charts,
 	})
 }
 
@@ -304,7 +335,7 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 		Actor       string `json:"actor"`
 		Reason      string `json:"reason"`
 		SourceSheet string `json:"sourceSheet"`
-		SourceRow   int    `json:"sourceRow"`
+		SourceRow   string `json:"sourceRow"`
 	}
 	const pageSize = 25
 	total := 0

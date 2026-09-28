@@ -83,7 +83,7 @@ func (api *spartaAPI) registrationSummary(w http.ResponseWriter, r *http.Request
 		"year": year, "field": field, "total": total, "monthly": monthly,
 		"byField": byField, "byStatus": byStatus,
 		"source": map[string]any{"system": "SPARTA", "file": fileName, "sha256": checksum,
-			"grain": "one source registration", "excluded": "source-deleted rows"},
+			"grain": "one source registration", "excluded": "source-deleted or undated rows"},
 	})
 }
 

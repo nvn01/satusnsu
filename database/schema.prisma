@@ -332,10 +332,7 @@ model LabAsset {
   location                 String?
   acquiredAt               DateTime?   @map("acquired_at") @db.Date
   status                   AssetStatus @default(ACTIVE)
-  lastCalibrationAt        DateTime?   @map("last_calibration_at") @db.Date
-  nextCalibrationDueAt     DateTime?   @map("next_calibration_due_at") @db.Date
   calibrationIntervalYears Decimal?    @map("calibration_interval_years") @db.Decimal(6, 2)
-  calibrationCertificate   String?     @map("calibration_certificate")
   notes                    String?
   metadata                 Json        @default("{}")
   createdAt                DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -348,7 +345,6 @@ model LabAsset {
   attachments  Attachment[]
 
   @@index([laboratoryId, status])
-  @@index([nextCalibrationDueAt])
   @@map("lab_assets")
 }
 
@@ -458,7 +454,6 @@ model ImportRow {
 
   importBatch     ImportBatch      @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
   certificateFact CertificateFact?
-  activityFact    ServiceActivityFact?
 
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
@@ -497,7 +492,6 @@ model CertificateFact {
 
   importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
   importRow   ImportRow   @relation(fields: [importRowId], references: [id], onDelete: Restrict)
-  activityFacts ServiceActivityFact[]
   permohonanId String? @map("permohonan_id") @db.Uuid
   permohonan   PermohonanLayanan? @relation(fields: [permohonanId], references: [id], onDelete: SetNull)
 
@@ -507,30 +501,6 @@ model CertificateFact {
   @@index([directorateCode, authorizedOn])
   @@unique([permohonanId])
   @@map("certificate_facts")
-}
-
-// One source event per imported row. Ambiguous and unmatched rows remain
-// visible for reconciliation; only linked rows enter certificate analytics.
-model ServiceActivityFact {
-  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  importRowId       BigInt    @unique @map("import_row_id")
-  kind              String    @db.VarChar(32)
-  eventOn           DateTime? @map("event_on") @db.Date
-  actorName         String?   @map("actor_name")
-  reason            String?
-  // Billing's "Harga Final" only; this is not verified PNBP realization.
-  amountRupiah      BigInt?   @map("amount_rupiah")
-  paidOn            DateTime? @map("paid_on") @db.Date
-  certificateNumber String?   @map("certificate_number") @db.VarChar(128)
-  joinStatus        String    @map("join_status") @db.VarChar(16)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  importRow   ImportRow        @relation(fields: [importRowId], references: [id], onDelete: Cascade)
-  certificate CertificateFact? @relation(fields: [certificateNumber], references: [certificateNumber], onDelete: Restrict)
-
-  @@index([kind, eventOn])
-  @@index([certificateNumber, eventOn])
-  @@map("service_activity_facts")
 }
 
 // One service request per durable source identifier. Order numbers are not

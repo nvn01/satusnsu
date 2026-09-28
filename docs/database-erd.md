@@ -1,6 +1,6 @@
 # Diagram relasi database SATU SNSU
 
-Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 28 September 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom `source_*`, nomor order, dan `import_rows.target_entity_id` bukan relasi paksa. Tiga diagram ini bersama-sama mencakup 26 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
+Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 28 September 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom `source_*`, nomor order, dan `import_rows.target_entity_id` bukan relasi paksa. Tiga diagram ini bersama-sama mencakup 25 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
 
 ## Akses dan organisasi
 
@@ -115,11 +115,6 @@ erDiagram
     uuid import_batch_id FK
     bigint import_row_id FK
   }
-  service_activity_facts {
-    uuid id PK
-    bigint import_row_id FK
-    string certificate_number FK
-  }
 
   laboratories o|--o{ import_batches : scoped_to
   import_batches ||--o{ import_rows : contains
@@ -133,13 +128,11 @@ erDiagram
   permohonan_layanan o|--o| certificate_facts : published_as
   import_batches ||--o{ certificate_facts : sourced_from
   import_rows ||--o| certificate_facts : primary_row
-  import_rows ||--o| service_activity_facts : primary_row
-  certificate_facts o|--o{ service_activity_facts : linked_to
 ```
 
 `permohonan_layanan` adalah butir pendaftaran, termasuk yang belum bersertifikat; `(sumber, id_sumber)` unik. Nomor order tidak unik dalam dump SPARTA. `aktivitas_layanan` menyimpan satu kejadian per `(sumber, tabel_sumber, id_sumber)` dan mengizinkan `permohonan_id` kosong untuk baris sumber yang tidak mempunyai induk dalam dump. `certificate_facts` berisi **12.082** sertifikat yang sudah dipublikasikan dari workbook, bukan seluruh **12.660** nomor pada dump. Kedua angka tidak dijumlahkan.
 
-`service_activity_facts` berisi **7.560** kejadian dari workbook untuk API aktivitas lama. Kejadian ini dapat beririsan dengan `aktivitas_layanan` dari dump. Keduanya tidak boleh dijumlahkan; tabel lama baru dapat dilepas setelah pencocokan identitas kejadian dan transisi API tervalidasi. `import_rows` tetap menyimpan baris sumber, bukan parameter bisnis kedua.
+Grafik aktivitas memakai `aktivitas_layanan` dan membatasi perhitungan pada sertifikat 2026 yang telah dipublikasikan. Proyeksi workbook lama `service_activity_facts` dihapus setelah API beralih; 7.560 baris asalnya tetap ada di `import_rows` sebagai jejak sumber, bukan parameter bisnis kedua.
 
 ## Data milik laboratorium dan publikasi
 
@@ -211,4 +204,4 @@ erDiagram
   laboratories o|--o{ knowledge_publications : publishes
 ```
 
-Pada pemeriksaan Oracle 28 September 2026, tabel domain laboratorium dan publikasi pada diagram ketiga belum memiliki baris; `laboratories`, `users`, dan `import_batches` hanya ditampilkan ulang sebagai induk relasi dan sudah berisi data. `lab_assets` dan media disiapkan untuk data yang memang tidak ada di SPARTA; model MRB dan publikasi menyimpan fakta atau indikator yang kelak harus tervalidasi. Kekosongan itu bukan data dummy dan tidak boleh diisi dengan angka contoh. Empat belas tabel workflow prototipe tanpa baris dan tanpa pembaca/penulis aplikasi telah dihapus dalam migrasi `202609280002_prune_unused_workflow`.
+Pada pemeriksaan Oracle 28 September 2026, tabel domain laboratorium dan publikasi pada diagram ketiga belum memiliki baris; `laboratories`, `users`, dan `import_batches` hanya ditampilkan ulang sebagai induk relasi dan sudah berisi data. `lab_assets` dan media disiapkan untuk data yang memang tidak ada di SPARTA; riwayat `asset_calibrations` menjadi akar tanggal/sertifikat kalibrasi aset sehingga tiga kolom ringkasan yang redundan pada `lab_assets` dihapus. Model MRB dan publikasi menyimpan fakta atau indikator yang kelak harus tervalidasi. Kekosongan itu bukan data dummy dan tidak boleh diisi dengan angka contoh. Empat belas tabel workflow prototipe tanpa baris dan tanpa pembaca/penulis aplikasi telah dihapus dalam migrasi `202609280002_prune_unused_workflow`.

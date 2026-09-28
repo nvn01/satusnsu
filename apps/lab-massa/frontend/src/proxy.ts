@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest) {
     return isLogin ? NextResponse.next() : NextResponse.redirect(new URL("/login", request.url));
   }
   try {
-    const check = await fetch(`${apiUrl}/api/auth/me`, {
+    const check = await fetch(`${apiUrl}/lab-massa/api/auth/me`, {
       headers: { cookie: request.headers.get("cookie") ?? "" },
       cache: "no-store",
       signal: AbortSignal.timeout(5000),

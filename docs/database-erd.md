@@ -1,471 +1,214 @@
 # Diagram relasi database SATU SNSU
 
-Sumber: [`database/schema.prisma`](../database/schema.prisma), 27 September 2026. Diagram dibagi menurut area agar terbaca. Entitas yang muncul berulang tetap tabel yang sama. Kolom yang ditampilkan adalah kunci dan contoh atribut penting, bukan semua kolom. Simbol PK pada `UserLabMembership` menandai kunci gabungan.
+Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 28 September 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom `source_*`, nomor order, dan `import_rows.target_entity_id` bukan relasi paksa. Tiga diagram ini bersama-sama mencakup 26 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
 
 ## Akses dan organisasi
 
 ```mermaid
 erDiagram
-    Laboratory {
-        string id PK
-        string code
-        string name
-        enum directorateCode
-        datetime createdAt
-        datetime updatedAt
-    }
-    User {
-        string id PK
-        string username
-        string displayName
-        string jobTitle
-        enum accountStatus
-        datetime lastLoginAt
-    }
-    Role {
-        string id PK
-        string code
-        string name
-        string description
-        datetime createdAt
-    }
-    Application {
-        string id PK
-        string laboratoryId FK
-        string code
-        string name
-        enum applicationType
-        datetime createdAt
-        datetime updatedAt
-    }
-    UserLabMembership {
-        string userId PK
-        string laboratoryId PK
-        string membershipTitle
-        datetime startsAt
-        datetime endsAt
-        datetime createdAt
-    }
-    AccessGrant {
-        string id PK
-        string userId FK
-        string applicationId FK
-        string roleId FK
-        string grantedById FK
-        datetime createdAt
-        datetime updatedAt
-    }
-    RefreshSession {
-        string id PK
-        string userId FK
-        string applicationId FK
-        datetime issuedAt
-        datetime expiresAt
-        datetime revokedAt
-    }
-    AuthEvent {
-        bigint id PK
-        string userId FK
-        string applicationId FK
-        string usernameAttempted
-        json metadata
-        datetime occurredAt
-    }
-    AuditEvent {
-        bigint id PK
-        string actorUserId FK
-        string laboratoryId
-        string action
-        json beforeData
-        json afterData
-        datetime occurredAt
-    }
-    Laboratory o|--o{ Application : "laboratoryId"
-    User ||--o{ UserLabMembership : "userId"
-    Laboratory ||--o{ UserLabMembership : "laboratoryId"
-    User ||--o{ AccessGrant : "userId"
-    Application ||--o{ AccessGrant : "applicationId"
-    Role ||--o{ AccessGrant : "roleId"
-    User o|--o{ AccessGrant : "grantedById"
-    User ||--o{ RefreshSession : "userId"
-    Application o|--o{ RefreshSession : "applicationId"
-    User o|--o{ AuthEvent : "userId"
-    Application o|--o{ AuthEvent : "applicationId"
-    User o|--o{ AuditEvent : "actorUserId"
+  laboratories {
+    uuid id PK
+    string code UK
+    string directorate_code
+  }
+  users {
+    uuid id PK
+    string username UK
+    string account_status
+  }
+  roles {
+    uuid id PK
+    string code UK
+  }
+  applications {
+    uuid id PK
+    uuid laboratory_id FK
+    string code UK
+  }
+  user_lab_memberships {
+    uuid user_id PK,FK
+    uuid laboratory_id PK,FK
+  }
+  access_grants {
+    uuid id PK
+    uuid user_id FK
+    uuid application_id FK
+    uuid role_id FK
+    uuid granted_by_id FK
+  }
+  refresh_sessions {
+    uuid id PK
+    uuid user_id FK
+    uuid application_id FK
+    string token_hash UK
+  }
+  auth_events {
+    bigint id PK
+    uuid user_id FK
+    uuid application_id FK
+  }
+  audit_events {
+    bigint id PK
+    uuid actor_user_id FK
+  }
+
+  laboratories o|--o{ applications : owns
+  laboratories ||--o{ user_lab_memberships : membership
+  users ||--o{ user_lab_memberships : membership
+  users ||--o{ access_grants : receives
+  users o|--o{ access_grants : grants
+  applications ||--o{ access_grants : allows
+  roles ||--o{ access_grants : assigns
+  users ||--o{ refresh_sessions : has
+  applications o|--o{ refresh_sessions : scopes
+  users o|--o{ auth_events : signs_in
+  applications o|--o{ auth_events : context
+  users o|--o{ audit_events : acts
 ```
 
-## Layanan dan laboratorium
+## Asal data dan fakta layanan
 
 ```mermaid
 erDiagram
-    CustomerOrganization {
-        string id PK
-        string code
-        string name
-        string normalizedName
-        string organizationType
-        string externalCode
-    }
-    CustomerContact {
-        string id PK
-        string customerOrganizationId FK
-        string fullName
-        string mobilePhone
-        string telephone
-        datetime createdAt
-        datetime updatedAt
-    }
-    LabAsset {
-        string id PK
-        string laboratoryId FK
-        string custodianUserId FK
-        string assetCode
-        string name
-        string category
-        string serialNumber
-        string location
-    }
-    AssetCalibration {
-        string id PK
-        string labAssetId FK
-        datetime calibratedAt
-        datetime nextDueAt
-        string certificateNumber
-        datetime createdAt
-    }
-    AssetMaintenance {
-        string id PK
-        string labAssetId FK
-        datetime maintenanceAt
-        string description
-        datetime nextDueAt
-        datetime createdAt
-    }
-    ServiceOrder {
-        string id PK
-        string customerOrganizationId FK
-        string orderNumber
-        string registrationNumber
-        string customerOwnerName
-        datetime registeredAt
-        string confirmationStatus
-    }
-    CustomerInstrument {
-        string id PK
-        string customerOrganizationId FK
-        string ownerName
-        string equipmentName
-        string normalizedEquipmentName
-        string serialNumber
-        json metadata
-    }
-    ServiceOrderItem {
-        string id PK
-        string serviceOrderId FK
-        string laboratoryId FK
-        string customerInstrumentId FK
-        string pnbpCode
-        datetime targetArrivalAt
-        datetime targetCompletionAt
-        bigint estimatedPriceRupiah
-        bigint billedPriceRupiah
-    }
-    CalibrationJob {
-        string id PK
-        string serviceOrderItemId FK
-        string laboratoryId FK
-        enum status
-        datetime receivedUpkAt
-        string visualInspectionNotes
-        datetime receivedLabAt
-        datetime checkedLabAt
-    }
-    StaffAssignment {
-        string id PK
-        string calibrationJobId FK
-        string userId FK
-        enum assignmentRole
-        datetime assignedAt
-        datetime completedAt
-    }
-    WorkflowEvent {
-        string id PK
-        string serviceOrderItemId FK
-        enum previousStatus
-        enum newStatus
-        datetime occurredAt
-    }
-    TargetChange {
-        string id PK
-        string serviceOrderItemId FK
-        datetime previousTargetAt
-        datetime newTargetAt
-        string reason
-        string changedByName
-        datetime changedAt
-    }
-    Report {
-        string id PK
-        string calibrationJobId FK
-        string authorUserId FK
-        string verifierUserId FK
-        string approverUserId FK
-        string reportNumber
-        int version
-        enum status
-        datetime draftedAt
-        datetime verifiedAt
-    }
-    Certificate {
-        string id PK
-        string serviceOrderItemId FK
-        string reportId FK
-        string approvedByUserId FK
-        string certificateNumber
-        enum status
-        datetime issuedAt
-        datetime createdAt
-        datetime updatedAt
-    }
-    CertificateRevision {
-        string id PK
-        string certificateId FK
-        int revisionNumber
-        string reason
-        string requestedByName
-        datetime revisedAt
-    }
-    BillingEvent {
-        string id PK
-        string serviceOrderId FK
-        string billingNumber
-        enum status
-        bigint amountRupiah
-        datetime billedAt
-        datetime paymentProofAt
-    }
-    SurveyParticipation {
-        string id PK
-        string serviceOrderItemId FK
-        datetime submittedAt
-        json responseData
-        datetime createdAt
-    }
-    Attachment {
-        string id PK
-        string serviceOrderItemId FK
-        string customerInstrumentId FK
-        string labAssetId FK
-        string reportId FK
-        string certificateId FK
-        string importBatchId FK
-        string fileName
-        string mediaType
-        datetime createdAt
-    }
-    Laboratory {
-        string id PK
-        string code
-        string name
-        enum directorateCode
-        datetime createdAt
-        datetime updatedAt
-    }
-    User {
-        string id PK
-        string username
-        string displayName
-        string jobTitle
-        enum accountStatus
-        datetime lastLoginAt
-    }
-    ImportBatch {
-        string id PK
-        string laboratoryId FK
-        string sourceSystem
-        string originalFileName
-        enum status
-        datetime uploadedAt
-        datetime appliedAt
-    }
-    CustomerOrganization ||--o{ CustomerContact : "customerOrganizationId"
-    Laboratory ||--o{ LabAsset : "laboratoryId"
-    User o|--o{ LabAsset : "custodianUserId"
-    LabAsset ||--o{ AssetCalibration : "labAssetId"
-    LabAsset ||--o{ AssetMaintenance : "labAssetId"
-    CustomerOrganization o|--o{ ServiceOrder : "customerOrganizationId"
-    CustomerOrganization o|--o{ CustomerInstrument : "customerOrganizationId"
-    ServiceOrder ||--o{ ServiceOrderItem : "serviceOrderId"
-    Laboratory ||--o{ ServiceOrderItem : "laboratoryId"
-    CustomerInstrument o|--o{ ServiceOrderItem : "customerInstrumentId"
-    ServiceOrderItem ||--o| CalibrationJob : "serviceOrderItemId"
-    Laboratory ||--o{ CalibrationJob : "laboratoryId"
-    CalibrationJob ||--o{ StaffAssignment : "calibrationJobId"
-    User ||--o{ StaffAssignment : "userId"
-    ServiceOrderItem ||--o{ WorkflowEvent : "serviceOrderItemId"
-    ServiceOrderItem ||--o{ TargetChange : "serviceOrderItemId"
-    CalibrationJob ||--o{ Report : "calibrationJobId"
-    User o|--o{ Report : "authorUserId"
-    User o|--o{ Report : "verifierUserId"
-    User o|--o{ Report : "approverUserId"
-    ServiceOrderItem ||--o| Certificate : "serviceOrderItemId"
-    Report o|--o{ Certificate : "reportId"
-    User o|--o{ Certificate : "approvedByUserId"
-    Certificate ||--o{ CertificateRevision : "certificateId"
-    ServiceOrder ||--o{ BillingEvent : "serviceOrderId"
-    ServiceOrderItem ||--o| SurveyParticipation : "serviceOrderItemId"
-    ServiceOrderItem o|--o{ Attachment : "serviceOrderItemId"
-    CustomerInstrument o|--o{ Attachment : "customerInstrumentId"
-    LabAsset o|--o{ Attachment : "labAssetId"
-    Report o|--o{ Attachment : "reportId"
-    Certificate o|--o{ Attachment : "certificateId"
-    ImportBatch o|--o{ Attachment : "importBatchId"
+  laboratories {
+    uuid id PK
+  }
+  import_batches {
+    uuid id PK
+    uuid laboratory_id FK
+    string source_system
+    string file_checksum
+  }
+  import_rows {
+    bigint id PK
+    uuid import_batch_id FK
+    json raw_data
+    string target_entity_id
+  }
+  katalog_layanan {
+    uuid id PK
+    uuid laboratory_id FK
+    uuid import_batch_id FK
+    string sumber
+    string id_sumber
+  }
+  permohonan_layanan {
+    uuid id PK
+    uuid laboratory_id FK
+    uuid katalog_layanan_id FK
+    uuid import_batch_id FK
+    string sumber
+    string id_sumber
+    string no_order
+  }
+  aktivitas_layanan {
+    uuid id PK
+    uuid permohonan_id FK
+    uuid import_batch_id FK
+    string tabel_sumber
+    string id_sumber
+    string status_kaitan
+  }
+  certificate_facts {
+    string certificate_number PK
+    uuid permohonan_id FK
+    uuid import_batch_id FK
+    bigint import_row_id FK
+  }
+  service_activity_facts {
+    uuid id PK
+    bigint import_row_id FK
+    string certificate_number FK
+  }
+
+  laboratories o|--o{ import_batches : scoped_to
+  import_batches ||--o{ import_rows : contains
+  laboratories o|--o{ katalog_layanan : has
+  import_batches ||--o{ katalog_layanan : sourced_from
+  laboratories o|--o{ permohonan_layanan : handles
+  katalog_layanan o|--o{ permohonan_layanan : describes
+  import_batches ||--o{ permohonan_layanan : sourced_from
+  permohonan_layanan o|--o{ aktivitas_layanan : has
+  import_batches ||--o{ aktivitas_layanan : sourced_from
+  permohonan_layanan o|--o| certificate_facts : published_as
+  import_batches ||--o{ certificate_facts : sourced_from
+  import_rows ||--o| certificate_facts : primary_row
+  import_rows ||--o| service_activity_facts : primary_row
+  certificate_facts o|--o{ service_activity_facts : linked_to
 ```
 
-## Impor dan fakta analitik
+`permohonan_layanan` adalah butir pendaftaran, termasuk yang belum bersertifikat; `(sumber, id_sumber)` unik. Nomor order tidak unik dalam dump SPARTA. `aktivitas_layanan` menyimpan satu kejadian per `(sumber, tabel_sumber, id_sumber)` dan mengizinkan `permohonan_id` kosong untuk baris sumber yang tidak mempunyai induk dalam dump. `certificate_facts` berisi **12.082** sertifikat yang sudah dipublikasikan dari workbook, bukan seluruh **12.660** nomor pada dump. Kedua angka tidak dijumlahkan.
+
+`service_activity_facts` berisi **7.560** kejadian dari workbook untuk API aktivitas lama. Kejadian ini dapat beririsan dengan `aktivitas_layanan` dari dump. Keduanya tidak boleh dijumlahkan; tabel lama baru dapat dilepas setelah pencocokan identitas kejadian dan transisi API tervalidasi. `import_rows` tetap menyimpan baris sumber, bukan parameter bisnis kedua.
+
+## Data milik laboratorium dan publikasi
 
 ```mermaid
 erDiagram
-    ImportBatch {
-        string id PK
-        string laboratoryId FK
-        string sourceSystem
-        string originalFileName
-        enum status
-        datetime uploadedAt
-        datetime appliedAt
-    }
-    ImportRow {
-        bigint id PK
-        string importBatchId FK
-        int sourceRowNumber
-        json rawData
-        json normalizedData
-        string validationState
-        json validationErrors
-    }
-    CertificateFact {
-        string certificateNumber PK
-        string importBatchId FK
-        bigint importRowId FK
-        string registrationNumber
-        string orderNumber
-        string measurementField
-        string workflowStatusText
-        enum directorateCode
-    }
-    ServiceActivityFact {
-        string id PK
-        bigint importRowId FK
-        string certificateNumber FK
-        string kind
-        date eventOn
-        string actorName
-        string joinStatus
-        bigint amountRupiah
-    }
-    Laboratory {
-        string id PK
-        string code
-        string name
-        enum directorateCode
-        datetime createdAt
-        datetime updatedAt
-    }
-    Laboratory o|--o{ ImportBatch : "laboratoryId"
-    ImportBatch ||--o{ ImportRow : "importBatchId"
-    ImportBatch ||--o{ CertificateFact : "importBatchId"
-    ImportRow ||--o| CertificateFact : "importRowId"
-    ImportRow ||--o| ServiceActivityFact : "importRowId"
-    CertificateFact o|--o{ ServiceActivityFact : "certificateNumber"
+  laboratories { uuid id PK }
+  users { uuid id PK }
+  import_batches { uuid id PK }
+  lab_assets {
+    uuid id PK
+    uuid laboratory_id FK
+    uuid custodian_user_id FK
+    string asset_code UK
+  }
+  asset_calibrations {
+    uuid id PK
+    uuid lab_asset_id FK
+  }
+  asset_maintenance {
+    uuid id PK
+    uuid lab_asset_id FK
+  }
+  attachments {
+    uuid id PK
+    uuid lab_asset_id FK
+    uuid import_batch_id FK
+  }
+  portal_records {
+    uuid id PK
+    uuid laboratory_id FK
+    uuid owner_user_id FK
+  }
+  portal_metric_definitions {
+    uuid id PK
+    string code UK
+  }
+  portal_metric_publications {
+    uuid id PK
+    uuid metric_definition_id FK
+    uuid laboratory_id FK
+    uuid approved_by_user_id FK
+  }
+  service_scopes {
+    uuid id PK
+    uuid laboratory_id FK
+  }
+  cmc_capabilities {
+    uuid id PK
+    uuid laboratory_id FK
+  }
+  knowledge_publications {
+    uuid id PK
+    uuid laboratory_id FK
+  }
+
+  laboratories ||--o{ lab_assets : owns
+  users o|--o{ lab_assets : custodian
+  lab_assets ||--o{ asset_calibrations : calibrated
+  lab_assets ||--o{ asset_maintenance : maintained
+  lab_assets o|--o{ attachments : media
+  import_batches o|--o{ attachments : file
+  laboratories o|--o{ portal_records : reports
+  users o|--o{ portal_records : owns
+  portal_metric_definitions ||--o{ portal_metric_publications : defines
+  laboratories o|--o{ portal_metric_publications : scoped_to
+  users o|--o{ portal_metric_publications : approves
+  laboratories ||--o{ service_scopes : offers
+  laboratories ||--o{ cmc_capabilities : submits
+  laboratories o|--o{ knowledge_publications : publishes
 ```
 
-## Konten dan indikator
-
-```mermaid
-erDiagram
-    PortalRecord {
-        string id PK
-        string laboratoryId FK
-        string ownerUserId FK
-        enum section
-        enum category
-        string title
-        string description
-        string organizationName
-    }
-    PortalMetricDefinition {
-        string id PK
-        string code
-        enum section
-        enum category
-        string name
-        string description
-    }
-    PortalMetricPublication {
-        string id PK
-        string metricDefinitionId FK
-        string laboratoryId FK
-        string approvedByUserId FK
-        datetime periodStart
-        datetime periodEnd
-        enum status
-        string sourceDescription
-        datetime approvedAt
-    }
-    ServiceScope {
-        string id PK
-        string laboratoryId FK
-        string scopeCode
-        string name
-        enum accreditationState
-        string accreditationNumber
-        datetime accreditedAt
-    }
-    CmcCapability {
-        string id PK
-        string laboratoryId FK
-        string capabilityCode
-        string title
-        string measurementField
-        enum recognitionState
-        datetime proposedAt
-    }
-    KnowledgePublication {
-        string id PK
-        string laboratoryId FK
-        enum directorateCode
-        enum publicationType
-        string title
-        string documentNumber
-        string publicationUrl
-    }
-    Laboratory {
-        string id PK
-        string code
-        string name
-        enum directorateCode
-        datetime createdAt
-        datetime updatedAt
-    }
-    User {
-        string id PK
-        string username
-        string displayName
-        string jobTitle
-        enum accountStatus
-        datetime lastLoginAt
-    }
-    Laboratory o|--o{ PortalRecord : "laboratoryId"
-    User o|--o{ PortalRecord : "ownerUserId"
-    PortalMetricDefinition ||--o{ PortalMetricPublication : "metricDefinitionId"
-    Laboratory o|--o{ PortalMetricPublication : "laboratoryId"
-    User o|--o{ PortalMetricPublication : "approvedByUserId"
-    Laboratory ||--o{ ServiceScope : "laboratoryId"
-    Laboratory ||--o{ CmcCapability : "laboratoryId"
-    Laboratory o|--o{ KnowledgePublication : "laboratoryId"
-```
-
-## Batas relasi analitik
-
-`CertificateFact` mengacu ke `ImportBatch` dan `ImportRow` melalui kunci asing. `certificateNumber` menjadi identitas tunggal lintas berkas. Hubungannya dengan `Certificate` operasional bersifat **pencocokan bisnis berdasarkan nomor sertifikat**, belum kunci asing; jangan menjumlahkan dua tabel tersebut tanpa deduplikasi. `ImportRow.rawData` mempertahankan kolom asal yang berubah antar sumber. `ServiceActivityFact` menyimpan satu kejadian per baris impor: baris ambigu atau tanpa pasangan tetap ada, tetapi tidak dihitung sebagai aktivitas sertifikat. Setiap impor SPARTA berikutnya harus mengisi fakta aktivitas sebelum dasbor memakainya. `PortalMetricPublication` menyimpan angka agregat yang disetujui, bukan transaksi layanan; indeks uniknya memperlakukan `laboratoryId` kosong sebagai satu cakupan direktorat.
+Pada pemeriksaan Oracle 28 September 2026, semua tabel pada diagram ketiga belum memiliki baris. `lab_assets` dan media disiapkan untuk data yang memang tidak ada di SPARTA; model MRB dan publikasi menyimpan fakta atau indikator yang kelak harus tervalidasi. Kekosongan itu bukan data dummy dan tidak boleh diisi dengan angka contoh. Empat belas tabel workflow prototipe tanpa baris dan tanpa pembaca/penulis aplikasi telah dihapus dalam migrasi `202609280002_prune_unused_workflow`.

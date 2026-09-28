@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 
 docker volume create "$restore_volume" > /dev/null
-docker run -d --nama "$restore_container" --network none \
+docker run -d --name "$restore_container" --network none \
   -v "$restore_volume:/var/lib/postgresql/data" \
   -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16-alpine > /dev/null
 

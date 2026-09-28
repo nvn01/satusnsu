@@ -9,6 +9,7 @@ type RecordRow = { certificate: string; order: string; field: string; directorat
 type Records = { total: number; page: number; pageSize: number; records: RecordRow[] };
 const format = (value: number) => value.toLocaleString("id-ID");
 const relationName: Record<string, string> = { E: "Eksternal", IL: "Internal laboratorium", AL: "Antarlaboratorium" };
+const palette = ["#1386cf", "#49bfac", "#f0a335", "#836cdb", "#ec7793", "#729cc1", "#88bc55"];
 
 export default function CertificateHistory() {
   const [years, setYears] = useState<Year[] | null>(null);
@@ -53,15 +54,15 @@ export default function CertificateHistory() {
     <div className={styles.heading}><div><span>RIWAYAT SERTIFIKAT</span><h2>Perkembangan 2020–2026</h2><p>Nomor sertifikat yang sama dihitung sekali meski muncul di dua berkas.</p></div><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
       <div className={styles.chart} role="group" aria-label="Sertifikat menurut tahun">
-        {years.map(item => <button key={item.year} type="button" onClick={() => open(item.year)} aria-label={`Lihat ${format(item.total)} sertifikat tahun ${item.year}`}>
-          <strong>{format(item.total)}</strong><span><i style={{ height: `${item.total / max * 100}%` }} /></span><small>{item.year}</small>
+        {years.map((item, idx) => <button key={item.year} type="button" onClick={() => open(item.year)} aria-label={`Lihat ${format(item.total)} sertifikat tahun ${item.year}`}>
+          <strong>{format(item.total)}</strong><span><i style={{ height: `${item.total / max * 100}%`, background: palette[idx % palette.length] }} /></span><small>{item.year}</small>
         </button>)}
       </div>
       <div className={styles.side}>
         <h3>Jenis pelanggan</h3>
-        <p><span>Eksternal</span><strong>{format(external)}</strong></p>
-        <p><span>Internal laboratorium</span><strong>{format(internal)}</strong></p>
-        <p><span>Antarlaboratorium</span><strong>{format(interlab)}</strong></p>
+        <p><span><i style={{ display: "inline-block", width: 9, height: 9, borderRadius: "50%", background: palette[0], marginRight: 7 }} />Eksternal</span><strong>{format(external)}</strong></p>
+        <p><span><i style={{ display: "inline-block", width: 9, height: 9, borderRadius: "50%", background: palette[1], marginRight: 7 }} />Internal laboratorium</span><strong>{format(internal)}</strong></p>
+        <p><span><i style={{ display: "inline-block", width: 9, height: 9, borderRadius: "50%", background: palette[2], marginRight: 7 }} />Antarlaboratorium</span><strong>{format(interlab)}</strong></p>
         <small>Jenis pelanggan tersedia pada {format(known)} dari {format(total)} sertifikat. Data 2026 menggabungkan rekap Juli dan ekspor September.</small>
       </div>
     </div>

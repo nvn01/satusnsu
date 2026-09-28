@@ -24,6 +24,7 @@ type RecordRow = {
 };
 type RecordResponse = { total: number; page: number; pageSize: number; records: RecordRow[] };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const palette = ["#1386cf", "#49bfac", "#f0a335", "#836cdb", "#ec7793", "#729cc1", "#88bc55", "#e07a5f"];
 const divisionNames: Record<string, string> = {
   massa: "Massa", panjang: "Panjang", suhu: "Suhu", akustik: "Akustik dan Vibrasi",
   "waktu&frekuensi": "Waktu dan Frekuensi", kelistrikan: "Kelistrikan",
@@ -45,8 +46,8 @@ function Panel({ title, kicker, note, onOpen, children, className = "" }: {
 
 function RankedBars({ items, total, onSelect, label }: { items: Item[]; total: number; onSelect: (item: Item) => void; label?: (name: string) => string }) {
   const max = Math.max(...items.map(item => item.count), 1);
-  return <div className={styles.rankedBars}>{items.map(item => <button className={styles.rankRow} key={item.name} type="button" onClick={() => onSelect(item)} title={`Lihat ${item.name}`}>
-    <span className={styles.rankLabel}>{label ? label(item.name) : item.name}</span><span className={styles.rankTrack}><i style={{ width: `${item.count / max * 100}%` }} /></span><strong>{number(item.count)}</strong><small>{Math.round(item.count / Math.max(total, 1) * 100)}%</small>
+  return <div className={styles.rankedBars}>{items.map((item, idx) => <button className={styles.rankRow} key={item.name} type="button" onClick={() => onSelect(item)} title={`Lihat ${item.name}`}>
+    <span className={styles.rankLabel}>{label ? label(item.name) : item.name}</span><span className={styles.rankTrack}><i style={{ width: `${item.count / max * 100}%`, background: palette[idx % palette.length] }} /></span><strong>{number(item.count)}</strong><small>{Math.round(item.count / Math.max(total, 1) * 100)}%</small>
   </button>)}</div>;
 }
 
@@ -107,15 +108,15 @@ export default function SpartaAnalytics() {
     <div className={styles.sourceLine}><span><i /> DATA SERTIFIKAT · 2026</span><span>Sumber: ekspor SPARTA, {sourceDate} · klik grafik untuk melihat baris pembentuknya</span></div>
     <div className={styles.kpiGrid}>
       <button type="button" className={`${styles.kpi} ${styles.kpiPrimary}`} onClick={showAll}><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Seluruh bidang pada ekspor <b>↗</b></small></button>
-      <button type="button" className={styles.kpi} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}><span>Bidang Massa</span><strong>{number(data.divisions.find(item => item.name === "massa")?.count ?? 0)}</strong><small>Bagian dari {number(data.total)} sertifikat <b>↗</b></small></button>
-      <button type="button" className={styles.kpi} onClick={showAll}><span>Kantor pelanggan</span><strong>{number(data.distinctCustomers)}</strong><small>Nama kantor berbeda pada ekspor <b>↗</b></small></button>
-      <button type="button" className={styles.kpi} onClick={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")}><span>Sesuai target selesai</span><strong>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat <b>↗</b></small></button>
+      <button type="button" className={styles.kpi} style={{ borderTop: `3px solid ${palette[1]}` }} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}><span>Bidang Massa</span><strong style={{ color: palette[1] }}>{number(data.divisions.find(item => item.name === "massa")?.count ?? 0)}</strong><small>Bagian dari {number(data.total)} sertifikat <b>↗</b></small></button>
+      <button type="button" className={styles.kpi} style={{ borderTop: `3px solid ${palette[2]}` }} onClick={showAll}><span>Kantor pelanggan</span><strong style={{ color: palette[2] }}>{number(data.distinctCustomers)}</strong><small>Nama kantor berbeda pada ekspor <b>↗</b></small></button>
+      <button type="button" className={styles.kpi} style={{ borderTop: `3px solid ${palette[3]}` }} onClick={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")}><span>Sesuai target selesai</span><strong style={{ color: palette[3] }}>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat <b>↗</b></small></button>
     </div>
 
     <div className={styles.sectionHeading}><div><span>VOLUME LAYANAN</span><h2>Bagaimana sertifikat tersebar?</h2></div><p>Hitungan berdasarkan tanggal pengesahan, bukan jumlah permohonan masuk.</p></div>
     <div className={styles.heroGrid}>
       <Panel title="Sertifikat per bulan" kicker="TREN 2026" onOpen={showAll} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
-        <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><strong>{count ? number(count) : "–"}</strong><span className={styles.monthTrack}><i style={{ height: `${count / maxMonth * 100}%` }} /></span><small>{months[index]}</small></button>)}</div>
+        <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><strong>{count ? number(count) : "–"}</strong><span className={styles.monthTrack}><i style={{ height: `${count / maxMonth * 100}%`, background: palette[index % palette.length] }} /></span><small>{months[index]}</small></button>)}</div>
       </Panel>
       <Panel title="Menurut bidang SNSU" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
         <RankedBars items={data.divisions} total={data.total} label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />
@@ -145,7 +146,7 @@ export default function SpartaAnalytics() {
         </div>
         <div className={styles.stackedBar}><span style={{ width: `${onTimePct}%` }} /></div>
         <h4>Menurut bidang</h4>
-        <div className={styles.targetList}>{data.targetByDivision.map(item => <button type="button" key={item.name} onClick={() => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, "Daftar sertifikat bidang ini, termasuk tanggal target dan pengesahan.")}><span>{displayDivision(item.name)}</span><i><b style={{ width: `${item.onTime / Math.max(item.known, 1) * 100}%` }} /></i><strong>{Math.round(item.onTime / Math.max(item.known, 1) * 100)}%</strong></button>)}</div>
+        <div className={styles.targetList}>{data.targetByDivision.map((item, idx) => <button type="button" key={item.name} onClick={() => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, "Daftar sertifikat bidang ini, termasuk tanggal target dan pengesahan.")}><span>{displayDivision(item.name)}</span><i><b style={{ width: `${item.onTime / Math.max(item.known, 1) * 100}%`, background: palette[idx % palette.length] }} /></i><strong>{Math.round(item.onTime / Math.max(item.known, 1) * 100)}%</strong></button>)}</div>
       </Panel>
     </div>
 

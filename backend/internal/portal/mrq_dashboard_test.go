@@ -22,12 +22,20 @@ func TestMRQServiceScope(t *testing.T) {
 	}
 }
 
-func TestMRQProvinceRequiresExplicitProvince(t *testing.T) {
+func TestMRQProvinceRecognition(t *testing.T) {
 	cases := map[string]string{
-		"Batam, Kepulauan Riau": "Kepulauan Riau",
-		"Jakarta Selatan":       "DKI Jakarta",
-		"Bandung":               "",
-		"":                      "",
+		"Batam, Kepulauan Riau":                                         "Kepulauan Riau",
+		"Jakarta Selatan":                                               "DKI Jakarta",
+		"Jl. Raya Jakarta Bogor KM. 26, Ciracas":                        "DKI Jakarta",
+		"Jl. Pasteur No. 27 Bandung":                                    "Jawa Barat",
+		"JL. BELIMBING, KEC. MEDAN SATRIA, KOTA BEKASI 17131":           "Jawa Barat",
+		"Kawasan Sains dan Teknologi BJ Habibie Gedung 220 Setu":        "Banten",
+		"Jl. Sumatra No. 33, Surabaya, Jawa Timur 60281, Kota Surabaya": "Jawa Timur",
+		"Jl. Simongan No.131, Semarang 50148":                           "Jawa Tengah",
+		"Jl. Sokonandi No. 9 Yogyakarta":                                "DI Yogyakarta",
+		"Jl. Mayor Zen, Kota Palembang 30118":                           "Sumatera Selatan",
+		"JL. PERINTIS KEMERDEKAAN KM. 11 MAKASSAR":                      "Sulawesi Selatan",
+		"": "",
 	}
 	for address, want := range cases {
 		if got := mrqProvince(address); got != want {

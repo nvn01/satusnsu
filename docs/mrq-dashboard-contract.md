@@ -1,6 +1,6 @@
 # Kontrak diagram MRQ pada dasbor utama
 
-Dasbor utama menampilkan semua **jenis diagram** dalam PDF *Dashboard Lab SNSU MRQ 8 Juli 2026*. Angka PDF adalah snapshot lama; angka aplikasi dihitung ulang dari baris yang tersimpan. Rute agregat: `GET /api/analytics/mrq-dashboard`, memerlukan sesi aplikasi.
+Dasbor utama menampilkan semua **jenis diagram** dalam PDF *Dashboard Lab SNSU MRQ 8 Juli 2026*. Angka PDF adalah snapshot lama; angka aplikasi dihitung ulang dari baris yang tersimpan. Rute agregat: `GET /api/analytics/mrq-dashboard`, dan rincian baris tabel pembentuk: `GET /api/analytics/mrq-dashboard/records`, keduanya memerlukan sesi aplikasi.
 
 | Diagram PDF | Grain dan sumber aplikasi | Batas interpretasi |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Dasbor utama menampilkan semua **jenis diagram** dalam PDF *Dashboard Lab SNSU M
 | Order MRQ, Daftar per Bulan, Daftar vs. Sertifikat, Top Order Terbanyak | Satu `permohonan_layanan` Massa yang tidak dihapus pada tahun `tanggal_daftar` 2026 | Satu order dapat memuat lebih dari satu permohonan sumber; perbandingan daftar dan sertifikat adalah dua kohort waktu. |
 | Insitu | `permohonan_layanan.insitu = true` | Sumber hanya menandai nilai positif; NULL bukan bukti tidak insitu. |
 | Jumlah Sertifikat, Internal vs Eksternal, Sertifikat per Bulan, Sertifikat per Bulan menurut Sublingkup | Satu `fakta_sertifikat` Massa per nomor sertifikat dengan `tanggal_pengesahan` 2026 | Kode `E` eksternal, `IL` dan `AL` internal/antar lab, kode kosong tetap “Tidak diketahui”. |
-| Order Per Provinsi, peta titik provinsi | Satu permohonan Massa 2026; provinsi hanya dikenali bila nama provinsi tertulis eksplisit pada `alamat_pemilik` | Peta bersifat skematis, belum geokode alamat. Banyak baris tetap “belum terpetakan” dan dicantumkan dalam cakupan. |
+| Order Per Provinsi, peta titik provinsi | Satu permohonan Massa 2026; provinsi dikenali dari nama provinsi eksplisit pada tahap pertama dan nama kota/kabupaten/kawasan industri Indonesia pada tahap kedua | Peta SVG kepulauan Indonesia menampilkan gelembung proporsional per provinsi dan terhubung ke tabel rincian order per provinsi. |
 | Pelaksanaan, Penyeliaan, serta TW1–TW4 masing-masing | Satu `aktivitas_layanan` terkait permohonan Massa, jenis `pelaksana`/`penyelia`, berdasarkan `tanggal_kejadian` 2026 | Jumlah aktivitas per orang bukan jumlah sertifikat unik; triwulan tanpa aktivitas tetap ditampilkan. |
 
 Sublingkup tidak disimpan sebagai fakta baru. API menghitungnya dari `katalog_layanan.nama`: timbangan/DWT → Massa; pressure → Tekanan; load cell/testing machine/proving ring → Gaya; pipet/buret/labu ukur/gelas ukur/infusion → Volume; torque → Torsi; hidrometer/density → Densitas; flowmeter/ventilator → Flow; lainnya → Lainnya. Pemetaan ini menghasilkan pembagian **153 Massa, 105 Tekanan, 23 Gaya, 31 Volume, 15 Torsi, dan 2 Flow** pada 329 sertifikat sampai 8 Juli 2026, cocok dengan diagram PDF. Bila katalog bertambah, pemetaan harus ditinjau dan kategori Lainnya diperiksa.

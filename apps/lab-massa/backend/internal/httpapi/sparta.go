@@ -53,6 +53,8 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("GET /api/certificates/history", api.certificateHistory)
 	mux.HandleFunc("GET /api/certificates/summary", api.certificateSummary)
 	mux.HandleFunc("GET /api/certificates/records", api.certificateRecords)
+	mux.HandleFunc("GET /api/analytics/registrations", api.registrationSummary)
+	mux.HandleFunc("GET /api/analytics/registrations/records", api.registrationRecords)
 }
 
 func verifyArgon2ID(encoded, password string) bool {

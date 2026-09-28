@@ -31,50 +31,40 @@ services:
         condition: service_healthy
     networks: [data]
 
-  main-portal-api:
-    image: novn01/satusnsu:main-portal-api-${MAIN_PORTAL_VERSION:-0.0.3}
+  satusnsu-api:
+    image: novn01/satusnsu:backend-${BACKEND_VERSION:-0.2.0}
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL}
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [data, main-portal]
+    networks: [data, main-portal, lab-massa]
 
   data-web:
     image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_WEB_VERSION:-${MAIN_PORTAL_VERSION:-0.0.3}}
     restart: unless-stopped
     environment:
-      API_INTERNAL_URL: http://main-portal-api:8080
+      API_INTERNAL_URL: http://satusnsu-api:8080
     ports:
       - "127.0.0.1:3100:3000"
     depends_on:
-      main-portal-api:
+      satusnsu-api:
         condition: service_healthy
     networks:
       main-portal:
       recon-tunnel:
         aliases: [satusnsu-data]
 
-  lab-massa-api:
-    image: novn01/satusnsu:lab-massa-api-${LAB_MASSA_VERSION:-0.0.3}
-    restart: unless-stopped
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks: [data, lab-massa]
-
   labmassa-web:
     image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_WEB_VERSION:-${LAB_MASSA_VERSION:-0.0.3}}
     restart: unless-stopped
     environment:
-      API_INTERNAL_URL: http://lab-massa-api:8080
+      API_INTERNAL_URL: http://satusnsu-api:8080
     ports:
       - "127.0.0.1:3120:3000"
     depends_on:
-      lab-massa-api:
+      satusnsu-api:
         condition: service_healthy
     networks:
       lab-massa:

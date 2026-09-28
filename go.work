@@ -1,10 +1,5 @@
 go 1.27.0
 
 use (
-	./apps/main-portal/backend
-	./apps/lab-panjang/backend
-	./apps/lab-massa/backend
-	./apps/lab-akustik-vibrasi/backend
-	./apps/lab-suhu/backend
-	./apps/lab-kimia/backend
+	./backend
 )

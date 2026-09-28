@@ -6,7 +6,7 @@ env_file="${2:-.env}"
 compose_file="${3:-compose.yml}"
 test -s "$backup"
 
-sql='SELECT concat_ws(chr(124), (SELECT count(*) FROM import_rows), (SELECT count(*) FROM certificate_facts), (SELECT count(*) FROM "_prisma_migrations"))'
+sql='SELECT concat_ws(chr(124), (SELECT count(*) FROM permohonan_layanan), (SELECT count(*) FROM aktivitas_layanan), (SELECT count(*) FROM "_prisma_migrations"))'
 live_counts="$(docker compose --env-file "$env_file" -f "$compose_file" exec -T postgres \
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "$1"' sh "$sql")"
 
@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 
 docker volume create "$restore_volume" > /dev/null
-docker run -d --name "$restore_container" --network none \
+docker run -d --nama "$restore_container" --network none \
   -v "$restore_volume:/var/lib/postgresql/data" \
   -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16-alpine > /dev/null
 
@@ -39,4 +39,4 @@ docker exec -i "$restore_container" pg_restore --no-owner --no-acl \
 restored_counts="$(docker exec "$restore_container" psql -U postgres -d postgres -Atqc "$sql")"
 test "$restored_counts" = "$live_counts"
 
-printf 'backup_restore=passed import_rows|certificate_facts|migrations=%s\n' "$restored_counts"
+printf 'backup_restore=passed permohonan|aktivitas|migrations=%s\n' "$restored_counts"

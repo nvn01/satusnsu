@@ -18,7 +18,7 @@
 
 ## Application boundaries
 
-- Every application owns an independent `frontend/` and `backend/` folder.
+- Each application owns only a `frontend/` folder. The root `backend/` is one Go API with application-scoped routes and access checks.
 - Do not introduce shared UI, asset, or frontend packages across laboratory applications.
 - The main portal and laboratory applications may share PostgreSQL infrastructure but must enforce laboratory access in their APIs.
 - Technical measurement models remain deferred until representative laboratory workbooks are supplied.

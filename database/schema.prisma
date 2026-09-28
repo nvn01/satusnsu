@@ -133,14 +133,14 @@ enum LabRecordStatus {
 
 model Laboratory {
   id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code            String          @unique @db.VarChar(64)
+  code            String          @unique @db.VarChar(64) @map("kode")
   slug            String          @unique @db.VarChar(64)
-  name            String
-  directorateCode DirectorateCode @map("directorate_code")
+  name            String @map("nama")
+  directorateCode DirectorateCode @map("kode_direktorat")
   subdomain       String?         @unique
-  isActive        Boolean         @default(true) @map("is_active")
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  isActive        Boolean         @default(true) @map("aktif")
+  createdAt       DateTime        @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt       DateTime        @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   applications          Application[]
   memberships           UserLabMembership[]
@@ -154,23 +154,23 @@ model Laboratory {
   permohonanLayanan     PermohonanLayanan[]
   katalogLayanan        KatalogLayanan[]
 
-  @@map("laboratories")
+  @@map("laboratorium")
 }
 
 model User {
   id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  username           String        @unique @db.VarChar(64)
-  displayName        String        @map("display_name")
-  jobTitle           String?       @map("job_title")
-  authSource         AuthSource    @default(LOCAL) @map("auth_source")
-  passwordHash       String?       @map("password_hash")
-  mustChangePassword Boolean       @default(true) @map("must_change_password")
-  accountStatus      AccountStatus @default(PENDING) @map("account_status")
-  failedLoginCount   Int           @default(0) @map("failed_login_count")
-  lockedUntil        DateTime?     @map("locked_until") @db.Timestamptz(6)
-  lastLoginAt        DateTime?     @map("last_login_at") @db.Timestamptz(6)
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  username           String        @unique @db.VarChar(64) @map("nama_pengguna")
+  displayName        String        @map("nama_tampilan")
+  jobTitle           String?       @map("jabatan")
+  authSource         AuthSource    @default(LOCAL) @map("sumber_autentikasi")
+  passwordHash       String?       @map("hash_kata_sandi")
+  mustChangePassword Boolean       @default(true) @map("wajib_ganti_sandi")
+  accountStatus      AccountStatus @default(PENDING) @map("status_akun")
+  failedLoginCount   Int           @default(0) @map("jumlah_gagal_masuk")
+  lockedUntil        DateTime?     @map("terkunci_sampai") @db.Timestamptz(6)
+  lastLoginAt        DateTime?     @map("terakhir_masuk_pada") @db.Timestamptz(6)
+  createdAt          DateTime      @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt          DateTime      @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   memberships                UserLabMembership[]
   accessGrants               AccessGrant[]             @relation("GrantUser")
@@ -182,31 +182,31 @@ model User {
   portalRecordsOwned         PortalRecord[]
   metricPublicationsApproved PortalMetricPublication[]
 
-  @@map("users")
+  @@map("pengguna")
 }
 
 model Role {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code        String   @unique @db.VarChar(64)
-  name        String
-  description String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  code        String   @unique @db.VarChar(64) @map("kode")
+  name        String @map("nama")
+  description String? @map("deskripsi")
+  createdAt   DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   accessGrants AccessGrant[]
 
-  @@map("roles")
+  @@map("peran")
 }
 
 model Application {
   id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code            String          @unique @db.VarChar(64)
-  name            String
-  applicationType ApplicationType @map("application_type")
-  laboratoryId    String?         @map("laboratory_id") @db.Uuid
-  baseUrl         String?         @unique @map("base_url")
-  isActive        Boolean         @default(true) @map("is_active")
-  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  code            String          @unique @db.VarChar(64) @map("kode")
+  name            String @map("nama")
+  applicationType ApplicationType @map("jenis_aplikasi")
+  laboratoryId    String?         @map("laboratorium_id") @db.Uuid
+  baseUrl         String?         @unique @map("url_dasar")
+  isActive        Boolean         @default(true) @map("aktif")
+  createdAt       DateTime        @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt       DateTime        @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory      Laboratory?      @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
   accessGrants    AccessGrant[]
@@ -214,37 +214,37 @@ model Application {
   authEvents      AuthEvent[]
 
   @@index([laboratoryId])
-  @@map("applications")
+  @@map("aplikasi")
 }
 
 model UserLabMembership {
-  userId          String    @map("user_id") @db.Uuid
-  laboratoryId    String    @map("laboratory_id") @db.Uuid
-  membershipTitle String?   @map("membership_title")
-  isPrimary       Boolean   @default(false) @map("is_primary")
-  startsAt        DateTime? @map("starts_at") @db.Date
-  endsAt          DateTime? @map("ends_at") @db.Date
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  userId          String    @map("pengguna_id") @db.Uuid
+  laboratoryId    String    @map("laboratorium_id") @db.Uuid
+  membershipTitle String?   @map("jabatan_keanggotaan")
+  isPrimary       Boolean   @default(false) @map("utama")
+  startsAt        DateTime? @map("mulai_pada") @db.Date
+  endsAt          DateTime? @map("berakhir_pada") @db.Date
+  createdAt       DateTime  @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
   @@id([userId, laboratoryId])
   @@index([laboratoryId])
-  @@map("user_lab_memberships")
+  @@map("keanggotaan_laboratorium")
 }
 
 model AccessGrant {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  applicationId String    @map("application_id") @db.Uuid
-  roleId        String    @map("role_id") @db.Uuid
-  grantedById   String?   @map("granted_by_id") @db.Uuid
-  isActive      Boolean   @default(true) @map("is_active")
-  validFrom     DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
-  validUntil    DateTime? @map("valid_until") @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  userId        String    @map("pengguna_id") @db.Uuid
+  applicationId String    @map("aplikasi_id") @db.Uuid
+  roleId        String    @map("peran_id") @db.Uuid
+  grantedById   String?   @map("diberikan_oleh_id") @db.Uuid
+  isActive      Boolean   @default(true) @map("aktif")
+  validFrom     DateTime  @default(now()) @map("berlaku_mulai") @db.Timestamptz(6)
+  validUntil    DateTime? @map("berlaku_sampai") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   user        User        @relation("GrantUser", fields: [userId], references: [id], onDelete: Cascade)
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
@@ -254,89 +254,89 @@ model AccessGrant {
   @@unique([userId, applicationId, roleId])
   @@index([userId, isActive])
   @@index([applicationId])
-  @@map("access_grants")
+  @@map("hak_akses")
 }
 
 model RefreshSession {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  applicationId String?   @map("application_id") @db.Uuid
-  tokenHash     String    @unique @map("token_hash") @db.Char(64)
-  userAgent     String?   @map("user_agent")
-  ipAddress     String?   @map("ip_address") @db.Inet
-  issuedAt      DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
-  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
-  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  userId        String    @map("pengguna_id") @db.Uuid
+  applicationId String?   @map("aplikasi_id") @db.Uuid
+  tokenHash     String    @unique @map("hash_token") @db.Char(64)
+  userAgent     String?   @map("agen_pengguna")
+  ipAddress     String?   @map("alamat_ip") @db.Inet
+  issuedAt      DateTime  @default(now()) @map("diterbitkan_pada") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("kedaluwarsa_pada") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("dicabut_pada") @db.Timestamptz(6)
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
-  @@map("refresh_sessions")
+  @@map("sesi_pengguna")
 }
 
 model AuthEvent {
   id                BigInt   @id @default(autoincrement())
-  userId            String?  @map("user_id") @db.Uuid
-  applicationId     String?  @map("application_id") @db.Uuid
-  usernameAttempted String?  @map("username_attempted") @db.VarChar(64)
-  eventType         String   @map("event_type") @db.VarChar(32)
-  wasSuccessful     Boolean  @map("was_successful")
-  ipAddress         String?  @map("ip_address") @db.Inet
-  userAgent         String?  @map("user_agent")
+  userId            String?  @map("pengguna_id") @db.Uuid
+  applicationId     String?  @map("aplikasi_id") @db.Uuid
+  usernameAttempted String?  @map("nama_pengguna_dicoba") @db.VarChar(64)
+  eventType         String   @map("jenis_peristiwa") @db.VarChar(32)
+  wasSuccessful     Boolean  @map("berhasil")
+  ipAddress         String?  @map("alamat_ip") @db.Inet
+  userAgent         String?  @map("agen_pengguna")
   metadata          Json     @default("{}")
-  occurredAt        DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  occurredAt        DateTime @default(now()) @map("terjadi_pada") @db.Timestamptz(6)
 
   user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
 
   @@index([userId, occurredAt])
   @@index([usernameAttempted, occurredAt])
-  @@map("auth_events")
+  @@map("peristiwa_autentikasi")
 }
 
 model AuditEvent {
   id           BigInt   @id @default(autoincrement())
-  actorUserId  String?  @map("actor_user_id") @db.Uuid
-  laboratoryId String?  @map("laboratory_id") @db.Uuid
-  action       String   @db.VarChar(64)
-  entityType   String   @map("entity_type") @db.VarChar(64)
-  entityId     String?  @map("entity_id") @db.VarChar(128)
-  beforeData   Json?    @map("before_data")
-  afterData    Json?    @map("after_data")
-  ipAddress    String?  @map("ip_address") @db.Inet
-  occurredAt   DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorUserId  String?  @map("pengguna_pelaku_id") @db.Uuid
+  laboratoryId String?  @map("laboratorium_id") @db.Uuid
+  action       String   @db.VarChar(64) @map("tindakan")
+  entityType   String   @map("jenis_entitas") @db.VarChar(64)
+  entityId     String?  @map("entitas_id") @db.VarChar(128)
+  beforeData   Json?    @map("data_sebelum")
+  afterData    Json?    @map("data_sesudah")
+  ipAddress    String?  @map("alamat_ip") @db.Inet
+  occurredAt   DateTime @default(now()) @map("terjadi_pada") @db.Timestamptz(6)
 
   actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([entityType, entityId])
   @@index([actorUserId, occurredAt])
   @@index([laboratoryId, occurredAt])
-  @@map("audit_events")
+  @@map("peristiwa_audit")
 }
 
 
 
 model LabAsset {
   id                       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId             String      @map("laboratory_id") @db.Uuid
-  custodianUserId          String?     @map("custodian_user_id") @db.Uuid
-  assetCode                String      @unique @map("asset_code") @db.VarChar(64)
-  name                     String
-  category                 String?     @db.VarChar(128)
-  manufacturer             String?
+  laboratoryId             String      @map("laboratorium_id") @db.Uuid
+  custodianUserId          String?     @map("pengguna_penanggung_jawab_id") @db.Uuid
+  assetCode                String      @unique @map("kode_alat") @db.VarChar(64)
+  name                     String @map("nama")
+  category                 String?     @db.VarChar(128) @map("kategori")
+  manufacturer             String? @map("pabrikan")
   model                    String?
-  serialNumber             String?     @map("serial_number")
-  measurementRange         String?     @map("measurement_range")
-  unit                     String?     @db.VarChar(64)
-  location                 String?
-  acquiredAt               DateTime?   @map("acquired_at") @db.Date
+  serialNumber             String?     @map("nomor_seri")
+  measurementRange         String?     @map("rentang_pengukuran")
+  unit                     String?     @db.VarChar(64) @map("satuan")
+  location                 String? @map("lokasi")
+  acquiredAt               DateTime?   @map("diperoleh_pada") @db.Date
   status                   AssetStatus @default(ACTIVE)
-  calibrationIntervalYears Decimal?    @map("calibration_interval_years") @db.Decimal(6, 2)
-  notes                    String?
+  calibrationIntervalYears Decimal?    @map("interval_kalibrasi_tahun") @db.Decimal(6, 2)
+  notes                    String? @map("catatan")
   metadata                 Json        @default("{}")
-  createdAt                DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt                DateTime    @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt                DateTime    @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory   Laboratory         @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
   custodian    User?              @relation(fields: [custodianUserId], references: [id], onDelete: SetNull)
@@ -345,40 +345,40 @@ model LabAsset {
   attachments  Attachment[]
 
   @@index([laboratoryId, status])
-  @@map("lab_assets")
+  @@map("alat_laboratorium")
 }
 
 model AssetCalibration {
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  labAssetId        String    @map("lab_asset_id") @db.Uuid
-  calibratedAt      DateTime  @map("calibrated_at") @db.Date
-  nextDueAt         DateTime? @map("next_due_at") @db.Date
-  certificateNumber String?   @map("certificate_number")
-  provider          String?
-  resultSummary     String?   @map("result_summary")
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  labAssetId        String    @map("alat_laboratorium_id") @db.Uuid
+  calibratedAt      DateTime  @map("dikalibrasi_pada") @db.Date
+  nextDueAt         DateTime? @map("jatuh_tempo_berikutnya") @db.Date
+  certificateNumber String?   @map("nomor_sertifikat")
+  provider          String? @map("penyedia")
+  resultSummary     String?   @map("ringkasan_hasil")
+  createdAt         DateTime  @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   labAsset LabAsset @relation(fields: [labAssetId], references: [id], onDelete: Cascade)
 
   @@index([labAssetId, calibratedAt])
-  @@map("asset_calibrations")
+  @@map("kalibrasi_alat")
 }
 
 model AssetMaintenance {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  labAssetId      String    @map("lab_asset_id") @db.Uuid
-  maintenanceAt   DateTime  @map("maintenance_at") @db.Date
-  maintenanceType String    @map("maintenance_type") @db.VarChar(64)
-  description     String?
-  provider        String?
-  costRupiah      BigInt?   @map("cost_rupiah")
-  nextDueAt       DateTime? @map("next_due_at") @db.Date
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  labAssetId      String    @map("alat_laboratorium_id") @db.Uuid
+  maintenanceAt   DateTime  @map("dipelihara_pada") @db.Date
+  maintenanceType String    @map("jenis_pemeliharaan") @db.VarChar(64)
+  description     String? @map("deskripsi")
+  provider        String? @map("penyedia")
+  costRupiah      BigInt?   @map("biaya_rupiah")
+  nextDueAt       DateTime? @map("jatuh_tempo_berikutnya") @db.Date
+  createdAt       DateTime  @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   labAsset LabAsset @relation(fields: [labAssetId], references: [id], onDelete: Cascade)
 
   @@index([labAssetId, maintenanceAt])
-  @@map("asset_maintenance")
+  @@map("pemeliharaan_alat")
 }
 
 
@@ -395,35 +395,35 @@ model AssetMaintenance {
 
 model Attachment {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  labAssetId    String?  @map("lab_asset_id") @db.Uuid
-  importBatchId String?  @map("import_batch_id") @db.Uuid
-  fileName             String   @map("file_name")
-  mediaType            String?  @map("media_type") @db.VarChar(128)
-  storageKey           String   @map("storage_key")
+  labAssetId    String?  @map("alat_laboratorium_id") @db.Uuid
+  importBatchId String?  @map("batch_impor_id") @db.Uuid
+  fileName             String   @map("nama_berkas")
+  mediaType            String?  @map("jenis_media") @db.VarChar(128)
+  storageKey           String   @map("kunci_penyimpanan")
   checksumSha256       String?  @map("checksum_sha256") @db.Char(64)
-  sizeBytes            BigInt?  @map("size_bytes")
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  sizeBytes            BigInt?  @map("ukuran_bita")
+  createdAt            DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   labAsset    LabAsset?    @relation(fields: [labAssetId], references: [id], onDelete: Cascade)
   importBatch ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
 
-  @@map("attachments")
+  @@map("lampiran")
 }
 
 model ImportBatch {
   id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId     String?      @map("laboratory_id") @db.Uuid
-  sourceSystem     String       @map("source_system") @db.VarChar(32)
-  originalFileName String?      @map("original_file_name")
-  fileChecksum     String?      @map("file_checksum") @db.Char(64)
-  sourceAsOf       DateTime?    @map("source_as_of") @db.Timestamptz(6)
+  laboratoryId     String?      @map("laboratorium_id") @db.Uuid
+  sourceSystem     String       @map("sistem_sumber") @db.VarChar(32)
+  originalFileName String?      @map("nama_berkas_asli")
+  fileChecksum     String?      @map("checksum_berkas") @db.Char(64)
+  sourceAsOf       DateTime?    @map("tanggal_data_sumber") @db.Timestamptz(6)
   status           ImportStatus @default(UPLOADED)
-  totalRows        Int          @default(0) @map("total_rows")
-  acceptedRows     Int          @default(0) @map("accepted_rows")
-  rejectedRows     Int          @default(0) @map("rejected_rows")
-  uploadedByUserId String?      @map("uploaded_by_user_id") @db.Uuid
-  uploadedAt       DateTime     @default(now()) @map("uploaded_at") @db.Timestamptz(6)
-  appliedAt        DateTime?    @map("applied_at") @db.Timestamptz(6)
+  totalRows        Int          @default(0) @map("total_baris")
+  acceptedRows     Int          @default(0) @map("baris_diterima")
+  rejectedRows     Int          @default(0) @map("baris_ditolak")
+  uploadedByUserId String?      @map("diunggah_oleh_pengguna_id") @db.Uuid
+  uploadedAt       DateTime     @default(now()) @map("diunggah_pada") @db.Timestamptz(6)
+  appliedAt        DateTime?    @map("diterapkan_pada") @db.Timestamptz(6)
 
   laboratory       Laboratory?       @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
   rows             ImportRow[]
@@ -436,21 +436,21 @@ model ImportBatch {
   @@unique([sourceSystem, fileChecksum])
   @@index([laboratoryId, uploadedAt])
   @@index([sourceSystem, status])
-  @@map("import_batches")
+  @@map("batch_impor")
 }
 
 model ImportRow {
   id               BigInt   @id @default(autoincrement())
-  importBatchId    String   @map("import_batch_id") @db.Uuid
-  sourceSheet      String?  @map("source_sheet")
-  sourceRowNumber  Int      @map("source_row_number")
-  rawData          Json     @map("raw_data")
-  normalizedData   Json?    @map("normalized_data")
-  validationState  String   @map("validation_state") @db.VarChar(32)
-  validationErrors Json?    @map("validation_errors")
-  targetEntityType String?  @map("target_entity_type") @db.VarChar(64)
-  targetEntityId   String?  @map("target_entity_id") @db.VarChar(128)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  importBatchId    String   @map("batch_impor_id") @db.Uuid
+  sourceSheet      String?  @map("lembar_sumber")
+  sourceRowNumber  Int      @map("nomor_baris_sumber")
+  rawData          Json     @map("data_mentah")
+  normalizedData   Json?    @map("data_ternormalisasi")
+  validationState  String   @map("status_validasi") @db.VarChar(32)
+  validationErrors Json?    @map("kesalahan_validasi")
+  targetEntityType String?  @map("jenis_entitas_tujuan") @db.VarChar(64)
+  targetEntityId   String?  @map("entitas_tujuan_id") @db.VarChar(128)
+  createdAt        DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   importBatch     ImportBatch      @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
   certificateFact CertificateFact?
@@ -458,37 +458,37 @@ model ImportRow {
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
   @@index([targetEntityType, targetEntityId])
-  @@map("import_rows")
+  @@map("baris_impor")
 }
 
 // One analytics fact per certificate number, regardless of the workbook/system.
 // Original source rows and their changing column layouts stay in import_rows.
 model CertificateFact {
-  certificateNumber            String           @id @map("certificate_number") @db.VarChar(128)
-  sourceDetailId               String?          @unique @map("source_detail_id") @db.VarChar(128)
-  registrationNumber           String?          @map("registration_number") @db.VarChar(128)
-  importBatchId                String           @map("import_batch_id") @db.Uuid
-  importRowId                  BigInt           @unique @map("import_row_id")
-  orderNumber                  String           @map("order_number") @db.VarChar(128)
-  measurementField             String           @map("measurement_field") @db.VarChar(64)
-  workflowStatusText           String?          @map("workflow_status_text") @db.VarChar(128)
-  directorateCode              DirectorateCode? @map("directorate_code")
-  customerRelationCode         String?          @map("customer_relation_code") @db.VarChar(32)
-  requestingLabName            String?          @map("requesting_lab_name")
-  customerOwnerName            String?          @map("customer_owner_name")
-  customerOwnerAddress         String?          @map("customer_owner_address")
-  customerOwnerCity            String?          @map("customer_owner_city")
-  ownerCategoryCode            String?          @map("owner_category_code") @db.VarChar(32)
-  governmentAgencyName         String?          @map("government_agency_name")
-  governmentAgencyAbbreviation String?          @map("government_agency_abbreviation")
-  calibrationLabCode           String?          @map("calibration_lab_code") @db.VarChar(64)
-  registeredOn                 DateTime?        @map("registered_on") @db.Date
-  receivedUpkOn                DateTime?        @map("received_upk_on") @db.Date
-  authorizedOn                 DateTime         @map("authorized_on") @db.Date
-  estimatedPriceRupiah         BigInt?          @map("estimated_price_rupiah")
-  billedPriceRupiah            BigInt?          @map("billed_price_rupiah")
-  sourceAsOf                   DateTime         @map("source_as_of") @db.Timestamptz(6)
-  updatedAt                    DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
+  certificateNumber            String           @id @map("nomor_sertifikat") @db.VarChar(128)
+  sourceDetailId               String?          @unique @map("id_detail_sumber") @db.VarChar(128)
+  registrationNumber           String?          @map("nomor_registrasi") @db.VarChar(128)
+  importBatchId                String           @map("batch_impor_id") @db.Uuid
+  importRowId                  BigInt           @unique @map("baris_impor_id")
+  orderNumber                  String           @map("nomor_pesanan") @db.VarChar(128)
+  measurementField             String           @map("bidang_pengukuran") @db.VarChar(64)
+  workflowStatusText           String?          @map("teks_status_alur") @db.VarChar(128)
+  directorateCode              DirectorateCode? @map("kode_direktorat")
+  customerRelationCode         String?          @map("kode_relasi_pelanggan") @db.VarChar(32)
+  requestingLabName            String?          @map("nama_lab_pemohon")
+  customerOwnerName            String?          @map("nama_pemilik")
+  customerOwnerAddress         String?          @map("alamat_pemilik")
+  customerOwnerCity            String?          @map("kota_pemilik")
+  ownerCategoryCode            String?          @map("kode_kategori_pemilik") @db.VarChar(32)
+  governmentAgencyName         String?          @map("nama_instansi_pemerintah")
+  governmentAgencyAbbreviation String?          @map("singkatan_instansi_pemerintah")
+  calibrationLabCode           String?          @map("kode_lab_kalibrasi") @db.VarChar(64)
+  registeredOn                 DateTime?        @map("tanggal_daftar") @db.Date
+  receivedUpkOn                DateTime?        @map("tanggal_terima_upk") @db.Date
+  authorizedOn                 DateTime         @map("tanggal_pengesahan") @db.Date
+  estimatedPriceRupiah         BigInt?          @map("harga_estimasi_rupiah")
+  billedPriceRupiah            BigInt?          @map("harga_tagihan_rupiah")
+  sourceAsOf                   DateTime         @map("tanggal_data_sumber") @db.Timestamptz(6)
+  updatedAt                    DateTime         @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
   importRow   ImportRow   @relation(fields: [importRowId], references: [id], onDelete: Restrict)
@@ -500,7 +500,7 @@ model CertificateFact {
   @@index([orderNumber])
   @@index([directorateCode, authorizedOn])
   @@unique([permohonanId])
-  @@map("certificate_facts")
+  @@map("fakta_sertifikat")
 }
 
 // One service request per durable source identifier. Order numbers are not
@@ -513,8 +513,8 @@ model PermohonanLayanan {
   laboratoriumId      String?   @map("laboratorium_id") @db.Uuid
   bidangSumber        String?   @map("bidang_sumber") @db.VarChar(64)
   katalogLayananId    String?   @map("katalog_layanan_id") @db.Uuid
-  noOrder             String?   @map("no_order") @db.VarChar(128)
-  noRegistrasi        String?   @map("no_registrasi") @db.VarChar(128)
+  noOrder             String?   @map("nomor_pesanan") @db.VarChar(128)
+  noRegistrasi        String?   @map("nomor_registrasi") @db.VarChar(128)
   nomorSertifikatSumber String? @map("nomor_sertifikat_sumber") @db.VarChar(128)
   emailPemohon        String?   @map("email_pemohon")
   namaPemilik         String?   @map("nama_pemilik")
@@ -535,7 +535,7 @@ model PermohonanLayanan {
   rincianPnbpSumber  String?   @map("rincian_pnbp_sumber")
   hargaEstimasiRupiah BigInt?   @map("harga_estimasi_rupiah")
   dihapusDiSumber     Boolean   @default(false) @map("dihapus_di_sumber")
-  importBatchId       String    @map("import_batch_id") @db.Uuid
+  importBatchId       String    @map("batch_impor_id") @db.Uuid
   dibuatPada          DateTime  @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
   diperbaruiPada      DateTime  @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
@@ -562,7 +562,7 @@ model KatalogLayanan {
   keterangan      String?
   biayaSaatIni    BigInt?  @map("biaya_saat_ini")
   aktif           Boolean  @default(true)
-  importBatchId   String   @map("import_batch_id") @db.Uuid
+  importBatchId   String   @map("batch_impor_id") @db.Uuid
 
   laboratorium Laboratory?       @relation(fields: [laboratoriumId], references: [id], onDelete: SetNull)
   importBatch  ImportBatch        @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
@@ -591,13 +591,13 @@ model AktivitasLayanan {
   tanggalTargetBaru DateTime? @map("tanggal_target_baru") @db.Date
   tanggalBayar      DateTime? @map("tanggal_bayar") @db.Date
   jumlahRupiah      BigInt?   @map("jumlah_rupiah")
-  kodeBilling       String?   @map("kode_billing") @db.VarChar(128)
+  kodeBilling       String?   @map("kode_tagihan") @db.VarChar(128)
   urutanTagihan      Int?      @map("urutan_tagihan")
   alasan            String?
   statusSumber      String?   @map("status_sumber")
   statusKaitan      String    @map("status_kaitan") @db.VarChar(16)
   dihapusDiSumber   Boolean   @default(false) @map("dihapus_di_sumber")
-  importBatchId     String    @map("import_batch_id") @db.Uuid
+  importBatchId     String    @map("batch_impor_id") @db.Uuid
 
   permohonan  PermohonanLayanan? @relation(fields: [permohonanId], references: [id], onDelete: SetNull)
   importBatch ImportBatch        @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
@@ -612,68 +612,68 @@ model AktivitasLayanan {
 
 model PortalRecord {
   id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId     String?              @map("laboratory_id") @db.Uuid
-  ownerUserId      String?              @map("owner_user_id") @db.Uuid
-  section          PortalSection
-  category         PortalRecordCategory
-  title            String
-  description      String?
-  organizationName String?              @map("organization_name")
-  referenceNumber  String?              @map("reference_number") @db.VarChar(128)
-  reportingYear    Int?                 @map("reporting_year")
-  measurementField String?              @map("measurement_field") @db.VarChar(128)
-  personInCharge   String?              @map("person_in_charge")
-  progressText     String?              @map("progress_text")
-  startsAt         DateTime?            @map("starts_at") @db.Date
-  endsAt           DateTime?            @map("ends_at") @db.Date
-  amountRupiah     BigInt?              @map("amount_rupiah")
+  laboratoryId     String?              @map("laboratorium_id") @db.Uuid
+  ownerUserId      String?              @map("pengguna_pemilik_id") @db.Uuid
+  section          PortalSection @map("bagian")
+  category         PortalRecordCategory @map("kategori")
+  title            String @map("judul")
+  description      String? @map("deskripsi")
+  organizationName String?              @map("nama_organisasi")
+  referenceNumber  String?              @map("nomor_referensi") @db.VarChar(128)
+  reportingYear    Int?                 @map("tahun_pelaporan")
+  measurementField String?              @map("bidang_pengukuran") @db.VarChar(128)
+  personInCharge   String?              @map("penanggung_jawab")
+  progressText     String?              @map("teks_kemajuan")
+  startsAt         DateTime?            @map("mulai_pada") @db.Date
+  endsAt           DateTime?            @map("berakhir_pada") @db.Date
+  amountRupiah     BigInt?              @map("jumlah_rupiah")
   status           PublicationStatus    @default(DRAFT)
   metadata         Json                 @default("{}")
-  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt        DateTime             @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory Laboratory? @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
   owner      User?       @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
 
   @@index([section, category, status])
   @@index([laboratoryId, startsAt])
-  @@map("portal_records")
+  @@map("catatan_portal")
 }
 
 model PortalMetricDefinition {
   id          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code        String               @unique @db.VarChar(128)
-  section     PortalSection
-  category    PortalRecordCategory
-  name        String
-  description String?
-  unit        String?              @db.VarChar(64)
-  isActive    Boolean              @default(true) @map("is_active")
-  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  code        String               @unique @db.VarChar(128) @map("kode")
+  section     PortalSection @map("bagian")
+  category    PortalRecordCategory @map("kategori")
+  name        String @map("nama")
+  description String? @map("deskripsi")
+  unit        String?              @db.VarChar(64) @map("satuan")
+  isActive    Boolean              @default(true) @map("aktif")
+  createdAt   DateTime             @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt   DateTime             @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   publications PortalMetricPublication[]
 
   @@index([section, category])
-  @@map("portal_metric_definitions")
+  @@map("definisi_metrik_portal")
 }
 
 model PortalMetricPublication {
   id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  metricDefinitionId String            @map("metric_definition_id") @db.Uuid
-  laboratoryId       String?           @map("laboratory_id") @db.Uuid
-  periodStart        DateTime          @map("period_start") @db.Date
-  periodEnd          DateTime          @map("period_end") @db.Date
-  numericValue       Decimal?          @map("numeric_value") @db.Decimal(24, 6)
-  textValue          String?           @map("text_value")
+  metricDefinitionId String            @map("definisi_metrik_id") @db.Uuid
+  laboratoryId       String?           @map("laboratorium_id") @db.Uuid
+  periodStart        DateTime          @map("awal_periode") @db.Date
+  periodEnd          DateTime          @map("akhir_periode") @db.Date
+  numericValue       Decimal?          @map("nilai_angka") @db.Decimal(24, 6)
+  textValue          String?           @map("nilai_teks")
   status             PublicationStatus @default(DRAFT)
-  sourceDescription  String?           @map("source_description")
-  sourceRecordCount  Int?              @map("source_record_count")
-  approvedByUserId   String?           @map("approved_by_user_id") @db.Uuid
-  approvedAt         DateTime?         @map("approved_at") @db.Timestamptz(6)
-  publishedAt        DateTime?         @map("published_at") @db.Timestamptz(6)
-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  sourceDescription  String?           @map("deskripsi_sumber")
+  sourceRecordCount  Int?              @map("jumlah_catatan_sumber")
+  approvedByUserId   String?           @map("disetujui_oleh_pengguna_id") @db.Uuid
+  approvedAt         DateTime?         @map("disetujui_pada") @db.Timestamptz(6)
+  publishedAt        DateTime?         @map("diterbitkan_pada") @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt          DateTime          @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   metricDefinition PortalMetricDefinition @relation(fields: [metricDefinitionId], references: [id], onDelete: Cascade)
   laboratory       Laboratory?            @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
@@ -683,7 +683,7 @@ model PortalMetricPublication {
   // laboratoryId is nullable for directorate-wide publications.
   @@unique([metricDefinitionId, laboratoryId, periodStart, periodEnd])
   @@index([status, periodEnd])
-  @@map("portal_metric_publications")
+  @@map("publikasi_metrik_portal")
 }
 
 // Laboratory-owned operational records informed by the MRB/TK reference analysis.
@@ -691,76 +691,76 @@ model PortalMetricPublication {
 
 model ServiceScope {
   id                     String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId           String                @map("laboratory_id") @db.Uuid
-  scopeCode              String?               @map("scope_code") @db.VarChar(128)
-  name                   String
-  serviceType            MetrologyServiceType? @map("service_type")
-  accreditationState     AccreditationState    @map("accreditation_state")
-  accreditationNumber    String?               @map("accreditation_number") @db.VarChar(128)
-  accreditedAt           DateTime?             @map("accredited_at") @db.Date
-  accreditationExpiresAt DateTime?             @map("accreditation_expires_at") @db.Date
+  laboratoryId           String                @map("laboratorium_id") @db.Uuid
+  scopeCode              String?               @map("kode_lingkup") @db.VarChar(128)
+  name                   String @map("nama")
+  serviceType            MetrologyServiceType? @map("jenis_layanan")
+  accreditationState     AccreditationState    @map("status_akreditasi")
+  accreditationNumber    String?               @map("nomor_akreditasi") @db.VarChar(128)
+  accreditedAt           DateTime?             @map("diakreditasi_pada") @db.Date
+  accreditationExpiresAt DateTime?             @map("akreditasi_berakhir_pada") @db.Date
   status                 LabRecordStatus       @default(DRAFT)
-  sourceReference        String?               @map("source_reference")
-  notes                  String?
-  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  sourceReference        String?               @map("referensi_sumber")
+  notes                  String? @map("catatan")
+  createdAt              DateTime              @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt              DateTime              @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
   @@unique([laboratoryId, scopeCode])
   @@index([laboratoryId, accreditationState, status])
-  @@map("service_scopes")
+  @@map("lingkup_layanan")
 }
 
 model CmcCapability {
   id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId       String              @map("laboratory_id") @db.Uuid
-  capabilityCode     String?             @map("capability_code") @db.VarChar(128)
-  title              String
-  measurementField   String?             @map("measurement_field")
-  recognitionState   CmcRecognitionState @map("recognition_state")
-  kcdbReference      String?             @map("kcdb_reference") @db.VarChar(256)
-  proposedAt         DateTime?           @map("proposed_at") @db.Date
-  submittedAt        DateTime?           @map("submitted_at") @db.Date
-  submissionYear     Int?                @map("submission_year")
-  externalStatusText String?             @map("external_status_text")
-  recognizedAt       DateTime?           @map("recognized_at") @db.Date
-  withdrawnAt        DateTime?           @map("withdrawn_at") @db.Date
+  laboratoryId       String              @map("laboratorium_id") @db.Uuid
+  capabilityCode     String?             @map("kode_kemampuan") @db.VarChar(128)
+  title              String @map("judul")
+  measurementField   String?             @map("bidang_pengukuran")
+  recognitionState   CmcRecognitionState @map("status_pengakuan")
+  kcdbReference      String?             @map("referensi_kcdb") @db.VarChar(256)
+  proposedAt         DateTime?           @map("diusulkan_pada") @db.Date
+  submittedAt        DateTime?           @map("diajukan_pada") @db.Date
+  submissionYear     Int?                @map("tahun_pengajuan")
+  externalStatusText String?             @map("teks_status_eksternal")
+  recognizedAt       DateTime?           @map("diakui_pada") @db.Date
+  withdrawnAt        DateTime?           @map("ditarik_pada") @db.Date
   status             LabRecordStatus     @default(DRAFT)
-  sourceReference    String?             @map("source_reference")
-  notes              String?
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
+  sourceReference    String?             @map("referensi_sumber")
+  notes              String? @map("catatan")
+  createdAt          DateTime            @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt          DateTime            @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
   @@unique([laboratoryId, capabilityCode])
   @@index([laboratoryId, recognitionState, status])
-  @@map("cmc_capabilities")
+  @@map("kemampuan_cmc")
 }
 
 model KnowledgePublication {
   id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  laboratoryId        String?                  @map("laboratory_id") @db.Uuid
-  directorateCode     DirectorateCode          @map("directorate_code")
-  publicationType     KnowledgePublicationType @map("publication_type")
-  title               String
-  authorsText         String?                  @map("authors_text")
-  progressText        String?                  @map("progress_text")
-  documentNumber      String?                  @map("document_number") @db.VarChar(128)
+  laboratoryId        String?                  @map("laboratorium_id") @db.Uuid
+  directorateCode     DirectorateCode          @map("kode_direktorat")
+  publicationType     KnowledgePublicationType @map("jenis_publikasi")
+  title               String @map("judul")
+  authorsText         String?                  @map("teks_penulis")
+  progressText        String?                  @map("teks_kemajuan")
+  documentNumber      String?                  @map("nomor_dokumen") @db.VarChar(128)
   doi                 String?                  @db.VarChar(256)
-  publicationUrl      String?                  @map("publication_url")
-  publishedAt         DateTime?                @map("published_at") @db.Date
-  officiallyPublished Boolean                  @default(false) @map("officially_published")
+  publicationUrl      String?                  @map("url_publikasi")
+  publishedAt         DateTime?                @map("diterbitkan_pada") @db.Date
+  officiallyPublished Boolean                  @default(false) @map("diterbitkan_resmi")
   status              LabRecordStatus          @default(DRAFT)
-  sourceReference     String?                  @map("source_reference")
-  notes               String?
-  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime                 @default(now()) @map("updated_at") @db.Timestamptz(6)
+  sourceReference     String?                  @map("referensi_sumber")
+  notes               String? @map("catatan")
+  createdAt           DateTime                 @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt           DateTime                 @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory Laboratory? @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
 
   @@index([directorateCode, publicationType, publishedAt])
   @@index([laboratoryId, status])
-  @@map("knowledge_publications")
+  @@map("publikasi_pengetahuan")
 }

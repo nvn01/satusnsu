@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${apiInternalUrl}/api/:path*`,
+        destination: `${apiInternalUrl}/lab-kimia/api/:path*`,
       },
     ];
   },

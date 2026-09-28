@@ -6,7 +6,7 @@ RUN npm ci
 FROM dependencies AS builder
 WORKDIR /app
 COPY . .
-ARG API_INTERNAL_URL=http://lab-panjang-api:8080
+ARG API_INTERNAL_URL=http://satusnsu-api:8080
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build

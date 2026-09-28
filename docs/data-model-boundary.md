@@ -6,12 +6,12 @@ Satu SNSU menyimpan data kerja laboratorium dan menampilkan hasil yang telah dis
 
 | Jenis data | Tabel | Penanggung jawab awal |
 | --- | --- | --- |
-| Cakupan layanan dan akreditasi | `service_scopes` | Laboratorium terkait |
-| Kemampuan pengukuran dan kalibrasi (CMC) | `cmc_capabilities` | Laboratorium terkait |
-| Pedoman dan karya ilmiah | `knowledge_publications` | Laboratorium atau direktorat terkait |
+| Cakupan layanan dan akreditasi | `lingkup_layanan` | Laboratorium terkait |
+| Kemampuan pengukuran dan kalibrasi (CMC) | `kemampuan_cmc` | Laboratorium terkait |
+| Pedoman dan karya ilmiah | `publikasi_pengetahuan` | Laboratorium atau direktorat terkait |
 | Permohonan dan riwayat kalibrasi | `permohonan_layanan`, `aktivitas_layanan`, `katalog_layanan` | SPARTA sebagai sumber saat tersedia; identitas dan nomor order tidak disamakan |
-| Alat dan media milik laboratorium | `lab_assets`, `asset_calibrations`, `asset_maintenance`, `attachments` | Laboratorium terkait; tidak disalin dari alat pelanggan SPARTA |
-| Ringkasan dan indikator direktorat | `portal_records`, `portal_metric_publications` | Pengelola portal setelah persetujuan |
+| Alat dan media milik laboratorium | `alat_laboratorium`, `kalibrasi_alat`, `pemeliharaan_alat`, `lampiran` | Laboratorium terkait; tidak disalin dari alat pelanggan SPARTA |
+| Ringkasan dan indikator direktorat | `catatan_portal`, `publikasi_metrik_portal` | Pengelola portal setelah persetujuan |
 
 Lima aplikasi awal adalah Lab Panjang, Massa, Akustik dan Vibrasi, Suhu, dan Kimia. Daftar ini belum mencakup seluruh laboratorium MRB dan TK. Jangan menyatakan total direktorat lengkap hanya dari lima laboratorium tersebut. Data pesanan atau kalibrasi yang sudah ada di SPARTA sebaiknya diperoleh melalui integrasi ketika tersedia, bukan diminta ulang dari staf lab. Struktur akun, peran, hak akses, dan sesi Satu SNSU tetap terpisah dari akun SPARTA.
 

@@ -1,207 +1,207 @@
 # Diagram relasi database SATU SNSU
 
-Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 28 September 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom `source_*`, nomor order, dan `import_rows.target_entity_id` bukan relasi paksa. Tiga diagram ini bersama-sama mencakup 25 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
+Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 28 September 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom `source_*`, nomor order, dan `baris_impor.entitas_tujuan_id` bukan relasi paksa. Tiga diagram ini bersama-sama mencakup 25 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
 
 ## Akses dan organisasi
 
 ```mermaid
 erDiagram
-  laboratories {
+  laboratorium {
     uuid id PK
-    string code UK
-    string directorate_code
+    string kode UK
+    string kode_direktorat
   }
-  users {
+  pengguna {
     uuid id PK
-    string username UK
-    string account_status
+    string nama_pengguna UK
+    string status_akun
   }
-  roles {
+  peran {
     uuid id PK
-    string code UK
+    string kode UK
   }
-  applications {
+  aplikasi {
     uuid id PK
-    uuid laboratory_id FK
-    string code UK
+    uuid laboratorium_id FK
+    string kode UK
   }
-  user_lab_memberships {
-    uuid user_id PK,FK
-    uuid laboratory_id PK,FK
+  keanggotaan_laboratorium {
+    uuid pengguna_id PK,FK
+    uuid laboratorium_id PK,FK
   }
-  access_grants {
+  hak_akses {
     uuid id PK
-    uuid user_id FK
-    uuid application_id FK
-    uuid role_id FK
-    uuid granted_by_id FK
+    uuid pengguna_id FK
+    uuid aplikasi_id FK
+    uuid peran_id FK
+    uuid diberikan_oleh_id FK
   }
-  refresh_sessions {
+  sesi_pengguna {
     uuid id PK
-    uuid user_id FK
-    uuid application_id FK
-    string token_hash UK
+    uuid pengguna_id FK
+    uuid aplikasi_id FK
+    string hash_token UK
   }
-  auth_events {
+  peristiwa_autentikasi {
     bigint id PK
-    uuid user_id FK
-    uuid application_id FK
+    uuid pengguna_id FK
+    uuid aplikasi_id FK
   }
-  audit_events {
+  peristiwa_audit {
     bigint id PK
-    uuid actor_user_id FK
+    uuid pengguna_pelaku_id FK
   }
 
-  laboratories o|--o{ applications : owns
-  laboratories ||--o{ user_lab_memberships : membership
-  users ||--o{ user_lab_memberships : membership
-  users ||--o{ access_grants : receives
-  users o|--o{ access_grants : grants
-  applications ||--o{ access_grants : allows
-  roles ||--o{ access_grants : assigns
-  users ||--o{ refresh_sessions : has
-  applications o|--o{ refresh_sessions : scopes
-  users o|--o{ auth_events : signs_in
-  applications o|--o{ auth_events : context
-  users o|--o{ audit_events : acts
+  laboratorium o|--o{ aplikasi : owns
+  laboratorium ||--o{ keanggotaan_laboratorium : membership
+  pengguna ||--o{ keanggotaan_laboratorium : membership
+  pengguna ||--o{ hak_akses : receives
+  pengguna o|--o{ hak_akses : grants
+  aplikasi ||--o{ hak_akses : allows
+  peran ||--o{ hak_akses : assigns
+  pengguna ||--o{ sesi_pengguna : has
+  aplikasi o|--o{ sesi_pengguna : scopes
+  pengguna o|--o{ peristiwa_autentikasi : signs_in
+  aplikasi o|--o{ peristiwa_autentikasi : context
+  pengguna o|--o{ peristiwa_audit : acts
 ```
 
 ## Asal data dan fakta layanan
 
 ```mermaid
 erDiagram
-  laboratories {
+  laboratorium {
     uuid id PK
   }
-  import_batches {
+  batch_impor {
     uuid id PK
-    uuid laboratory_id FK
-    string source_system
-    string file_checksum
+    uuid laboratorium_id FK
+    string sistem_sumber
+    string checksum_berkas
   }
-  import_rows {
+  baris_impor {
     bigint id PK
-    uuid import_batch_id FK
-    json raw_data
-    string target_entity_id
+    uuid batch_impor_id FK
+    json data_mentah
+    string entitas_tujuan_id
   }
   katalog_layanan {
     uuid id PK
-    uuid laboratory_id FK
-    uuid import_batch_id FK
+    uuid laboratorium_id FK
+    uuid batch_impor_id FK
     string sumber
     string id_sumber
   }
   permohonan_layanan {
     uuid id PK
-    uuid laboratory_id FK
+    uuid laboratorium_id FK
     uuid katalog_layanan_id FK
-    uuid import_batch_id FK
+    uuid batch_impor_id FK
     string sumber
     string id_sumber
-    string no_order
+    string nomor_pesanan
   }
   aktivitas_layanan {
     uuid id PK
     uuid permohonan_id FK
-    uuid import_batch_id FK
+    uuid batch_impor_id FK
     string tabel_sumber
     string id_sumber
     string status_kaitan
   }
-  certificate_facts {
-    string certificate_number PK
+  fakta_sertifikat {
+    string nomor_sertifikat PK
     uuid permohonan_id FK
-    uuid import_batch_id FK
-    bigint import_row_id FK
+    uuid batch_impor_id FK
+    bigint baris_impor_id FK
   }
 
-  laboratories o|--o{ import_batches : scoped_to
-  import_batches ||--o{ import_rows : contains
-  laboratories o|--o{ katalog_layanan : has
-  import_batches ||--o{ katalog_layanan : sourced_from
-  laboratories o|--o{ permohonan_layanan : handles
+  laboratorium o|--o{ batch_impor : scoped_to
+  batch_impor ||--o{ baris_impor : contains
+  laboratorium o|--o{ katalog_layanan : has
+  batch_impor ||--o{ katalog_layanan : sourced_from
+  laboratorium o|--o{ permohonan_layanan : handles
   katalog_layanan o|--o{ permohonan_layanan : describes
-  import_batches ||--o{ permohonan_layanan : sourced_from
+  batch_impor ||--o{ permohonan_layanan : sourced_from
   permohonan_layanan o|--o{ aktivitas_layanan : has
-  import_batches ||--o{ aktivitas_layanan : sourced_from
-  permohonan_layanan o|--o| certificate_facts : published_as
-  import_batches ||--o{ certificate_facts : sourced_from
-  import_rows ||--o| certificate_facts : primary_row
+  batch_impor ||--o{ aktivitas_layanan : sourced_from
+  permohonan_layanan o|--o| fakta_sertifikat : published_as
+  batch_impor ||--o{ fakta_sertifikat : sourced_from
+  baris_impor ||--o| fakta_sertifikat : primary_row
 ```
 
-`permohonan_layanan` adalah butir pendaftaran, termasuk yang belum bersertifikat; `(sumber, id_sumber)` unik. Nomor order tidak unik dalam dump SPARTA. `aktivitas_layanan` menyimpan satu kejadian per `(sumber, tabel_sumber, id_sumber)` dan mengizinkan `permohonan_id` kosong untuk baris sumber yang tidak mempunyai induk dalam dump. `certificate_facts` berisi **12.082** sertifikat yang sudah dipublikasikan dari workbook, bukan seluruh **12.660** nomor pada dump. Kedua angka tidak dijumlahkan.
+`permohonan_layanan` adalah butir pendaftaran, termasuk yang belum bersertifikat; `(sumber, id_sumber)` unik. Nomor order tidak unik dalam dump SPARTA. `aktivitas_layanan` menyimpan satu kejadian per `(sumber, tabel_sumber, id_sumber)` dan mengizinkan `permohonan_id` kosong untuk baris sumber yang tidak mempunyai induk dalam dump. `fakta_sertifikat` berisi **12.082** sertifikat yang sudah dipublikasikan dari workbook, bukan seluruh **12.660** nomor pada dump. Kedua angka tidak dijumlahkan.
 
-Grafik aktivitas memakai `aktivitas_layanan` dan membatasi perhitungan pada sertifikat 2026 yang telah dipublikasikan. Proyeksi workbook lama `service_activity_facts` dihapus setelah API beralih; 7.560 baris asalnya tetap ada di `import_rows` sebagai jejak sumber, bukan parameter bisnis kedua.
+Grafik aktivitas memakai `aktivitas_layanan` dan membatasi perhitungan pada sertifikat 2026 yang telah dipublikasikan. Proyeksi workbook lama `service_activity_facts` dihapus setelah API beralih; 7.560 baris asalnya tetap ada di `baris_impor` sebagai jejak sumber, bukan parameter bisnis kedua.
 
 ## Data milik laboratorium dan publikasi
 
 ```mermaid
 erDiagram
-  laboratories { uuid id PK }
-  users { uuid id PK }
-  import_batches { uuid id PK }
-  lab_assets {
+  laboratorium { uuid id PK }
+  pengguna { uuid id PK }
+  batch_impor { uuid id PK }
+  alat_laboratorium {
     uuid id PK
-    uuid laboratory_id FK
-    uuid custodian_user_id FK
-    string asset_code UK
+    uuid laboratorium_id FK
+    uuid pengguna_penanggung_jawab_id FK
+    string kode_alat UK
   }
-  asset_calibrations {
+  kalibrasi_alat {
     uuid id PK
-    uuid lab_asset_id FK
+    uuid alat_laboratorium_id FK
   }
-  asset_maintenance {
+  pemeliharaan_alat {
     uuid id PK
-    uuid lab_asset_id FK
+    uuid alat_laboratorium_id FK
   }
-  attachments {
+  lampiran {
     uuid id PK
-    uuid lab_asset_id FK
-    uuid import_batch_id FK
+    uuid alat_laboratorium_id FK
+    uuid batch_impor_id FK
   }
-  portal_records {
+  catatan_portal {
     uuid id PK
-    uuid laboratory_id FK
-    uuid owner_user_id FK
+    uuid laboratorium_id FK
+    uuid pengguna_pemilik_id FK
   }
-  portal_metric_definitions {
+  definisi_metrik_portal {
     uuid id PK
-    string code UK
+    string kode UK
   }
-  portal_metric_publications {
+  publikasi_metrik_portal {
     uuid id PK
-    uuid metric_definition_id FK
-    uuid laboratory_id FK
-    uuid approved_by_user_id FK
+    uuid definisi_metrik_id FK
+    uuid laboratorium_id FK
+    uuid disetujui_oleh_pengguna_id FK
   }
-  service_scopes {
+  lingkup_layanan {
     uuid id PK
-    uuid laboratory_id FK
+    uuid laboratorium_id FK
   }
-  cmc_capabilities {
+  kemampuan_cmc {
     uuid id PK
-    uuid laboratory_id FK
+    uuid laboratorium_id FK
   }
-  knowledge_publications {
+  publikasi_pengetahuan {
     uuid id PK
-    uuid laboratory_id FK
+    uuid laboratorium_id FK
   }
 
-  laboratories ||--o{ lab_assets : owns
-  users o|--o{ lab_assets : custodian
-  lab_assets ||--o{ asset_calibrations : calibrated
-  lab_assets ||--o{ asset_maintenance : maintained
-  lab_assets o|--o{ attachments : media
-  import_batches o|--o{ attachments : file
-  laboratories o|--o{ portal_records : reports
-  users o|--o{ portal_records : owns
-  portal_metric_definitions ||--o{ portal_metric_publications : defines
-  laboratories o|--o{ portal_metric_publications : scoped_to
-  users o|--o{ portal_metric_publications : approves
-  laboratories ||--o{ service_scopes : offers
-  laboratories ||--o{ cmc_capabilities : submits
-  laboratories o|--o{ knowledge_publications : publishes
+  laboratorium ||--o{ alat_laboratorium : owns
+  pengguna o|--o{ alat_laboratorium : custodian
+  alat_laboratorium ||--o{ kalibrasi_alat : calibrated
+  alat_laboratorium ||--o{ pemeliharaan_alat : maintained
+  alat_laboratorium o|--o{ lampiran : media
+  batch_impor o|--o{ lampiran : file
+  laboratorium o|--o{ catatan_portal : reports
+  pengguna o|--o{ catatan_portal : owns
+  definisi_metrik_portal ||--o{ publikasi_metrik_portal : defines
+  laboratorium o|--o{ publikasi_metrik_portal : scoped_to
+  pengguna o|--o{ publikasi_metrik_portal : approves
+  laboratorium ||--o{ lingkup_layanan : offers
+  laboratorium ||--o{ kemampuan_cmc : submits
+  laboratorium o|--o{ publikasi_pengetahuan : publishes
 ```
 
-Pada pemeriksaan Oracle 28 September 2026, tabel domain laboratorium dan publikasi pada diagram ketiga belum memiliki baris; `laboratories`, `users`, dan `import_batches` hanya ditampilkan ulang sebagai induk relasi dan sudah berisi data. `lab_assets` dan media disiapkan untuk data yang memang tidak ada di SPARTA; riwayat `asset_calibrations` menjadi akar tanggal/sertifikat kalibrasi aset sehingga tiga kolom ringkasan yang redundan pada `lab_assets` dihapus. Model MRB dan publikasi menyimpan fakta atau indikator yang kelak harus tervalidasi. Kekosongan itu bukan data dummy dan tidak boleh diisi dengan angka contoh. Empat belas tabel workflow prototipe tanpa baris dan tanpa pembaca/penulis aplikasi telah dihapus dalam migrasi `202609280002_prune_unused_workflow`.
+Pada pemeriksaan Oracle 28 September 2026, tabel domain laboratorium dan publikasi pada diagram ketiga belum memiliki baris; `laboratorium`, `pengguna`, dan `batch_impor` hanya ditampilkan ulang sebagai induk relasi dan sudah berisi data. `alat_laboratorium` dan media disiapkan untuk data yang memang tidak ada di SPARTA; riwayat `kalibrasi_alat` menjadi akar tanggal/sertifikat kalibrasi aset sehingga tiga kolom ringkasan yang redundan pada `alat_laboratorium` dihapus. Model MRB dan publikasi menyimpan fakta atau indikator yang kelak harus tervalidasi. Kekosongan itu bukan data dummy dan tidak boleh diisi dengan angka contoh. Empat belas tabel workflow prototipe tanpa baris dan tanpa pembaca/penulis aplikasi telah dihapus dalam migrasi `202609280002_prune_unused_workflow`.

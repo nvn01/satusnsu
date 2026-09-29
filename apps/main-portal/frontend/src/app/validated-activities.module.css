@@ -1,37 +1,37 @@
 .section{margin-top:32px}
 .heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:0 2px 16px}
-.heading span{color:#1989cd;font-size:10px;font-weight:900;letter-spacing:.14em}
-.heading h2{margin:5px 0;color:#153b53;font-size:20px;letter-spacing:-.025em}
-.heading p{margin:0;color:#718b9a;font-size:12px;line-height:1.5}
+.heading span{color:#056992;font-size:10px;font-weight:800;letter-spacing:.14em}
+.heading h2{margin:4px 0;color:#0f1f32;font-size:20px;letter-spacing:-.025em}
+.heading p{margin:0;color:#64748b;font-size:12px;line-height:1.5}
 .filters{display:flex;flex-wrap:wrap;gap:9px}
-.filters label{display:grid;gap:5px;color:#4a7085;font-size:11px;font-weight:800}
-.filters select,.filters input{height:36px;min-width:145px;padding:0 9px;color:#21485f;background:#fff;border:1px solid #cbdfe9;border-radius:8px;font-size:12px;font-family:inherit}
+.filters label{display:grid;gap:5px;color:#475569;font-size:11px;font-weight:700}
+.filters select,.filters input{height:36px;min-width:145px;padding:0 9px;color:#0f1f32;background:#fff;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;font-family:inherit}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
-.card{min-width:0;padding:18px;background:#fff;border:1px solid #d9e7ef;border-radius:15px;box-shadow:0 6px 18px #164d6e0a}
-.cardTitle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:0;text-align:left;color:#31596e;background:none;border:0;cursor:pointer;font-size:12px;font-weight:800}
-.cardTitle:hover span{text-decoration:underline}
-.cardTitle b{color:#168dce;font-size:18px}
-.card>strong{display:block;margin:10px 0 3px;color:#165f88;font-size:34px;line-height:1}
-.card>small{color:#7894a3;font-size:10px}
-.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;height:107px;margin-top:16px}
-.bars button{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:end;gap:4px;padding:0;color:#5d8297;background:none;border:0;cursor:pointer;font-size:9px}
-.barTrack{position:relative;display:block;width:100%;height:67px;background:#edf5f9;border-radius:4px 4px 2px 2px;overflow:hidden}
-.barTrack i{position:absolute;bottom:0;left:0;width:100%;background:#2c99d0;border-radius:4px 4px 0 0}
-.bars button:hover .barTrack i{background:#096b9c}
-.bars b{color:#306c8c;font-size:10px}
+.card{min-width:0;padding:18px 20px;background:#fff;border:1px solid #d5dde7;border-radius:12px;box-shadow:0 2px 8px rgba(15,31,50,.04)}
+.cardTitle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:0;text-align:left;color:#64748b;background:none;border:0;cursor:pointer;font-size:12px;font-weight:600}
+.cardTitle:hover span{text-decoration:underline;color:#0f1f32}
+.cardTitle b{color:#475569;font-size:16px}
+.card>strong{display:block;margin:6px 0 3px;color:#0f1f32;font-size:32px;font-weight:600;line-height:1.05}
+.card>small{color:#64748b;font-size:10.5px}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;height:112px;margin-top:14px}
+.bars button{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:end;gap:4px;padding:0;color:#334155;background:none;border:0;cursor:pointer;font-size:9.5px}
+.barTrack{position:relative;display:block;width:100%;height:70px;background:repeating-linear-gradient(180deg,#eef2f6 0,#eef2f6 1px,transparent 1px,transparent 33.3%);border-bottom:1px solid #475569}
+.barTrack i{position:absolute;bottom:0;left:15%;width:70%;background:#056992;border-radius:2px 2px 0 0;transition:filter .15s ease}
+.bars button:hover .barTrack i{filter:brightness(.82)}
+.bars b{color:#0f1f32;font-size:10px;font-weight:700}
 .staffGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:13px}
-.staffCard{min-width:0;padding:17px 19px;background:#fff;border:1px solid #d9e7ef;border-radius:15px;box-shadow:0 6px 18px #164d6e0a}
-.staffCard>div span{color:#1989cd;font-size:9px;font-weight:900;letter-spacing:.12em}
-.staffCard h3{margin:4px 0;color:#153b53;font-size:14px}
-.staffCard p{margin:3px 0 0;color:#7894a3;font-size:10px;line-height:1.45}
+.staffCard{min-width:0;padding:17px 19px;background:#fff;border:1px solid #d5dde7;border-radius:12px;box-shadow:0 2px 8px rgba(15,31,50,.04)}
+.staffCard>div span{color:#056992;font-size:9px;font-weight:800;letter-spacing:.12em}
+.staffCard h3{margin:4px 0;color:#0f1f32;font-size:14px}
+.staffCard p{margin:3px 0 0;color:#64748b;font-size:10px;line-height:1.45}
 .staffCard ol{display:grid;gap:7px;margin:13px 0 0;padding:0;list-style:none}
-.staffCard li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;padding-top:7px;border-top:1px solid #f0f4f6;color:#37586b;font-size:11px}
+.staffCard li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;padding-top:7px;border-top:1px solid #f0f4f6;color:#334155;font-size:11px}
 .staffCard li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.staffCard li b{color:#176e9c}
-.staffCard li small{grid-column:1/-1;color:#7894a3;font-size:10px}
+.staffCard li b{color:#0f1f32}
+.staffCard li small{grid-column:1/-1;color:#64748b;font-size:10px}
 .staffCard>p{margin-top:10px}
-.card>p{margin:16px 0 0;padding-top:10px;border-top:1px solid #edf2f5;color:#8297a3;font-size:10px;line-height:1.45}
-.note{margin:13px 2px 0;padding:13px 15px;color:#567487;background:#f2f8fb;border-left:3px solid #5eafda;border-radius:7px;font-size:11px;line-height:1.55}
+.card>p{margin:14px 0 0;padding-top:10px;border-top:1px solid #e2e8f0;color:#64748b;font-size:10.5px;line-height:1.45;font-style:italic}
+.note{margin:13px 2px 0;padding:13px 15px;color:#475569;background:#f8fafc;border-left:3px solid #056992;border-radius:7px;font-size:11px;line-height:1.55}
 .message{padding:25px;text-align:center;color:#58798b;font-size:13px}
 .overlay{position:fixed;inset:0;z-index:100;background:#eaf5fd;overflow:auto;color:#16384e}
 .modalHeader{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px clamp(17px,3vw,48px);color:#fff;background:#188dd9;box-shadow:0 4px 14px #15547722}

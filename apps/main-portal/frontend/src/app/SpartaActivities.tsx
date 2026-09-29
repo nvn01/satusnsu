@@ -9,14 +9,14 @@ type ActivityRow = { sourceRow: number; fields: Record<string, string | number |
 type ActivityRecords = { columns: string[]; total: number; page: number; pageSize: number; records: ActivityRow[] };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const activityAccents: Record<string, string> = {
-  executor: "#1386cf",
-  supervisor: "#2ea89c",
-  target_completion: "#df9228",
-  target_receipt: "#df9228",
-  revision: "#5674b8",
-  billing: "#1386cf",
+  executor: "#056992",
+  supervisor: "#4f86a6",
+  target_completion: "#dc5b41",
+  target_receipt: "#e09132",
+  revision: "#7da0b6",
+  billing: "#119cd9",
 };
-const fallbackAccents = ["#1386cf", "#2ea89c", "#df9228", "#df9228", "#5674b8", "#1386cf"];
+const fallbackAccents = ["#056992", "#4f86a6", "#dc5b41", "#e09132", "#7da0b6", "#119cd9"];
 const number = (value: number) => value.toLocaleString("id-ID");
 const show = (value: string | number | null | undefined) => value == null || value === "" ? "–" : String(value);
 
@@ -68,10 +68,10 @@ export default function SpartaActivities() {
     {error ? <p role="alert" className={styles.loadState}>{error}</p> : !activities.length ? <p className={styles.loadState}>Memuat riwayat proses…</p> : <div className={styles.activityGrid}>{activities.map((activity, cardIdx) => {
       const max = Math.max(...activity.monthly, 1);
       const accent = activityAccents[activity.kind] ?? fallbackAccents[cardIdx % fallbackAccents.length];
-      return <article className={styles.activityCard} key={activity.kind} style={{ borderTop: `3px solid ${accent}` }}>
-        <button type="button" className={styles.activityTitle} onClick={() => open(activity)}><span>{activity.title}</span><b style={{ color: accent }}>↗</b></button>
-        <strong style={{ color: accent }}>{number(activity.count)}</strong><small>{activity.kind === "billing" ? `${number(activity.paymentDateFilled ?? 0)} memiliki tanggal bayar` : activity.undated ? `${number(activity.undated)} tanpa tanggal untuk grafik bulanan` : "catatan pada ekspor 2026"}</small>
-        <div className={styles.activityBars} role="group" aria-label={`${activity.title} per bulan`}>{activity.monthly.map((count, index) => <button key={months[index]} type="button" onClick={() => open(activity, index + 1)} title={`${months[index]}: ${number(count)} catatan`} aria-label={`${activity.title} ${months[index]}: ${number(count)} catatan`}><i style={{ height: `${count / max * 100}%`, background: accent, opacity: count === max ? 1 : 0.68 }} /></button>)}</div>
+      return <article className={styles.activityCard} key={activity.kind}>
+        <button type="button" className={styles.activityTitle} onClick={() => open(activity)}><span>{activity.title}</span><b>↗</b></button>
+        <strong>{number(activity.count)}</strong><small>{activity.kind === "billing" ? `${number(activity.paymentDateFilled ?? 0)} memiliki tanggal bayar` : activity.undated ? `${number(activity.undated)} tanpa tanggal untuk grafik bulanan` : "catatan pada ekspor 2026"}</small>
+        <div className={styles.activityBars} role="group" aria-label={`${activity.title} per bulan`}>{activity.monthly.map((count, index) => <button key={months[index]} type="button" onClick={() => open(activity, index + 1)} title={`${months[index]}: ${number(count)} catatan`} aria-label={`${activity.title} ${months[index]}: ${number(count)} catatan`}><i style={{ height: `${count / max * 100}%`, background: accent }} /></button>)}</div>
         <div className={styles.activityMonths}><span>Jan</span><span>Jun</span><span>Des</span></div>
       </article>;
     })}</div>}

@@ -23,14 +23,14 @@ type Selection = { chart: Chart; quarter: number };
 
 const quarters = ["TW I", "TW II", "TW III", "TW IV"];
 const cardAccents: Record<string, string> = {
-  pelaksana: "#1386cf",
-  penyelia: "#2ea89c",
-  target_selesai: "#df9228",
-  target_terima: "#df9228",
-  revisi: "#5674b8",
-  tagihan: "#1386cf",
+  pelaksana: "#056992",
+  penyelia: "#4f86a6",
+  target_selesai: "#dc5b41",
+  target_terima: "#e09132",
+  revisi: "#7da0b6",
+  tagihan: "#119cd9",
 };
-const fallbackAccents = ["#1386cf", "#2ea89c", "#df9228", "#df9228", "#5674b8", "#1386cf"];
+const fallbackAccents = ["#056992", "#4f86a6", "#dc5b41", "#e09132", "#7da0b6", "#119cd9"];
 const number = (value: number) => value.toLocaleString("id-ID");
 const display = (value: string) => value ? value.replaceAll("&", " & ").toUpperCase() : "Semua bidang";
 
@@ -113,11 +113,11 @@ export default function ValidatedActivities() {
     <div className={styles.grid}>{summary.charts.map((chart, cardIdx) => {
       const max = Math.max(...chart.quarterly, 1);
       const accent = cardAccents[chart.kind] ?? fallbackAccents[cardIdx % fallbackAccents.length];
-      return <article className={styles.card} key={chart.kind} style={{ borderTop: `3px solid ${accent}` }}>
-        <button type="button" className={styles.cardTitle} onClick={() => open(chart)}><span>{chart.label}</span><b aria-hidden="true" style={{ color: accent }}>↗</b></button>
-        <strong style={{ color: accent }}>{number(chart.count)}</strong><small>kejadian bertanggal sampai {summary.through}</small>
-        <div className={styles.bars} role="group" aria-label={`${chart.label} menurut triwulan`}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart, index + 1)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent, opacity: count === max ? 1 : 0.68 }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</div>
-        <p>{number(chart.linkedRows)} dari {number(chart.sourceRows)} kejadian terkait sertifikat 2026 terbit; {number(chart.outsideScope)} di luar cakupan sertifikat, {number(chart.unmatched)} tanpa permohonan.</p>
+      return <article className={styles.card} key={chart.kind}>
+        <button type="button" className={styles.cardTitle} onClick={() => open(chart)}><span>{chart.label}</span><b aria-hidden="true">↗</b></button>
+        <strong>{number(chart.count)}</strong><small>kejadian bertanggal sampai {summary.through}</small>
+        <div className={styles.bars} role="group" aria-label={`${chart.label} menurut triwulan`}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart, index + 1)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</div>
+        <p>* {number(chart.linkedRows)} dari {number(chart.sourceRows)} kejadian terkait sertifikat 2026 terbit; {number(chart.outsideScope)} di luar cakupan sertifikat, {number(chart.unmatched)} tanpa permohonan.</p>
       </article>;
     })}</div>
     <p className={styles.note}>Sumber kejadian: {summary.source.file}, SHA-256 {summary.source.sha256.slice(0, 12)}… · {number(summary.source.certificateRows)} sertifikat 2026 yang sudah dipublikasikan hingga {maxThrough}. Grafik memakai cutoff {summary.through}; kejadian dan pengesahan sertifikat harus berada pada atau sebelum tanggal itu. {ambiguous ? `${number(ambiguous)} baris dengan relasi ambigu dikecualikan.` : "Relasi kejadian memakai ID permohonan sumber."} Rincian lengkap kontribusi per petugas ditampilkan pada diagram batang Pelaksanaan &amp; Penyeliaan di bawah.</p>

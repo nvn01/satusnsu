@@ -24,7 +24,6 @@ type RecordRow = {
 };
 type RecordResponse = { total: number; page: number; pageSize: number; records: RecordRow[] };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const rankColor = (idx: number) => (idx === 0 ? "#1386cf" : idx === 1 ? "#49bfac" : idx === 2 ? "#f0a335" : "#6b9ac4");
 const divisionNames: Record<string, string> = {
   massa: "Massa", panjang: "Panjang", suhu: "Suhu", akustik: "Akustik dan Vibrasi",
   "waktu&frekuensi": "Waktu dan Frekuensi", kelistrikan: "Kelistrikan",
@@ -40,14 +39,14 @@ function Panel({ title, kicker, note, onOpen, children, className = "" }: {
 }) {
   return <article className={`${styles.panel} ${className}`}>
     <header className={styles.panelHeader}><div><span>{kicker}</span><h3>{title}</h3></div><button type="button" onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button></header>
-    {children}{note ? <p className={styles.panelNote}>{note}</p> : null}
+    {children}{note ? <p className={styles.panelNote}>* {note}</p> : null}
   </article>;
 }
 
-function RankedBars({ items, total, onSelect, label }: { items: Item[]; total: number; onSelect: (item: Item) => void; label?: (name: string) => string }) {
+function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { items: Item[]; total: number; onSelect: (item: Item) => void; label?: (name: string) => string; color?: string }) {
   const max = Math.max(...items.map(item => item.count), 1);
-  return <div className={styles.rankedBars}>{items.map((item, idx) => <button className={styles.rankRow} key={item.name} type="button" onClick={() => onSelect(item)} title={`Lihat ${item.name}`}>
-    <span className={styles.rankLabel}>{label ? label(item.name) : item.name}</span><span className={styles.rankTrack}><i style={{ width: `${item.count / max * 100}%`, background: rankColor(idx) }} /></span><strong>{number(item.count)}</strong><small>{Math.round(item.count / Math.max(total, 1) * 100)}%</small>
+  return <div className={styles.rankedBars}>{items.map(item => <button className={styles.rankRow} key={item.name} type="button" onClick={() => onSelect(item)} title={`Lihat ${item.name}`}>
+    <span className={styles.rankLabel}>{label ? label(item.name) : item.name}</span><span className={styles.rankTrack}><i style={{ width: `${Math.max(item.count / max * 100, item.count ? 1.5 : 0)}%`, background: color }} /></span><strong>{number(item.count)}</strong><small>{Math.round(item.count / Math.max(total, 1) * 100)}%</small>
   </button>)}</div>;
 }
 
@@ -105,31 +104,63 @@ export default function SpartaAnalytics() {
   if (error) return <div role="alert" className={styles.loadState}>{error}</div>;
   if (!data) return <div className={styles.loadState}>Memuat ringkasan SPARTA…</div>;
   return <>
-    <div className={styles.sourceLine}><span><i /> DATA SERTIFIKAT · 2026</span><span>Sumber: ekspor SPARTA, {sourceDate} · klik grafik untuk melihat baris pembentuknya</span></div>
-    <div className={styles.kpiGrid}>
-      <button type="button" className={`${styles.kpi} ${styles.kpiPrimary}`} onClick={showAll}><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Seluruh bidang pada ekspor <b>↗</b></small></button>
-      <button type="button" className={styles.kpi} style={{ borderTop: "3px solid #49bfac" }} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}><span>Bidang Massa</span><strong style={{ color: "#2d9f8c" }}>{number(data.divisions.find(item => item.name === "massa")?.count ?? 0)}</strong><small>Bagian dari {number(data.total)} sertifikat <b>↗</b></small></button>
-      <button type="button" className={styles.kpi} style={{ borderTop: "3px solid #f0a335" }} onClick={showAll}><span>Kantor pelanggan</span><strong style={{ color: "#d98922" }}>{number(data.distinctCustomers)}</strong><small>Nama kantor berbeda pada ekspor <b>↗</b></small></button>
-      <button type="button" className={styles.kpi} style={{ borderTop: "3px solid #1386cf" }} onClick={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")}><span>Sesuai target selesai</span><strong style={{ color: "#1386cf" }}>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat <b>↗</b></small></button>
+    <div className={styles.kpiTray}>
+      <div className={styles.kpiGrid}>
+        <button type="button" className={styles.kpi} onClick={showAll}>
+          <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <path d="m9 15 2 2 4-4" />
+          </svg>
+          <div><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Seluruh bidang pada ekspor ↗</small></div>
+        </button>
+        <button type="button" className={styles.kpi} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}>
+          <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3a3 3 0 0 0-3 3h6a3 3 0 0 0-3-3Z" />
+            <path d="M6.5 6h11L20 20H4L6.5 6Z" />
+            <path d="M9.5 13h5" />
+          </svg>
+          <div><span>Bidang Massa</span><strong>{number(data.divisions.find(item => item.name === "massa")?.count ?? 0)}</strong><small>Bagian dari {number(data.total)} sertifikat ↗</small></div>
+        </button>
+        <button type="button" className={styles.kpi} onClick={showAll}>
+          <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="2" />
+            <path d="M9 22v-4h6v4" />
+            <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
+          </svg>
+          <div><span>Kantor pelanggan</span><strong>{number(data.distinctCustomers)}</strong><small>Nama kantor berbeda pada ekspor ↗</small></div>
+        </button>
+        <button type="button" className={styles.kpi} onClick={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")}>
+          <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="m9 16 2 2 4-4" />
+          </svg>
+          <div><span>Sesuai target selesai</span><strong>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat ↗</small></div>
+        </button>
+      </div>
+      <div className={styles.kpiFootnote}>* Sumber: ekspor SPARTA ({sourceDate}) · klik kartu atau grafik untuk membuka tabel baris pembentuk</div>
     </div>
 
     <div className={styles.sectionHeading}><div><span>VOLUME LAYANAN</span><h2>Bagaimana sertifikat tersebar?</h2></div><p>Hitungan berdasarkan tanggal pengesahan, bukan jumlah permohonan masuk.</p></div>
     <div className={styles.heroGrid}>
       <Panel title="Sertifikat per bulan" kicker="TREN 2026" onOpen={showAll} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
-        <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><strong>{count ? number(count) : "–"}</strong><span className={styles.monthTrack}><i style={{ height: `${count / maxMonth * 100}%`, background: count === maxMonth ? "#49bfac" : "#1386cf" }} /></span><small>{months[index]}</small></button>)}</div>
+        <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><span className={styles.monthTrack}>{count ? <strong style={{ bottom: `calc(${count / maxMonth * 100}% + 3px)` }}>{number(count)}</strong> : null}<i style={{ height: `${count / maxMonth * 100}%` }} /></span><small>{months[index]}</small></button>)}</div>
       </Panel>
       <Panel title="Menurut bidang SNSU" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
-        <RankedBars items={data.divisions} total={data.total} label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />
+        <RankedBars items={data.divisions} total={data.total} color="#dc5b41" label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />
       </Panel>
     </div>
 
     <div className={styles.sectionHeading}><div><span>PELANGGAN & ALAT</span><h2>Siapa dan apa yang paling sering dilayani?</h2></div><p>Satu sertifikat dihitung satu kali; nama mengikuti penulisan sumber.</p></div>
     <div className={styles.twoGrid}>
       <Panel title="Alat pelanggan terbanyak" kicker={`${number(data.distinctInstruments)} JENIS NAMA ALAT`} onOpen={showAll} note="Daftar menunjukkan 8 nama alat teratas.">
-        <RankedBars items={data.topInstruments} total={data.total} onSelect={item => open("instrument", item.name, item.name, "Sertifikat untuk nama alat ini pada ekspor SPARTA.")} />
+        <RankedBars items={data.topInstruments} total={data.total} color="#056992" onSelect={item => open("instrument", item.name, item.name, "Sertifikat untuk nama alat ini pada ekspor SPARTA.")} />
       </Panel>
       <Panel title="Kantor pelanggan terbanyak" kicker={`${number(data.distinctCustomers)} NAMA KANTOR`} onOpen={showAll} note="Perbedaan ejaan kantor pada SPARTA belum digabungkan.">
-        <RankedBars items={data.topCustomers} total={data.total} onSelect={item => open("customer", item.name, item.name, "Sertifikat dari kantor pelanggan ini pada ekspor SPARTA.")} />
+        <RankedBars items={data.topCustomers} total={data.total} color="#4f86a6" onSelect={item => open("customer", item.name, item.name, "Sertifikat dari kantor pelanggan ini pada ekspor SPARTA.")} />
       </Panel>
     </div>
 
@@ -137,30 +168,29 @@ export default function SpartaAnalytics() {
     <div className={styles.processGrid}>
       <Panel title="Durasi penyelesaian" kicker="DARI PENDAFTARAN" onOpen={showAll} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
         <div className={styles.median}><strong>{number(data.medianDays)}</strong><span>hari median</span></div>
-        <RankedBars items={data.durationBuckets} total={data.total} onSelect={item => open("duration", item.name, `Durasi ${item.name}`, "Rentang waktu dari pendaftaran hingga pengesahan sertifikat.")} />
+        <RankedBars items={data.durationBuckets} total={data.total} color="#e09132" onSelect={item => open("duration", item.name, `Durasi ${item.name}`, "Rentang waktu dari pendaftaran hingga pengesahan sertifikat.")} />
       </Panel>
       <Panel title="Target selesai pada ekspor" kicker="TEPAT WAKTU" onOpen={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")} note="Target dapat berubah di SPARTA; perbandingan memakai target yang ada pada snapshot ini.">
         <div className={styles.targetSplit}>
-          <button type="button" onClick={() => open("target", "tepat", "Sesuai target selesai", "Tanggal pengesahan tidak melewati target selesai pada ekspor.")}><strong>{number(data.onTime)}</strong><span>Sesuai target</span></button>
-          <button type="button" onClick={() => open("target", "lewat", "Melewati target selesai", "Tanggal pengesahan melewati target selesai pada ekspor.")}><strong>{number(data.late)}</strong><span>Melewati target</span></button>
+          <button type="button" onClick={() => open("target", "tepat", "Sesuai target selesai", "Tanggal pengesahan tidak melewati target selesai pada ekspor.")}><span>Sesuai target</span><strong>{number(data.onTime)}</strong></button>
+          <button type="button" onClick={() => open("target", "lewat", "Melewati target selesai", "Tanggal pengesahan melewati target selesai pada ekspor.")}><span>Melewati target</span><strong>{number(data.late)}</strong></button>
         </div>
         <div className={styles.stackedBar}><span style={{ width: `${onTimePct}%` }} /></div>
         <h4>Menurut bidang</h4>
         <div className={styles.targetList}>{data.targetByDivision.map(item => {
           const pct = Math.round(item.onTime / Math.max(item.known, 1) * 100);
-          const barColor = pct >= 98 ? "#49bfac" : pct >= 90 ? "#1386cf" : "#f0a335";
-          return <button type="button" key={item.name} onClick={() => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, "Daftar sertifikat bidang ini, termasuk tanggal target dan pengesahan.")}><span>{displayDivision(item.name)}</span><i><b style={{ width: `${item.onTime / Math.max(item.known, 1) * 100}%`, background: barColor }} /></i><strong>{pct}%</strong></button>;
+          return <button type="button" key={item.name} onClick={() => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, "Daftar sertifikat bidang ini, termasuk tanggal target dan pengesahan.")}><span>{displayDivision(item.name)}</span><i><b style={{ width: `${item.onTime / Math.max(item.known, 1) * 100}%` }} /></i><strong>{pct}%</strong></button>;
         })}</div>
       </Panel>
     </div>
 
     <div className={styles.twoGrid}>
       <Panel title="Status pada sertifikat" kicker="STATUS DI SPARTA" onOpen={showAll} note="Status ini hanya untuk baris yang memiliki sertifikat disahkan.">
-        <RankedBars items={data.statuses} total={data.total} onSelect={item => open("status", item.name, item.name, "Sertifikat dengan status ini pada snapshot SPARTA.")} />
+        <RankedBars items={data.statuses} total={data.total} color="#056992" onSelect={item => open("status", item.name, item.name, "Sertifikat dengan status ini pada snapshot SPARTA.")} />
       </Panel>
       <Panel title="Tanggal survei terisi" kicker="KELENGKAPAN DATA" onOpen={() => open("survey", "terisi", "Tanggal survei terisi", "Baris sertifikat yang memiliki tanggal pengisian survei.")} note="Ini menghitung tanggal yang terisi, bukan skor kepuasan.">
         <div className={styles.surveyNumber}><strong>{number(data.surveyFilled)}</strong><span>dari {number(data.total)} sertifikat</span></div>
-        <div className={styles.stackedBar}><span style={{ width: `${data.surveyFilled / Math.max(data.total, 1) * 100}%` }} /></div>
+        <div className={styles.stackedBar}><span style={{ width: `${data.surveyFilled / Math.max(data.total, 1) * 100}%`, background: "#119cd9" }} /></div>
         <div className={styles.surveyActions}><button type="button" onClick={() => open("survey", "terisi", "Tanggal survei terisi", "Baris sertifikat dengan tanggal survei.")}>Lihat yang terisi ↗</button><button type="button" onClick={() => open("survey", "belum", "Tanggal survei belum terisi", "Baris sertifikat tanpa tanggal survei pada ekspor.")}>Lihat yang belum ↗</button></div>
       </Panel>
     </div>

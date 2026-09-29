@@ -59,26 +59,9 @@ type DrillFilter = {
 };
 
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const colors = ["#1386cf", "#49bfac", "#f0a335", "#6877c9", "#3d9bc9", "#389e90", "#d9825b", "#8aa4b8"];
-const categoryColors: Record<string, string> = {
-  Massa: "#1386cf",
-  Tekanan: "#49bfac",
-  Gaya: "#f0a335",
-  Volume: "#6877c9",
-  Torsi: "#3d9bc9",
-  Densitas: "#389e90",
-  Flow: "#d9825b",
-  Lainnya: "#8aa4b8",
-  bersertifikat: "#1386cf",
-  diproses: "#49bfac",
-  dibatalkan: "#f0a335",
-  ditolak: "#6877c9",
-  Eksternal: "#1386cf",
-  "Internal/antar lab": "#49bfac",
-  "Tidak diketahui": "#f0a335",
-};
-const rankColor = (idx: number) => (idx === 0 ? "#1386cf" : idx === 1 ? "#49bfac" : idx === 2 ? "#f0a335" : "#6b9ac4");
-const itemColor = (name: string, idx: number) => categoryColors[name] ?? rankColor(idx);
+const divergingPalette = ["#056992", "#4f86a6", "#7da0b6", "#a9becb", "#d8dee3", "#e5b8a4", "#df8c6d", "#dc5b41"];
+const splitPalette = ["#056992", "#7da0b6", "#dc5b41"];
+const comparePalette = ["#056992", "#dc5b41"];
 const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 const number = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 const shortDate = (s: string) => s ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${s}T12:00:00Z`)) : "belum ada";
@@ -106,7 +89,7 @@ function Chart({
         </button>
       </header>
       {children}
-      {note ? <p className={styles.note}>{note}</p> : null}
+      {note ? <p className={styles.note}>* {note}</p> : null}
     </article>
   );
 }
@@ -115,11 +98,13 @@ function Bars({
   items,
   unit = "count",
   maxRows = 0,
+  color = "#dc5b41",
   onSelect,
 }: {
   items: Value[];
   unit?: "count" | "money";
   maxRows?: number;
+  color?: string;
   onSelect: (item: Value) => void;
 }) {
   const visible = maxRows ? items.slice(0, maxRows) : items;
@@ -128,7 +113,7 @@ function Bars({
   if (!visible.some(item => item.value)) return <p className={styles.empty}>Belum ada baris pada periode ini.</p>;
   return (
     <div className={styles.bars}>
-      {visible.map((item, index) => (
+      {visible.map(item => (
         <button
           type="button"
           className={styles.barRow}
@@ -138,7 +123,7 @@ function Bars({
         >
           <span title={item.name}>{item.name}</span>
           <div className={styles.track}>
-            <i style={{ width: `${Math.max((item.value / max) * 100, item.value ? 1.5 : 0)}%`, background: itemColor(item.name, index) }} />
+            <i style={{ width: `${Math.max((item.value / max) * 100, item.value ? 1.5 : 0)}%`, background: color }} />
           </div>
           <strong>{unit === "money" ? rupiah(item.value) : number(item.value)}</strong>
           <small className={styles.barPct}>{Math.round((item.value / total) * 100)}%</small>
@@ -146,6 +131,27 @@ function Bars({
       ))}
     </div>
   );
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeDonutSlice(cx: number, cy: number, outerR: number, innerR: number, startAngle: number, endAngle: number) {
+  const clampedEnd = endAngle - startAngle >= 359.99 ? startAngle + 359.99 : endAngle;
+  const startOuter = polarToCartesian(cx, cy, outerR, clampedEnd);
+  const endOuter = polarToCartesian(cx, cy, outerR, startAngle);
+  const startInner = polarToCartesian(cx, cy, innerR, clampedEnd);
+  const endInner = polarToCartesian(cx, cy, innerR, startAngle);
+  const largeArc = clampedEnd - startAngle <= 180 ? "0" : "1";
+  return [
+    "M", startOuter.x.toFixed(2), startOuter.y.toFixed(2),
+    "A", outerR, outerR, 0, largeArc, 0, endOuter.x.toFixed(2), endOuter.y.toFixed(2),
+    "L", endInner.x.toFixed(2), endInner.y.toFixed(2),
+    "A", innerR, innerR, 0, largeArc, 1, startInner.x.toFixed(2), startInner.y.toFixed(2),
+    "Z",
+  ].join(" ");
 }
 
 function Donut({
@@ -161,40 +167,79 @@ function Donut({
 }) {
   const total = sum(items);
   const positive = items.filter(item => item.value > 0);
-  const gradient = positive
-    .map((item, index) => {
-      const from = (sum(positive.slice(0, index)) / Math.max(total, 1)) * 100;
-      const to = ((sum(positive.slice(0, index)) + item.value) / Math.max(total, 1)) * 100;
-      return `${itemColor(item.name, index)} ${from}% ${to}%`;
-    })
-    .join(", ");
   if (!total) return <p className={styles.empty}>Belum ada baris pada periode ini.</p>;
+
+  const slices = positive.map((item, index) => {
+    const before = sum(positive.slice(0, index));
+    const pct = (item.value / total) * 100;
+    const startAngle = (before / total) * 360;
+    const endAngle = ((before + item.value) / total) * 360;
+    const midAngle = (startAngle + endAngle) / 2;
+    const labelPos = polarToCartesian(105, 105, 68, midAngle);
+    const fill = divergingPalette[index % divergingPalette.length];
+    const isDark = index === 0 || index === 1 || index === 7;
+    return { item, index, pct, startAngle, endAngle, labelPos, fill, isDark };
+  });
+
   return (
     <div className={styles.donutWrap}>
-      <button
-        type="button"
-        className={styles.donut}
-        style={{ background: `conic-gradient(${gradient})` }}
-        onClick={onOpenAll}
-        title="Klik untuk melihat seluruh baris pembentuk"
-      >
-        <div>
-          <strong>{unit === "money" ? rupiah(total) : number(total)}</strong>
-          <small>{unit === "money" ? "bertanggal bayar" : "baris"}</small>
-        </div>
-      </button>
+      <svg viewBox="0 0 210 210" className={styles.donutSvg} role="group" aria-label="Diagram donat">
+        {slices.map(slice => (
+          <g
+            key={slice.item.name}
+            className={styles.donutSlice}
+            onClick={() => onSelect(slice.item)}
+            role="button"
+            tabIndex={0}
+            aria-label={`${slice.item.name}: ${unit === "money" ? rupiah(slice.item.value) : number(slice.item.value)} (${slice.pct.toFixed(1)}%)`}
+            onKeyDown={e => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect(slice.item);
+              }
+            }}
+          >
+            <title>{`${slice.item.name}: ${unit === "money" ? rupiah(slice.item.value) : number(slice.item.value)} (${slice.pct.toFixed(1)}%)`}</title>
+            <path d={describeDonutSlice(105, 105, 96, 36, slice.startAngle, slice.endAngle)} fill={slice.fill} stroke="#ffffff" strokeWidth="0.6" />
+            {slice.pct >= 6.5 ? (
+              <text
+                x={slice.labelPos.x.toFixed(1)}
+                y={slice.labelPos.y.toFixed(1)}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={slice.isDark ? "#ffffff" : "#334155"}
+                fontSize="10.5"
+                fontWeight={slice.index === 0 ? "700" : "600"}
+                pointerEvents="none"
+              >
+                {`${slice.pct.toFixed(1).replace(".0", "")}%`}
+              </text>
+            ) : null}
+          </g>
+        ))}
+        <circle
+          cx="105"
+          cy="105"
+          r="35"
+          fill="#ffffff"
+          className={styles.donutCenter}
+          onClick={onOpenAll}
+        >
+          <title>Klik untuk melihat seluruh baris pembentuk</title>
+        </circle>
+      </svg>
       <div className={styles.legend}>
-        {positive.map((item, index) => (
+        {slices.map(slice => (
           <button
             type="button"
             className={styles.legendItem}
-            key={item.name}
-            onClick={() => onSelect(item)}
-            title={`Lihat rincian ${item.name}`}
+            key={slice.item.name}
+            onClick={() => onSelect(slice.item)}
+            title={`Lihat rincian ${slice.item.name}`}
           >
-            <i style={{ background: itemColor(item.name, index) }} />
-            <span>{item.name}</span>
-            <strong>{unit === "money" ? rupiah(item.value) : number(item.value)}</strong>
+            <i style={{ background: slice.fill }} />
+            <span>{slice.item.name}</span>
+            <strong>{unit === "money" ? rupiah(slice.item.value) : number(slice.item.value)}</strong>
           </button>
         ))}
       </div>
@@ -204,39 +249,42 @@ function Donut({
 
 function MonthBars({
   values,
+  color = "#119cd9",
   onSelectMonth,
 }: {
   values: number[];
+  color?: string;
   onSelectMonth: (monthIndex: number) => void;
 }) {
   const max = Math.max(1, ...values);
   return (
     <div className={styles.monthBars} role="group" aria-label="Grafik batang bulanan">
-      {months.map((month, i) => {
-        const isPeak = values[i] > 0 && values[i] === max;
-        return (
-          <button
-            key={month}
-            type="button"
-            className={styles.monthItem}
-            onClick={() => onSelectMonth(i + 1)}
-            title={`Klik untuk melihat rincian bulan ${month} (${number(values[i])})`}
-          >
-            <div className={styles.monthColumns}>
-              <div className={styles.monthColumn}>
-                <strong>{values[i] ? number(values[i]) : ""}</strong>
-                <i
-                  style={{
-                    height: `${(values[i] / max) * 100}%`,
-                    background: isPeak ? "#49bfac" : "#1386cf",
-                  }}
-                />
-              </div>
+      {months.map((month, i) => (
+        <button
+          key={month}
+          type="button"
+          className={styles.monthItem}
+          onClick={() => onSelectMonth(i + 1)}
+          title={`Klik untuk melihat rincian bulan ${month} (${number(values[i])})`}
+        >
+          <div className={styles.monthColumns}>
+            <div className={styles.monthColumn}>
+              {values[i] ? (
+                <strong style={{ bottom: `calc(${(values[i] / max) * 100}% + 3px)` }}>
+                  {number(values[i])}
+                </strong>
+              ) : null}
+              <i
+                style={{
+                  height: `${(values[i] / max) * 100}%`,
+                  background: color,
+                }}
+              />
             </div>
-            <small>{month}</small>
-          </button>
-        );
-      })}
+          </div>
+          <small>{month}</small>
+        </button>
+      ))}
     </div>
   );
 }
@@ -320,7 +368,7 @@ function ScopeMonthChart({
                   title={`${month} · ${item.name}: ${number(item.months[i])} sertifikat (klik untuk rincian)`}
                   style={{
                     height: `${(item.months[i] / max) * 100}%`,
-                    background: colors[index % colors.length],
+                    background: divergingPalette[index % divergingPalette.length],
                   }}
                   onClick={() => onSelect(i + 1, item.name)}
                 />
@@ -355,21 +403,23 @@ function CustomerSplit({
             <button type="button" className={styles.splitLabel} onClick={() => onSelect(row.name)}>
               {row.name}
             </button>
-            <div style={{ width: `${Math.max((row.value / max) * 100, row.value ? 3 : 0)}%` }}>
-              {relationTypes.map((key, index) =>
-                values[key] ? (
-                  <button
-                    key={key}
-                    type="button"
-                    title={`${row.name} · ${key}: ${number(values[key])} sertifikat`}
-                    style={{
-                      width: `${(values[key] / Math.max(row.value, 1)) * 100}%`,
-                      background: colors[index],
-                    }}
-                    onClick={() => onSelect(row.name, key)}
-                  />
-                ) : null
-              )}
+            <div className={styles.splitTrackWrap}>
+              <div style={{ width: `${Math.max((row.value / max) * 100, row.value ? 3 : 0)}%` }} className={styles.splitTrackFill}>
+                {relationTypes.map((key, index) =>
+                  values[key] ? (
+                    <button
+                      key={key}
+                      type="button"
+                      title={`${row.name} · ${key}: ${number(values[key])} sertifikat`}
+                      style={{
+                        width: `${(values[key] / Math.max(row.value, 1)) * 100}%`,
+                        background: splitPalette[index],
+                      }}
+                      onClick={() => onSelect(row.name, key)}
+                    />
+                  ) : null
+                )}
+              </div>
             </div>
             <button type="button" className={styles.splitTotal} onClick={() => onSelect(row.name)}>
               {number(row.value)}
@@ -534,8 +584,8 @@ function ProvinceMap({
                     cx={coord.x}
                     cy={coord.y}
                     r={radius.toFixed(1)}
-                    fill={isHovered ? "rgba(26, 115, 232, 0.62)" : "rgba(66, 133, 244, 0.45)"}
-                    stroke={isHovered ? "#174ea6" : "#4285f4"}
+                    fill={isHovered ? "rgba(5, 105, 146, 0.65)" : "rgba(66, 133, 244, 0.45)"}
+                    stroke={isHovered ? "#056992" : "#4285f4"}
                     strokeWidth={isHovered ? "2" : "1.35"}
                   />
                 </g>
@@ -560,7 +610,7 @@ function ProvinceMap({
       </div>
 
       <div className={styles.mapChips} aria-label="Pilih provinsi untuk melihat data">
-        {plot.map((item, idx) => (
+        {plot.map(item => (
           <button
             key={item.name}
             type="button"
@@ -569,7 +619,7 @@ function ProvinceMap({
             onMouseLeave={() => setHovered(prev => (prev?.name === item.name ? null : prev))}
             onClick={() => onSelectProvince(item.name)}
           >
-            <i style={{ background: rankColor(idx) }} />
+            <i style={{ background: "#056992" }} />
             <span>{item.name}</span>
             <strong>{number(item.value)}</strong>
           </button>
@@ -582,10 +632,12 @@ function ProvinceMap({
 function StaffBars({
   people,
   quarter,
+  color = "#056992",
   onSelectPerson,
 }: {
   people: Person[];
   quarter?: number;
+  color?: string;
   onSelectPerson: (personName: string) => void;
 }) {
   const values = people
@@ -594,7 +646,7 @@ function StaffBars({
       value: quarter === undefined ? person.total : person.quarterly[quarter],
     }))
     .filter(item => item.value > 0);
-  return <Bars items={values} onSelect={item => onSelectPerson(item.name)} />;
+  return <Bars items={values} color={color} onSelect={item => onSelectPerson(item.name)} />;
 }
 
 export default function MRQDashboard() {
@@ -794,6 +846,7 @@ export default function MRQDashboard() {
           <Bars
             items={data.paidBillingByScope}
             unit="money"
+            color="#dc5b41"
             onSelect={item =>
               openDrill({
                 metric: "pnbp",
@@ -808,7 +861,7 @@ export default function MRQDashboard() {
 
         <Chart
           title="Grand Total (Rp.)"
-          note={`${number(data.paidBillingCount)} kode/baris tagihan unik bertanggal bayar pada 2026. Klik angka untuk melihat tabel tagihan.`}
+          note={`${number(data.paidBillingCount)} kode/baris tagihan unik bertanggal bayar pada 2026. Klik angka atau baris sublingkup untuk melihat tabel tagihan.`}
           onOpen={() =>
             openDrill({
               metric: "pnbp",
@@ -830,9 +883,52 @@ export default function MRQDashboard() {
               })
             }
           >
+            <small className={styles.grandTotalLabel}>Total tagihan bertanggal bayar ({number(data.paidBillingCount)} tagihan)</small>
             <span className={styles.grandTotal}>{rupiah(data.paidBillingTotal)}</span>
-            <small className={styles.grandTotalHint}>Klik untuk melihat {number(data.paidBillingCount)} baris tagihan pembentuk ↗</small>
           </button>
+          <div className={styles.heatTable} role="table" aria-label="Ringkasan PNBP per sublingkup">
+            <div className={styles.heatHead} role="row">
+              <span>Sublingkup</span>
+              <span>Porsi</span>
+              <span>Nilai PNBP</span>
+            </div>
+            {data.paidBillingByScope.slice(0, 6).map((item, idx) => {
+              const maxScope = Math.max(1, data.paidBillingByScope[0]?.value ?? 1);
+              const ratio = item.value / maxScope;
+              const pct = ((item.value / Math.max(data.paidBillingTotal, 1)) * 100).toFixed(1).replace(".", ",");
+              const alpha = (0.1 + ratio * 0.78).toFixed(2);
+              const textDark = ratio > 0.62;
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  className={styles.heatRow}
+                  onClick={() =>
+                    openDrill({
+                      metric: "pnbp",
+                      scope: item.name,
+                      title: `PNBP Sublingkup ${item.name}`,
+                      description: `Daftar tagihan bertanggal bayar pada sublingkup ${item.name}.`,
+                      badge: `Sublingkup: ${item.name}`,
+                    })
+                  }
+                >
+                  <span>{item.name}</span>
+                  <small style={{ background: idx === 0 ? "rgba(224, 145, 50, 0.38)" : `rgba(224, 145, 50, ${(0.07 + ratio * 0.24).toFixed(2)})` }}>
+                    {pct}%
+                  </small>
+                  <strong
+                    style={{
+                      background: `rgba(17, 156, 217, ${alpha})`,
+                      color: textDark ? "#ffffff" : "#0f1f32",
+                    }}
+                  >
+                    {rupiah(item.value)}
+                  </strong>
+                </button>
+              );
+            })}
+          </div>
         </Chart>
 
         <Chart
@@ -852,6 +948,7 @@ export default function MRQDashboard() {
           </div>
           <Bars
             items={data.insituByScope}
+            color="#e09132"
             onSelect={item =>
               openDrill({
                 metric: "insitu",
@@ -881,6 +978,7 @@ export default function MRQDashboard() {
           </div>
           <Bars
             items={data.certificateByScope}
+            color="#056992"
             onSelect={item =>
               openDrill({
                 metric: "certificates",
@@ -934,7 +1032,7 @@ export default function MRQDashboard() {
                   })
                 }
               >
-                <i style={{ background: colors[idx] }} /> {rel}
+                <i style={{ background: splitPalette[idx] }} /> {rel}
               </button>
             ))}
           </div>
@@ -960,6 +1058,7 @@ export default function MRQDashboard() {
         >
           <MonthBars
             values={data.requestMonthly}
+            color="#119cd9"
             onSelectMonth={m =>
               openDrill({
                 metric: "requests",
@@ -974,7 +1073,7 @@ export default function MRQDashboard() {
 
         <Chart
           title="Daftar vs. Sertifikat"
-          note="Membandingkan permohonan tahun daftar 2026 (biru) dengan sertifikat tahun pengesahan 2026 (hijau toska). Klik batang untuk rincian."
+          note="Membandingkan permohonan tahun daftar 2026 (petrol biru) dengan sertifikat tahun pengesahan 2026 (terakota). Klik batang untuk rincian."
           onOpen={() =>
             openDrill({
               metric: "requests",
@@ -985,8 +1084,8 @@ export default function MRQDashboard() {
           }
         >
           <div className={styles.key}>
-            <span><i style={{ background: colors[0] }} /> Daftar (Permohonan)</span>
-            <span><i style={{ background: colors[1] }} /> Sertifikat Disahkan</span>
+            <span><i style={{ background: comparePalette[0] }} /> Daftar (Permohonan)</span>
+            <span><i style={{ background: comparePalette[1] }} /> Sertifikat Disahkan</span>
           </div>
           <ScopeComparison
             request={data.requestByScope}
@@ -1026,6 +1125,7 @@ export default function MRQDashboard() {
         >
           <MonthBars
             values={data.certificateMonthly}
+            color="#056992"
             onSelectMonth={m =>
               openDrill({
                 metric: "certificates",
@@ -1080,7 +1180,7 @@ export default function MRQDashboard() {
                   })
                 }
               >
-                <i style={{ background: colors[i % colors.length] }} /> {item.name}
+                <i style={{ background: divergingPalette[i % divergingPalette.length] }} /> {item.name}
               </button>
             ))}
           </div>
@@ -1101,6 +1201,7 @@ export default function MRQDashboard() {
           <Bars
             items={data.topPaidCustomers}
             unit="money"
+            color="#056992"
             onSelect={item =>
               openDrill({
                 metric: "pnbp",
@@ -1127,6 +1228,7 @@ export default function MRQDashboard() {
         >
           <Bars
             items={data.topOrderCustomers}
+            color="#dc5b41"
             onSelect={item =>
               openDrill({
                 metric: "requests",
@@ -1160,6 +1262,7 @@ export default function MRQDashboard() {
         >
           <Bars
             items={data.ordersByProvince}
+            color="#dc5b41"
             onSelect={item =>
               openDrill({
                 metric: "requests",
@@ -1219,6 +1322,7 @@ export default function MRQDashboard() {
         >
           <StaffBars
             people={data.executors}
+            color="#056992"
             onSelectPerson={actor =>
               openDrill({
                 metric: "executor",
@@ -1244,6 +1348,7 @@ export default function MRQDashboard() {
         >
           <StaffBars
             people={data.supervisors}
+            color="#4f86a6"
             onSelectPerson={actor =>
               openDrill({
                 metric: "supervisor",
@@ -1278,6 +1383,7 @@ export default function MRQDashboard() {
             <StaffBars
               people={data.executors}
               quarter={q}
+              color="#056992"
               onSelectPerson={actor =>
                 openDrill({
                   metric: "executor",
@@ -1314,6 +1420,7 @@ export default function MRQDashboard() {
             <StaffBars
               people={data.supervisors}
               quarter={q}
+              color="#4f86a6"
               onSelectPerson={actor =>
                 openDrill({
                   metric: "supervisor",

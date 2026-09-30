@@ -337,7 +337,7 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 		SourceSheet string `json:"sourceSheet"`
 		SourceRow   string `json:"sourceRow"`
 	}
-	const pageSize = 25
+	pageSize := recordPageSize(r)
 	total := 0
 	result := []record{}
 	for _, event := range snapshot.Events {

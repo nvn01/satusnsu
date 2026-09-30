@@ -79,6 +79,7 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	pageSize := recordPageSize(r)
 	if len(search) > 100 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pencarian terlalu panjang"})
 		return
@@ -103,8 +104,8 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
-		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT 25 OFFSET $4`,
-		year, api.division, search, (page-1)*25)
+		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $4 OFFSET $5`,
+		year, api.division, search, pageSize, (page-1)*pageSize)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return
@@ -124,5 +125,5 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": total, "page": page, "pageSize": 25, "records": records})
+	writeJSON(w, http.StatusOK, map[string]any{"total": total, "page": page, "pageSize": pageSize, "records": records})
 }

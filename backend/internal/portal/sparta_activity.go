@@ -122,7 +122,7 @@ func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "Pencarian terlalu panjang"})
 		return
 	}
-	const pageSize = 15
+	pageSize := recordPageSize(r)
 	where := `batch_impor_id=(SELECT id FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'
 		ORDER BY tanggal_data_sumber DESC NULLS LAST, diunggah_pada DESC LIMIT 1) AND lembar_sumber=$1`
 	args := []any{definition.Sheet}

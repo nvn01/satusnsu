@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import RecordTable from "./RecordTable";
 import styles from "./certificate-history.module.css";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
-type RecordRow = { certificate: string; order: string; field: string; directorate: string; relation: string; owner: string; authorized: string };
-type Records = { total: number; page: number; pageSize: number; records: RecordRow[] };
 const format = (value: number) => value.toLocaleString("id-ID");
 const relationName: Record<string, string> = { E: "Eksternal", IL: "Internal laboratorium", AL: "Antarlaboratorium" };
 const relationShades = ["rgba(17, 156, 217, 0.28)", "rgba(17, 156, 217, 0.16)", "rgba(17, 156, 217, 0.08)"];
@@ -14,26 +13,12 @@ const relationShades = ["rgba(17, 156, 217, 0.28)", "rgba(17, 156, 217, 0.16)", 
 export default function CertificateHistory() {
   const [years, setYears] = useState<Year[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [records, setRecords] = useState<Records | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     fetch("/api/certificates/history", { cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error(); setYears((await response.json()).years); })
       .catch(() => setError("Riwayat sertifikat belum tersedia."));
   }, []);
-  useEffect(() => {
-    if (selected === null) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      const query = new URLSearchParams({ year: String(selected), page: String(page), q: search.trim() });
-      fetch(`/api/certificates/records?${query}`, { cache: "no-store", signal: controller.signal })
-        .then(async response => { if (!response.ok) throw new Error(); setRecords(await response.json()); })
-        .catch(cause => { if (cause.name !== "AbortError") setRecords(null); });
-    }, 200);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [selected, page, search]);
   useEffect(() => {
     if (selected === null) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setSelected(null); };
@@ -49,7 +34,7 @@ export default function CertificateHistory() {
   const internal = years.reduce((sum, item) => sum + item.internal, 0);
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
   const known = external + internal + interlab;
-  function open(year: number) { setSelected(year); setPage(1); setSearch(""); setRecords(null); }
+  function open(year: number) { setSelected(year); }
   return <section className={styles.section}>
     <div className={styles.heading}><div><span>RIWAYAT SERTIFIKAT</span><h2>Perkembangan 2020–2026</h2><p>Nomor sertifikat yang sama dihitung sekali meski muncul di dua berkas.</p></div><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
@@ -70,10 +55,7 @@ export default function CertificateHistory() {
     </div>
     {selected !== null && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label={`Sertifikat tahun ${selected}`}>
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Tahun {selected}</h2></div><button type="button" onClick={() => setSelected(null)} aria-label="Tutup">×</button></header>
-      <div className={styles.dialogBody}><div className={styles.controls}><p>{records ? `${format(records.total)} sertifikat` : "Memuat daftar…"}</p><input aria-label="Cari nomor sertifikat, order, atau pemilik" placeholder="Cari sertifikat, order, atau pemilik" value={search} onChange={event => { setSearch(event.target.value); setPage(1); setRecords(null); }}/></div>
-        <div className={styles.table}><table><thead><tr><th>No. sertifikat</th><th>No. order</th><th>Bidang</th><th>Direktorat</th><th>Jenis pelanggan</th><th>Nama pemilik</th><th>Disahkan</th></tr></thead><tbody>{records?.records.map(row => <tr key={row.certificate}><td><strong>{row.certificate}</strong></td><td>{row.order}</td><td>{row.field}</td><td>{row.directorate.replace("SNSU_", "") || "–"}</td><td>{relationName[row.relation] ?? "–"}</td><td>{row.owner || "–"}</td><td>{row.authorized}</td></tr>)}</tbody></table>{!records && <p className={styles.message}>Memuat daftar…</p>}{records?.records.length === 0 && <p className={styles.message}>Tidak ada sertifikat yang cocok.</p>}</div>
-        <footer><span>Halaman {page}</span><button type="button" disabled={page === 1} onClick={() => { setPage(page - 1); setRecords(null); }}>Sebelumnya</button><button type="button" disabled={!records || page * records.pageSize >= records.total} onClick={() => { setPage(page + 1); setRecords(null); }}>Berikutnya</button></footer>
-      </div>
+      <div className={styles.dialogBody}><RecordTable key={selected} source={{ view: "history", year: selected }} description="Baris sertifikat tervalidasi yang membentuk jumlah tahun ini." badge={`Tahun ${selected}`} initialGroup="Bulan" /></div>
     </div>, document.body)}
   </section>;
 }

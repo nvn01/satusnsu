@@ -1,0 +1,58 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import RecordTable from "./RecordTable";
+import styles from "./sparta-analytics.module.css";
+
+type Activity = { kind: string; title: string; count: number; monthly: number[]; undated: number; paymentDateFilled?: number };
+const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const activityAccents: Record<string, string> = {
+  executor: "#056992",
+  supervisor: "#4f86a6",
+  target_completion: "#dc5b41",
+  target_receipt: "#e09132",
+  revision: "#7da0b6",
+  billing: "#119cd9",
+};
+const fallbackAccents = ["#056992", "#4f86a6", "#dc5b41", "#e09132", "#7da0b6", "#119cd9"];
+const number = (value: number) => value.toLocaleString("id-ID");
+
+export default function SpartaActivities() {
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [error, setError] = useState("");
+  const [active, setActive] = useState<{ activity: Activity; month: number } | null>(null);
+  useEffect(() => {
+    fetch("/api/sparta/activities", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => { if (!response.ok) throw new Error("unavailable"); const body = await response.json(); setActivities(body.activities); })
+      .catch(() => setError("Riwayat proses belum dapat dimuat."));
+  }, []);
+  const close = useCallback(() => { setActive(null); }, []);
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [active, close]);
+  function open(activity: Activity, month = 0) {
+    setActive({ activity, month });
+  }
+  return <section className={styles.activitiesSection}>
+    <div className={styles.sectionHeading}><div><span>RIWAYAT PROSES PADA EKSPOR</span><h2>Perubahan dan catatan layanan</h2></div><p>Angka di sini menghitung baris kejadian, bukan jumlah order atau PNBP.</p></div>
+    {error ? <p role="alert" className={styles.loadState}>{error}</p> : !activities.length ? <p className={styles.loadState}>Memuat riwayat proses…</p> : <div className={styles.activityGrid}>{activities.map((activity, cardIdx) => {
+      const max = Math.max(...activity.monthly, 1);
+      const accent = activityAccents[activity.kind] ?? fallbackAccents[cardIdx % fallbackAccents.length];
+      return <article className={styles.activityCard} key={activity.kind}>
+        <button type="button" className={styles.activityTitle} onClick={() => open(activity)}><span>{activity.title}</span><b>↗</b></button>
+        <strong>{number(activity.count)}</strong><small>{activity.kind === "billing" ? `${number(activity.paymentDateFilled ?? 0)} memiliki tanggal bayar` : activity.undated ? `${number(activity.undated)} tanpa tanggal untuk grafik bulanan` : "catatan pada ekspor 2026"}</small>
+        <div className={styles.activityBars} role="group" aria-label={`${activity.title} per bulan`}>{activity.monthly.map((count, index) => <button key={months[index]} type="button" onClick={() => open(activity, index + 1)} title={`${months[index]}: ${number(count)} catatan`} aria-label={`${activity.title} ${months[index]}: ${number(count)} catatan`}><i style={{ height: `${count / max * 100}%`, background: accent }} /></button>)}</div>
+        <div className={styles.activityMonths}><span>Jan</span><span>Jun</span><span>Des</span></div>
+      </article>;
+    })}</div>}
+    {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="activity-title">
+      <div className={styles.detailTop}><div><small>RIWAYAT SPARTA · 2026</small><h2 id="activity-title">{active.activity.title}{active.month ? ` · ${months[active.month - 1]}` : ""}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
+      <div className={styles.detailBody}><RecordTable key={`${active.activity.kind}:${active.month}`} source={{ view: "activities", kind: active.activity.kind, month: active.month }} description="Catatan yang membentuk angka pada grafik. Data sumber tetap dikelola di SPARTA." badge={active.month ? months[active.month - 1] : "Seluruh bulan"} initialGroup="Bulan" /></div>
+    </div>, document.body) : null}
+  </section>;
+}

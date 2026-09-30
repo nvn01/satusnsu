@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import RecordTable from "./RecordTable";
 import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 import ValidatedActivities from "./ValidatedActivities";
@@ -16,13 +17,6 @@ type Insights = {
   surveyFilled: number; sourceAsOf: string | null;
 };
 type Drilldown = { dimension: string; value: string; title: string; description: string };
-type RecordRow = {
-  certificate: string; order: string; division: string; customer: string;
-  instrument: string; brand: string; model: string; registered: string;
-  authorized: string; target: string | null; status: string; sourceRow: number;
-  durationDays: number;
-};
-type RecordResponse = { total: number; page: number; pageSize: number; records: RecordRow[] };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const divisionNames: Record<string, string> = {
   massa: "Massa", panjang: "Panjang", suhu: "Suhu", akustik: "Akustik dan Vibrasi",
@@ -54,29 +48,16 @@ export default function SpartaAnalytics() {
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState("");
   const [active, setActive] = useState<Drilldown | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [detail, setDetail] = useState<RecordResponse | null>(null);
-  const [detailError, setDetailError] = useState("");
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [selected, setSelected] = useState<RecordRow | null>(null);
 
   useEffect(() => {
     fetch("/api/sparta/insights", { credentials: "same-origin", cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error("Data belum tersedia."); setData(await response.json()); })
       .catch(() => setError("Data SPARTA belum dapat dimuat. Coba muat ulang halaman."));
   }, []);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 280);
-    return () => window.clearTimeout(timer);
-  }, [search]);
   const open = useCallback((dimension: string, value: string, title: string, description: string) => {
     setActive({ dimension, value, title, description });
-    setPage(1); setSearch(""); setDebouncedSearch(""); setDetail(null); setSelected(null);
-    setDetailLoading(true); setDetailError("");
   }, []);
-  const close = useCallback(() => { setActive(null); setSelected(null); }, []);
+  const close = useCallback(() => { setActive(null); }, []);
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
@@ -84,18 +65,6 @@ export default function SpartaAnalytics() {
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
   }, [active, close]);
-  useEffect(() => {
-    if (!active) return;
-    const controller = new AbortController();
-    const params = new URLSearchParams({ dimension: active.dimension, value: active.value, page: String(page) });
-    if (debouncedSearch) params.set("q", debouncedSearch);
-    fetch(`/api/sparta/insight-records?${params}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async response => { if (!response.ok) throw new Error("Rincian belum dapat dimuat."); setDetail(await response.json()); })
-      .catch(cause => { if (cause.name !== "AbortError") setDetailError("Rincian belum dapat dimuat."); })
-      .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
-    return () => controller.abort();
-  }, [active, page, debouncedSearch]);
-
   const maxMonth = Math.max(...(data?.monthly ?? [1]), 1);
   const onTimePct = data && data.targetKnown ? data.onTime / data.targetKnown * 100 : 0;
   const sourceDate = data?.sourceAsOf ? date(data.sourceAsOf) : "18 Sep 2026";
@@ -200,16 +169,7 @@ export default function SpartaAnalytics() {
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.detailBody}><div className={styles.detailIntro}><p>{active.description}</p><span>{number(detail?.total ?? 0)} sertifikat sesuai filter</span></div>
-        <div className={styles.toolbar}><label><span>Cari sertifikat, order, kantor, atau alat</span><input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); setSelected(null); setDetailLoading(true); setDetailError(""); }} placeholder="Cari dalam rincian ini…" /></label><div className={styles.filterBadge}>Filter: {active.title}</div></div>
-        {detailError ? <p role="alert" className={styles.detailMessage}>{detailError}</p> : null}
-        <div className={styles.tableShell}><div className={styles.tableScroll}><table><thead><tr><th>No. sertifikat</th><th>No. order</th><th>Bidang</th><th>Kantor pelanggan</th><th>Alat pelanggan</th><th>Tgl pengesahan</th><th>Durasi</th><th>Tindakan</th></tr></thead><tbody>
-          {detail?.records.map(row => <tr key={row.certificate}><td><strong>{row.certificate}</strong></td><td>{row.order}</td><td>{displayDivision(row.division)}</td><td>{row.customer || "–"}</td><td>{row.instrument || "–"}</td><td>{date(row.authorized)}</td><td>{number(row.durationDays)} hari</td><td><button type="button" className={styles.rowAction} onClick={() => setSelected(row)}>Rincian ↗</button></td></tr>)}
-        </tbody></table>{detailLoading ? <div className={styles.detailMessage}>Memuat rincian…</div> : !detail?.records.length ? <div className={styles.detailMessage}>Tidak ada sertifikat untuk pencarian ini.</div> : null}</div>
-          <div className={styles.tableFooter}><span>{detail ? `${number((page - 1) * detail.pageSize + (detail.records.length ? 1 : 0))}–${number((page - 1) * detail.pageSize + detail.records.length)} dari ${number(detail.total)}` : "Memuat…"}</span><div><button type="button" disabled={page <= 1 || detailLoading} onClick={() => { setPage(page - 1); setSelected(null); setDetailLoading(true); }}>← Sebelumnya</button><span>Halaman {page}</span><button type="button" disabled={!detail || page * detail.pageSize >= detail.total || detailLoading} onClick={() => { setPage(page + 1); setSelected(null); setDetailLoading(true); }}>Berikutnya →</button></div></div>
-        </div>
-        {selected ? <section className={styles.recordDetail}><div><span>RINCIAN SERTIFIKAT</span><h3>{selected.certificate}</h3></div><button type="button" onClick={() => setSelected(null)} aria-label="Tutup rincian sertifikat">×</button><dl><div><dt>No. order</dt><dd>{selected.order}</dd></div><div><dt>Bidang</dt><dd>{displayDivision(selected.division)}</dd></div><div><dt>Kantor pelanggan</dt><dd>{selected.customer || "–"}</dd></div><div><dt>Alat</dt><dd>{selected.instrument || "–"}</dd></div><div><dt>Merk / model</dt><dd>{selected.brand || "–"} / {selected.model || "–"}</dd></div><div><dt>Tanggal daftar</dt><dd>{date(selected.registered)}</dd></div><div><dt>Target selesai</dt><dd>{date(selected.target)}</dd></div><div><dt>Tanggal pengesahan</dt><dd>{date(selected.authorized)}</dd></div><div><dt>Status SPARTA</dt><dd>{selected.status}</dd></div></dl><small>Baris {selected.sourceRow} pada lembar Daftar Order · perubahan data dilakukan di SPARTA.</small></section> : null}
-      </div>
+      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}`} source={{ view: "sparta", dimension: active.dimension, value: active.value }} description={active.description} badge={active.title} initialGroup={({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
     </div>, document.body) : null}
   </>;
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import RecordTable from "./RecordTable";
 import styles from "./validated-activities.module.css";
 
 type Chart = {
@@ -14,11 +15,6 @@ type Summary = {
   source: { sha256: string; file: string; asOf: string; certificateRows: number };
   charts: Chart[];
 };
-type EventRecord = {
-  certificate: string; order: string; field: string; eventDate: string; authorized: string;
-  actor: string; reason: string; sourceSheet: string; sourceRow: string;
-};
-type Records = { total: number; page: number; pageSize: number; records: EventRecord[] };
 type Selection = { chart: Chart; quarter: number };
 
 const quarters = ["TW I", "TW II", "TW III", "TW IV"];
@@ -40,12 +36,6 @@ export default function ValidatedActivities() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryError, setSummaryError] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [records, setRecords] = useState<Records | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,11 +48,6 @@ export default function ValidatedActivities() {
     return () => controller.abort();
   }, [field, through]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 280);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
   const close = useCallback(() => setSelection(null), []);
   useEffect(() => {
     if (!selection) return;
@@ -72,29 +57,8 @@ export default function ValidatedActivities() {
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
   }, [selection, close]);
 
-  useEffect(() => {
-    if (!selection || !summary) return;
-    const controller = new AbortController();
-    const params = new URLSearchParams({
-      kind: selection.chart.kind, quarter: String(selection.quarter), page: String(page),
-      field: summary.field, through: summary.through,
-    });
-    if (debouncedSearch) params.set("q", debouncedSearch);
-    fetch(`/api/analytics/service-activity/records?${params}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async response => { if (!response.ok) throw new Error("unavailable"); setRecords(await response.json()); })
-      .catch(error => { if (error.name !== "AbortError") setDetailError("Baris pembentuk belum dapat dimuat."); })
-      .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
-    return () => controller.abort();
-  }, [selection, summary, page, debouncedSearch]);
-
   function open(chart: Chart, quarter = 0) {
     setSelection({ chart, quarter });
-    setPage(1);
-    setSearch("");
-    setDebouncedSearch("");
-    setRecords(null);
-    setDetailLoading(true);
-    setDetailError("");
   }
 
   if (summaryError) return <p role="alert" className={styles.message}>{summaryError}</p>;
@@ -124,13 +88,7 @@ export default function ValidatedActivities() {
 
     {selection && typeof document !== "undefined" ? createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="validated-detail-title">
       <div className={styles.modalHeader}><div><small>BARIS PEMBENTUK · {summary.through}</small><h2 id="validated-detail-title">{selection.chart.label}{selection.quarter ? ` · ${quarters[selection.quarter - 1]}` : " · 2026"}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.modalBody}>
-        <p>Setiap baris di bawah terhubung ke satu sertifikat yang sudah dipublikasikan. Nama dan alasan mengikuti teks sumber.</p>
-        <label className={styles.search}>Cari sertifikat, order, petugas, atau alasan<input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); setRecords(null); setDetailLoading(true); setDetailError(""); }} placeholder="Cari dalam triwulan ini…" /></label>
-        {detailError ? <p role="alert" className={styles.message}>{detailError}</p> : null}
-        <div className={styles.tableWrap}><table><thead><tr><th>Sertifikat</th><th>Order</th><th>Bidang</th><th>Tanggal kejadian</th><th>Petugas / alasan</th><th>ID sumber</th></tr></thead><tbody>{records?.records.map(row => <tr key={`${row.sourceSheet}-${row.sourceRow}`}><td><strong>{row.certificate}</strong><small>Disahkan {row.authorized}</small></td><td>{row.order}</td><td>{display(row.field)}</td><td>{row.eventDate}</td><td>{row.actor || row.reason || "–"}</td><td>{row.sourceSheet} · {row.sourceRow}</td></tr>)}</tbody></table>{detailLoading ? <p className={styles.message}>Memuat baris…</p> : !records?.records.length ? <p className={styles.message}>Tidak ada baris untuk filter ini.</p> : null}</div>
-        <div className={styles.pager}><span>{number(records?.total ?? 0)} baris sesuai filter</span><div><button type="button" disabled={page <= 1 || detailLoading} onClick={() => { setPage(page - 1); setDetailLoading(true); }}>← Sebelumnya</button><span>Halaman {page}</span><button type="button" disabled={!records || page * records.pageSize >= records.total || detailLoading} onClick={() => { setPage(page + 1); setDetailLoading(true); }}>Berikutnya →</button></div></div>
-      </div>
+      <div className={styles.modalBody}><RecordTable key={`${selection.chart.kind}:${selection.quarter}:${summary.field}:${summary.through}`} source={{ view: "validated", kind: selection.chart.kind, quarter: selection.quarter, field: summary.field, through: summary.through }} description="Baris pembentuk aktivitas yang sudah terhubung ke sertifikat tervalidasi. Nama dan alasan mengikuti teks sumber." badge={selection.quarter ? quarters[selection.quarter - 1] : "Seluruh triwulan"} initialGroup="Triwulan" /></div>
     </div>, document.body) : null}
   </section>;
 }

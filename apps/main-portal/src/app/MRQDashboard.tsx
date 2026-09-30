@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import RecordTable from "./RecordTable";
 import {
   INDONESIA_PROVINCE_PATHS,
   MAP_HEIGHT,
@@ -27,22 +28,6 @@ type MRQData = {
   executors: Person[]; supervisors: Person[];
 };
 
-type DetailField = { label: string; value: string };
-type DetailRow = {
-  id: string;
-  sourceTable: string;
-  sourceId: string;
-  cells: string[];
-  details: DetailField[];
-};
-type DetailResponse = {
-  total: number;
-  totalAmount?: number;
-  page: number;
-  pageSize: number;
-  columns: string[];
-  records: DetailRow[];
-};
 type DrillFilter = {
   metric: "pnbp" | "requests" | "insitu" | "certificates" | "executor" | "supervisor";
   title: string;
@@ -653,13 +638,6 @@ export default function MRQDashboard() {
   const [data, setData] = useState<MRQData | null>(null);
   const [error, setError] = useState("");
   const [active, setActive] = useState<DrillFilter | null>(null);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [detail, setDetail] = useState<DetailResponse | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState("");
-  const [selectedRow, setSelectedRow] = useState<DetailRow | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -675,25 +653,12 @@ export default function MRQDashboard() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 260);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
   const openDrill = useCallback((filter: DrillFilter) => {
     setActive(filter);
-    setPage(1);
-    setSearch("");
-    setDebouncedSearch("");
-    setDetail(null);
-    setSelectedRow(null);
-    setDetailLoading(true);
-    setDetailError("");
   }, []);
 
   const closeDrill = useCallback(() => {
     setActive(null);
-    setSelectedRow(null);
   }, []);
 
   useEffect(() => {
@@ -708,38 +673,6 @@ export default function MRQDashboard() {
       document.body.style.overflow = "";
     };
   }, [active, closeDrill]);
-
-  useEffect(() => {
-    if (!active) return;
-    const controller = new AbortController();
-    const params = new URLSearchParams({ metric: active.metric, page: String(page) });
-    if (active.scope) params.set("scope", active.scope);
-    if (active.status) params.set("status", active.status);
-    if (active.month) params.set("month", String(active.month));
-    if (active.quarter) params.set("quarter", String(active.quarter));
-    if (active.relation) params.set("relation", active.relation);
-    if (active.customer) params.set("customer", active.customer);
-    if (active.province) params.set("province", active.province);
-    if (active.actor) params.set("actor", active.actor);
-    if (debouncedSearch) params.set("q", debouncedSearch);
-
-    fetch(`/api/analytics/mrq-dashboard/records?${params}`, {
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async response => {
-        if (!response.ok) throw new Error("Gagal memuat rincian");
-        setDetail((await response.json()) as DetailResponse);
-      })
-      .catch(cause => {
-        if (cause.name !== "AbortError") setDetailError("Rincian tabel sumber belum dapat dimuat.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDetailLoading(false);
-      });
-    return () => controller.abort();
-  }, [active, page, debouncedSearch]);
 
   if (error) return <section className={styles.section}><p role="alert">{error}</p></section>;
   if (!data) return <section className={styles.section}><p>Memuat diagram MRQ…</p></section>;
@@ -1453,126 +1386,7 @@ export default function MRQDashboard() {
                 </button>
               </div>
               <div className={styles.detailBody}>
-                <div className={styles.detailIntro}>
-                  <p>{active.description}</p>
-                  <span>
-                    {number(detail?.total ?? 0)} baris sesuai filter
-                    {detail?.totalAmount ? ` · Total ${rupiah(detail.totalAmount)}` : ""}
-                  </span>
-                </div>
-                <div className={styles.toolbar}>
-                  <label>
-                    <span>Cari nomor order, sertifikat, pelanggan, sublingkup, atau alat</span>
-                    <input
-                      type="search"
-                      value={search}
-                      onChange={event => {
-                        setSearch(event.target.value);
-                        setPage(1);
-                        setSelectedRow(null);
-                        setDetailLoading(true);
-                        setDetailError("");
-                      }}
-                      placeholder="Ketik kata kunci pencarian…"
-                    />
-                  </label>
-                  <div className={styles.filterBadge}>Filter: {active.badge}</div>
-                </div>
-                {detailError ? <p role="alert" className={styles.detailMessage}>{detailError}</p> : null}
-                <div className={styles.tableShell}>
-                  <div className={styles.tableScroll}>
-                    <table>
-                      <thead>
-                        <tr>
-                          {(detail?.columns ?? []).map(col => (
-                            <th key={col}>{col}</th>
-                          ))}
-                          <th>Tindakan</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {detail?.records.map(row => (
-                          <tr key={row.id}>
-                            {row.cells.map((cell, idx) => (
-                              <td key={`${row.id}-${idx}`}>
-                                {idx === 0 ? <strong>{cell || "–"}</strong> : cell || "–"}
-                              </td>
-                            ))}
-                            <td>
-                              <button
-                                type="button"
-                                className={styles.rowAction}
-                                onClick={() => setSelectedRow(row)}
-                              >
-                                Rincian ↗
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {detailLoading ? (
-                      <div className={styles.detailMessage}>Memuat baris sumber dari database…</div>
-                    ) : !detail?.records.length ? (
-                      <div className={styles.detailMessage}>Tidak ada baris data yang cocok dengan filter ini.</div>
-                    ) : null}
-                  </div>
-                  <div className={styles.tableFooter}>
-                    <span>
-                      {detail
-                        ? `${number((page - 1) * detail.pageSize + (detail.records.length ? 1 : 0))}–${number(
-                            (page - 1) * detail.pageSize + detail.records.length
-                          )} dari ${number(detail.total)} baris`
-                        : "Memuat…"}
-                    </span>
-                    <div>
-                      <button
-                        type="button"
-                        disabled={page <= 1 || detailLoading}
-                        onClick={() => {
-                          setPage(page - 1);
-                          setSelectedRow(null);
-                          setDetailLoading(true);
-                        }}
-                      >
-                        ← Sebelumnya
-                      </button>
-                      <span>Halaman {page}</span>
-                      <button
-                        type="button"
-                        disabled={!detail || page * detail.pageSize >= detail.total || detailLoading}
-                        onClick={() => {
-                          setPage(page + 1);
-                          setSelectedRow(null);
-                          setDetailLoading(true);
-                        }}
-                      >
-                        Berikutnya →
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                {selectedRow ? (
-                  <section className={styles.recordDetail}>
-                    <div>
-                      <span>
-                        TABEL SUMBER: {selectedRow.sourceTable.toUpperCase()} · ID {selectedRow.sourceId}
-                      </span>
-                      <h3>{selectedRow.cells[0]}</h3>
-                    </div>
-                    <button type="button" onClick={() => setSelectedRow(null)} aria-label="Tutup rincian baris">
-                      ×
-                    </button>
-                    <dl>
-                      {selectedRow.details.map(item => (
-                        <div key={item.label}>
-                          <dt>{item.label}</dt>
-                          <dd>{item.value || "–"}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
-                ) : null}
+                <RecordTable key={JSON.stringify(active)} source={{ view: "mrq", metric: active.metric, scope: active.scope ?? "", status: active.status ?? "", month: active.month ?? 0, quarter: active.quarter ?? 0, relation: active.relation ?? "", customer: active.customer ?? "", province: active.province ?? "", actor: active.actor ?? "" }} description={active.description} badge={active.badge} />
               </div>
             </div>,
             document.body

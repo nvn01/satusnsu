@@ -1,0 +1,186 @@
+"use client";
+
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import styles from "./record-table.module.css";
+
+type Column = { label: string; type: "text" | "date" | "number" | "currency" };
+type Row = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
+type Point = { label: string; value: number; remainder?: boolean };
+type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[] };
+type TableData = {
+  title: string; dateLabel: string; columns: Column[]; records: Row[];
+  total: number; page: number; pageSize: number; undated: number;
+  metrics: { label: string; value: number; unit?: string }[];
+  groups: string[]; chart: Chart;
+};
+type Range = { from: string; to: string };
+const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+const money = (value: number) => `Rp ${value.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
+const dateLabel = (value: string) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T12:00:00`)) : "";
+const dayKey = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+const formatCell = (value: string | number | null, column: Column) => {
+  if (value === null || value === "") return "–";
+  if (column.type === "currency") return money(Number(value));
+  if (column.type === "number") return count(Number(value));
+  if (column.type === "date") return dateLabel(String(value));
+  return String(value);
+};
+
+function DateRangePicker({ value, label, disabled, onApply }: { value: Range; label: string; disabled: boolean; onApply: (range: Range) => void }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const root = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); } };
+    document.addEventListener("pointerdown", outside);
+    root.current?.addEventListener("keydown", escape);
+    const node = root.current;
+    return () => { document.removeEventListener("pointerdown", outside); node?.removeEventListener("keydown", escape); };
+  }, [open]);
+  function select(day: string) {
+    if (!draft.from || draft.to) setDraft({ from: day, to: "" });
+    else setDraft(day < draft.from ? { from: day, to: draft.from } : { from: draft.from, to: day });
+  }
+  return <div className={styles.datePicker} ref={root}>
+    <button type="button" className={styles.controlButton} disabled={disabled} aria-expanded={open} aria-controls={id} onClick={() => { setDraft(value); if (value.from) setMonth(new Date(`${value.from.slice(0, 7)}-01T12:00:00`)); setOpen(!open); }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/></svg>
+      {value.from ? `${dateLabel(value.from)}${value.to !== value.from ? ` – ${dateLabel(value.to)}` : ""}` : "Pilih rentang tanggal"}
+    </button>
+    {open && <div className={styles.calendarPopover} id={id} role="dialog" aria-label={`Filter ${label}`}>
+      <div className={styles.calendarNavigation}><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Bulan sebelumnya">‹</button><span>{label}</span><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Bulan berikutnya">›</button></div>
+      <div className={styles.months}>{[0, 1].map(offset => {
+        const current = new Date(month.getFullYear(), month.getMonth() + offset, 1);
+        const start = new Date(current.getFullYear(), current.getMonth(), 1 - current.getDay());
+        return <div key={offset} className={styles.month}><h4>{current.toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</h4><div className={styles.days}>{["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map(day => <small key={day}>{day}</small>)}{Array.from({ length: 42 }, (_, index) => {
+          const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+          const key = dayKey(day);
+          const selected = key === draft.from || key === draft.to;
+          const inRange = !!draft.from && !!draft.to && key > draft.from && key < draft.to;
+          return <button key={key} type="button" aria-label={day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })} aria-pressed={selected} className={`${day.getMonth() !== current.getMonth() ? styles.outsideDay : ""} ${selected ? styles.selectedDay : ""} ${inRange ? styles.rangeDay : ""}`} onClick={() => select(key)}>{day.getDate()}</button>;
+        })}</div></div>;
+      })}</div>
+      <p className={styles.calendarHint}>{draft.from ? `${dateLabel(draft.from)}${draft.to ? ` – ${dateLabel(draft.to)}` : " · pilih tanggal akhir atau tampilkan satu hari"}` : "Pilih tanggal awal dan tanggal akhir."}</p>
+      <div className={styles.calendarActions}><button type="button" onClick={() => { onApply({ from: "", to: "" }); setOpen(false); }}>Hapus filter</button><button type="button" disabled={!draft.from} className={styles.primaryButton} onClick={() => { onApply({ from: draft.from, to: draft.to || draft.from }); setOpen(false); }}>Tampilkan</button></div>
+    </div>}
+  </div>;
+}
+
+function Diagram({ chart }: { chart: Chart }) {
+  const points = chart.points;
+  const colors = ["#056992", "#4f86a6", "#7da0b6", "#dc5b41", "#e09132", "#119cd9"];
+  const value = (n: number) => chart.currency ? money(n) : count(n);
+  const max = Math.max(...points.map(point => point.value), 1);
+  if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
+  if (chart.type === "doughnut") {
+    const total = points.reduce((sum, point) => sum + point.value, 0);
+    let used = 0;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(360, points.length * 32 + 70)}`} role="img" aria-label={chart.title}>
+      <g transform="translate(235 180) rotate(-90)">{points.map((point, index) => {
+        const circumference = 2 * Math.PI * 105;
+        const length = total ? point.value / total * circumference : 0;
+        const offset = used; used += length;
+        return <circle key={point.label} r="105" fill="none" stroke={colors[index % colors.length]} strokeWidth="45" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
+      })}</g><text x="235" y="176" textAnchor="middle" fontSize="30" fontWeight="700" fill="#173d52">{value(total)}</text><text x="235" y="201" textAnchor="middle" fontSize="14" fill="#6c8292">{chart.currency ? "Nilai tagihan" : "Jumlah baris"}</text>
+      {points.map((point, index) => <g key={point.label} transform={`translate(440 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={colors[index % colors.length]}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 40)}</text><text x="490" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
+    </svg>;
+  }
+  if (chart.type === "column") {
+    const width = 850 / points.length;
+    return <svg className={styles.diagramSvg} viewBox="0 0 960 350" role="img" aria-label={chart.title}>
+      {[0, 1, 2, 3, 4].map(tick => <g key={tick}><line x1="70" x2="935" y1={270 - tick * 55} y2={270 - tick * 55} stroke="#e3edf4"/><text x="60" y={274 - tick * 55} textAnchor="end" fontSize="12" fill="#6c8292">{chart.currency ? `${count(max * tick / 4 / 1e6)} jt` : count(max * tick / 4)}</text></g>)}
+      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill="#056992"><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)}</text><text x={x + width / 2} y="296" textAnchor="middle" fontSize="13" fill="#4f6d80">{point.label}</text></g>; })}
+    </svg>;
+  }
+  return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(170, points.length * 38 + 24)}`} role="img" aria-label={chart.title}>
+    {points.map((point, index) => <g key={point.label} transform={`translate(0 ${18 + index * 38})`}><text x="0" y="18" fontSize="14" fill="#173d52">{point.label.length > 39 ? `${point.label.slice(0, 38)}…` : point.label}</text><rect x="345" y="1" width="440" height="23" rx="4" fill="#eef5fa"/><rect x="345" y="1" width={point.value / max * 440} height="23" rx="4" fill={point.remainder ? "#7da0b6" : "#056992"}/><text x="945" y="18" textAnchor="end" fontSize="14" fontWeight="600" fill="#173d52">{value(point.value)}</text><title>{point.label}: {value(point.value)}</title></g>)}
+  </svg>;
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename;
+  document.body.appendChild(anchor); anchor.click(); anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function RecordTable({ source, description, badge, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
+  const baseQuery = new URLSearchParams(Object.entries(source).map(([key, value]) => [key, String(value)])).toString();
+  const [search, setSearch] = useState("");
+  const [range, setRange] = useState<Range>({ from: "", to: "" });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [group, setGroup] = useState(initialGroup ?? "");
+  const [data, setData] = useState<TableData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [busy, setBusy] = useState("");
+  const chartRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
+  const searchId = useId();
+  const query = new URLSearchParams(baseQuery);
+  query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
+  if (range.from) { query.set("from", range.from); query.set("to", range.to); }
+  if (group) query.set("group", group);
+  const queryString = query.toString();
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setLoading(true); setError("");
+      fetch(`/api/table-view?${queryString}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+        .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Tabel belum dapat dimuat."); return body as TableData; })
+        .then(setData)
+        .catch(cause => { if (cause.name !== "AbortError") { setData(null); setError(cause.message); } })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [queryString]);
+  useEffect(() => {
+    if (!exportOpen) return;
+    const outside = (event: PointerEvent) => { if (!exportRef.current?.contains(event.target as Node)) setExportOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [exportOpen]);
+  function changed() { setPage(1); setExpanded(null); setLoading(true); }
+  async function exportData(format: "csv" | "xlsx") {
+    setExportOpen(false); setBusy(format); setError("");
+    try {
+      const response = await fetch(`/api/table-view/export?${queryString}&format=${format}`, { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil.");
+      const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satusnsu.${format}`;
+      downloadBlob(await response.blob(), filename);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor belum berhasil."); }
+    finally { setBusy(""); }
+  }
+  async function downloadDiagram() {
+    if (!chartRef.current || !data) return;
+    setBusy("png"); setError("");
+    try {
+      const { toBlob } = await import("html-to-image");
+      const blob = await toBlob(chartRef.current, { backgroundColor: "#ffffff", pixelRatio: 2, cacheBust: true, skipFonts: true });
+      if (!blob) throw new Error("Gambar belum berhasil dibuat.");
+      downloadBlob(blob, `diagram-satusnsu-${source.view}-${new Date().toISOString().slice(0, 10)}.png`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Diagram belum berhasil diunduh."); }
+    finally { setBusy(""); }
+  }
+  const disabled = loading || !!busy || !data;
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const currentPage = data?.page ?? page;
+  return <div className={styles.tableView}>
+    <div className={styles.intro}><p>{description}</p>{badge && <span className={styles.badge}>Filter: {badge}</span>}</div>
+    <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => <article key={metric.label}><span>{metric.label}</span><strong>{metric.unit === "IDR" ? money(metric.value) : count(metric.value)}</strong><small>Seluruh hasil filter</small></article>)}</div>
+    <div className={styles.toolbar}>
+      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); changed(); }}/></label>
+      <div className={styles.actions}><DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={!!busy} onApply={next => { setRange(next); changed(); }}/><div className={styles.export} ref={exportRef}><button type="button" className={styles.controlButton} disabled={disabled || !data?.total} aria-haspopup="menu" aria-expanded={exportOpen} onClick={() => setExportOpen(!exportOpen)}>{busy === "csv" || busy === "xlsx" ? "Mengekspor…" : "Export data"}<span aria-hidden="true">⌄</span></button>{exportOpen && <div className={styles.exportMenu} role="menu"><button type="button" role="menuitem" onClick={() => exportData("csv")}>CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx")}>Excel + diagram (.xlsx)</button></div>}</div><button type="button" className={styles.controlButton} disabled={disabled || !data?.total} onClick={downloadDiagram}>{busy === "png" ? "Membuat PNG…" : "Download diagram"}<span className={styles.fileType}>PNG</span></button></div>
+    </div>
+    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}{range.from ? `: ${dateLabel(range.from)} – ${dateLabel(range.to)}` : ": semua tanggal"}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    <div className={styles.tableShell} aria-busy={loading}><div className={styles.tableScroll}><table><thead><tr>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead><tbody>{data?.records.map(row => <Fragment key={row.id}><tr className={expanded === row.id ? styles.activeRow : ""}>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-expanded={expanded === row.id} aria-controls={`record-${row.id}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Rincian <span aria-hidden="true">{expanded === row.id ? "⌃" : "⌄"}</span></button></td></tr>{expanded === row.id && <tr className={styles.detailRow}><td colSpan={data.columns.length + 1}><section id={`record-${row.id}`} className={styles.recordDetail}><header><div><small>{row.sourceTable} · ID / baris {row.sourceId}</small><h3>{row.cells[0]}</h3></div><button type="button" onClick={() => setExpanded(null)} aria-label="Tutup rincian baris">×</button></header><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl></section></td></tr>}</Fragment>)}</tbody></table>{loading ? <p className={styles.message} role="status">Memuat hasil filter…</p> : data?.total === 0 ? <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p> : null}</div><div className={styles.footer}><label>Baris per halaman<select aria-label="Baris per halaman" value={pageSize} disabled={!!busy} onChange={event => { setPageSize(Number(event.target.value)); changed(); }}>{[5, 10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label><span>{data ? `${data.total ? count((currentPage - 1) * data.pageSize + 1) : "0"}–${count((currentPage - 1) * data.pageSize + data.records.length)} dari ${count(data.total)}` : "Memuat…"}</span><nav aria-label="Halaman tabel"><button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman pertama" onClick={() => { setPage(1); setExpanded(null); setLoading(true); }}>«</button><button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman sebelumnya" onClick={() => { setPage(currentPage - 1); setExpanded(null); setLoading(true); }}>‹</button><span>{currentPage} / {totalPages}</span><button type="button" disabled={disabled || currentPage >= totalPages} aria-label="Halaman berikutnya" onClick={() => { setPage(currentPage + 1); setExpanded(null); setLoading(true); }}>›</button><button type="button" disabled={disabled || currentPage >= totalPages} aria-label="Halaman terakhir" onClick={() => { setPage(totalPages); setExpanded(null); setLoading(true); }}>»</button></nav></div></div>
+    {data && <section className={styles.chartSection}><div className={styles.chartToolbar}><span>Diagram hasil filter</span><label>Kelompok<select aria-label="Kelompok diagram" value={group || data.chart.group} disabled={!!busy} onChange={event => { setGroup(event.target.value); changed(); }}>{data.groups.map(option => <option key={option}>{option}</option>)}</select></label></div><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from ? `${dateLabel(range.from)} – ${dateLabel(range.to)} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></section>}
+  </div>;
+}

@@ -537,7 +537,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		return
 	}
 	const start, end = "2026-01-01", "2027-01-01"
-	const pageSize = 25
+	pageSize := recordPageSize(r)
 	metric := strings.TrimSpace(r.URL.Query().Get("metric"))
 	scopeFilter := strings.TrimSpace(r.URL.Query().Get("scope"))
 	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))

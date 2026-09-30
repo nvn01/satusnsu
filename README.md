@@ -7,7 +7,7 @@ are prepared in this repository but are not yet published.
 ## Structure
 
 ```text
-apps/<application>/frontend/   Independent Next.js UI for each application
+apps/<application>/            Independent Next.js UI for each application
 backend/                       One Go HTTP API and PostgreSQL connection pool
 database/                      Prisma physical schema and immutable migrations
 scripts/                       Oracle deployment and backup verification
@@ -37,6 +37,24 @@ cutoff. The September 23 dump contains additional certificate numbers that need
 reconciliation before replacing that series. There is no live SPARTA API access yet.
 See [the data contract](docs/data-model-and-imports.md) and
 [database relation diagram](docs/database-erd.md).
+
+## Table views and exports
+
+The main portal's certificate history, SPARTA certificates, source activities,
+validated activities, and MRQ tables share search across displayed fields and
+row details, inclusive date ranges, inline row details, and page sizes of
+5, 10 (default), 25, 50, or 100. Summary cards and diagrams use the complete
+filtered selection. Date labels identify the relevant source date for each view.
+
+`GET /api/table-view` reuses the existing source selectors and application access
+checks. `GET /api/table-view/export?format=csv|xlsx` exports all matching rows,
+including source identifiers, independently of pagination. Excel contains typed
+data, column widths, borders, filters and frozen headers in `Data`; `Diagram`
+contains native charts driven by COUNTIF/SUMIF formulas referencing that sheet.
+Month, quarter, category, duration and target helpers recalculate from the exported
+source columns. Category charts combine groups beyond the largest 12 into a
+remainder; the data sheet preserves every filtered row. The separate PNG download
+captures only the filtered diagram displayed with the table.
 
 ## Release
 

@@ -168,7 +168,7 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 	if page < 1 || page > 10000 {
 		page = 1
 	}
-	const pageSize = 15
+	pageSize := recordPageSize(r)
 	args := []any{}
 	where := []string{"f.tanggal_pengesahan BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'"}
 	add := func(condition string, arg any) {

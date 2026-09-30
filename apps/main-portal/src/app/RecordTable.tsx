@@ -77,12 +77,11 @@ function Diagram({ chart }: { chart: Chart }) {
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
   if (chart.type === "doughnut") {
     const total = points.reduce((sum, point) => sum + point.value, 0);
-    let used = 0;
     return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(360, points.length * 32 + 70)}`} role="img" aria-label={chart.title}>
       <g transform="translate(235 180) rotate(-90)">{points.map((point, index) => {
         const circumference = 2 * Math.PI * 105;
         const length = total ? point.value / total * circumference : 0;
-        const offset = used; used += length;
+        const offset = total ? points.slice(0, index).reduce((sum, previous) => sum + previous.value, 0) / total * circumference : 0;
         return <circle key={point.label} r="105" fill="none" stroke={colors[index % colors.length]} strokeWidth="45" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
       })}</g><text x="235" y="176" textAnchor="middle" fontSize="30" fontWeight="700" fill="#173d52">{value(total)}</text><text x="235" y="201" textAnchor="middle" fontSize="14" fill="#6c8292">{chart.currency ? "Nilai tagihan" : "Jumlah baris"}</text>
       {points.map((point, index) => <g key={point.label} transform={`translate(440 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={colors[index % colors.length]}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 40)}</text><text x="490" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}

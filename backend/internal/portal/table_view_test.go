@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -105,8 +106,13 @@ func TestExcelNativeChartRecalculatesFromData(t *testing.T) {
 		t.Fatalf("editing Data must recalculate chart: %s %v", value, err)
 	}
 	typeOfDate, err := workbook.GetCellType("Data", "F5")
-	if err != nil || typeOfDate != excelize.CellTypeNumber {
+	if err != nil || typeOfDate != excelize.CellTypeNumber && typeOfDate != excelize.CellTypeUnset {
 		t.Fatalf("date must be stored as a numeric Excel date: %v %v", typeOfDate, err)
+	}
+	rawDate, err := workbook.GetCellValue("Data", "F5", excelize.Options{RawCellValue: true})
+	serial, parseError := strconv.ParseFloat(rawDate, 64)
+	if err != nil || parseError != nil || serial < 40000 {
+		t.Fatalf("date must have a numeric serial: %q %v", rawDate, err)
 	}
 	buffer, err := workbook.WriteToBuffer()
 	if err != nil {

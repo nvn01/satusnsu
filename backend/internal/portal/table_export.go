@@ -246,7 +246,8 @@ func excelTableWorkbook(data *tableData) (*excelize.File, error) {
 		labelCell, valueCell := fmt.Sprintf("A%d", number), fmt.Sprintf("B%d", number)
 		check(workbook.SetCellValue("Diagram", labelCell, point.Label))
 		// Escape wildcards so office/instrument names containing ? or * remain literal.
-		criteria := fmt.Sprintf(`"="&SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(%s,"~","~~"),"*","~*"),"?","~?")`, labelCell)
+		escaped := fmt.Sprintf(`SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(%s,"~","~~"),"*","~*"),"?","~?")`, labelCell)
+		criteria := fmt.Sprintf(`IF(OR(LEFT(%s,1)="=",LEFT(%s,1)="<",LEFT(%s,1)=">"),"="&%s,%s)`, labelCell, labelCell, labelCell, labelCell, escaped)
 		formula := fmt.Sprintf("COUNTIF(%s,%s)", groupRange, criteria)
 		if data.Chart.Currency {
 			formula = fmt.Sprintf("SUMIF(%s,%s,%s)", groupRange, criteria, amountRange)

@@ -7,7 +7,6 @@ import styles from "./certificate-history.module.css";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
 const format = (value: number) => value.toLocaleString("id-ID");
-const relationName: Record<string, string> = { E: "Eksternal", IL: "Internal laboratorium", AL: "Antarlaboratorium" };
 const relationShades = ["rgba(17, 156, 217, 0.28)", "rgba(17, 156, 217, 0.16)", "rgba(17, 156, 217, 0.08)"];
 
 export default function CertificateHistory() {

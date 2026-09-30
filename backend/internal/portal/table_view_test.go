@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/xml"
 	"io"
 	"net/http/httptest"
 	"net/url"
@@ -134,7 +135,25 @@ func TestExcelNativeChartRecalculatesFromData(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			chartFound = strings.Contains(string(content), "Diagram!$B$5:$B$6") || strings.Contains(string(content), "'Diagram'!$B$5:$B$6")
+			decoder := xml.NewDecoder(bytes.NewReader(content))
+			for {
+				token, err := decoder.Token()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if start, ok := token.(xml.StartElement); ok && start.Name.Local == "f" {
+					var formula string
+					if err := decoder.DecodeElement(&formula, &start); err != nil {
+						t.Fatal(err)
+					}
+					if strings.Contains(formula, "Diagram!$B$5:$B$6") || strings.Contains(formula, "'Diagram'!$B$5:$B$6") {
+						chartFound = true
+					}
+				}
+			}
 		}
 	}
 	if !chartFound {

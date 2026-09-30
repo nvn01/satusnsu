@@ -41,6 +41,8 @@ type DrillFilter = {
   customer?: string;
   province?: string;
   actor?: string;
+  group?: string;
+  chartType?: string;
 };
 
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -654,7 +656,10 @@ export default function MRQDashboard() {
   }, []);
 
   const openDrill = useCallback((filter: DrillFilter) => {
-    setActive(filter);
+    const title = filter.title.toLowerCase();
+    const group = title.includes("provinsi") ? "Provinsi" : title.includes("pelanggan") ? "Pelanggan" : title.includes("bulan") ? "Bulan" : title.includes("internal") || title.includes("eksternal") ? "Jenis Pelanggan" : filter.metric === "executor" || filter.metric === "supervisor" ? "Nama Petugas" : filter.metric === "requests" && title.includes("order mrq") ? "Status" : "Sublingkup";
+    const chartType = title.includes("peta") ? "map" : group === "Bulan" ? "column" : title.startsWith("pnbp mrq") || title.startsWith("order mrq") ? "doughnut" : "bar";
+    setActive({ ...filter, group: filter.group ?? group, chartType: filter.chartType ?? chartType });
   }, []);
 
   const closeDrill = useCallback(() => {
@@ -1386,7 +1391,7 @@ export default function MRQDashboard() {
                 </button>
               </div>
               <div className={styles.detailBody}>
-                <RecordTable key={JSON.stringify(active)} source={{ view: "mrq", metric: active.metric, scope: active.scope ?? "", status: active.status ?? "", month: active.month ?? 0, quarter: active.quarter ?? 0, relation: active.relation ?? "", customer: active.customer ?? "", province: active.province ?? "", actor: active.actor ?? "" }} description={active.description} badge={active.badge} />
+                <RecordTable key={JSON.stringify(active)} source={{ view: "mrq", metric: active.metric, scope: active.scope ?? "", status: active.status ?? "", month: active.month ?? 0, quarter: active.quarter ?? 0, relation: active.relation ?? "", customer: active.customer ?? "", province: active.province ?? "", actor: active.actor ?? "", chartType: active.chartType ?? "bar" }} description={active.description} badge={active.badge} initialGroup={active.group} />
               </div>
             </div>,
             document.body

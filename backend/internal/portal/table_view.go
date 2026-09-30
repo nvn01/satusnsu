@@ -228,6 +228,19 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, errors.New("Kelompok diagram tidak valid")
 	}
 	data.Chart = buildTableChart(data, group)
+	if chartType := query.Get("chartType"); chartType != "" {
+		switch chartType {
+		case "bar", "column", "doughnut":
+			data.Chart.Type = chartType
+		case "map":
+			if group != "Provinsi" {
+				return nil, 400, errors.New("Peta membutuhkan kelompok provinsi")
+			}
+			data.Chart.Type = chartType
+		default:
+			return nil, 400, errors.New("Jenis diagram tidak valid")
+		}
+	}
 	data.Metrics = tableMetrics(data)
 	data.Query = query
 	return data, http.StatusOK, nil
@@ -470,7 +483,7 @@ func buildTableChart(data *tableData, group string) tableChart {
 		}
 		return chart.Points[i].Value > chart.Points[j].Value
 	})
-	if len(chart.Points) > 12 && group != "Bulan" && group != "Triwulan" {
+	if len(chart.Points) > 12 && group != "Bulan" && group != "Triwulan" && group != "Provinsi" {
 		other := tablePoint{Label: fmt.Sprintf("Kelompok lain (%d)", len(chart.Points)-12), Remainder: true}
 		for _, point := range chart.Points[12:] {
 			other.Value += point.Value

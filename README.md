@@ -54,7 +54,9 @@ contains native charts driven by COUNTIF/SUMIF formulas referencing that sheet.
 Month, quarter, category, duration and target helpers recalculate from the exported
 source columns. Category charts combine groups beyond the largest 12 into a
 remainder; the data sheet preserves every filtered row. The separate PNG download
-captures only the filtered diagram displayed with the table.
+captures only the filtered diagram displayed with the table. Geographic map
+exports embed a PNG of the filtered province map in `Diagram`, alongside a native
+province chart that remains connected to `Data`.
 
 ## Release
 

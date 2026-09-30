@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"image"
+	_ "image/png"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -75,7 +78,7 @@ func tableCSV(data *tableData) ([]byte, error) {
 	return output.Bytes(), writer.Error()
 }
 
-func excelTableWorkbook(data *tableData) (*excelize.File, error) {
+func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File, error) {
 	workbook := excelize.NewFile()
 	var firstError error
 	check := func(err error) {
@@ -268,6 +271,17 @@ func excelTableWorkbook(data *tableData) (*excelize.File, error) {
 		check(workbook.SetCellStyle("Diagram", valueCell, valueCell, styleIDs[kind]))
 	}
 	if len(data.Chart.Points) > 0 {
+		anchor := "D4"
+		if data.Chart.Type == "map" && len(chartImages) > 0 && len(chartImages[0]) > 0 {
+			config, _, err := image.DecodeConfig(bytes.NewReader(chartImages[0]))
+			check(err)
+			if err == nil {
+				scale := 960.0 / float64(config.Width)
+				check(workbook.AddPictureFromBytes("Diagram", "D4", &excelize.Picture{Extension: ".png", File: chartImages[0], Format: &excelize.GraphicOptions{ScaleX: scale, ScaleY: scale}}))
+				anchor = "D" + strconv.Itoa(6+int(float64(config.Height)*scale/20))
+				check(workbook.SetCellValue("Diagram", "A3", "Peta: snapshot PNG. Diagram batang provinsi di bawah tetap menghitung sheet Data."))
+			}
+		}
 		chartType := excelize.Bar
 		if data.Chart.Type == "column" {
 			chartType = excelize.Col
@@ -276,7 +290,7 @@ func excelTableWorkbook(data *tableData) (*excelize.File, error) {
 			chartType = excelize.Doughnut
 		}
 		end := len(data.Chart.Points) + 4
-		check(workbook.AddChart("Diagram", "D4", &excelize.Chart{
+		check(workbook.AddChart("Diagram", anchor, &excelize.Chart{
 			Type:      chartType,
 			Series:    []excelize.ChartSeries{{Name: "'Diagram'!$B$4", Categories: fmt.Sprintf("'Diagram'!$A$5:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$5:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"056992"}}}},
 			Title:     excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: data.Chart.Title}}},
@@ -311,12 +325,30 @@ func (api *spartaAPI) tableExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
+	var chartImage []byte
+	if r.Method == http.MethodPost {
+		if format != "xlsx" || data.Chart.Type != "map" || r.Header.Get("Content-Type") != "image/png" {
+			writeJSON(w, 400, map[string]string{"error": "Gambar ekspor tidak valid"})
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+		chartImage, err = io.ReadAll(r.Body)
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": "Gambar ekspor terlalu besar"})
+			return
+		}
+		config, kind, err := image.DecodeConfig(bytes.NewReader(chartImage))
+		if err != nil || kind != "png" || config.Width <= 0 || config.Height <= 0 || config.Width > 8192 || config.Height > 8192 || int64(config.Width)*int64(config.Height) > 16000000 {
+			writeJSON(w, 400, map[string]string{"error": "Gambar ekspor tidak valid"})
+			return
+		}
+	}
 	var output []byte
 	if format == "csv" {
 		output, err = tableCSV(data)
 	} else {
 		var workbook *excelize.File
-		workbook, err = excelTableWorkbook(data)
+		workbook, err = excelTableWorkbook(data, chartImage)
 		if err == nil {
 			defer workbook.Close()
 			var buffer *bytes.Buffer

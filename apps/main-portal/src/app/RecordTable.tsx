@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import styles from "./record-table.module.css";
+import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
@@ -75,6 +76,12 @@ function Diagram({ chart }: { chart: Chart }) {
   const value = (n: number) => chart.currency ? money(n) : count(n);
   const max = Math.max(...points.map(point => point.value), 1);
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
+  if (chart.type === "map") return <svg className={styles.diagramSvg} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={chart.title}>
+    <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#bcbcbc"/>
+    <g fill="#efefef" stroke="#d5d5d5" strokeWidth=".7">{NEIGHBOR_PATHS.map(country => <path key={country.name} d={country.d}/>)}</g>
+    <g fill="#f7f7f7" stroke="#d4d4d4" strokeWidth=".85">{INDONESIA_PROVINCE_PATHS.map(province => <path key={province.name} d={province.d}/>)}</g>
+    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <g key={point.label}><circle cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle><text x={position.x} y={position.y + 4} textAnchor="middle" fontSize="10" fill="#173d52">{count(point.value)}</text></g> : null; })}
+  </svg>;
   if (chart.type === "doughnut") {
     const total = points.reduce((sum, point) => sum + point.value, 0);
     return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(360, points.length * 32 + 70)}`} role="img" aria-label={chart.title}>
@@ -126,6 +133,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
   if (range.from) { query.set("from", range.from); query.set("to", range.to); }
   if (group) query.set("group", group);
+  if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
   useEffect(() => {
     const controller = new AbortController();
@@ -149,7 +157,9 @@ export default function RecordTable({ source, description, badge, initialGroup }
   async function exportData(format: "csv" | "xlsx") {
     setExportOpen(false); setBusy(format); setError("");
     try {
-      const response = await fetch(`/api/table-view/export?${queryString}&format=${format}`, { credentials: "same-origin", cache: "no-store" });
+      let image: Blob | null = null;
+      if (format === "xlsx" && data?.chart.type === "map" && chartRef.current) { const { toBlob } = await import("html-to-image"); image = await toBlob(chartRef.current,{backgroundColor:"#ffffff",pixelRatio:2,skipFonts:true}); if (!image) throw new Error("Gambar peta belum berhasil dibuat."); }
+      const response = await fetch(`/api/table-view/export?${queryString}&format=${format}`, { credentials: "same-origin", cache: "no-store", ...(image ? { method:"POST",headers:{"Content-Type":"image/png"},body:image } : {}) });
       if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil.");
       const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satusnsu.${format}`;
       downloadBlob(await response.blob(), filename);

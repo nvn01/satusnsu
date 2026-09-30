@@ -16,7 +16,7 @@ type Insights = {
   targetKnown: number; onTime: number; late: number; targetByDivision: TargetDivision[];
   surveyFilled: number; sourceAsOf: string | null;
 };
-type Drilldown = { dimension: string; value: string; title: string; description: string };
+type Drilldown = { dimension: string; value: string; title: string; description: string; group?: string };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const divisionNames: Record<string, string> = {
   massa: "Massa", panjang: "Panjang", suhu: "Suhu", akustik: "Akustik dan Vibrasi",
@@ -54,8 +54,8 @@ export default function SpartaAnalytics() {
       .then(async response => { if (!response.ok) throw new Error("Data belum tersedia."); setData(await response.json()); })
       .catch(() => setError("Data SPARTA belum dapat dimuat. Coba muat ulang halaman."));
   }, []);
-  const open = useCallback((dimension: string, value: string, title: string, description: string) => {
-    setActive({ dimension, value, title, description });
+  const open = useCallback((dimension: string, value: string, title: string, description: string, group?: string) => {
+    setActive({ dimension, value, title, description, group });
   }, []);
   const close = useCallback(() => { setActive(null); }, []);
   useEffect(() => {
@@ -115,7 +115,7 @@ export default function SpartaAnalytics() {
 
     <div className={styles.sectionHeading}><div><span>VOLUME LAYANAN</span><h2>Bagaimana sertifikat tersebar?</h2></div><p>Hitungan berdasarkan tanggal pengesahan, bukan jumlah permohonan masuk.</p></div>
     <div className={styles.heroGrid}>
-      <Panel title="Sertifikat per bulan" kicker="TREN 2026" onOpen={showAll} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
+      <Panel title="Sertifikat per bulan" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
         <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><span className={styles.monthTrack}>{count ? <strong style={{ bottom: `calc(${count / maxMonth * 100}% + 3px)` }}>{number(count)}</strong> : null}<i style={{ height: `${count / maxMonth * 100}%` }} /></span><small>{months[index]}</small></button>)}</div>
       </Panel>
       <Panel title="Menurut bidang SNSU" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
@@ -125,21 +125,21 @@ export default function SpartaAnalytics() {
 
     <div className={styles.sectionHeading}><div><span>PELANGGAN & ALAT</span><h2>Siapa dan apa yang paling sering dilayani?</h2></div><p>Satu sertifikat dihitung satu kali; nama mengikuti penulisan sumber.</p></div>
     <div className={styles.twoGrid}>
-      <Panel title="Alat pelanggan terbanyak" kicker={`${number(data.distinctInstruments)} JENIS NAMA ALAT`} onOpen={showAll} note="Daftar menunjukkan 8 nama alat teratas.">
+      <Panel title="Alat pelanggan terbanyak" kicker={`${number(data.distinctInstruments)} JENIS NAMA ALAT`} onOpen={() => open("all", "", "Alat pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut nama alat.", "Alat Pelanggan")} note="Daftar menunjukkan 8 nama alat teratas.">
         <RankedBars items={data.topInstruments} total={data.total} color="#056992" onSelect={item => open("instrument", item.name, item.name, "Sertifikat untuk nama alat ini pada ekspor SPARTA.")} />
       </Panel>
-      <Panel title="Kantor pelanggan terbanyak" kicker={`${number(data.distinctCustomers)} NAMA KANTOR`} onOpen={showAll} note="Perbedaan ejaan kantor pada SPARTA belum digabungkan.">
+      <Panel title="Kantor pelanggan terbanyak" kicker={`${number(data.distinctCustomers)} NAMA KANTOR`} onOpen={() => open("all", "", "Kantor pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut kantor pelanggan.", "Kantor Pelanggan")} note="Perbedaan ejaan kantor pada SPARTA belum digabungkan.">
         <RankedBars items={data.topCustomers} total={data.total} color="#4f86a6" onSelect={item => open("customer", item.name, item.name, "Sertifikat dari kantor pelanggan ini pada ekspor SPARTA.")} />
       </Panel>
     </div>
 
     <div className={styles.sectionHeading}><div><span>PROSES KALIBRASI</span><h2>Berapa lama sampai sertifikat disahkan?</h2></div><p>Dihitung dari tanggal daftar sampai tanggal pengesahan.</p></div>
     <div className={styles.processGrid}>
-      <Panel title="Durasi penyelesaian" kicker="DARI PENDAFTARAN" onOpen={showAll} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
+      <Panel title="Durasi penyelesaian" kicker="DARI PENDAFTARAN" onOpen={() => open("all", "", "Durasi penyelesaian", "Rentang dari tanggal daftar hingga pengesahan sertifikat.", "Rentang durasi")} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
         <div className={styles.median}><strong>{number(data.medianDays)}</strong><span>hari median</span></div>
         <RankedBars items={data.durationBuckets} total={data.total} color="#e09132" onSelect={item => open("duration", item.name, `Durasi ${item.name}`, "Rentang waktu dari pendaftaran hingga pengesahan sertifikat.")} />
       </Panel>
-      <Panel title="Target selesai pada ekspor" kicker="TEPAT WAKTU" onOpen={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")} note="Target dapat berubah di SPARTA; perbandingan memakai target yang ada pada snapshot ini.">
+      <Panel title="Target selesai pada ekspor" kicker="TEPAT WAKTU" onOpen={() => open("all", "", "Target selesai pada ekspor", "Perbandingan pengesahan dengan target selesai pada snapshot.", "Target selesai")} note="Target dapat berubah di SPARTA; perbandingan memakai target yang ada pada snapshot ini.">
         <div className={styles.targetSplit}>
           <button type="button" onClick={() => open("target", "tepat", "Sesuai target selesai", "Tanggal pengesahan tidak melewati target selesai pada ekspor.")}><span>Sesuai target</span><strong>{number(data.onTime)}</strong></button>
           <button type="button" onClick={() => open("target", "lewat", "Melewati target selesai", "Tanggal pengesahan melewati target selesai pada ekspor.")}><span>Melewati target</span><strong>{number(data.late)}</strong></button>
@@ -154,7 +154,7 @@ export default function SpartaAnalytics() {
     </div>
 
     <div className={styles.twoGrid}>
-      <Panel title="Status pada sertifikat" kicker="STATUS DI SPARTA" onOpen={showAll} note="Status ini hanya untuk baris yang memiliki sertifikat disahkan.">
+      <Panel title="Status pada sertifikat" kicker="STATUS DI SPARTA" onOpen={() => open("all", "", "Status pada sertifikat", "Seluruh sertifikat dikelompokkan menurut status sumber.", "Status SPARTA")} note="Status ini hanya untuk baris yang memiliki sertifikat disahkan.">
         <RankedBars items={data.statuses} total={data.total} color="#056992" onSelect={item => open("status", item.name, item.name, "Sertifikat dengan status ini pada snapshot SPARTA.")} />
       </Panel>
       <Panel title="Tanggal survei terisi" kicker="KELENGKAPAN DATA" onOpen={() => open("survey", "terisi", "Tanggal survei terisi", "Baris sertifikat yang memiliki tanggal pengisian survei.")} note="Ini menghitung tanggal yang terisi, bukan skor kepuasan.">
@@ -169,7 +169,7 @@ export default function SpartaAnalytics() {
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}`} source={{ view: "sparta", dimension: active.dimension, value: active.value }} description={active.description} badge={active.title} initialGroup={({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
+      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}:${active.group}`} source={{ view: "sparta", dimension: active.dimension, value: active.value }} description={active.description} badge={active.title} initialGroup={active.group ?? ({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
     </div>, document.body) : null}
   </>;
 }

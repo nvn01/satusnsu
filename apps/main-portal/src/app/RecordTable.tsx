@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ListOrdered, Users, X } from "lucide-react";
 import styles from "./record-table.module.css";
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 
@@ -12,7 +13,7 @@ type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
   total: number; page: number; pageSize: number; undated: number;
   metrics: { label: string; value: number; unit?: string }[];
-  groups: string[]; chart: Chart;
+  chart: Chart;
 };
 type Range = { from: string; to: string };
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
@@ -48,11 +49,11 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
   }
   return <div className={styles.datePicker} ref={root}>
     <button type="button" className={styles.controlButton} disabled={disabled} aria-expanded={open} aria-controls={id} onClick={() => { setDraft(value); if (value.from) setMonth(new Date(`${value.from.slice(0, 7)}-01T12:00:00`)); setOpen(!open); }}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/></svg>
+      <CalendarDays aria-hidden="true" />
       {value.from ? `${dateLabel(value.from)}${value.to !== value.from ? ` – ${dateLabel(value.to)}` : ""}` : "Pilih rentang tanggal"}
     </button>
     {open && <div className={styles.calendarPopover} id={id} role="dialog" aria-label={`Filter ${label}`}>
-      <div className={styles.calendarNavigation}><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Bulan sebelumnya">‹</button><span>{label}</span><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Bulan berikutnya">›</button></div>
+      <div className={styles.calendarNavigation}><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Bulan sebelumnya"><ChevronLeft size={16} aria-hidden="true" /></button><span>{label}</span><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Bulan berikutnya"><ChevronRight size={16} aria-hidden="true" /></button></div>
       <div className={styles.months}>{[0, 1].map(offset => {
         const current = new Date(month.getFullYear(), month.getMonth() + offset, 1);
         const start = new Date(current.getFullYear(), current.getMonth(), 1 - current.getDay());
@@ -122,7 +123,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const [range, setRange] = useState<Range>({ from: "", to: "" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [group, setGroup] = useState(initialGroup ?? "");
+  const group = initialGroup ?? "";
   const [data, setData] = useState<TableData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -185,14 +186,47 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const currentPage = data?.page ?? page;
   return <div className={styles.tableView}>
     <div className={styles.intro}><p>{description}</p>{badge && <span className={styles.badge}>Filter: {badge}</span>}</div>
-    <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => <article key={metric.label}><span>{metric.label}</span><strong>{metric.unit === "IDR" ? money(metric.value) : count(metric.value)}</strong><small>Seluruh hasil filter</small></article>)}</div>
+    <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
+      const MetricIcon = metric.unit === "IDR" ? Coins : /petugas|pelanggan|pemilik/i.test(metric.label) ? Users : /tanggal/i.test(metric.label) ? CalendarCheck : /order/i.test(metric.label) ? ListOrdered : FileCheck;
+      return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : count(metric.value)}</strong></article>;
+    })}</div>
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); changed(); }}/></label>
-      <div className={styles.actions}><DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={!!busy} onApply={next => { setRange(next); changed(); }}/><div className={styles.export} ref={exportRef}><button type="button" className={styles.controlButton} disabled={disabled || !data?.total} aria-haspopup="menu" aria-expanded={exportOpen} onClick={() => setExportOpen(!exportOpen)}>{busy === "csv" || busy === "xlsx" ? "Mengekspor…" : "Export data"}<span aria-hidden="true">⌄</span></button>{exportOpen && <div className={styles.exportMenu} role="menu"><button type="button" role="menuitem" onClick={() => exportData("csv")}>CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx")}>Excel + diagram (.xlsx)</button></div>}</div><button type="button" className={styles.controlButton} disabled={disabled || !data?.total} onClick={downloadDiagram}>{busy === "png" ? "Membuat PNG…" : "Download diagram"}<span className={styles.fileType}>PNG</span></button></div>
+      <div className={styles.actions}>
+        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={!!busy} onApply={next => { setRange(next); changed(); }}/>
+        <div className={styles.export} ref={exportRef}>
+          <button type="button" className={styles.controlButton} disabled={disabled || !data?.total} aria-haspopup="menu" aria-expanded={exportOpen} onClick={() => setExportOpen(!exportOpen)}><Download aria-hidden="true" />{busy === "csv" || busy === "xlsx" ? "Mengekspor…" : "Export data"}{exportOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
+          {exportOpen && <div className={styles.exportMenu} role="menu"><button type="button" role="menuitem" onClick={() => exportData("csv")}><FileText size={17} aria-hidden="true" />CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx")}><FileSpreadsheet size={17} aria-hidden="true" />Excel + diagram (.xlsx)</button></div>}
+        </div>
+        <button type="button" className={styles.controlButton} disabled={disabled || !data?.total} onClick={downloadDiagram}><Download aria-hidden="true" />{busy === "png" ? "Membuat PNG…" : "Download diagram"}<span className={styles.fileType}>PNG</span></button>
+      </div>
     </div>
     <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}{range.from ? `: ${dateLabel(range.from)} – ${dateLabel(range.to)}` : ": semua tanggal"}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
     {error && <p className={styles.error} role="alert">{error}</p>}
-    <div className={styles.tableShell} aria-busy={loading}><div className={styles.tableScroll}><table><thead><tr>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead><tbody>{data?.records.map(row => <Fragment key={row.id}><tr className={expanded === row.id ? styles.activeRow : ""}>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-expanded={expanded === row.id} aria-controls={`record-${row.id}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Rincian <span aria-hidden="true">{expanded === row.id ? "⌃" : "⌄"}</span></button></td></tr>{expanded === row.id && <tr className={styles.detailRow}><td colSpan={data.columns.length + 1}><section id={`record-${row.id}`} className={styles.recordDetail}><header><div><small>{row.sourceTable} · ID / baris {row.sourceId}</small><h3>{row.cells[0]}</h3></div><button type="button" onClick={() => setExpanded(null)} aria-label="Tutup rincian baris">×</button></header><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl></section></td></tr>}</Fragment>)}</tbody></table>{loading ? <p className={styles.message} role="status">Memuat hasil filter…</p> : data?.total === 0 ? <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p> : null}</div><div className={styles.footer}><label>Baris per halaman<select aria-label="Baris per halaman" value={pageSize} disabled={!!busy} onChange={event => { setPageSize(Number(event.target.value)); changed(); }}>{[5, 10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label><span>{data ? `${data.total ? count((currentPage - 1) * data.pageSize + 1) : "0"}–${count((currentPage - 1) * data.pageSize + data.records.length)} dari ${count(data.total)}` : "Memuat…"}</span><nav aria-label="Halaman tabel"><button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman pertama" onClick={() => { setPage(1); setExpanded(null); setLoading(true); }}>«</button><button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman sebelumnya" onClick={() => { setPage(currentPage - 1); setExpanded(null); setLoading(true); }}>‹</button><span>{currentPage} / {totalPages}</span><button type="button" disabled={disabled || currentPage >= totalPages} aria-label="Halaman berikutnya" onClick={() => { setPage(currentPage + 1); setExpanded(null); setLoading(true); }}>›</button><button type="button" disabled={disabled || currentPage >= totalPages} aria-label="Halaman terakhir" onClick={() => { setPage(totalPages); setExpanded(null); setLoading(true); }}>»</button></nav></div></div>
-    {data && <section className={styles.chartSection}><div className={styles.chartToolbar}><span>Diagram hasil filter</span><label>Kelompok<select aria-label="Kelompok diagram" value={group || data.chart.group} disabled={!!busy} onChange={event => { setGroup(event.target.value); changed(); }}>{data.groups.map(option => <option key={option}>{option}</option>)}</select></label></div><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from ? `${dateLabel(range.from)} – ${dateLabel(range.to)} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></section>}
+    <div className={styles.tableShell} aria-busy={loading}>
+      <div className={styles.tableScroll}>
+        <table>
+          <thead><tr>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
+          <tbody>{data?.records.map(row => <Fragment key={row.id}>
+            <tr className={expanded === row.id ? styles.activeRow : ""}>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-expanded={expanded === row.id} aria-controls={`record-${row.id}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Rincian {expanded === row.id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</button></td></tr>
+            {expanded === row.id && <tr className={styles.detailRow}><td colSpan={data.columns.length + 1}><section id={`record-${row.id}`} className={styles.recordDetail}><header><div><small>{row.sourceTable} · ID / baris {row.sourceId}</small><h3>{row.cells[0]}</h3></div><button type="button" onClick={() => setExpanded(null)} aria-label="Tutup rincian baris"><X size={18} aria-hidden="true" /></button></header><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl></section></td></tr>}
+          </Fragment>)}</tbody>
+        </table>
+        {loading ? <p className={styles.message} role="status">Memuat hasil filter…</p> : data?.total === 0 ? <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p> : null}
+      </div>
+      <div className={styles.footer}>
+        <label>Baris per halaman<select aria-label="Baris per halaman" value={pageSize} disabled={!!busy} onChange={event => { setPageSize(Number(event.target.value)); changed(); }}>{[5, 10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+        <span>{data ? `${data.total ? count((currentPage - 1) * data.pageSize + 1) : "0"}–${count((currentPage - 1) * data.pageSize + data.records.length)} dari ${count(data.total)}` : "Memuat…"}</span>
+        <nav aria-label="Halaman tabel">
+          <button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman pertama" onClick={() => { setPage(1); setExpanded(null); setLoading(true); }}><ChevronsLeft size={16} aria-hidden="true" /></button>
+          <button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman sebelumnya" onClick={() => { setPage(currentPage - 1); setExpanded(null); setLoading(true); }}><ChevronLeft size={16} aria-hidden="true" /></button>
+          <span>{currentPage} / {totalPages}</span>
+          <button type="button" disabled={disabled || currentPage >= totalPages} aria-label="Halaman berikutnya" onClick={() => { setPage(currentPage + 1); setExpanded(null); setLoading(true); }}><ChevronRight size={16} aria-hidden="true" /></button>
+          <button type="button" disabled={disabled || currentPage >= totalPages} aria-label="Halaman terakhir" onClick={() => { setPage(totalPages); setExpanded(null); setLoading(true); }}><ChevronsRight size={16} aria-hidden="true" /></button>
+        </nav>
+      </div>
+    </div>
+    {/* The diagram is rendered outside the table layout only to generate downloads. */}
+    {data && <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from ? `${dateLabel(range.from)} – ${dateLabel(range.to)} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></div>}
   </div>;
 }

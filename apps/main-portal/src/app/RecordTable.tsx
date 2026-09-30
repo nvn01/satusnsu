@@ -76,11 +76,12 @@ function Diagram({ chart }: { chart: Chart }) {
   const value = (n: number) => chart.currency ? money(n) : count(n);
   const max = Math.max(...points.map(point => point.value), 1);
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
-  if (chart.type === "map") return <svg className={styles.diagramSvg} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={chart.title}>
+  if (chart.type === "map") return <svg className={styles.diagramSvg} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT + Math.ceil(points.length / 3) * 28 + 34}`} role="img" aria-label={chart.title}>
     <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#bcbcbc"/>
     <g fill="#efefef" stroke="#d5d5d5" strokeWidth=".7">{NEIGHBOR_PATHS.map(country => <path key={country.name} d={country.d}/>)}</g>
     <g fill="#f7f7f7" stroke="#d4d4d4" strokeWidth=".85">{INDONESIA_PROVINCE_PATHS.map(province => <path key={province.name} d={province.d}/>)}</g>
-    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <g key={point.label}><circle cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle><text x={position.x} y={position.y + 4} textAnchor="middle" fontSize="10" fill="#173d52">{count(point.value)}</text></g> : null; })}
+    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <circle key={point.label} cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle> : null; })}
+    {points.map((point, index) => <g key={point.label} transform={`translate(${(index % 3) * MAP_WIDTH / 3 + 10} ${MAP_HEIGHT + 30 + Math.floor(index / 3) * 28})`}><circle cx="5" cy="-5" r="4" fill="#168bd2"/><text x="18" y="0" fontSize="13" fill="#173d52">{point.label}</text><text x={MAP_WIDTH / 3 - 27} y="0" fontSize="13" fontWeight="600" textAnchor="end" fill="#173d52">{value(point.value)}</text></g>)}
   </svg>;
   if (chart.type === "doughnut") {
     const total = points.reduce((sum, point) => sum + point.value, 0);
@@ -158,7 +159,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
     setExportOpen(false); setBusy(format); setError("");
     try {
       let image: Blob | null = null;
-      if (format === "xlsx" && data?.chart.type === "map" && chartRef.current) { const { toBlob } = await import("html-to-image"); image = await toBlob(chartRef.current,{backgroundColor:"#ffffff",pixelRatio:2,skipFonts:true}); if (!image) throw new Error("Gambar peta belum berhasil dibuat."); }
+      if (format === "xlsx" && data?.chart.type === "map" && chartRef.current) { const { toBlob } = await import("html-to-image"); image = await toBlob(chartRef.current,{backgroundColor:"#ffffff",pixelRatio:Math.max(2,1800 / Math.max(chartRef.current.clientWidth,1)),skipFonts:true}); if (!image) throw new Error("Gambar peta belum berhasil dibuat."); }
       const response = await fetch(`/api/table-view/export?${queryString}&format=${format}`, { credentials: "same-origin", cache: "no-store", ...(image ? { method:"POST",headers:{"Content-Type":"image/png"},body:image } : {}) });
       if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil.");
       const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satusnsu.${format}`;
@@ -171,7 +172,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
     setBusy("png"); setError("");
     try {
       const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(chartRef.current, { backgroundColor: "#ffffff", pixelRatio: 2, cacheBust: true, skipFonts: true });
+      const blob = await toBlob(chartRef.current, { backgroundColor: "#ffffff", pixelRatio: Math.max(2,1800 / Math.max(chartRef.current.clientWidth,1)), cacheBust: true, skipFonts: true });
       if (!blob) throw new Error("Gambar belum berhasil dibuat.");
       downloadBlob(blob, `diagram-satusnsu-${source.view}-${new Date().toISOString().slice(0, 10)}.png`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Diagram belum berhasil diunduh."); }

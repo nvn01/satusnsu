@@ -194,3 +194,38 @@ func TestChartRemainderPreservesTotals(t *testing.T) {
 		t.Fatal("top groups must retain all remaining rows in the final group")
 	}
 }
+
+func TestExcelPreservesSourceCategoryCaseAndSpacing(t *testing.T) {
+	data := &tableData{Title: "Kategori sumber", DateLabel: "Tanggal bayar", Columns: []tableColumn{{"No. Order", "text"}, {"Pelanggan", "text"}, {"Nilai Tagihan", "currency"}}, AmountCol: 2, DateCol: -1}
+	for i, label := range []string{"Kalibrator", "kalibrator", "Kalibrator ", ">Nama*?"} {
+		data.Records = append(data.Records, tableRow{ID: strconv.Itoa(i), Cells: []any{strconv.Itoa(i), label, float64((i + 1) * 100)}, Groups: map[string]string{"Pelanggan": label}})
+	}
+	data.Total = len(data.Records)
+	data.Chart = buildTableChart(data, "Pelanggan")
+	if len(data.Chart.Points) != 4 {
+		t.Fatal("source category spelling must remain separate")
+	}
+	workbook, err := excelTableWorkbook(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbook.Close()
+	for i, point := range data.Chart.Points {
+		cell := "B" + strconv.Itoa(i+5)
+		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
+		if err != nil || value != strconv.FormatFloat(point.Value, 'f', -1, 64) {
+			t.Fatalf("category %q: got %s %v, want %v", point.Label, value, err, point.Value)
+		}
+	}
+	if err := workbook.SetCellValue("Data", "B5", "kalibrator"); err != nil {
+		t.Fatal(err)
+	}
+	for i, point := range data.Chart.Points {
+		if point.Label == "kalibrator" {
+			value, err := workbook.CalcCellValue("Diagram", "B"+strconv.Itoa(i+5), excelize.Options{RawCellValue: true})
+			if err != nil || value != "300" {
+				t.Fatalf("editing source case must recalculate: %s %v", value, err)
+			}
+		}
+	}
+}

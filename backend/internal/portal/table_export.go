@@ -98,7 +98,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	groupCol := len(columns)
 	columns = append(columns, tableColumn{"Kelompok Diagram (" + data.Chart.Group + ")", "text"})
+	codeCol := len(columns)
+	columns = append(columns, tableColumn{"Kode Diagram", "number"})
 	groupLetter, err := excelize.ColumnNumberToName(groupCol + 1)
+	check(err)
+	codeLetter, err := excelize.ColumnNumberToName(codeCol + 1)
 	check(err)
 	lastLetter, err := excelize.ColumnNumberToName(len(columns))
 	check(err)
@@ -153,7 +157,14 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			if strings.TrimSpace(group) == "" || group == "–" {
 				group = "Tidak tercatat"
 			}
-			values = append(values, group)
+			code := 0
+			for i, point := range data.Chart.Points {
+				if !point.Remainder && point.Label == group {
+					code = i + 1
+					break
+				}
+			}
+			values = append(values, group, code)
 		}
 		for colIndex, column := range columns {
 			cell, err := excelize.CoordinatesToCellName(colIndex+1, rowNumber)
@@ -178,7 +189,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if originalGroupCol >= 0 && data.Chart.Group != "Triwulan" {
 			originalCell, err := excelize.CoordinatesToCellName(originalGroupCol+1, rowNumber)
 			check(err)
-			formula := fmt.Sprintf(`IF(OR(%s="",%s="–"),"Tidak tercatat",%s)`, originalCell, originalCell, originalCell)
+			formula := fmt.Sprintf(`IF(OR(TRIM(%s)="",%s="–"),"Tidak tercatat",%s)`, originalCell, originalCell, originalCell)
 			check(workbook.SetCellDefault("Data", groupCell, textValue(values[groupCol])))
 			check(workbook.SetCellFormula("Data", groupCell, formula))
 		}
@@ -216,12 +227,24 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 				}
 			}
 		}
+		// EXACT keeps source spelling, case, spaces and wildcard characters literal.
+		// A numeric key lets COUNTIF/SUMIF count the same categories as the portal.
+		codeFormula := "0"
+		for i := len(data.Chart.Points) - 1; i >= 0; i-- {
+			if !data.Chart.Points[i].Remainder {
+				codeFormula = fmt.Sprintf(`IF(EXACT(%s,'Diagram'!$A$%d),%d,%s)`, groupCell, i+5, i+1, codeFormula)
+			}
+		}
+		codeCell := fmt.Sprintf("%s%d", codeLetter, rowNumber)
+		check(workbook.SetCellDefault("Data", codeCell, textValue(values[codeCol])))
+		check(workbook.SetCellFormula("Data", codeCell, codeFormula))
 	}
 	for i, width := range widths {
 		letter, err := excelize.ColumnNumberToName(i + 1)
 		check(err)
 		check(workbook.SetColWidth("Data", letter, letter, float64(min(width, 52))))
 	}
+	check(workbook.SetColVisible("Data", codeLetter, false))
 	endRow := max(5, len(rows)+4)
 	check(workbook.AutoFilter("Data", fmt.Sprintf("A4:%s%d", lastLetter, endRow), nil))
 	check(workbook.SetPanes("Data", &excelize.Panes{Freeze: true, YSplit: 4, TopLeftCell: "A5", ActivePane: "bottomLeft"}))
@@ -237,7 +260,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	check(workbook.SetColWidth("Diagram", "B", "B", 23))
 	check(workbook.SetColWidth("Diagram", "C", "C", 3))
 	check(workbook.SetColWidth("Diagram", "D", "M", 12))
-	groupRange := fmt.Sprintf("'Data'!$%s$5:$%s$%d", groupLetter, groupLetter, endRow)
+	groupRange := fmt.Sprintf("'Data'!$%s$5:$%s$%d", codeLetter, codeLetter, endRow)
 	amountRange := ""
 	if data.AmountCol >= 0 {
 		letter, err := excelize.ColumnNumberToName(data.AmountCol + 1)
@@ -248,12 +271,9 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		number := i + 5
 		labelCell, valueCell := fmt.Sprintf("A%d", number), fmt.Sprintf("B%d", number)
 		check(workbook.SetCellValue("Diagram", labelCell, point.Label))
-		// Escape wildcards so office/instrument names containing ? or * remain literal.
-		escaped := fmt.Sprintf(`SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(%s,"~","~~"),"*","~*"),"?","~?")`, labelCell)
-		criteria := fmt.Sprintf(`IF(OR(LEFT(%s,1)="=",LEFT(%s,1)="<",LEFT(%s,1)=">"),"="&%s,%s)`, labelCell, labelCell, labelCell, labelCell, escaped)
-		formula := fmt.Sprintf("COUNTIF(%s,%s)", groupRange, criteria)
+		formula := fmt.Sprintf("COUNTIF(%s,%d)", groupRange, i+1)
 		if data.Chart.Currency {
-			formula = fmt.Sprintf("SUMIF(%s,%s,%s)", groupRange, criteria, amountRange)
+			formula = fmt.Sprintf("SUMIF(%s,%d,%s)", groupRange, i+1, amountRange)
 		}
 		if point.Remainder {
 			formula = fmt.Sprintf("COUNTA('Data'!$A$5:$A$%d)-SUM(B5:B%d)", endRow, number-1)

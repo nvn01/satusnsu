@@ -461,8 +461,8 @@ func buildTableChart(data *tableData, group string) tableChart {
 	}
 	counts := map[string]float64{}
 	for _, row := range data.Records {
-		label := strings.TrimSpace(row.Groups[group])
-		if label == "" || label == "–" {
+		label := row.Groups[group]
+		if strings.TrimSpace(label) == "" || label == "–" {
 			label = "Tidak tercatat"
 		}
 		value := 1.0
@@ -511,8 +511,8 @@ func tableMetrics(data *tableData) []tableMetric {
 	}{
 		{"Order berbeda", []string{"No. Order"}},
 		{"Pelanggan berbeda", []string{"Kantor Pelanggan", "Pelanggan", "Nama Pemilik"}},
-		{"Bidang / sublingkup", []string{"Bidang", "Sublingkup"}},
 		{"Petugas berbeda", []string{"Nama Petugas", "Nama Pelaksana", "Nama Penyelia"}},
+		{"Bidang / sublingkup", []string{"Bidang", "Sublingkup"}},
 	} {
 		key := ""
 		for _, option := range candidate.keys {
@@ -535,7 +535,11 @@ func tableMetrics(data *tableData) []tableMetric {
 				values[value] = true
 			}
 		}
-		metrics = append(metrics, tableMetric{Label: candidate.label, Value: float64(len(values))})
+		label := candidate.label
+		if key == "Nama Pemilik" {
+			label = "Pemilik berbeda"
+		}
+		metrics = append(metrics, tableMetric{Label: label, Value: float64(len(values))})
 		if len(metrics) == 3 {
 			break
 		}

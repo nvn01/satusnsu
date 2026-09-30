@@ -510,8 +510,8 @@ func tableMetrics(data *tableData) []tableMetric {
 		keys  []string
 	}{
 		{"Order berbeda", []string{"No. Order"}},
-		{"Pelanggan berbeda", []string{"Kantor Pelanggan", "Pelanggan", "Nama Pemilik"}},
 		{"Petugas berbeda", []string{"Nama Petugas", "Nama Pelaksana", "Nama Penyelia"}},
+		{"Pelanggan berbeda", []string{"Kantor Pelanggan", "Pelanggan", "Nama Pemilik"}},
 		{"Bidang / sublingkup", []string{"Bidang", "Sublingkup"}},
 	} {
 		key := ""

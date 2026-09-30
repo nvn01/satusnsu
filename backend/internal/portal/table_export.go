@@ -309,6 +309,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if data.Chart.Type == "doughnut" {
 			chartType = excelize.Doughnut
 		}
+		axisFormat, valueFormat := "#,##0", "#,##0"
+		if data.Chart.Currency {
+			axisFormat, valueFormat = `"Rp" 0,," jt"`, `"Rp" 0.0,," jt"`
+		}
+		zero := 0.0
 		end := len(data.Chart.Points) + 4
 		check(workbook.AddChart("Diagram", anchor, &excelize.Chart{
 			Type:      chartType,
@@ -316,9 +321,9 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			Title:     excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: data.Chart.Title}}},
 			Legend:    excelize.ChartLegend{Position: "none"},
 			Dimension: excelize.ChartDimension{Width: 960, Height: uint(max(460, min(len(data.Chart.Points)*28, 1200)))},
-			PlotArea:  excelize.ChartPlotArea{ShowVal: true},
-			XAxis:     excelize.ChartAxis{Font: excelize.Font{Size: 10}},
-			YAxis:     excelize.ChartAxis{Font: excelize.Font{Size: 10}},
+			PlotArea:  excelize.ChartPlotArea{ShowVal: true, NumFmt: excelize.ChartNumFmt{CustomNumFmt: valueFormat}},
+			XAxis:     excelize.ChartAxis{Font: excelize.Font{Size: 10}, ReverseOrder: chartType == excelize.Bar},
+			YAxis:     excelize.ChartAxis{Font: excelize.Font{Size: 10}, Minimum: &zero, NumFmt: excelize.ChartNumFmt{CustomNumFmt: axisFormat}},
 			HoleSize:  60,
 		}))
 	} else {

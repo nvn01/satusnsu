@@ -77,10 +77,12 @@ function Diagram({ chart }: { chart: Chart }) {
   const max = Math.max(...points.map(point => point.value), 1);
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
   if (chart.type === "map") return <svg className={styles.diagramSvg} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT + Math.ceil(points.length / 3) * 28 + 34}`} role="img" aria-label={chart.title}>
+    <svg x="0" y="0" width={MAP_WIDTH} height={MAP_HEIGHT} viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} overflow="hidden">
     <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#bcbcbc"/>
     <g fill="#efefef" stroke="#d5d5d5" strokeWidth=".7">{NEIGHBOR_PATHS.map(country => <path key={country.name} d={country.d}/>)}</g>
     <g fill="#f7f7f7" stroke="#d4d4d4" strokeWidth=".85">{INDONESIA_PROVINCE_PATHS.map(province => <path key={province.name} d={province.d}/>)}</g>
     {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <circle key={point.label} cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle> : null; })}
+    </svg>
     {points.map((point, index) => <g key={point.label} transform={`translate(${(index % 3) * MAP_WIDTH / 3 + 10} ${MAP_HEIGHT + 30 + Math.floor(index / 3) * 28})`}><circle cx="5" cy="-5" r="4" fill="#168bd2"/><text x="18" y="0" fontSize="13" fill="#173d52">{point.label}</text><text x={MAP_WIDTH / 3 - 27} y="0" fontSize="13" fontWeight="600" textAnchor="end" fill="#173d52">{value(point.value)}</text></g>)}
   </svg>;
   if (chart.type === "doughnut") {

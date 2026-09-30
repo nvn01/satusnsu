@@ -47,12 +47,19 @@ row details, inclusive date ranges, inline row details, and page sizes of
 the complete filtered selection. Date labels identify the relevant source date
 for each view. Table screens end at pagination; diagrams are available through
 PNG and Excel downloads. Controls use Lucide SVG icons.
+The range calendar uses the same DayPicker v8 selection behavior as the patient
+management reference: clicks adjust the existing range, update the filter, and
+the Show control closes the calendar. Single dates and clearing remain supported.
 
 `GET /api/table-view` reuses the existing source selectors and application access
 checks. `GET /api/table-view/export?format=csv|xlsx` exports all matching rows,
 including source identifiers, independently of pagination. Excel contains typed
-data, column widths, borders, filters and frozen headers in `Data`; `Diagram`
+data, automatic column widths and plain black borders in `Data`, starting with
+bold headers on row 1. Both sheets use ordinary cells without colored headers,
+merged titles, automatic filters or frozen panes. `Diagram`
 contains native charts driven by COUNTIF/SUMIF formulas referencing that sheet.
+Typed formula results and native chart caches preserve the initial chart values
+before a spreadsheet application recalculates the workbook.
 Month, quarter, category, duration and target helpers recalculate from the exported
 source columns. Category charts combine groups beyond the largest 12 into a
 remainder; the data sheet preserves every filtered row. The separate PNG download

@@ -11,10 +11,12 @@
     "check": "npm run lint && npm run typecheck"
   },
   "dependencies": {
+    "date-fns": "3.6.0",
     "html-to-image": "1.11.13",
     "lucide-react": "1.49.0",
     "next": "16.3.6",
     "react": "19.3.0",
+    "react-day-picker": "8.10.2",
     "react-dom": "19.3.0"
   },
   "devDependencies": {

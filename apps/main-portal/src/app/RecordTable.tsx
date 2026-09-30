@@ -2,6 +2,9 @@
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ListOrdered, Users, X } from "lucide-react";
+import { DayPicker } from "react-day-picker";
+import { format } from "date-fns";
+import { id as indonesian } from "date-fns/locale";
 import styles from "./record-table.module.css";
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 
@@ -30,8 +33,7 @@ const formatCell = (value: string | number | null, column: Column) => {
 
 function DateRangePicker({ value, label, disabled, onApply }: { value: Range; label: string; disabled: boolean; onApply: (range: Range) => void }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const selected = value.from ? { from: new Date(`${value.from}T12:00:00`), to: value.to ? new Date(`${value.to}T12:00:00`) : undefined } : undefined;
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
@@ -43,30 +45,26 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
     const node = root.current;
     return () => { document.removeEventListener("pointerdown", outside); node?.removeEventListener("keydown", escape); };
   }, [open]);
-  function select(day: string) {
-    if (!draft.from || draft.to) setDraft({ from: day, to: "" });
-    else setDraft(day < draft.from ? { from: day, to: draft.from } : { from: draft.from, to: day });
-  }
   return <div className={styles.datePicker} ref={root}>
-    <button type="button" className={styles.controlButton} disabled={disabled} aria-expanded={open} aria-controls={id} onClick={() => { setDraft(value); if (value.from) setMonth(new Date(`${value.from.slice(0, 7)}-01T12:00:00`)); setOpen(!open); }}>
+    <button type="button" className={styles.controlButton} disabled={disabled} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
       <CalendarDays aria-hidden="true" />
-      {value.from ? `${dateLabel(value.from)}${value.to !== value.from ? ` – ${dateLabel(value.to)}` : ""}` : "Pilih rentang tanggal"}
+      {selected?.from ? `${format(selected.from, "dd/MM/yyyy")}${selected.to ? ` – ${format(selected.to, "dd/MM/yyyy")}` : ""}` : "Pilih rentang tanggal"}
     </button>
     {open && <div className={styles.calendarPopover} id={id} role="dialog" aria-label={`Filter ${label}`}>
-      <div className={styles.calendarNavigation}><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Bulan sebelumnya"><ChevronLeft size={16} aria-hidden="true" /></button><span>{label}</span><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Bulan berikutnya"><ChevronRight size={16} aria-hidden="true" /></button></div>
-      <div className={styles.months}>{[0, 1].map(offset => {
-        const current = new Date(month.getFullYear(), month.getMonth() + offset, 1);
-        const start = new Date(current.getFullYear(), current.getMonth(), 1 - current.getDay());
-        return <div key={offset} className={styles.month}><h4>{current.toLocaleDateString("id-ID", { month: "long", year: "numeric" })}</h4><div className={styles.days}>{["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map(day => <small key={day}>{day}</small>)}{Array.from({ length: 42 }, (_, index) => {
-          const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
-          const key = dayKey(day);
-          const selected = key === draft.from || key === draft.to;
-          const inRange = !!draft.from && !!draft.to && key > draft.from && key < draft.to;
-          return <button key={key} type="button" aria-label={day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })} aria-pressed={selected} className={`${day.getMonth() !== current.getMonth() ? styles.outsideDay : ""} ${selected ? styles.selectedDay : ""} ${inRange ? styles.rangeDay : ""}`} onClick={() => select(key)}>{day.getDate()}</button>;
-        })}</div></div>;
-      })}</div>
-      <p className={styles.calendarHint}>{draft.from ? `${dateLabel(draft.from)}${draft.to ? ` – ${dateLabel(draft.to)}` : " · pilih tanggal akhir atau tampilkan satu hari"}` : "Pilih tanggal awal dan tanggal akhir."}</p>
-      <div className={styles.calendarActions}><button type="button" onClick={() => { onApply({ from: "", to: "" }); setOpen(false); }}>Hapus filter</button><button type="button" disabled={!draft.from} className={styles.primaryButton} onClick={() => { onApply({ from: draft.from, to: draft.to || draft.from }); setOpen(false); }}>Tampilkan</button></div>
+      <DayPicker initialFocus mode="range" defaultMonth={selected?.from} selected={selected}
+        onSelect={next => onApply({ from: next?.from ? dayKey(next.from) : "", to: next?.to ? dayKey(next.to) : "" })}
+        numberOfMonths={2} showOutsideDays weekStartsOn={0} locale={indonesian}
+        labels={{ labelPrevious: () => "Bulan sebelumnya", labelNext: () => "Bulan berikutnya", labelDay: day => day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) }}
+        components={{ IconLeft: () => <ChevronLeft size={16} aria-hidden="true" />, IconRight: () => <ChevronRight size={16} aria-hidden="true" /> }}
+        classNames={{ root: styles.calendar, months: styles.months, month: styles.month, caption: styles.monthCaption, caption_label: styles.monthLabel,
+          nav: styles.calendarNavigation, nav_button: styles.monthNavigationButton, nav_button_previous: styles.previousMonth, nav_button_next: styles.nextMonth,
+          table: styles.calendarTable, head_row: styles.week, head_cell: styles.weekday, row: styles.week, cell: styles.dayCell, day: styles.day,
+          day_selected: styles.selectedDay, day_outside: styles.outsideDay, day_range_start: styles.rangeStart, day_range_end: styles.rangeEnd,
+          day_range_middle: styles.rangeDay, day_today: styles.today, day_hidden: styles.hiddenDay }} />
+      <div className={styles.calendarFooter}>
+        {selected?.from && <p className={styles.calendarHint}>{format(selected.from, "d MMMM yyyy", { locale: indonesian })}{selected.to ? ` – ${format(selected.to, "d MMMM yyyy", { locale: indonesian })}` : ""}</p>}
+        <div className={styles.calendarActions}>{selected?.from && <button type="button" onClick={() => { onApply({ from: "", to: "" }); setOpen(false); }}>Hapus filter</button>}<button type="button" className={styles.primaryButton} onClick={() => setOpen(false)}>Tampilkan</button></div>
+      </div>
     </div>}
   </div>;
 }
@@ -135,7 +133,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const searchId = useId();
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
-  if (range.from) { query.set("from", range.from); query.set("to", range.to); }
+  if (range.from) { query.set("from", range.from); query.set("to", range.to || range.from); }
   if (group) query.set("group", group);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
@@ -201,7 +199,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
         <button type="button" className={styles.controlButton} disabled={disabled || !data?.total} onClick={downloadDiagram}><Download aria-hidden="true" />{busy === "png" ? "Membuat PNG…" : "Download diagram"}<span className={styles.fileType}>PNG</span></button>
       </div>
     </div>
-    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}{range.from ? `: ${dateLabel(range.from)} – ${dateLabel(range.to)}` : ": semua tanggal"}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
+    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}{range.from ? `: ${dateLabel(range.from)}${range.to ? ` – ${dateLabel(range.to)}` : ""}` : ": semua tanggal"}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.tableShell} aria-busy={loading}>
       <div className={styles.tableScroll}>
@@ -227,6 +225,6 @@ export default function RecordTable({ source, description, badge, initialGroup }
       </div>
     </div>
     {/* The diagram is rendered outside the table layout only to generate downloads. */}
-    {data && <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from ? `${dateLabel(range.from)} – ${dateLabel(range.to)} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></div>}
+    {data && <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from ? `${dateLabel(range.from)}${range.to ? ` – ${dateLabel(range.to)}` : ""} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></div>}
   </div>;
 }

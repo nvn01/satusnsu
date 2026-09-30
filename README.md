@@ -43,8 +43,10 @@ See [the data contract](docs/data-model-and-imports.md) and
 The main portal's certificate history, SPARTA certificates, source activities,
 validated activities, and MRQ tables share search across displayed fields and
 row details, inclusive date ranges, inline row details, and page sizes of
-5, 10 (default), 25, 50, or 100. Summary cards and diagrams use the complete
-filtered selection. Date labels identify the relevant source date for each view.
+5, 10 (default), 25, 50, or 100. Compact summary cards and exported diagrams use
+the complete filtered selection. Date labels identify the relevant source date
+for each view. Table screens end at pagination; diagrams are available through
+PNG and Excel downloads. Controls use Lucide SVG icons.
 
 `GET /api/table-view` reuses the existing source selectors and application access
 checks. `GET /api/table-view/export?format=csv|xlsx` exports all matching rows,
@@ -54,7 +56,7 @@ contains native charts driven by COUNTIF/SUMIF formulas referencing that sheet.
 Month, quarter, category, duration and target helpers recalculate from the exported
 source columns. Category charts combine groups beyond the largest 12 into a
 remainder; the data sheet preserves every filtered row. The separate PNG download
-captures only the filtered diagram displayed with the table. Geographic map
+captures the filtered diagram for the selected source view. Geographic map
 exports embed a PNG of the filtered province map in `Diagram`, alongside a native
 province chart that remains connected to `Data`.
 

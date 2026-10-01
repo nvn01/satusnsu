@@ -79,7 +79,7 @@ export default function TableFilters({ facets, numeric, value, bounds, range, di
         </fieldset>)}
       </div>
       <footer className={styles.filterFooter}>
-        <button type="button" className={styles.controlButton} onClick={() => { setDraft({}); setDraftBounds({}); setDraftRange({ from: "", to: "" }); }}>Atur ulang</button>
+        <button type="button" className={styles.controlButton} onClick={() => { onApply({}, {}, { from: "", to: "" }); close(); }}>Atur ulang</button>
         <button type="button" className={`${styles.controlButton} ${styles.applyFilters}`} disabled={!!invalid} onClick={() => {
           const nextBounds = Object.fromEntries(Object.entries(draftBounds).filter(([, limit]) => limit.min !== "" || limit.max !== "").map(([label, limit]) => [label, { min: limit.min === "" ? "" : String(Number(limit.min)), max: limit.max === "" ? "" : String(Number(limit.max)) }]));
           onApply(draft, nextBounds, draftRange); close();

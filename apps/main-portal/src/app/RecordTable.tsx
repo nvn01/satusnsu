@@ -7,6 +7,7 @@ import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
 import { format } from "date-fns";
 import { id as indonesian } from "date-fns/locale";
 import styles from "./record-table.module.css";
+import TableFilters, { type Facet, type NumericFilter, type FilterValues, type BoundsValues } from "./TableFilters";
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
@@ -18,7 +19,8 @@ type TableData = {
   total: number; sourceTotal: number; page: number; pageSize: number; undated: number;
   metrics: { label: string; value: number; unit?: string }[];
   chart: Chart;
-  categoryFilter?: { label: string; options: string[] };
+  facets: Facet[];
+  numericFilters: NumericFilter[];
 };
 type Range = { from: string; to: string };
 type Selection = { all: boolean; ids: Set<string> };
@@ -245,7 +247,8 @@ function blobBase64(blob: Blob): Promise<string> {
 export default function RecordTable({ source, description, badge, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
   const baseQuery = new URLSearchParams(Object.entries(source).map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [bounds, setBounds] = useState<BoundsValues>({});
   const [range, setRange] = useState<Range>({ from: "", to: "" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -260,20 +263,21 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const [busy, setBusy] = useState("");
   const captureRef = useRef<HTMLDivElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
-  const exportRef = useRef<HTMLDivElement>(null);
+  const allExportRef = useRef<HTMLDivElement>(null);
+  const selectedExportRef = useRef<HTMLDivElement>(null);
   const searchId = useId();
-  const categoryId = useId();
   const selectionNoteId = useId();
   const lastRequestedSearch = useRef("");
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
   if (range.from) query.set("from", range.from);
   if (range.to) query.set("to", range.to);
-  if (category) query.set("category", category);
+  if (Object.keys(filters).length) query.set("filters", JSON.stringify(filters));
+  if (Object.keys(bounds).length) query.set("bounds", JSON.stringify(Object.fromEntries(Object.entries(bounds).map(([label, limit]) => [label, { ...(limit.min !== "" ? { min: Number(limit.min) } : {}), ...(limit.max !== "" ? { max: Number(limit.max) } : {}) }]))));
   if (group) query.set("group", group);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
-  const hasFilters = !!(search.trim() || range.from || range.to || category);
+  const hasFilters = !!(search.trim() || range.from || range.to || Object.keys(filters).length || Object.keys(bounds).length);
   const selectedCount = selection.all ? Math.max(0, (data?.total ?? 0) - selection.ids.size) : selection.ids.size;
   const allSelected = !!data?.total && selectedCount === data.total;
   const exportCount = selectedCount || (hasFilters ? data?.total ?? 0 : 0);
@@ -294,15 +298,15 @@ export default function RecordTable({ source, description, badge, initialGroup }
   }, [queryString]);
   useEffect(() => {
     if (!exportOpen) return;
-    const outside = (event: PointerEvent) => { if (!exportRef.current?.contains(event.target as Node)) setExportOpen(null); };
+    const node = (exportOpen === "all" ? allExportRef : selectedExportRef).current;
+    const outside = (event: PointerEvent) => { if (!node?.contains(event.target as Node)) setExportOpen(null); };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         setExportOpen(null);
-        exportRef.current?.querySelector<HTMLButtonElement>(`[data-export="${exportOpen}"]`)?.focus();
+        node?.querySelector<HTMLButtonElement>(`[data-export="${exportOpen}"]`)?.focus();
       }
     };
-    const node = exportRef.current;
     document.addEventListener("pointerdown", outside);
     node?.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); node?.removeEventListener("keydown", escape); };
@@ -357,6 +361,12 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const disabled = loading || !!busy || !data;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const currentPage = data?.page ?? page;
+  function exportControl(scope: ExportScope) {
+    return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
+      <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
+      {exportOpen === scope && <div className={styles.exportMenu} role="menu" aria-label={scope === "all" ? "Format ekspor seluruh data" : "Format ekspor terpilih"}><button type="button" role="menuitem" onClick={() => exportData("csv", scope)}><FileText size={17} aria-hidden="true" />CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx", scope)}><FileSpreadsheet size={17} aria-hidden="true" />Excel + diagram (.xlsx)</button><button type="button" role="menuitem" onClick={() => exportData("png", scope)}><ImageDown size={17} aria-hidden="true" />Diagram (.png)</button></div>}
+    </div>;
+  }
   return <div className={styles.tableView}>
     <div className={styles.intro}><p>{description}</p>{badge && <span className={styles.badge}>Filter: {badge}</span>}</div>
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
@@ -364,20 +374,19 @@ export default function RecordTable({ source, description, badge, initialGroup }
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : count(metric.value)}</strong></article>;
     })}</div>
     <div className={styles.toolbar}>
-      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); changed(true); }}/></label>
-      {data?.categoryFilter && (data.categoryFilter.options.length > 1 || category) && <label className={styles.categoryPicker} htmlFor={categoryId}><span>{data.categoryFilter.label}</span><div className={styles.categorySelect}><select id={categoryId} value={category} disabled={!!busy} onChange={event => { setCategory(event.target.value); changed(true); }}><option value="">Semua {data.categoryFilter.label.toLowerCase()}</option>{data.categoryFilter.options.map(option => <option key={option} value={option}>{option}</option>)}</select><ChevronDown size={17} aria-hidden="true" /></div></label>}
+      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>
       <div className={styles.actions}>
-        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={!!busy} onApply={next => { setRange(next); changed(true); }}/>
-        <div className={styles.exportGroup} ref={exportRef}>{(hasFilters || selectedCount ? ["all", "selected"] as const : ["all"] as const).map(scope => <div className={styles.export} key={scope}>
-          <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" && exportCount ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
-          {exportOpen === scope && <div className={styles.exportMenu} role="menu" aria-label={scope === "all" ? "Format ekspor seluruh data" : "Format ekspor terpilih"}><button type="button" role="menuitem" onClick={() => exportData("csv", scope)}><FileText size={17} aria-hidden="true" />CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx", scope)}><FileSpreadsheet size={17} aria-hidden="true" />Excel + diagram (.xlsx)</button><button type="button" role="menuitem" onClick={() => exportData("png", scope)}><ImageDown size={17} aria-hidden="true" />Diagram (.png)</button></div>}
-        </div>)}</div>
+        <TableFilters facets={data?.facets ?? []} numeric={data?.numericFilters ?? []} value={filters} bounds={bounds} range={range} disabled={!data || !!busy} dateLabel={data?.dateLabel ?? "Tanggal"} onApply={(next, nextBounds, nextRange) => {
+          if (JSON.stringify([next, nextBounds, nextRange]) === JSON.stringify([filters, bounds, range])) return;
+          setFilters(next); setBounds(nextBounds); setRange(nextRange); changed(true);
+        }} renderDates={(value, onChange) => <DateRangePicker value={value} label={data?.dateLabel ?? "Tanggal"} disabled={false} onApply={onChange} />} />
+        {exportControl("all")}
       </div>
     </div>
-    <div className={styles.filterNote}><span>{category ? `${data?.categoryFilter?.label ?? "Bidang"}: ${category} · ` : ""}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{hasFilters && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setCategory(""); setRange({ from: "", to: "" }); changed(true); }}>Hapus filter</button>}</div>
+    <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`)).map(note => `${note} · `)}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{hasFilters && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" }); changed(true); }}>Hapus filter</button>}</div>
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
-      {selectedCount > 0 && <button type="button" disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}
+      <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.tableShell} aria-busy={loading}>

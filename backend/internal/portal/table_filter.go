@@ -1,10 +1,198 @@
 package portal
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
+	"math"
+	"net/url"
 	"sort"
 	"strings"
 )
+
+type tableFacetOption struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+type tableFacet struct {
+	Label   string             `json:"label"`
+	Options []tableFacetOption `json:"options"`
+}
+
+type tableNumericFilter struct {
+	Label string  `json:"label"`
+	Type  string  `json:"type"`
+	Min   float64 `json:"min"`
+	Max   float64 `json:"max"`
+}
+
+type tableBounds struct {
+	Min *float64 `json:"min,omitempty"`
+	Max *float64 `json:"max,omitempty"`
+}
+
+// Only meaningful categories are offered: identifiers remain in global search.
+// Values come from normalized columns/details in the authorized source.
+var tableFacetLabels = []string{
+	"Bidang", "Sublingkup", "Jenis data", "Jenis Pelanggan", "Status", "Status SPARTA",
+	"Status Sumber SPARTA", "Kepatuhan target", "Kelengkapan survei", "Penanda Insitu",
+	"Provinsi", "Direktorat", "Kantor Pelanggan", "Pelanggan", "Nama Pemilik",
+	"Alat Pelanggan", "Layanan / Alat", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia",
+	"Merek", "Model", "Merek / Model", "Disetujui Direktur", "Alasan", "Alasan Perubahan",
+}
+
+func tableFacetValue(data *tableData, row tableRow, label string) string {
+	for i, column := range data.Columns {
+		if column.Label == label && i < len(row.Cells) {
+			return strings.TrimSpace(textValue(row.Cells[i]))
+		}
+	}
+	for _, field := range row.Details {
+		if field.Label == label {
+			return strings.TrimSpace(field.Value)
+		}
+	}
+	return ""
+}
+
+// Build options once before any table filter or paging. Counts describe the
+// complete opened source, so combinations can be changed even after zero hits.
+func buildTableFilterOptions(data *tableData) {
+	data.Facets, data.NumericFilters = []tableFacet{}, []tableNumericFilter{}
+	available := map[string]bool{}
+	for index, column := range data.Columns {
+		if column.Type == "text" {
+			available[column.Label] = true
+		}
+		if column.Type != "number" && column.Type != "currency" {
+			continue
+		}
+		i := len(data.NumericFilters)
+		found := false
+		for _, row := range data.Records {
+			if index >= len(row.Cells) || row.Cells[index] == nil || textValue(row.Cells[index]) == "" {
+				continue
+			}
+			value := tableNumber(row.Cells[index])
+			if !found {
+				data.NumericFilters = append(data.NumericFilters, tableNumericFilter{Label: column.Label, Type: column.Type, Min: value, Max: value})
+				found = true
+			} else {
+				data.NumericFilters[i].Min = min(data.NumericFilters[i].Min, value)
+				data.NumericFilters[i].Max = max(data.NumericFilters[i].Max, value)
+			}
+		}
+	}
+	for _, row := range data.Records {
+		for _, field := range row.Details {
+			available[field.Label] = true
+		}
+	}
+	for _, label := range tableFacetLabels {
+		if !available[label] {
+			continue
+		}
+		counts := map[string]int{}
+		for _, row := range data.Records {
+			counts[tableFacetValue(data, row, label)]++
+		}
+		options := []tableFacetOption{}
+		for value, count := range counts {
+			options = append(options, tableFacetOption{Value: value, Count: count})
+		}
+		sort.Slice(options, func(i, j int) bool { return options[i].Value < options[j].Value })
+		data.Facets = append(data.Facets, tableFacet{Label: label, Options: options})
+	}
+}
+
+func filterTableFacets(data *tableData, query url.Values) error {
+	if len(query.Get("filters")) > 32768 || len(query.Get("bounds")) > 8192 {
+		return errors.New("Pilihan filter terlalu banyak")
+	}
+	choices := map[string][]string{}
+	bounds := map[string]tableBounds{}
+	if raw := query.Get("filters"); raw != "" {
+		var fields map[string][]json.RawMessage
+		if json.Unmarshal([]byte(raw), &fields) != nil || fields == nil || len(fields) > len(tableFacetLabels) {
+			return errors.New("Pilihan filter tidak valid")
+		}
+		for label, values := range fields {
+			choices[label] = []string{}
+			for _, rawValue := range values {
+				var value string
+				if !strings.HasPrefix(strings.TrimSpace(string(rawValue)), `"`) || json.Unmarshal(rawValue, &value) != nil {
+					return errors.New("Pilihan filter tidak valid")
+				}
+				choices[label] = append(choices[label], value)
+			}
+		}
+	}
+	if raw := query.Get("bounds"); raw != "" {
+		decoder := json.NewDecoder(strings.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&bounds) != nil || bounds == nil || len(bounds) > len(data.NumericFilters) || decoder.Decode(new(any)) != io.EOF {
+			return errors.New("Batas nilai tidak valid")
+		}
+	}
+	allowed := map[string]map[string]bool{}
+	for _, facet := range data.Facets {
+		allowed[facet.Label] = map[string]bool{}
+		for _, option := range facet.Options {
+			allowed[facet.Label][option.Value] = true
+		}
+	}
+	selected := map[string]map[string]bool{}
+	for label, values := range choices {
+		if allowed[label] == nil || len(values) == 0 || len(values) > 100 {
+			return errors.New("Pilihan filter tidak valid")
+		}
+		selected[label] = map[string]bool{}
+		for _, value := range values {
+			if !allowed[label][value] || selected[label][value] {
+				return errors.New("Pilihan filter tidak valid")
+			}
+			selected[label][value] = true
+		}
+	}
+	numeric := map[string]int{}
+	for label, bound := range bounds {
+		column := -1
+		for i, candidate := range data.Columns {
+			if candidate.Label == label && (candidate.Type == "currency" || candidate.Type == "number") {
+				column = i
+			}
+		}
+		if column < 0 || bound.Min == nil && bound.Max == nil || bound.Min != nil && (math.IsNaN(*bound.Min) || math.IsInf(*bound.Min, 0)) || bound.Max != nil && (math.IsNaN(*bound.Max) || math.IsInf(*bound.Max, 0)) || bound.Min != nil && bound.Max != nil && *bound.Min > *bound.Max {
+			return errors.New("Batas nilai tidak valid")
+		}
+		numeric[label] = column
+	}
+	if len(selected) == 0 && len(bounds) == 0 {
+		return nil
+	}
+	rows := make([]tableRow, 0, len(data.Records))
+rowLoop:
+	for _, row := range data.Records {
+		for label, values := range selected {
+			if !values[tableFacetValue(data, row, label)] {
+				continue rowLoop
+			}
+		}
+		for label, column := range numeric {
+			if column >= len(row.Cells) || row.Cells[column] == nil || textValue(row.Cells[column]) == "" {
+				continue rowLoop
+			}
+			value, bound := tableNumber(row.Cells[column]), bounds[label]
+			if bound.Min != nil && value < *bound.Min || bound.Max != nil && value > *bound.Max {
+				continue rowLoop
+			}
+		}
+		rows = append(rows, row)
+	}
+	data.Records = rows
+	return nil
+}
 
 type tableCategoryFilter struct {
 	Label   string   `json:"label"`

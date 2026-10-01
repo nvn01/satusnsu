@@ -23,6 +23,8 @@ func (api *spartaAPI) loadComparisonTable(r *http.Request) (*tableData, int, err
 		query.Del("from")
 		query.Del("to")
 		query.Del("category")
+		query.Del("filters")
+		query.Del("bounds")
 		query.Set("chartType", "bar")
 		query.Set("group", "Sublingkup")
 		request.URL.RawQuery = query.Encode()
@@ -44,7 +46,11 @@ func (api *spartaAPI) loadComparisonTable(r *http.Request) (*tableData, int, err
 	}
 	sort.SliceStable(data.Records, func(i, j int) bool { return data.Records[i].Date > data.Records[j].Date })
 	data.SourceTotal = len(data.Records)
+	buildTableFilterOptions(data)
 	if err := filterTableCategory(data, r.URL.Query().Get("category")); err != nil {
+		return nil, 400, err
+	}
+	if err := filterTableFacets(data, r.URL.Query()); err != nil {
 		return nil, 400, err
 	}
 	filterTable(data, r.URL.Query().Get("q"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))

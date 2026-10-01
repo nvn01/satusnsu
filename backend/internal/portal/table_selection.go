@@ -84,6 +84,8 @@ func prepareTableRequest(w http.ResponseWriter, r *http.Request, allowImage bool
 		query.Del("from")
 		query.Del("to")
 		query.Del("category")
+		query.Del("filters")
+		query.Del("bounds")
 	}
 	request := r.Clone(context.WithValue(r.Context(), tableSelectionKey{}, body.Selection))
 	copyURL := *r.URL

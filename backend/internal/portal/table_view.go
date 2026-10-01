@@ -100,6 +100,8 @@ type tableData struct {
 	DateCol        int                  `json:"-"`
 	Query          url.Values           `json:"-"`
 	CategoryFilter *tableCategoryFilter `json:"categoryFilter,omitempty"`
+	Facets         []tableFacet         `json:"facets"`
+	NumericFilters []tableNumericFilter `json:"numericFilters"`
 }
 
 type tableSourceResponse struct {
@@ -250,7 +252,11 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		}
 	}
 	data.SourceTotal = len(data.Records)
+	buildTableFilterOptions(data)
 	if err := filterTableCategory(data, query.Get("category")); err != nil {
+		return nil, 400, err
+	}
+	if err := filterTableFacets(data, query); err != nil {
 		return nil, 400, err
 	}
 	filterTable(data, query.Get("q"), from, to)

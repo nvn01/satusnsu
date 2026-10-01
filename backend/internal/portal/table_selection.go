@@ -79,10 +79,11 @@ func prepareTableRequest(w http.ResponseWriter, r *http.Request, allowImage bool
 	}
 	if scope == "all" {
 		// Retain the dashboard/source filters that define the opened table.
-		// Only the additional table search and date limits are bypassed.
+		// Only the additional table search, category and date limits are bypassed.
 		query.Del("q")
 		query.Del("from")
 		query.Del("to")
+		query.Del("category")
 	}
 	request := r.Clone(context.WithValue(r.Context(), tableSelectionKey{}, body.Selection))
 	copyURL := *r.URL
@@ -115,7 +116,7 @@ func selectTableRows(data *tableData, r *http.Request) error {
 			}
 		}
 	}
-	// IDs must belong to the authorized source and current search/date result.
+	// IDs must belong to the authorized source and current table filter result.
 	// Never silently drop stale IDs or export rows from another source table.
 	if len(found) != len(requested) {
 		return errors.New("Pilihan baris sudah berubah. Muat ulang tabel dan pilih kembali")

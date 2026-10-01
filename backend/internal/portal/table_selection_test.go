@@ -93,14 +93,14 @@ func TestSelectionRejectsUnknownAndOutOfFilterIDs(t *testing.T) {
 }
 
 func TestFullExportBypassesOnlyTableFilters(t *testing.T) {
-	r := httptest.NewRequest("GET", "/?view=mrq&metric=certificates&chartId=mrq-customer-split&scope=Massa&relation=external&month=5&q=abc&from=2026-09-01&to=2026-09-30&page=2&pageSize=5&exportScope=all", nil)
+	r := httptest.NewRequest("GET", "/?view=mrq&metric=certificates&chartId=mrq-customer-split&scope=Massa&relation=external&month=5&q=abc&category=Massa&from=2026-09-01&to=2026-09-30&page=2&pageSize=5&exportScope=all", nil)
 	request, _, err := prepareTableRequest(httptest.NewRecorder(), r, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	query := request.URL.Query()
-	if query.Get("q") != "" || query.Get("from") != "" || query.Get("to") != "" {
-		t.Fatal("full export must ignore table search and date limits")
+	if query.Get("q") != "" || query.Get("from") != "" || query.Get("to") != "" || query.Get("category") != "" {
+		t.Fatal("full export must ignore table search, category and date limits")
 	}
 	for _, key := range []string{"view", "metric", "chartId", "scope", "relation", "month", "page", "pageSize"} {
 		if query.Get(key) != r.URL.Query().Get(key) {

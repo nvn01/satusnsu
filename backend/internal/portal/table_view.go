@@ -84,21 +84,22 @@ type tableChart struct {
 }
 
 type tableData struct {
-	Title       string        `json:"title"`
-	DateLabel   string        `json:"dateLabel"`
-	Columns     []tableColumn `json:"columns"`
-	Records     []tableRow    `json:"records"`
-	Total       int           `json:"total"`
-	SourceTotal int           `json:"sourceTotal"`
-	Page        int           `json:"page"`
-	PageSize    int           `json:"pageSize"`
-	Metrics     []tableMetric `json:"metrics"`
-	Chart       tableChart    `json:"chart"`
-	Groups      []string      `json:"groups"`
-	Undated     int           `json:"undated"`
-	AmountCol   int           `json:"-"`
-	DateCol     int           `json:"-"`
-	Query       url.Values    `json:"-"`
+	Title          string               `json:"title"`
+	DateLabel      string               `json:"dateLabel"`
+	Columns        []tableColumn        `json:"columns"`
+	Records        []tableRow           `json:"records"`
+	Total          int                  `json:"total"`
+	SourceTotal    int                  `json:"sourceTotal"`
+	Page           int                  `json:"page"`
+	PageSize       int                  `json:"pageSize"`
+	Metrics        []tableMetric        `json:"metrics"`
+	Chart          tableChart           `json:"chart"`
+	Groups         []string             `json:"groups"`
+	Undated        int                  `json:"undated"`
+	AmountCol      int                  `json:"-"`
+	DateCol        int                  `json:"-"`
+	Query          url.Values           `json:"-"`
+	CategoryFilter *tableCategoryFilter `json:"categoryFilter,omitempty"`
 }
 
 type tableSourceResponse struct {
@@ -165,11 +166,11 @@ func tableColumnType(label string) string {
 }
 
 // Reuse each existing source selector, including its application access checks,
-// source cutoffs, validated joins and chart filters. Search/date/paging happen
+// source cutoffs, validated joins and chart filters. Table filters/paging happen
 // once after normalization so table totals and both exports use the same rows.
 func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	query := r.URL.Query()
-	if len(query.Get("q")) > 120 || len(query.Get("group")) > 120 {
+	if len(query.Get("q")) > 120 || len(query.Get("group")) > 120 || len(query.Get("category")) > 120 {
 		return nil, 400, errors.New("Pencarian terlalu panjang")
 	}
 	from, to := query.Get("from"), query.Get("to")
@@ -249,6 +250,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		}
 	}
 	data.SourceTotal = len(data.Records)
+	if err := filterTableCategory(data, query.Get("category")); err != nil {
+		return nil, 400, err
+	}
 	filterTable(data, query.Get("q"), from, to)
 	if err := selectTableRows(data, r); err != nil {
 		return nil, 400, err

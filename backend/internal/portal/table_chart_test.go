@@ -244,6 +244,24 @@ func TestExcelGrandTotalIsAFormulaSummaryRatherThanABar(t *testing.T) {
 	if !bytes.Contains(parts["xl/worksheets/sheet2.xml"], []byte("<conditionalFormatting")) {
 		t.Fatal("summary heatmap must keep native formatting")
 	}
+	var formatting struct {
+		Rules []struct {
+			Thresholds []struct {
+				Type string `xml:"type,attr"`
+			} `xml:"cfRule>colorScale>cfvo"`
+		} `xml:"conditionalFormatting"`
+	}
+	if err := xml.Unmarshal(parts["xl/worksheets/sheet2.xml"], &formatting); err != nil {
+		t.Fatal(err)
+	}
+	if len(formatting.Rules) != 2 {
+		t.Fatal("summary needs percentage and amount heatmaps")
+	}
+	for _, rule := range formatting.Rules {
+		if len(rule.Thresholds) != 2 || rule.Thresholds[0].Type != "min" || rule.Thresholds[1].Type != "max" {
+			t.Fatalf("invalid native color scale thresholds: %+v", rule)
+		}
+	}
 	if err := workbook.SetCellValue("Data", "C2", 473026000); err != nil {
 		t.Fatal(err)
 	}

@@ -385,8 +385,8 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	if data.Chart.Type == "summary-table" && len(data.Chart.Points) > 0 {
 		end := len(data.Chart.Points) + pointStart - 1
-		check(workbook.SetConditionalFormat("Diagram", fmt.Sprintf("B6:B%d", end), []excelize.ConditionalFormatOptions{{Type: "2_color_scale", Criteria: "=", MinColor: "FFF8F0", MaxColor: "F2D5AF"}}))
-		check(workbook.SetConditionalFormat("Diagram", fmt.Sprintf("C6:C%d", end), []excelize.ConditionalFormatOptions{{Type: "2_color_scale", Criteria: "=", MinColor: "E8F5FB", MaxColor: "82CBE8"}}))
+		check(workbook.SetConditionalFormat("Diagram", fmt.Sprintf("B6:B%d", end), []excelize.ConditionalFormatOptions{{Type: "2_color_scale", Criteria: "=", MinType: "min", MaxType: "max", MinColor: "FFF8F0", MaxColor: "F2D5AF"}}))
+		check(workbook.SetConditionalFormat("Diagram", fmt.Sprintf("C6:C%d", end), []excelize.ConditionalFormatOptions{{Type: "2_color_scale", Criteria: "=", MinType: "min", MaxType: "max", MinColor: "E8F5FB", MaxColor: "82CBE8"}}))
 	}
 	if len(data.Chart.Points) > 0 && data.Chart.Type != "summary-table" {
 		anchor := "D1"

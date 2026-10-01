@@ -52,7 +52,7 @@ export default function SpartaActivities() {
     })}</div>}
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="activity-title">
       <div className={styles.detailTop}><div><small>RIWAYAT SPARTA · 2026</small><h2 id="activity-title">{active.activity.title}{active.month ? ` · ${months[active.month - 1]}` : ""}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.detailBody}><RecordTable key={`${active.activity.kind}:${active.month}`} source={{ view: "activities", kind: active.activity.kind, month: active.month }} description="Catatan yang membentuk angka pada grafik. Data sumber tetap dikelola di SPARTA." badge={active.month ? months[active.month - 1] : "Seluruh bulan"} initialGroup="Bulan" /></div>
+      <div className={styles.detailBody}><RecordTable key={`${active.activity.kind}:${active.month}`} source={{ view: "activities", chartId: "activity-months", kind: active.activity.kind, month: active.month }} description="Catatan yang membentuk angka pada grafik. Data sumber tetap dikelola di SPARTA." badge={active.month ? months[active.month - 1] : "Seluruh bulan"} initialGroup="Bulan" /></div>
     </div>, document.body) : null}
   </section>;
 }

@@ -88,7 +88,7 @@ export default function ValidatedActivities() {
 
     {selection && typeof document !== "undefined" ? createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="validated-detail-title">
       <div className={styles.modalHeader}><div><small>BARIS PEMBENTUK · {summary.through}</small><h2 id="validated-detail-title">{selection.chart.label}{selection.quarter ? ` · ${quarters[selection.quarter - 1]}` : " · 2026"}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.modalBody}><RecordTable key={`${selection.chart.kind}:${selection.quarter}:${summary.field}:${summary.through}`} source={{ view: "validated", kind: selection.chart.kind, quarter: selection.quarter, field: summary.field, through: summary.through }} description="Baris pembentuk aktivitas yang sudah terhubung ke sertifikat tervalidasi. Nama dan alasan mengikuti teks sumber." badge={selection.quarter ? quarters[selection.quarter - 1] : "Seluruh triwulan"} initialGroup="Triwulan" /></div>
+      <div className={styles.modalBody}><RecordTable key={`${selection.chart.kind}:${selection.quarter}:${summary.field}:${summary.through}`} source={{ view: "validated", chartId: "validated-quarters", kind: selection.chart.kind, quarter: selection.quarter, field: summary.field, through: summary.through }} description="Baris pembentuk aktivitas yang sudah terhubung ke sertifikat tervalidasi. Nama dan alasan mengikuti teks sumber." badge={selection.quarter ? quarters[selection.quarter - 1] : "Seluruh triwulan"} initialGroup="Triwulan" /></div>
     </div>, document.body) : null}
   </section>;
 }

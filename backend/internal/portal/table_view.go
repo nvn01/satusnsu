@@ -78,6 +78,7 @@ type tableChart struct {
 	Series      []tableSeries `json:"series,omitempty"`
 	SeriesGroup string        `json:"seriesGroup,omitempty"`
 	RecordCount int           `json:"recordCount,omitempty"`
+	Percentage  bool          `json:"percentage,omitempty"`
 }
 
 type tableData struct {
@@ -177,6 +178,16 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	if from != "" && to != "" && to < from {
 		return nil, 400, errors.New("Rentang tanggal tidak valid")
 	}
+	contract, hasContract, err := resolveDashboardChart(query)
+	if err != nil {
+		return nil, 400, err
+	}
+	if query.Get("metric") == "comparison" {
+		if !hasContract || query.Get("chartId") != "mrq-comparison" {
+			return nil, 400, errors.New("Perbandingan membutuhkan dua sumber MRQ")
+		}
+		return api.loadComparisonTable(r)
+	}
 	view := query.Get("view")
 	var handler http.HandlerFunc
 	switch view {
@@ -220,8 +231,17 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 503, errors.New("Data terlalu besar untuk ekspor lengkap; persempit filter grafik")
 	}
 	data := normalizeTable(view, query, source)
+	if hasContract && contract.Group == "Ringkasan" {
+		data.Groups = append(data.Groups, "Ringkasan")
+		for i := range data.Records {
+			data.Records[i].Groups["Ringkasan"] = "Tanggal survei"
+		}
+	}
 	filterTable(data, query.Get("q"), from, to)
 	group := query.Get("group")
+	if hasContract {
+		group = contract.Group
+	}
 	if group == "" {
 		group = data.Groups[0]
 	}
@@ -235,7 +255,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, errors.New("Kelompok diagram tidak valid")
 	}
 	data.Chart = buildTableChart(data, group)
-	if err := configureTableChart(data, query); err != nil {
+	if hasContract {
+		applyDashboardChart(data, query, contract)
+	} else if err := configureTableChart(data, query); err != nil {
 		return nil, 400, err
 	}
 	data.Metrics = tableMetrics(data)
@@ -366,6 +388,13 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 						row.Groups["Target selesai"] = "Melewati target"
 					}
 				}
+				row.Groups["Kepatuhan target"] = row.Groups["Target selesai"]
+				row.Details = append(row.Details, mrqField{Label: "Kepatuhan target", Value: row.Groups["Kepatuhan target"]})
+				row.Groups["Kelengkapan survei"] = "Belum terisi"
+				if filled, _ := record["surveyFilled"].(bool); filled {
+					row.Groups["Kelengkapan survei"] = "Terisi"
+				}
+				row.Details = append(row.Details, mrqField{Label: "Kelengkapan survei", Value: row.Groups["Kelengkapan survei"]})
 			}
 			if view == "validated" {
 				row.Details = append(row.Details, mrqField{Label: "Lembar Sumber", Value: textValue(record["sourceSheet"])})

@@ -16,7 +16,7 @@ type Insights = {
   targetKnown: number; onTime: number; late: number; targetByDivision: TargetDivision[];
   surveyFilled: number; sourceAsOf: string | null;
 };
-type Drilldown = { dimension: string; value: string; title: string; description: string; group?: string };
+type Drilldown = { dimension: string; value: string; title: string; description: string; group?: string; chartId: string };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const divisionNames: Record<string, string> = {
   massa: "Massa", panjang: "Panjang", suhu: "Suhu", akustik: "Akustik dan Vibrasi",
@@ -54,8 +54,9 @@ export default function SpartaAnalytics() {
       .then(async response => { if (!response.ok) throw new Error("Data belum tersedia."); setData(await response.json()); })
       .catch(() => setError("Data SPARTA belum dapat dimuat. Coba muat ulang halaman."));
   }, []);
-  const open = useCallback((dimension: string, value: string, title: string, description: string, group?: string) => {
-    setActive({ dimension, value, title, description, group });
+  const open = useCallback((dimension: string, value: string, title: string, description: string, group?: string, sourceChart?: string) => {
+    const chartIds: Record<string, string> = { all: "sparta-divisions", division: "sparta-divisions", month: "sparta-months", instrument: "sparta-instruments", customer: "sparta-customers", duration: "sparta-duration", target: "sparta-target", status: "sparta-status", survey: "sparta-survey", Bulan: "sparta-months", "Alat Pelanggan": "sparta-instruments", "Kantor Pelanggan": "sparta-customers", "Rentang durasi": "sparta-duration", "Target selesai": "sparta-target", "Status SPARTA": "sparta-status" };
+    setActive({ dimension, value, title, description, group, chartId: sourceChart ?? chartIds[group ?? dimension] });
   }, []);
   const close = useCallback(() => { setActive(null); }, []);
   useEffect(() => {
@@ -148,7 +149,7 @@ export default function SpartaAnalytics() {
         <h4>Menurut bidang</h4>
         <div className={styles.targetList}>{data.targetByDivision.map(item => {
           const pct = Math.round(item.onTime / Math.max(item.known, 1) * 100);
-          return <button type="button" key={item.name} onClick={() => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, "Daftar sertifikat bidang ini, termasuk tanggal target dan pengesahan.")}><span>{displayDivision(item.name)}</span><i><b style={{ width: `${item.onTime / Math.max(item.known, 1) * 100}%` }} /></i><strong>{pct}%</strong></button>;
+          return <button type="button" key={item.name} onClick={() => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, "Daftar sertifikat bidang ini, termasuk tanggal target dan pengesahan.", "Bidang", "sparta-target")}><span>{displayDivision(item.name)}</span><i><b style={{ width: `${item.onTime / Math.max(item.known, 1) * 100}%` }} /></i><strong>{pct}%</strong></button>;
         })}</div>
       </Panel>
     </div>
@@ -157,7 +158,7 @@ export default function SpartaAnalytics() {
       <Panel title="Status pada sertifikat" kicker="STATUS DI SPARTA" onOpen={() => open("all", "", "Status pada sertifikat", "Seluruh sertifikat dikelompokkan menurut status sumber.", "Status SPARTA")} note="Status ini hanya untuk baris yang memiliki sertifikat disahkan.">
         <RankedBars items={data.statuses} total={data.total} color="#056992" onSelect={item => open("status", item.name, item.name, "Sertifikat dengan status ini pada snapshot SPARTA.")} />
       </Panel>
-      <Panel title="Tanggal survei terisi" kicker="KELENGKAPAN DATA" onOpen={() => open("survey", "terisi", "Tanggal survei terisi", "Baris sertifikat yang memiliki tanggal pengisian survei.")} note="Ini menghitung tanggal yang terisi, bukan skor kepuasan.">
+      <Panel title="Tanggal survei terisi" kicker="KELENGKAPAN DATA" onOpen={() => open("all", "", "Tanggal survei terisi", "Perbandingan sertifikat dengan dan tanpa tanggal pengisian survei.", "Ringkasan", "sparta-survey")} note="Ini menghitung tanggal yang terisi, bukan skor kepuasan.">
         <div className={styles.surveyNumber}><strong>{number(data.surveyFilled)}</strong><span>dari {number(data.total)} sertifikat</span></div>
         <div className={styles.stackedBar}><span style={{ width: `${data.surveyFilled / Math.max(data.total, 1) * 100}%`, background: "#119cd9" }} /></div>
         <div className={styles.surveyActions}><button type="button" onClick={() => open("survey", "terisi", "Tanggal survei terisi", "Baris sertifikat dengan tanggal survei.")}>Lihat yang terisi ↗</button><button type="button" onClick={() => open("survey", "belum", "Tanggal survei belum terisi", "Baris sertifikat tanpa tanggal survei pada ekspor.")}>Lihat yang belum ↗</button></div>
@@ -169,7 +170,7 @@ export default function SpartaAnalytics() {
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}:${active.group}`} source={{ view: "sparta", dimension: active.dimension, value: active.value }} description={active.description} badge={active.title} initialGroup={active.group ?? ({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
+      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}:${active.chartId}`} source={{ view: "sparta", chartId: active.chartId, dimension: active.dimension, value: active.value }} description={active.description} badge={active.title} initialGroup={active.group ?? ({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
     </div>, document.body) : null}
   </>;
 }

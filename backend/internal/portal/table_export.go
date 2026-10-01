@@ -296,10 +296,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			check(workbook.SetCellStyle("Diagram", letter+"1", letter+"1", headerStyle))
 			check(workbook.SetColWidth("Diagram", letter, letter, float64(max(18, utf8.RuneCountInString(series.Label)+2))))
 		}
-		check(workbook.SetCellValue("Diagram", "E1", "Total"))
-		check(workbook.SetCellStyle("Diagram", "E1", "E1", headerStyle))
-		check(workbook.SetColWidth("Diagram", "E", "E", 12))
-		check(workbook.SetColWidth("Diagram", "F", "F", 3))
+		totalLetter, err := excelize.ColumnNumberToName(len(data.Chart.Series) + 2)
+		check(err)
+		check(workbook.SetCellValue("Diagram", totalLetter+"1", "Total"))
+		check(workbook.SetCellStyle("Diagram", totalLetter+"1", totalLetter+"1", headerStyle))
+		check(workbook.SetColWidth("Diagram", totalLetter, totalLetter, 12))
 	}
 	groupRange := fmt.Sprintf("'Data'!$%s$2:$%s$%d", codeLetter, codeLetter, endRow)
 	amountRange := ""
@@ -343,8 +344,12 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 				setFormula("Diagram", cell, formula, strconv.FormatFloat(series.Values[i], 'f', -1, 64), true)
 				check(workbook.SetCellStyle("Diagram", cell, cell, styleIDs["number"]))
 			}
-			totalCell := fmt.Sprintf("E%d", number)
-			setFormula("Diagram", totalCell, fmt.Sprintf("SUM(B%d:D%d)", number, number), strconv.FormatFloat(point.Value, 'f', -1, 64), true)
+			totalLetter, err := excelize.ColumnNumberToName(len(data.Chart.Series) + 2)
+			check(err)
+			lastSeriesLetter, err := excelize.ColumnNumberToName(len(data.Chart.Series) + 1)
+			check(err)
+			totalCell := fmt.Sprintf("%s%d", totalLetter, number)
+			setFormula("Diagram", totalCell, fmt.Sprintf("SUM(B%d:%s%d)", number, lastSeriesLetter, number), strconv.FormatFloat(point.Value, 'f', -1, 64), true)
 			check(workbook.SetCellStyle("Diagram", totalCell, totalCell, styleIDs["number"]))
 			continue
 		}
@@ -409,9 +414,26 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if data.Chart.Type == "stacked-bar" {
 			chartType, anchor = excelize.BarStacked, "G1"
 		}
+		if data.Chart.Type == "stacked-column" {
+			chartType = excelize.ColStacked
+		}
+		if data.Chart.Type == "target" {
+			chartType = excelize.BarPercentStacked
+		}
+		if data.Chart.Type == "progress" {
+			chartType = excelize.BarStacked
+		}
+		if len(data.Chart.Series) > 0 {
+			letter, err := excelize.ColumnNumberToName(len(data.Chart.Series) + 4)
+			check(err)
+			anchor = letter + "1"
+		}
 		axisFormat, valueFormat := "#,##0", "#,##0"
 		if data.Chart.Currency {
 			axisFormat, valueFormat = `"Rp" 0,," jt"`, `"Rp" 0.0,," jt"`
+		}
+		if data.Chart.Percentage {
+			axisFormat = "0%"
 		}
 		zero := 0.0
 		end := len(data.Chart.Points) + 1
@@ -420,7 +442,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		titleFont.Size, titleFont.Bold = 16, true
 		legend := excelize.ChartLegend{Position: "none", Font: &font}
 		plot := excelize.ChartPlotArea{ShowVal: true, NumFmt: excelize.ChartNumFmt{CustomNumFmt: valueFormat}}
-		series := []excelize.ChartSeries{{Name: "'Diagram'!$B$1", Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$2:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"056992"}}, DataLabel: excelize.ChartDataLabel{Font: font}, DataLabelPosition: excelize.ChartDataLabelsPositionOutsideEnd}}
+		fillColor := "056992"
+		if data.Chart.Points[0].Color != "" {
+			fillColor = data.Chart.Points[0].Color
+		}
+		series := []excelize.ChartSeries{{Name: "'Diagram'!$B$1", Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$2:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{fillColor}}, DataLabel: excelize.ChartDataLabel{Font: font}, DataLabelPosition: excelize.ChartDataLabelsPositionOutsideEnd}}
 		varyColors := false
 		if chartType == excelize.Doughnut {
 			varyColors, legend.Position = true, "right"
@@ -434,7 +460,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 				series[0].DataPoint = append(series[0].DataPoint, excelize.ChartDataPoint{Index: index, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{color}}})
 			}
 		}
-		if chartType == excelize.BarStacked {
+		if len(data.Chart.Series) > 0 {
 			plot.ShowVal, legend.Position = false, "bottom"
 			series = []excelize.ChartSeries{}
 			for index, item := range data.Chart.Series {
@@ -444,6 +470,9 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			}
 		}
 		overlap := 100
+		if data.Chart.Type == "grouped-bar" {
+			overlap = 0
+		}
 		check(workbook.AddChart("Diagram", anchor, &excelize.Chart{
 			Type:       chartType,
 			Series:     series,
@@ -451,7 +480,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			Legend:     legend,
 			Dimension:  excelize.ChartDimension{Width: 960, Height: uint(max(460, min(len(data.Chart.Points)*28, 1200)))},
 			PlotArea:   plot,
-			XAxis:      excelize.ChartAxis{Font: font, ReverseOrder: chartType == excelize.Bar || chartType == excelize.BarStacked},
+			XAxis:      excelize.ChartAxis{Font: font, ReverseOrder: chartType == excelize.Bar || chartType == excelize.BarStacked || chartType == excelize.BarPercentStacked},
 			YAxis:      excelize.ChartAxis{Font: font, Minimum: &zero, NumFmt: excelize.ChartNumFmt{CustomNumFmt: axisFormat}},
 			HoleSize:   38,
 			VaryColors: &varyColors,

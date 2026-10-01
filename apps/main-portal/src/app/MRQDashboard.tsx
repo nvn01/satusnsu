@@ -29,7 +29,7 @@ type MRQData = {
 };
 
 type DrillFilter = {
-  metric: "pnbp" | "requests" | "insitu" | "certificates" | "executor" | "supervisor";
+  metric: "pnbp" | "requests" | "insitu" | "certificates" | "executor" | "supervisor" | "comparison";
   title: string;
   description: string;
   badge: string;
@@ -43,6 +43,7 @@ type DrillFilter = {
   actor?: string;
   group?: string;
   chartType?: string;
+  chartId?: string;
 };
 
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -632,7 +633,8 @@ function StaffBars({
       name: person.name,
       value: quarter === undefined ? person.total : person.quarterly[quarter],
     }))
-    .filter(item => item.value > 0);
+    .filter(item => item.value > 0)
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
   return <Bars items={values} color={color} onSelect={item => onSelectPerson(item.name)} />;
 }
 
@@ -657,7 +659,17 @@ export default function MRQDashboard() {
 
   const openDrill = useCallback((filter: DrillFilter) => {
     const group = filter.metric === "executor" || filter.metric === "supervisor" ? "Nama Petugas" : "Sublingkup";
-    setActive({ group, chartType: "bar", ...filter });
+    const sourceGroup = filter.group ?? group;
+    const defaults = { pnbp: "mrq-pnbp-scope", requests: "mrq-requests-scope", insitu: "mrq-insitu", certificates: "mrq-certificates", executor: "mrq-executor", supervisor: "mrq-supervisor", comparison: "mrq-comparison" };
+    let chartId = defaults[filter.metric];
+    if (sourceGroup === "Status") chartId = "mrq-order";
+    if (sourceGroup === "Pelanggan") chartId = filter.metric === "pnbp" ? "mrq-paid-customers" : "mrq-order-customers";
+    if (sourceGroup === "Provinsi") chartId = filter.chartType === "map" ? "mrq-province-map" : "mrq-provinces";
+    if (sourceGroup === "Bulan") chartId = filter.chartType === "stacked-column" ? "mrq-scope-months" : filter.metric === "requests" ? "mrq-request-months" : "mrq-cert-months";
+    if (filter.metric === "pnbp" && filter.chartType === "doughnut") chartId = "mrq-pnbp";
+    if (filter.chartType === "summary-table") chartId = "mrq-grand-total";
+    if (filter.chartType === "stacked-bar") chartId = "mrq-customer-split";
+    setActive({ group, chartType: "bar", chartId, ...filter });
   }, []);
 
   const closeDrill = useCallback(() => {
@@ -836,7 +848,7 @@ export default function MRQDashboard() {
               <span>Porsi</span>
               <span>Nilai PNBP</span>
             </div>
-            {data.paidBillingByScope.slice(0, 6).map((item, idx) => {
+            {data.paidBillingByScope.filter(item => item.value > 0).map((item, idx) => {
               const maxScope = Math.max(1, data.paidBillingByScope[0]?.value ?? 1);
               const ratio = item.value / maxScope;
               const pct = ((item.value / Math.max(data.paidBillingTotal, 1)) * 100).toFixed(1).replace(".", ",");
@@ -1026,10 +1038,11 @@ export default function MRQDashboard() {
           note="Membandingkan permohonan tahun daftar 2026 (petrol biru) dengan sertifikat tahun pengesahan 2026 (terakota). Klik batang untuk rincian."
           onOpen={() =>
             openDrill({
-              metric: "requests",
+              metric: "comparison",
               title: "Perbandingan Daftar Permohonan vs Sertifikat (2026)",
-              description: "Daftar permohonan kalibrasi Massa tahun 2026 menurut sublingkup.",
-              badge: "Permohonan 2026",
+              chartId: "mrq-comparison", chartType: "grouped-bar",
+              description: "Dua sumber: permohonan dengan tahun daftar 2026 dan sertifikat dengan tahun pengesahan 2026, menurut sublingkup. Tanggal acuan mengikuti jenis barisnya.",
+              badge: "Permohonan & sertifikat 2026",
             })
           }
         >
@@ -1098,7 +1111,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "certificates",
               title: "Sertifikat per Bulan & Sublingkup (2026)",
-              group: "Bulan", chartType: "column",
+              group: "Bulan", chartType: "stacked-column",
               description: "Seluruh sertifikat kalibrasi Massa tahun 2026 menurut bulan pengesahan dan sublingkup.",
               badge: "Semua bulan & sublingkup",
             })
@@ -1112,7 +1125,7 @@ export default function MRQDashboard() {
                 month,
                 scope,
                 title: `Sertifikat ${scope ?? "Semua Sublingkup"} · ${months[month - 1]} 2026`,
-                group: "Bulan", chartType: "column",
+                group: "Bulan", chartType: "stacked-column",
                 description: `Daftar sertifikat kalibrasi Massa pada bulan ${months[month - 1]} 2026${scope ? ` untuk sublingkup ${scope}` : ""}.`,
                 badge: `${months[month - 1]} 2026${scope ? ` · ${scope}` : ""}`,
               })
@@ -1129,6 +1142,7 @@ export default function MRQDashboard() {
                     metric: "certificates",
                     scope: item.name,
                     title: `Sertifikat Sublingkup ${item.name}`,
+                    group: "Bulan", chartType: "stacked-column",
                     description: `Daftar sertifikat kalibrasi Massa 2026 pada sublingkup ${item.name}.`,
                     badge: `Sublingkup: ${item.name}`,
                   })
@@ -1415,7 +1429,7 @@ export default function MRQDashboard() {
                 </button>
               </div>
               <div className={styles.detailBody}>
-                <RecordTable key={JSON.stringify(active)} source={{ view: "mrq", metric: active.metric, scope: active.scope ?? "", status: active.status ?? "", month: active.month ?? 0, quarter: active.quarter ?? 0, relation: active.relation ?? "", customer: active.customer ?? "", province: active.province ?? "", actor: active.actor ?? "", chartType: active.chartType ?? "bar" }} description={active.description} badge={active.badge} initialGroup={active.group} />
+                <RecordTable key={JSON.stringify(active)} source={{ view: "mrq", metric: active.metric, chartId: active.chartId ?? "", scope: active.scope ?? "", status: active.status ?? "", month: active.month ?? 0, quarter: active.quarter ?? 0, relation: active.relation ?? "", customer: active.customer ?? "", province: active.province ?? "", actor: active.actor ?? "", chartType: active.chartType ?? "bar" }} description={active.description} badge={active.badge} initialGroup={active.group} />
               </div>
             </div>,
             document.body

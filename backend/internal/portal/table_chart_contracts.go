@@ -55,7 +55,7 @@ func resolveDashboardChart(query url.Values) (dashboardChartContract, bool, erro
 	}
 	contract, ok := dashboardChartContracts[id]
 	if id == "activity-months" || id == "validated-quarters" {
-		colors := map[string]string{"executor": "056992", "supervisor": "4F86A6", "target_completion": "DC5B41", "target_receipt": "E09132", "revision": "7DA0B6", "billing": "119CD9", "pelaksana": "056992", "penyelia": "4F86A6", "target_selesai": "DC5B41", "target_terima": "E09132", "revisi": "7DA0B6", "tagihan": "119CD9"}
+		colors := map[string]string{"billing": "119CD9", "pelaksana": "056992", "penyelia": "4F86A6", "target-selesai": "DC5B41", "target-terima": "E09132", "target_selesai": "DC5B41", "target_terima": "E09132", "revisi": "7DA0B6", "tagihan": "119CD9"}
 		contract = dashboardChartContract{View: "activities", Group: "Bulan", Type: "column", Period: "month", Color: colors[query.Get("kind")]}
 		if id == "validated-quarters" {
 			contract.View, contract.Group, contract.Period = "validated", "Triwulan", "quarter"
@@ -69,6 +69,10 @@ func resolveDashboardChart(query url.Values) (dashboardChartContract, bool, erro
 }
 
 func applyDashboardChart(data *tableData, query url.Values, contract dashboardChartContract) {
+	data.Chart.Currency = contract.Metric == "pnbp"
+	if !data.Chart.Currency {
+		data.Chart.ValueLabel = "Jumlah baris"
+	}
 	// Rebuild without generic top-12/remainder truncation so a ranked export has
 	// the same category limit as its dashboard, while Data retains every row.
 	values := map[string]float64{}
@@ -82,7 +86,7 @@ func applyDashboardChart(data *tableData, query url.Values, contract dashboardCh
 			label = "Tidak tercatat"
 		}
 		value := 1.0
-		if data.AmountCol >= 0 {
+		if data.Chart.Currency && data.AmountCol >= 0 {
 			value = tableNumber(row.Cells[data.AmountCol])
 		}
 		values[label] += value

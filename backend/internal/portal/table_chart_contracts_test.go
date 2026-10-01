@@ -111,6 +111,29 @@ func TestDashboardRanksAndKnownTargetDenominator(t *testing.T) {
 	}
 }
 
+func TestDashboardActivityBillingCountsEventsRatherThanMoney(t *testing.T) {
+	data := &tableData{AmountCol: 0, DateCol: -1, Records: []tableRow{
+		{Cells: []any{float64(500000)}, Groups: map[string]string{"Bulan": "2026-01"}},
+		{Cells: []any{float64(750000)}, Groups: map[string]string{"Bulan": "2026-01"}},
+	}}
+	query := url.Values{"view": {"activities"}, "kind": {"billing"}, "chartId": {"activity-months"}}
+	contract, _, err := resolveDashboardChart(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data.Chart = buildTableChart(data, "Bulan")
+	applyDashboardChart(data, query, contract)
+	if data.Chart.Currency || data.Chart.Points[0].Value != 2 {
+		t.Fatal("monthly billing chart counts source events, not billed rupiah")
+	}
+	for _, kind := range []string{"pelaksana", "penyelia", "target-selesai", "target-terima", "revisi", "billing"} {
+		query.Set("kind", kind)
+		if _, _, err := resolveDashboardChart(query); err != nil {
+			t.Fatalf("source activity kind %s: %v", kind, err)
+		}
+	}
+}
+
 func assertNativeDashboardSeries(t *testing.T, workbook *excelize.File, direction, grouping string, count int) {
 	t.Helper()
 	var chart struct {

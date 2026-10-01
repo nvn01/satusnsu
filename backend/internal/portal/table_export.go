@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	_ "image/png"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -511,21 +510,19 @@ func (api *spartaAPI) tableExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "Format ekspor tidak valid"})
 		return
 	}
+	r, chartImage, err := prepareTableRequest(w, r, true)
+	if err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
 	data, status, err := api.loadTable(r)
 	if err != nil {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	var chartImage []byte
-	if r.Method == http.MethodPost {
-		if format != "xlsx" || data.Chart.Type != "map" || r.Header.Get("Content-Type") != "image/png" {
+	if len(chartImage) > 0 {
+		if format != "xlsx" || data.Chart.Type != "map" {
 			writeJSON(w, 400, map[string]string{"error": "Gambar ekspor tidak valid"})
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
-		chartImage, err = io.ReadAll(r.Body)
-		if err != nil {
-			writeJSON(w, 400, map[string]string{"error": "Gambar ekspor terlalu besar"})
 			return
 		}
 		config, kind, err := image.DecodeConfig(bytes.NewReader(chartImage))
@@ -558,7 +555,15 @@ func (api *spartaAPI) tableExport(w http.ResponseWriter, r *http.Request) {
 		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 	}
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="satusnsu-%s-%s.%s"`, r.URL.Query().Get("view"), time.Now().Format("20060102"), format))
+	suffix := ""
+	if scope := r.URL.Query().Get("exportScope"); scope != "" {
+		suffix = "-terpilih"
+		if scope == "all" {
+			suffix = "-semua"
+		}
+		w.Header().Set("X-Export-Scope", scope)
+	}
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="satusnsu-%s%s-%s.%s"`, r.URL.Query().Get("view"), suffix, time.Now().Format("20060102"), format))
 	w.Header().Set("X-Export-Rows", strconv.Itoa(data.Total))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(output)

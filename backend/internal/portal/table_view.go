@@ -3,6 +3,7 @@ package portal
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -83,20 +84,21 @@ type tableChart struct {
 }
 
 type tableData struct {
-	Title     string        `json:"title"`
-	DateLabel string        `json:"dateLabel"`
-	Columns   []tableColumn `json:"columns"`
-	Records   []tableRow    `json:"records"`
-	Total     int           `json:"total"`
-	Page      int           `json:"page"`
-	PageSize  int           `json:"pageSize"`
-	Metrics   []tableMetric `json:"metrics"`
-	Chart     tableChart    `json:"chart"`
-	Groups    []string      `json:"groups"`
-	Undated   int           `json:"undated"`
-	AmountCol int           `json:"-"`
-	DateCol   int           `json:"-"`
-	Query     url.Values    `json:"-"`
+	Title       string        `json:"title"`
+	DateLabel   string        `json:"dateLabel"`
+	Columns     []tableColumn `json:"columns"`
+	Records     []tableRow    `json:"records"`
+	Total       int           `json:"total"`
+	SourceTotal int           `json:"sourceTotal"`
+	Page        int           `json:"page"`
+	PageSize    int           `json:"pageSize"`
+	Metrics     []tableMetric `json:"metrics"`
+	Chart       tableChart    `json:"chart"`
+	Groups      []string      `json:"groups"`
+	Undated     int           `json:"undated"`
+	AmountCol   int           `json:"-"`
+	DateCol     int           `json:"-"`
+	Query       url.Values    `json:"-"`
 }
 
 type tableSourceResponse struct {
@@ -246,7 +248,11 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 			data.Records[i].Groups["Ringkasan"] = "Tanggal survei"
 		}
 	}
+	data.SourceTotal = len(data.Records)
 	filterTable(data, query.Get("q"), from, to)
+	if err := selectTableRows(data, r); err != nil {
+		return nil, 400, err
+	}
 	group := query.Get("group")
 	if hasContract {
 		group = contract.Group
@@ -326,8 +332,14 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			data.DateCol = i
 		}
 	}
-	for index, record := range source.Records {
-		row := tableRow{ID: fmt.Sprintf("%s:%d", view, index), Details: []mrqField{}, Groups: map[string]string{}}
+	occurrences := map[[32]byte]int{}
+	for _, record := range source.Records {
+		// Stable across pagination, filtering, and source ordering. Occurrences
+		// retain distinct rows even when the source contains exact duplicates.
+		encoded, _ := json.Marshal(record)
+		identity := sha256.Sum256(encoded)
+		occurrences[identity]++
+		row := tableRow{ID: fmt.Sprintf("%s:%x:%d", view, identity, occurrences[identity]), Details: []mrqField{}, Groups: map[string]string{}}
 		fields := record
 		if view == "activities" {
 			fields, _ = record["fields"].(map[string]any)
@@ -593,6 +605,11 @@ func tableMetrics(data *tableData) []tableMetric {
 
 func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	r, _, err := prepareTableRequest(w, r, false)
+	if err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
 	data, status, err := api.loadTable(r)
 	if err != nil {
 		writeJSON(w, status, map[string]string{"error": err.Error()})

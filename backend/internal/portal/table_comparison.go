@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"context"
 	"net/http"
 	"sort"
 )
@@ -12,13 +13,15 @@ func (api *spartaAPI) loadComparisonTable(r *http.Request) (*tableData, int, err
 		Columns: []tableColumn{{"Jenis data", "text"}, {"No. Order", "text"}, {"No. Sertifikat", "text"}, {"Sublingkup", "text"}, {"Layanan / Alat", "text"}, {"Pelanggan", "text"}, {"Tanggal Acuan", "date"}},
 		Groups:  []string{"Sublingkup", "Bulan", "Triwulan", "Jenis data", "Pelanggan"}, Records: []tableRow{}}
 	for index, metric := range []string{"requests", "certificates"} {
-		request := r.Clone(r.Context())
+		request := r.Clone(context.WithValue(r.Context(), tableSelectionKey{}, (*tableSelection)(nil)))
 		copyURL := *r.URL
 		request.URL = &copyURL
 		query := request.URL.Query()
 		query.Set("metric", metric)
 		query.Del("chartId")
 		query.Del("q")
+		query.Del("from")
+		query.Del("to")
 		query.Set("chartType", "bar")
 		query.Set("group", "Sublingkup")
 		request.URL.RawQuery = query.Encode()
@@ -39,7 +42,11 @@ func (api *spartaAPI) loadComparisonTable(r *http.Request) (*tableData, int, err
 		}
 	}
 	sort.SliceStable(data.Records, func(i, j int) bool { return data.Records[i].Date > data.Records[j].Date })
-	filterTable(data, r.URL.Query().Get("q"), "", "")
+	data.SourceTotal = len(data.Records)
+	filterTable(data, r.URL.Query().Get("q"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	if err := selectTableRows(data, r); err != nil {
+		return nil, 400, err
+	}
 	data.Query = r.URL.Query()
 	data.Chart = buildTableChart(data, "Sublingkup")
 	contract, _, _ := resolveDashboardChart(data.Query)

@@ -26,6 +26,12 @@ Seluruh 9.335 baris dan kolom asli dari **ekspor Excel September** disimpan di `
 - Panel utama saat ini menghitung tren bulanan, sebaran bidang, nama alat, kantor pelanggan, durasi dari pendaftaran ke pengesahan, target selesai pada snapshot, status order pada sertifikat, dan keterisian tanggal survei. Panel target membandingkan tanggal pengesahan dengan **target terbaru pada ekspor**, bukan seluruh riwayat perubahan target. Keterisian tanggal survei bukan skor kepuasan.
 - Panel riwayat proses menghitung baris pada keenam lembar lain: pelaksana, penyelia, perubahan target selesai, perubahan target terima alat, revisi sertifikat, dan Billing. Setiap batang bulanan membuka baris sumber terkait. Baris tanpa tanggal grafik tetap masuk hitungan total. `Billing` berarti catatan tagihan, bukan realisasi PNBP; satu order dapat memiliki beberapa baris tagihan.
 
+## Pemilihan dan ekspor tabel
+
+`Export data` mengekspor seluruh sumber tabel yang sedang dibuka, tetap mengikuti pilihan grafik/dasbor tetapi mengabaikan pencarian, tanggal, dan checkbox tambahan pada tabel. `Ekspor terpilih` tersedia jika pencarian/tanggal aktif atau ada baris yang dicentang: centang eksplisit didahulukan; tanpa centang, semua hasil filter diekspor. CSV dan sheet `Data`/`Diagram` Excel memakai himpunan baris yang sama, sebelum pagination.
+
+Checkbox header memilih semua hasil filter pada seluruh halaman, dengan pengecualian untuk baris yang kemudian tidak dicentang. Pilihan bertahan saat berpindah halaman atau mengganti jumlah baris per halaman; pencarian/tanggal baru menghapus pilihan sebelumnya. ID pilihan divalidasi terhadap sumber yang diizinkan dan hasil filter saat ini; pilihan lama yang tidak lagi cocok ditolak. API menerima daftar ID melalui JSON POST `exportScope=selected`; mode `include` memilih ID yang disebut, mode `exclude` memilih seluruh hasil kecuali ID yang disebut. `exportScope=all` melewati hanya pencarian/tanggal tabel, dan `exportScope=filtered` mengikuti semua hasil pencarian/tanggal.
+
 ## Memuat snapshot
 
 Skrip persiapan dan SQL berisi data sumber berada di `C:\Project\job\work\sparta-analysis`, di luar repositori aplikasi. Skrip memeriksa nama dan jumlah kolom, kunci unik sertifikat, tanggal, serta jumlah baris. SQL impor bersifat idempoten menurut SHA-256 berkas dan baris sumber. Jalankan migrasi sebelum impor. Untuk snapshot baru, lakukan pemeriksaan ulang format dan angka; jangan menyalin tabel SPARTA per lab.

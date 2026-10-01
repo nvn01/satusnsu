@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ListOrdered, Users, X } from "lucide-react";
+import { Fragment, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ListChecks, ListOrdered, Users, X } from "lucide-react";
 import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
 import { format } from "date-fns";
 import { id as indonesian } from "date-fns/locale";
@@ -14,11 +15,13 @@ type Point = { label: string; value: number; remainder?: boolean; color?: string
 type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[] }[]; recordCount?: number; percentage?: boolean };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
-  total: number; page: number; pageSize: number; undated: number;
+  total: number; sourceTotal: number; page: number; pageSize: number; undated: number;
   metrics: { label: string; value: number; unit?: string }[];
   chart: Chart;
 };
 type Range = { from: string; to: string };
+type Selection = { all: boolean; ids: Set<string> };
+type ExportScope = "all" | "selected";
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const money = (value: number) => `Rp ${value.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
 const dateLabel = (value: string) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T12:00:00`)) : "";
@@ -225,6 +228,19 @@ function downloadBlob(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function ExportDiagram({ data, note, caption, chartRef }: { data: TableData; note: string; caption: string; chartRef: RefObject<HTMLDivElement | null> }) {
+  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{data.chart.title}</h3><p>{note}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
+}
+
+function blobBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("Gambar peta belum berhasil dibuat."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export default function RecordTable({ source, description, badge, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
   const baseQuery = new URLSearchParams(Object.entries(source).map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState("");
@@ -236,11 +252,16 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
+  const [selection, setSelection] = useState<Selection>({ all: false, ids: new Set() });
+  const [capture, setCapture] = useState<{ data: TableData; scope: ExportScope } | null>(null);
   const [busy, setBusy] = useState("");
   const chartRef = useRef<HTMLDivElement>(null);
+  const captureRef = useRef<HTMLDivElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const searchId = useId();
+  const selectionNoteId = useId();
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
   if (range.from) query.set("from", range.from);
@@ -248,6 +269,10 @@ export default function RecordTable({ source, description, badge, initialGroup }
   if (group) query.set("group", group);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
+  const hasFilters = !!(search.trim() || range.from || range.to);
+  const selectedCount = selection.all ? Math.max(0, (data?.total ?? 0) - selection.ids.size) : selection.ids.size;
+  const allSelected = !!data?.total && selectedCount === data.total;
+  const exportCount = selectedCount || (hasFilters ? data?.total ?? 0 : 0);
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
@@ -262,22 +287,59 @@ export default function RecordTable({ source, description, badge, initialGroup }
   }, [queryString]);
   useEffect(() => {
     if (!exportOpen) return;
-    const outside = (event: PointerEvent) => { if (!exportRef.current?.contains(event.target as Node)) setExportOpen(false); };
+    const outside = (event: PointerEvent) => { if (!exportRef.current?.contains(event.target as Node)) setExportOpen(null); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExportOpen(null);
+        exportRef.current?.querySelector<HTMLButtonElement>(`[data-export="${exportOpen}"]`)?.focus();
+      }
+    };
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [exportOpen]);
-  function changed() { setPage(1); setExpanded(null); setLoading(true); }
-  async function exportData(format: "csv" | "xlsx") {
-    setExportOpen(false); setBusy(format); setError("");
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected;
+  }, [selectedCount, allSelected]);
+  function changed(clearSelection = false) {
+    setPage(1); setExpanded(null); setLoading(true); setExportOpen(null);
+    if (clearSelection) setSelection({ all: false, ids: new Set() });
+  }
+  function toggleRow(id: string, checked: boolean) {
+    setSelection(previous => {
+      const ids = new Set(previous.ids);
+      if (checked !== previous.all) ids.add(id); else ids.delete(id);
+      return { all: previous.all, ids };
+    });
+  }
+  async function exportData(format: "csv" | "xlsx", scope: ExportScope) {
+    setExportOpen(null); setBusy(`${scope}-${format}`); setError("");
     try {
-      let image: Blob | null = null;
-      if (format === "xlsx" && data?.chart.type === "map" && chartRef.current) { const { toBlob } = await import("html-to-image"); image = await toBlob(chartRef.current,{backgroundColor:"#ffffff",pixelRatio:Math.max(2,1800 / Math.max(chartRef.current.clientWidth,1)),skipFonts:true}); if (!image) throw new Error("Gambar peta belum berhasil dibuat."); }
-      const response = await fetch(`/api/table-view/export?${queryString}&format=${format}`, { credentials: "same-origin", cache: "no-store", ...(image ? { method:"POST",headers:{"Content-Type":"image/png"},body:image } : {}) });
+      const exportQuery = new URLSearchParams(queryString);
+      exportQuery.set("exportScope", scope === "all" ? "all" : selectedCount ? "selected" : "filtered");
+      const payload: { selection?: { mode: "include" | "exclude"; ids: string[] }; chartImage?: string } = {};
+      if (scope === "selected" && selectedCount) payload.selection = { mode: selection.all ? "exclude" : "include", ids: [...selection.ids] };
+      const request = (): RequestInit => ({ credentials: "same-origin", cache: "no-store", ...(payload.selection || payload.chartImage ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) } : {}) });
+      if (format === "xlsx" && data?.chart.type === "map") {
+        // Render the exact export selection, including a full export while the
+        // visible table has filters. The visible page is never the image source.
+        const previewResponse = await fetch(`/api/table-view?${exportQuery}`, request());
+        const preview = await previewResponse.json();
+        if (!previewResponse.ok) throw new Error(preview.error ?? "Peta belum dapat dimuat.");
+        flushSync(() => setCapture({ data: preview as TableData, scope }));
+        if (!captureRef.current) throw new Error("Gambar peta belum berhasil dibuat.");
+        const { toBlob } = await import("html-to-image");
+        const image = await toBlob(captureRef.current, { backgroundColor: "#ffffff", pixelRatio: Math.max(2, 1800 / Math.max(captureRef.current.clientWidth, 1)), skipFonts: true });
+        if (!image) throw new Error("Gambar peta belum berhasil dibuat.");
+        payload.chartImage = await blobBase64(image);
+      }
+      exportQuery.set("format", format);
+      const response = await fetch(`/api/table-view/export?${exportQuery}`, request());
       if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil.");
       const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satusnsu.${format}`;
       downloadBlob(await response.blob(), filename);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor belum berhasil."); }
-    finally { setBusy(""); }
+    finally { setBusy(""); setCapture(null); }
   }
   async function downloadDiagram() {
     if (!chartRef.current || !data) return;
@@ -300,25 +362,29 @@ export default function RecordTable({ source, description, badge, initialGroup }
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : count(metric.value)}</strong></article>;
     })}</div>
     <div className={styles.toolbar}>
-      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); changed(); }}/></label>
+      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); changed(true); }}/></label>
       <div className={styles.actions}>
-        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={!!busy} onApply={next => { setRange(next); changed(); }}/>
-        <div className={styles.export} ref={exportRef}>
-          <button type="button" className={styles.controlButton} disabled={disabled || !data?.total} aria-haspopup="menu" aria-expanded={exportOpen} onClick={() => setExportOpen(!exportOpen)}><Download aria-hidden="true" />{busy === "csv" || busy === "xlsx" ? "Mengekspor…" : "Export data"}{exportOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
-          {exportOpen && <div className={styles.exportMenu} role="menu"><button type="button" role="menuitem" onClick={() => exportData("csv")}><FileText size={17} aria-hidden="true" />CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx")}><FileSpreadsheet size={17} aria-hidden="true" />Excel + diagram (.xlsx)</button></div>}
-        </div>
+        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={!!busy} onApply={next => { setRange(next); changed(true); }}/>
+        <div className={styles.exportGroup} ref={exportRef}>{(["all", "selected"] as const).map(scope => <div className={styles.export} key={scope}>
+          <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" && exportCount ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa pencarian, tanggal, atau centang" : "Ekspor baris yang dicentang, atau seluruh hasil pencarian dan tanggal"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
+          {exportOpen === scope && <div className={styles.exportMenu} role="menu" aria-label={scope === "all" ? "Format ekspor seluruh data" : "Format ekspor terpilih"}><button type="button" role="menuitem" onClick={() => exportData("csv", scope)}><FileText size={17} aria-hidden="true" />CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx", scope)}><FileSpreadsheet size={17} aria-hidden="true" />Excel + diagram (.xlsx)</button></div>}
+        </div>)}</div>
         <button type="button" className={styles.controlButton} disabled={disabled || !data?.total} onClick={downloadDiagram}><Download aria-hidden="true" />{busy === "png" ? "Membuat PNG…" : "Download diagram"}<span className={styles.fileType}>PNG</span></button>
       </div>
     </div>
-    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from || range.to) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
+    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from || range.to) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(true); }}>Hapus pencarian & tanggal</button>}</div>
+    {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
+      <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
+      {selectedCount > 0 && <button type="button" disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}
+    </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.tableShell} aria-busy={loading}>
       <div className={styles.tableScroll}>
         <table>
-          <thead><tr>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
+          <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
           <tbody>{data?.records.map(row => <Fragment key={row.id}>
-            <tr className={expanded === row.id ? styles.activeRow : ""}>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-expanded={expanded === row.id} aria-controls={`record-${row.id}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Rincian {expanded === row.id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</button></td></tr>
-            {expanded === row.id && <tr className={styles.detailRow}><td colSpan={data.columns.length + 1}><section id={`record-${row.id}`} className={styles.recordDetail}><header><div><small>{row.sourceTable} · ID / baris {row.sourceId}</small><h3>{row.cells[0]}</h3></div><button type="button" onClick={() => setExpanded(null)} aria-label="Tutup rincian baris"><X size={18} aria-hidden="true" /></button></header><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl></section></td></tr>}
+            <tr className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-expanded={expanded === row.id} aria-controls={`record-${row.id}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Rincian {expanded === row.id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</button></td></tr>
+            {expanded === row.id && <tr className={styles.detailRow}><td colSpan={data.columns.length + 2}><section id={`record-${row.id}`} className={styles.recordDetail}><header><div><small>{row.sourceTable} · ID / baris {row.sourceId}</small><h3>{row.cells[0]}</h3></div><button type="button" onClick={() => setExpanded(null)} aria-label="Tutup rincian baris"><X size={18} aria-hidden="true" /></button></header><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl></section></td></tr>}
           </Fragment>)}</tbody>
         </table>
         {loading ? <p className={styles.message} role="status">Memuat hasil filter…</p> : data?.total === 0 ? <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p> : null}
@@ -336,6 +402,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
       </div>
     </div>
     {/* The diagram is rendered outside the table layout only to generate downloads. */}
-    {data && <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from || range.to ? `${rangeLabel(range)} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></div>}
+    {data && <ExportDiagram data={data} chartRef={chartRef} caption="BARIS SESUAI FILTER" note={`${range.from || range.to ? `${rangeLabel(range)} · ` : ""}${data.dateLabel}${search ? ` · Pencarian: ${search.trim()}` : ""}`}/>}
+    {capture && <ExportDiagram data={capture.data} chartRef={captureRef} caption={capture.scope === "all" ? "BARIS" : "BARIS TERPILIH"} note={capture.scope === "all" ? capture.data.dateLabel : `${capture.data.dateLabel} · Ekspor terpilih`}/>}
   </div>;
 }

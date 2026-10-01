@@ -57,7 +57,7 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
   const selected = selectedValue ? new Date(`${selectedValue}T12:00:00`) : undefined;
   const opposite = open === "from" ? value.to : value.from;
   const oppositeDate = opposite ? new Date(`${opposite}T12:00:00`) : undefined;
-  const fieldLabel = open === "from" ? "Tanggal mulai" : "Tanggal akhir";
+  const fieldLabel = open === "from" ? "Tanggal Mulai" : "Tanggal Akhir";
   const root = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const endButton = useRef<HTMLButtonElement>(null);
@@ -76,9 +76,9 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
     return () => { document.removeEventListener("pointerdown", outside); node?.removeEventListener("keydown", escape); };
   }, [open]);
   return <div className={styles.datePicker} ref={root}>
-    {(["from", "to"] as const).map(field => <button key={field} ref={field === "from" ? startButton : endButton} type="button" className={styles.controlButton} disabled={disabled} aria-label={`${field === "from" ? "Tanggal mulai" : "Tanggal akhir"}${value[field] ? `: ${format(new Date(`${value[field]}T12:00:00`), "dd/MM/yyyy")}` : ""}`} aria-haspopup="dialog" aria-expanded={open === field} aria-controls={open === field ? id : undefined} onClick={() => setOpen(open === field ? null : field)}>
+    {(["from", "to"] as const).map(field => <button key={field} ref={field === "from" ? startButton : endButton} type="button" className={styles.controlButton} disabled={disabled} aria-label={`${field === "from" ? "Tanggal Mulai" : "Tanggal Akhir"}${value[field] ? `: ${format(new Date(`${value[field]}T12:00:00`), "dd/MM/yyyy")}` : ""}`} aria-haspopup="dialog" aria-expanded={open === field} aria-controls={open === field ? id : undefined} onClick={() => setOpen(open === field ? null : field)}>
       <CalendarDays aria-hidden="true" />
-      {field === "from" ? "Mulai" : "Akhir"}{value[field] ? `: ${format(new Date(`${value[field]}T12:00:00`), "dd/MM/yyyy")}` : ""}
+      {field === "from" ? "Tanggal Mulai" : "Tanggal Akhir"}{value[field] ? `: ${format(new Date(`${value[field]}T12:00:00`), "dd/MM/yyyy")}` : ""}
     </button>)}
     {open && <div className={`${styles.calendarPopover} ${open === "to" ? styles.endCalendar : ""}`} id={id} role="dialog" aria-label={`Pilih ${fieldLabel.toLowerCase()}`}>
       <p className={styles.calendarHint}>{fieldLabel} · {label}</p>
@@ -376,10 +376,14 @@ export default function RecordTable({ source, description, badge, initialGroup }
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>
       <div className={styles.actions}>
-        <TableFilters facets={data?.facets ?? []} numeric={data?.numericFilters ?? []} value={filters} bounds={bounds} range={range} disabled={!data || !!busy} dateLabel={data?.dateLabel ?? "Tanggal"} onApply={(next, nextBounds, nextRange) => {
-          if (JSON.stringify([next, nextBounds, nextRange]) === JSON.stringify([filters, bounds, range])) return;
-          setFilters(next); setBounds(nextBounds); setRange(nextRange); changed(true);
-        }} renderDates={(value, onChange) => <DateRangePicker value={value} label={data?.dateLabel ?? "Tanggal"} disabled={false} onApply={onChange} />} />
+        <TableFilters facets={data?.facets ?? []} numeric={data?.numericFilters ?? []} value={filters} bounds={bounds} disabled={!data || !!busy} onApply={(next, nextBounds) => {
+          if (JSON.stringify([next, nextBounds]) === JSON.stringify([filters, bounds])) return;
+          setFilters(next); setBounds(nextBounds); changed(true);
+        }} />
+        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={disabled} onApply={next => {
+          if (next.from === range.from && next.to === range.to) return;
+          setRange(next); changed(true);
+        }} />
         {exportControl("all")}
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Filter, Search, X } from "lucide-react";
 import styles from "./record-table.module.css";
 
@@ -8,7 +8,6 @@ export type Facet = { label: string; options: { value: string; count: number }[]
 export type NumericFilter = { label: string; type: string; min: number; max: number };
 export type FilterValues = Record<string, string[]>;
 export type BoundsValues = Record<string, { min: string; max: string }>;
-type Range = { from: string; to: string };
 
 function FacetChoices({ facet, selected, onChange }: { facet: Facet; selected: string[]; onChange: (values: string[]) => void }) {
   const [search, setSearch] = useState("");
@@ -27,21 +26,19 @@ function FacetChoices({ facet, selected, onChange }: { facet: Facet; selected: s
   </fieldset>;
 }
 
-export default function TableFilters({ facets, numeric, value, bounds, range, disabled, dateLabel, onApply, renderDates }: {
-  facets: Facet[]; numeric: NumericFilter[]; value: FilterValues; bounds: BoundsValues; range: Range;
-  disabled: boolean; dateLabel: string;
-  onApply: (choices: FilterValues, bounds: BoundsValues, range: Range) => void;
-  renderDates: (value: Range, onChange: (range: Range) => void) => ReactNode;
+export default function TableFilters({ facets, numeric, value, bounds, disabled, onApply }: {
+  facets: Facet[]; numeric: NumericFilter[]; value: FilterValues; bounds: BoundsValues;
+  disabled: boolean;
+  onApply: (choices: FilterValues, bounds: BoundsValues) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterValues>({});
   const [draftBounds, setDraftBounds] = useState<BoundsValues>({});
-  const [draftRange, setDraftRange] = useState<Range>({ from: "", to: "" });
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const activeCount = Object.keys(value).length + Object.keys(bounds).length + (range.from || range.to ? 1 : 0);
+  const activeCount = Object.keys(value).length + Object.keys(bounds).length;
   const invalid = Object.entries(draftBounds).find(([, limit]) =>
     limit.min !== "" && !Number.isFinite(Number(limit.min)) || limit.max !== "" && !Number.isFinite(Number(limit.max)) ||
     limit.min !== "" && limit.max !== "" && Number(limit.min) > Number(limit.max));
@@ -63,12 +60,11 @@ export default function TableFilters({ facets, numeric, value, bounds, range, di
   return <div className={styles.filterControl} ref={root}>
     <button type="button" ref={trigger} className={styles.controlButton} disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} aria-label={`Filter tabel${activeCount ? `, ${activeCount} kelompok aktif` : ""}`} onClick={() => {
       if (open) { close(); return; }
-      setDraft(value); setDraftBounds(bounds); setDraftRange(range); setOpen(true);
+      setDraft(value); setDraftBounds(bounds); setOpen(true);
     }}><Filter aria-hidden="true" /><span>Filter</span>{activeCount > 0 && <span className={styles.filterCount}>{activeCount}</span>}</button>
     {open && <section id={panelId} className={styles.filterPanel} role="dialog" aria-modal="false" aria-labelledby={`${panelId}-title`}>
       <header className={styles.filterHeader}><h3 id={`${panelId}-title`}>Filter data</h3><button type="button" ref={closeButton} aria-label="Tutup filter" onClick={close}><X size={20} aria-hidden="true" /></button></header>
       <div className={styles.filterBody}>
-        <fieldset className={`${styles.filterSection} ${styles.filterDates}`}><legend>{dateLabel}</legend><div className={styles.filterSectionHint}><span>Tanggal mulai dan akhir dapat dipilih terpisah.</span></div>{renderDates(draftRange, setDraftRange)}</fieldset>
         {facets.filter(facet => facet.options.length > 1 || draft[facet.label]?.length).map(facet => <FacetChoices key={facet.label} facet={facet} selected={draft[facet.label] ?? []} onChange={values => setDraft(previous => {
           const next = { ...previous }; if (values.length) next[facet.label] = values; else delete next[facet.label]; return next;
         })} />)}
@@ -79,10 +75,10 @@ export default function TableFilters({ facets, numeric, value, bounds, range, di
         </fieldset>)}
       </div>
       <footer className={styles.filterFooter}>
-        <button type="button" className={styles.controlButton} onClick={() => { onApply({}, {}, { from: "", to: "" }); close(); }}>Atur ulang</button>
+        <button type="button" className={styles.controlButton} onClick={() => { onApply({}, {}); close(); }}>Atur ulang</button>
         <button type="button" className={`${styles.controlButton} ${styles.applyFilters}`} disabled={!!invalid} onClick={() => {
           const nextBounds = Object.fromEntries(Object.entries(draftBounds).filter(([, limit]) => limit.min !== "" || limit.max !== "").map(([label, limit]) => [label, { min: limit.min === "" ? "" : String(Number(limit.min)), max: limit.max === "" ? "" : String(Number(limit.max)) }]));
-          onApply(draft, nextBounds, draftRange); close();
+          onApply(draft, nextBounds); close();
         }}>Terapkan filter</button>
       </footer>
     </section>}

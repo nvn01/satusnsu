@@ -290,13 +290,15 @@ export default function RecordTable({ source, description, badge, initialGroup }
     const outside = (event: PointerEvent) => { if (!exportRef.current?.contains(event.target as Node)) setExportOpen(null); };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.stopPropagation();
         setExportOpen(null);
         exportRef.current?.querySelector<HTMLButtonElement>(`[data-export="${exportOpen}"]`)?.focus();
       }
     };
+    const node = exportRef.current;
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    node?.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); node?.removeEventListener("keydown", escape); };
   }, [exportOpen]);
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected;

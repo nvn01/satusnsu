@@ -20,6 +20,7 @@ type dashboardChartContract struct {
 // Every dashboard export names its source presentation, including its grain.
 // The contract controls presentation only; values are aggregated from source rows.
 var dashboardChartContracts = map[string]dashboardChartContract{
+	"history-year":        {View: "history", Group: "Tahun", Type: "column", Title: "Sertifikat menurut tahun", Color: "119CD9"},
 	"mrq-pnbp":            {View: "mrq", Metric: "pnbp", Group: "Sublingkup", Type: "doughnut", Title: "PNBP MRQ", Order: mrqScopeOrder},
 	"mrq-order":           {View: "mrq", Metric: "requests", Group: "Status", Type: "doughnut", Title: "Order MRQ"},
 	"mrq-requests-scope":  {View: "mrq", Metric: "requests", Group: "Sublingkup", Type: "bar", Title: "Permohonan per Sublingkup", Color: "056992", Order: mrqScopeOrder},
@@ -56,7 +57,7 @@ func resolveDashboardChart(query url.Values) (dashboardChartContract, bool, erro
 	contract, ok := dashboardChartContracts[id]
 	if id == "activity-months" || id == "validated-quarters" {
 		colors := map[string]string{"billing": "119CD9", "pelaksana": "056992", "penyelia": "4F86A6", "target-selesai": "DC5B41", "target-terima": "E09132", "target_selesai": "DC5B41", "target_terima": "E09132", "revisi": "7DA0B6", "tagihan": "119CD9"}
-		contract = dashboardChartContract{View: "activities", Group: "Bulan", Type: "column", Period: "month", Color: colors[query.Get("kind")]}
+		contract = dashboardChartContract{View: "activities", Group: "Bulan", Type: "column", Period: "month-of-year", Color: colors[query.Get("kind")]}
 		if id == "validated-quarters" {
 			contract.View, contract.Group, contract.Period = "validated", "Triwulan", "quarter"
 		}
@@ -69,6 +70,17 @@ func resolveDashboardChart(query url.Values) (dashboardChartContract, bool, erro
 }
 
 func applyDashboardChart(data *tableData, query url.Values, contract dashboardChartContract) {
+	monthNames := []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+	data.Chart.MonthOfYear = contract.Period == "month-of-year"
+	if data.Chart.MonthOfYear {
+		// The source-history dashboard groups calendar months across the snapshot,
+		// including older events. Their full source dates remain visible in Data.
+		for _, row := range data.Records {
+			if day := tableDay(row.Date); day != "" {
+				row.Groups[contract.Group] = monthNames[int((day[5]-'0')*10+day[6]-'0')-1]
+			}
+		}
+	}
 	data.Chart.Currency = contract.Metric == "pnbp"
 	if !data.Chart.Currency {
 		data.Chart.ValueLabel = "Jumlah baris"
@@ -102,6 +114,14 @@ func applyDashboardChart(data *tableData, query url.Values, contract dashboardCh
 		return points[i].Value > points[j].Value
 	})
 	order := contract.Order
+	if contract.Period == "month-of-year" {
+		order = []string{}
+		for index, name := range monthNames {
+			if query.Get("month") == "" || query.Get("month") == "0" || query.Get("month") == fmt.Sprint(index+1) {
+				order = append(order, name)
+			}
+		}
+	}
 	if contract.Period == "month" {
 		order = []string{}
 		monthFilter := query.Get("month")

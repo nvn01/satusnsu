@@ -79,6 +79,7 @@ type tableChart struct {
 	SeriesGroup string        `json:"seriesGroup,omitempty"`
 	RecordCount int           `json:"recordCount,omitempty"`
 	Percentage  bool          `json:"percentage,omitempty"`
+	MonthOfYear bool          `json:"-"`
 }
 
 type tableData struct {
@@ -231,6 +232,14 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 503, errors.New("Data terlalu besar untuk ekspor lengkap; persempit filter grafik")
 	}
 	data := normalizeTable(view, query, source)
+	if hasContract && contract.Group == "Tahun" {
+		data.Groups = append(data.Groups, "Tahun")
+		for i := range data.Records {
+			if data.Records[i].Date != "" {
+				data.Records[i].Groups["Tahun"] = data.Records[i].Date[:4]
+			}
+		}
+	}
 	if hasContract && contract.Group == "Ringkasan" {
 		data.Groups = append(data.Groups, "Ringkasan")
 		for i := range data.Records {

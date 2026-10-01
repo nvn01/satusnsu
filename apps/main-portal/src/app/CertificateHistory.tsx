@@ -54,7 +54,7 @@ export default function CertificateHistory() {
     </div>
     {selected !== null && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label={`Sertifikat tahun ${selected}`}>
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Tahun {selected}</h2></div><button type="button" onClick={() => setSelected(null)} aria-label="Tutup">×</button></header>
-      <div className={styles.dialogBody}><RecordTable key={selected} source={{ view: "history", year: selected }} description="Baris sertifikat tervalidasi yang membentuk jumlah tahun ini." badge={`Tahun ${selected}`} initialGroup="Bulan" /></div>
+      <div className={styles.dialogBody}><RecordTable key={selected} source={{ view: "history", chartId: "history-year", year: selected }} description="Baris sertifikat tervalidasi yang membentuk jumlah tahun ini." badge={`Tahun ${selected}`} initialGroup="Tahun" /></div>
     </div>, document.body)}
   </section>;
 }

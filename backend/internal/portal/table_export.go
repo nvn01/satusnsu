@@ -212,10 +212,16 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			formula := fmt.Sprintf(`IF(OR(TRIM(%s)="",%s="–"),"Tidak tercatat",%s)`, originalCell, originalCell, originalCell)
 			setFormula("Data", groupCell, formula, textValue(values[groupCol]), false)
 		}
-		if (data.Chart.Group == "Bulan" || data.Chart.Group == "Triwulan") && data.DateCol >= 0 {
+		if (data.Chart.Group == "Bulan" || data.Chart.Group == "Triwulan" || data.Chart.Group == "Tahun") && data.DateCol >= 0 {
 			dateCell, err := excelize.CoordinatesToCellName(data.DateCol+1, rowNumber)
 			check(err)
 			formula := fmt.Sprintf(`IF(ISNUMBER(%s),TEXT(%s,"yyyy-mm"),"Tanpa tanggal")`, dateCell, dateCell)
+			if data.Chart.Group == "Tahun" {
+				formula = fmt.Sprintf(`IF(ISNUMBER(%s),TEXT(%s,"yyyy"),"Tanpa tanggal")`, dateCell, dateCell)
+			}
+			if data.Chart.MonthOfYear {
+				formula = fmt.Sprintf(`IF(ISNUMBER(%s),CHOOSE(MONTH(%s),"Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"),"Tanpa tanggal")`, dateCell, dateCell)
+			}
 			if data.Chart.Group == "Triwulan" {
 				formula = fmt.Sprintf(`IF(ISNUMBER(%s),"TW "&ROUNDUP(MONTH(%s)/3,0),"Tanpa tanggal")`, dateCell, dateCell)
 			}

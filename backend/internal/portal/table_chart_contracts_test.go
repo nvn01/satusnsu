@@ -113,8 +113,8 @@ func TestDashboardRanksAndKnownTargetDenominator(t *testing.T) {
 
 func TestDashboardActivityBillingCountsEventsRatherThanMoney(t *testing.T) {
 	data := &tableData{AmountCol: 0, DateCol: -1, Records: []tableRow{
-		{Cells: []any{float64(500000)}, Groups: map[string]string{"Bulan": "2026-01"}},
-		{Cells: []any{float64(750000)}, Groups: map[string]string{"Bulan": "2026-01"}},
+		{Cells: []any{float64(500000)}, Date: "2025-01-01", Groups: map[string]string{"Bulan": "2025-01"}},
+		{Cells: []any{float64(750000)}, Date: "2026-01-01", Groups: map[string]string{"Bulan": "2026-01"}},
 	}}
 	query := url.Values{"view": {"activities"}, "kind": {"billing"}, "chartId": {"activity-months"}}
 	contract, _, err := resolveDashboardChart(query)
@@ -123,7 +123,7 @@ func TestDashboardActivityBillingCountsEventsRatherThanMoney(t *testing.T) {
 	}
 	data.Chart = buildTableChart(data, "Bulan")
 	applyDashboardChart(data, query, contract)
-	if data.Chart.Currency || data.Chart.Points[0].Value != 2 {
+	if data.Chart.Currency || data.Chart.Points[0].Value != 2 || data.Chart.Points[0].Label != "Jan" || len(data.Chart.Points) != 12 {
 		t.Fatal("monthly billing chart counts source events, not billed rupiah")
 	}
 	for _, kind := range []string{"pelaksana", "penyelia", "target-selesai", "target-terima", "revisi", "billing"} {

@@ -137,7 +137,12 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 	for _, value := range byDivision {
 		targets = append(targets, *value)
 	}
-	sort.Slice(targets, func(i, j int) bool { return targets[i].Total > targets[j].Total })
+	sort.Slice(targets, func(i, j int) bool {
+		if targets[i].Total == targets[j].Total {
+			return targets[i].Name < targets[j].Name
+		}
+		return targets[i].Total > targets[j].Total
+	})
 	var sourceAsOf *time.Time
 	_ = api.db.QueryRow(r.Context(), `SELECT max(tanggal_data_sumber) FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'`).Scan(&sourceAsOf)
 	writeJSON(w, 200, map[string]any{

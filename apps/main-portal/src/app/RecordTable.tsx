@@ -10,8 +10,8 @@ import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVIN
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
-type Point = { label: string; value: number; remainder?: boolean };
-type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[] };
+type Point = { label: string; value: number; remainder?: boolean; color?: string };
+type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[] }[]; recordCount?: number };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
   total: number; page: number; pageSize: number; undated: number;
@@ -94,7 +94,8 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
 
 function Diagram({ chart }: { chart: Chart }) {
   const points = chart.points;
-  const colors = ["#056992", "#4f86a6", "#7da0b6", "#dc5b41", "#e09132", "#119cd9"];
+  const colors = ["#056992", "#4f86a6", "#7da0b6", "#a9becb", "#d8dee3", "#e5b8a4", "#df8c6d", "#dc5b41"];
+  const pointColor = (point: Point, index: number) => point.color ? `#${point.color}` : colors[index % colors.length];
   const value = (n: number) => chart.currency ? money(n) : count(n);
   const max = Math.max(...points.map(point => point.value), 1);
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
@@ -107,16 +108,61 @@ function Diagram({ chart }: { chart: Chart }) {
     </svg>
     {points.map((point, index) => <g key={point.label} transform={`translate(${(index % 3) * MAP_WIDTH / 3 + 10} ${MAP_HEIGHT + 30 + Math.floor(index / 3) * 28})`}><circle cx="5" cy="-5" r="4" fill="#168bd2"/><text x="18" y="0" fontSize="13" fill="#173d52">{point.label}</text><text x={MAP_WIDTH / 3 - 27} y="0" fontSize="13" fontWeight="600" textAnchor="end" fill="#173d52">{value(point.value)}</text></g>)}
   </svg>;
+  if (chart.type === "stacked-bar") {
+    const series = chart.series ?? [];
+    const legendY = points.length * 42 + 45;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + 45}`} role="img" aria-label={chart.title}>
+      {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 138} x2={190 + tick * 138} y1="0" y2={points.length * 42} stroke="#e3edf4" />)}
+      {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * 42 + 8})`}>
+        <text x="165" y="20" textAnchor="end" fontSize="15" fill="#173d52">{point.label}</text>
+        {series.map((item, seriesIndex) => {
+          const offset = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
+          return <rect key={item.label} x={190 + offset / max * 690} y="0" width={item.values[index] / max * 690} height="27" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
+        })}
+        <text x="950" y="20" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text>
+      </g>)}
+      {series.map((item, index) => <g key={item.label} transform={`translate(${35 + index * 300} ${legendY})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><text x="24" fontSize="15" fill="#173d52">{item.label}</text></g>)}
+    </svg>;
+  }
+  if (chart.type === "summary-table") {
+    const total = points.reduce((sum, point) => sum + point.value, 0);
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${points.length * 40 + 185}`} role="img" aria-label={chart.title}>
+      <rect x="1" y="1" width="958" height="106" rx="12" fill="#ffffff" stroke="#bdd0df" />
+      <text x="480" y="32" textAnchor="middle" fontSize="15" fill="#173d52">Total tagihan bertanggal bayar ({count(chart.recordCount ?? 0)} tagihan)</text>
+      <text x="480" y="77" textAnchor="middle" fontSize="40" fontWeight="700" fill="#0f1f32">{money(total)}</text>
+      <g fontSize="15" fontWeight="600" fill="#173d52"><text x="12" y="150">Sublingkup</text><text x="585" y="150" textAnchor="end">Porsi</text><text x="947" y="150" textAnchor="end">Nilai PNBP</text></g>
+      <line x1="0" x2="960" y1="122" y2="122" stroke="#cbdfea" />
+      {points.map((point, index) => {
+        const ratio = point.value / max;
+        return <g key={point.label} transform={`translate(0 ${165 + index * 40})`}>
+          <rect x="445" width="155" height="39" fill={`rgba(224,145,50,${.07 + ratio * .31})`} />
+          <rect x="600" width="360" height="39" fill={`rgba(17,156,217,${.1 + ratio * .78})`} />
+          <line x1="0" x2="960" y1="0" y2="0" stroke="#e3edf4" />
+          <text x="12" y="25" fontSize="15" fill="#173d52">{point.label}</text>
+          <text x="585" y="25" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{count(total ? point.value / total * 100 : 0)}%</text>
+          <text x="947" y="25" textAnchor="end" fontSize="15" fontWeight="600" fill={ratio > .62 ? "#ffffff" : "#0f1f32"}>{money(point.value)}</text>
+        </g>;
+      })}
+    </svg>;
+  }
   if (chart.type === "doughnut") {
     const total = points.reduce((sum, point) => sum + point.value, 0);
-    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(360, points.length * 32 + 70)}`} role="img" aria-label={chart.title}>
-      <g transform="translate(235 180) rotate(-90)">{points.map((point, index) => {
-        const circumference = 2 * Math.PI * 105;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(400, points.length * 32 + 105)}`} role="img" aria-label={chart.title}>
+      <g transform="translate(210 200) rotate(-90)">{points.map((point, index) => {
+        const circumference = 2 * Math.PI * 100;
         const length = total ? point.value / total * circumference : 0;
         const offset = total ? points.slice(0, index).reduce((sum, previous) => sum + previous.value, 0) / total * circumference : 0;
-        return <circle key={point.label} r="105" fill="none" stroke={colors[index % colors.length]} strokeWidth="45" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
-      })}</g><text x="235" y="176" textAnchor="middle" fontSize="30" fontWeight="700" fill="#173d52">{value(total)}</text><text x="235" y="201" textAnchor="middle" fontSize="14" fill="#6c8292">{chart.currency ? "Nilai tagihan" : "Jumlah baris"}</text>
-      {points.map((point, index) => <g key={point.label} transform={`translate(440 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={colors[index % colors.length]}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 40)}</text><text x="490" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
+        return <circle key={point.label} r="100" fill="none" stroke={pointColor(point, index)} strokeWidth="90" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
+      })}</g>
+      {points.map((point, index) => {
+        if (!total || point.value / total < .065) return null;
+        const previous = points.slice(0, index).reduce((sum, item) => sum + item.value, 0);
+        const angle = (previous + point.value / 2) / total * Math.PI * 2 - Math.PI / 2;
+        const color = pointColor(point, index).toLowerCase();
+        return <text key={point.label} x={210 + Math.cos(angle) * 100} y={200 + Math.sin(angle) * 100} dy=".35em" textAnchor="middle" fontSize="15" fontWeight="600" fill={color === "#056992" || color === "#4f86a6" ? "#ffffff" : "#173d52"}>{count(point.value / total * 100)}%</text>;
+      })}
+      {points.map((point, index) => <g key={point.label} transform={`translate(420 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={pointColor(point, index)}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 36)}</text><text x="525" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
+      <text x="420" y={100 + points.length * 32} fontSize="15" fontWeight="600" fill="#173d52">Total: {value(total)}</text>
     </svg>;
   }
   if (chart.type === "column") {

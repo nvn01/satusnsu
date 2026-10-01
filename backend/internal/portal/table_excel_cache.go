@@ -51,6 +51,9 @@ func cacheTableWorkbook(workbook *excelize.File, formulas map[string]map[string]
 		}
 		if entry.Name == "xl/charts/chart1.xml" {
 			content, err = cacheTableChartXML(content, chart)
+			if err == nil && chart.Type == "doughnut" {
+				content, err = formatTableDoughnutLabels(content, chart)
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -155,9 +158,27 @@ func cacheTableFormulaXML(content []byte, cells map[string]tableFormulaCache) ([
 
 func cacheTableChartXML(content []byte, chart tableChart) ([]byte, error) {
 	categoryFormula := fmt.Sprintf("'Diagram'!$A$2:$A$%d", len(chart.Points)+1)
-	valuesFound, categoriesFound := false, false
+	numericValues := map[string][]float64{}
+	seriesNames := map[string]string{}
+	if len(chart.Series) == 0 {
+		values := make([]float64, len(chart.Points))
+		for index, point := range chart.Points {
+			values[index] = point.Value
+		}
+		numericValues[fmt.Sprintf("'Diagram'!$B$2:$B$%d", len(chart.Points)+1)] = values
+	} else {
+		for index, series := range chart.Series {
+			letter, err := excelize.ColumnNumberToName(index + 2)
+			if err != nil {
+				return nil, err
+			}
+			numericValues[fmt.Sprintf("'Diagram'!$%s$2:$%s$%d", letter, letter, len(chart.Points)+1)] = series.Values
+			seriesNames[fmt.Sprintf("'Diagram'!$%s$1", letter)] = series.Label
+		}
+	}
+	valuesFound, categoriesFound, namesFound := 0, 0, 0
 	output, err := rewriteTableXML(content, func(start xml.StartElement, decoder *xml.Decoder, offset int64) ([]byte, error) {
-		if start.Name.Local != "numCache" && start.Name.Local != "strRef" {
+		if start.Name.Local != "numRef" && start.Name.Local != "strRef" {
 			return nil, nil
 		}
 		var reference struct {
@@ -167,32 +188,92 @@ func cacheTableChartXML(content []byte, chart tableChart) ([]byte, error) {
 			return nil, err
 		}
 		var replacement bytes.Buffer
-		if start.Name.Local == "numCache" {
-			valuesFound = true
-			fmt.Fprintf(&replacement, `<numCache><formatCode>General</formatCode><ptCount val="%d"/>`, len(chart.Points))
-			for index, point := range chart.Points {
-				fmt.Fprintf(&replacement, `<pt idx="%d"><v>%s</v></pt>`, index, strconv.FormatFloat(point.Value, 'f', -1, 64))
+		if start.Name.Local == "numRef" {
+			values, known := numericValues[reference.Formula]
+			if !known {
+				return nil, fmt.Errorf("unexpected export chart value reference: %s", reference.Formula)
 			}
-			replacement.WriteString("</numCache>")
+			valuesFound++
+			replacement.WriteString("<numRef><f>")
+			_ = xml.EscapeText(&replacement, []byte(reference.Formula))
+			fmt.Fprintf(&replacement, `</f><numCache><formatCode>General</formatCode><ptCount val="%d"/>`, len(values))
+			for index, value := range values {
+				fmt.Fprintf(&replacement, `<pt idx="%d"><v>%s</v></pt>`, index, strconv.FormatFloat(value, 'f', -1, 64))
+			}
+			replacement.WriteString("</numCache></numRef>")
 			return replacement.Bytes(), nil
 		}
-		if reference.Formula != categoryFormula {
+		name, isName := seriesNames[reference.Formula]
+		if reference.Formula != categoryFormula && !isName {
 			return nil, nil
 		}
-		categoriesFound = true
-		original := string(content[offset:decoder.InputOffset()])
-		replacement.WriteString(strings.TrimSuffix(original, "</strRef>"))
-		fmt.Fprintf(&replacement, `<strCache><ptCount val="%d"/>`, len(chart.Points))
-		for index, point := range chart.Points {
+		labels := []string{}
+		if isName {
+			namesFound++
+			labels = []string{name}
+		} else {
+			categoriesFound++
+			for _, point := range chart.Points {
+				labels = append(labels, point.Label)
+			}
+		}
+		replacement.WriteString("<strRef><f>")
+		_ = xml.EscapeText(&replacement, []byte(reference.Formula))
+		fmt.Fprintf(&replacement, `</f><strCache><ptCount val="%d"/>`, len(labels))
+		for index, label := range labels {
 			fmt.Fprintf(&replacement, `<pt idx="%d"><v>`, index)
-			_ = xml.EscapeText(&replacement, []byte(point.Label))
+			_ = xml.EscapeText(&replacement, []byte(label))
 			replacement.WriteString("</v></pt>")
 		}
 		replacement.WriteString("</strCache></strRef>")
 		return replacement.Bytes(), nil
 	})
-	if err == nil && (!valuesFound || !categoriesFound) {
+	if err == nil && (valuesFound != len(numericValues) || categoriesFound != len(numericValues) || namesFound != len(seriesNames)) {
 		err = fmt.Errorf("missing native export chart references")
 	}
 	return output, err
+}
+
+// Excelize exposes series labels, but no per-slice labels for doughnuts. Use
+// standard DrawingML overrides: only roomy slices show a centered percentage.
+// Every category and its full value remains in the adjacent formula table.
+func formatTableDoughnutLabels(content []byte, chart tableChart) ([]byte, error) {
+	var total float64
+	for _, point := range chart.Points {
+		total += point.Value
+	}
+	return rewriteTableXML(content, func(start xml.StartElement, decoder *xml.Decoder, offset int64) ([]byte, error) {
+		if start.Name.Local != "dLbls" {
+			return nil, nil
+		}
+		if err := decoder.Skip(); err != nil {
+			return nil, err
+		}
+		original := content[offset:decoder.InputOffset()]
+		opening := bytes.IndexByte(original, '>') + 1
+		if opening == 0 {
+			return nil, fmt.Errorf("invalid native chart label markup")
+		}
+		var replacement bytes.Buffer
+		replacement.Write(original[:opening])
+		for index, point := range chart.Points {
+			fmt.Fprintf(&replacement, `<dLbl><idx val="%d"/>`, index)
+			if total <= 0 || point.Value/total < .065 {
+				replacement.WriteString(`<delete val="true"/>`)
+			} else {
+				color := point.Color
+				if color == "" {
+					color = tableDonutColors[index%len(tableDonutColors)]
+				}
+				textColor := "173D52"
+				if strings.EqualFold(color, "056992") || strings.EqualFold(color, "4F86A6") {
+					textColor = "FFFFFF"
+				}
+				fmt.Fprintf(&replacement, `<txPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1100" b="1"><a:solidFill><a:srgbClr val="%s"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></txPr><dLblPos val="ctr"/>`, textColor)
+			}
+			replacement.WriteString("</dLbl>")
+		}
+		replacement.Write(original[opening:])
+		return replacement.Bytes(), nil
+	})
 }

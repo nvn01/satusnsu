@@ -90,6 +90,10 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	_, err := workbook.NewSheet("Diagram")
 	check(err)
 	columns, rows := tableExportRows(data)
+	pointStart, valueLetter := 2, "B"
+	if data.Chart.Type == "summary-table" {
+		pointStart, valueLetter = 6, "C"
+	}
 	formulaCaches := map[string]map[string]tableFormulaCache{"xl/worksheets/sheet1.xml": {}, "xl/worksheets/sheet2.xml": {}}
 	setFormula := func(sheet, cell, formula, value string, numeric bool) {
 		check(workbook.SetCellFormula(sheet, cell, formula))
@@ -100,18 +104,32 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		formulaCaches[path][cell] = tableFormulaCache{Value: value, Numeric: numeric}
 	}
 	originalGroupCol := -1
+	originalSeriesCol := -1
 	for i, column := range columns {
 		if column.Label == data.Chart.Group {
 			originalGroupCol = i
+		}
+		if data.Chart.SeriesGroup != "" && column.Label == data.Chart.SeriesGroup {
+			originalSeriesCol = i
 		}
 	}
 	groupCol := len(columns)
 	columns = append(columns, tableColumn{"Kelompok Diagram (" + data.Chart.Group + ")", "text"})
 	codeCol := len(columns)
 	columns = append(columns, tableColumn{"Kode Diagram", "number"})
+	seriesCodeCol := len(columns)
+	if len(data.Chart.Series) > 0 {
+		if originalSeriesCol < 0 {
+			_ = workbook.Close()
+			return nil, fmt.Errorf("missing export series source column")
+		}
+		columns = append(columns, tableColumn{"Kode Seri Diagram", "number"})
+	}
 	groupLetter, err := excelize.ColumnNumberToName(groupCol + 1)
 	check(err)
 	codeLetter, err := excelize.ColumnNumberToName(codeCol + 1)
+	check(err)
+	seriesLetter, err := excelize.ColumnNumberToName(seriesCodeCol + 1)
 	check(err)
 	lastLetter, err := excelize.ColumnNumberToName(len(columns))
 	check(err)
@@ -158,6 +176,15 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 				}
 			}
 			values = append(values, group, code)
+			if len(data.Chart.Series) > 0 {
+				seriesCode := 0
+				for i, series := range data.Chart.Series {
+					if data.Records[rowIndex].Groups[data.Chart.SeriesGroup] == series.Label {
+						seriesCode = i + 1
+					}
+				}
+				values = append(values, seriesCode)
+			}
 		}
 		for colIndex, column := range columns {
 			cell, err := excelize.CoordinatesToCellName(colIndex+1, rowNumber)
@@ -221,11 +248,22 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		codeFormula := "0"
 		for i := len(data.Chart.Points) - 1; i >= 0; i-- {
 			if !data.Chart.Points[i].Remainder {
-				codeFormula = fmt.Sprintf(`IF(EXACT(%s,'Diagram'!$A$%d),%d,%s)`, groupCell, i+2, i+1, codeFormula)
+				codeFormula = fmt.Sprintf(`IF(EXACT(%s,'Diagram'!$A$%d),%d,%s)`, groupCell, i+pointStart, i+1, codeFormula)
 			}
 		}
 		codeCell := fmt.Sprintf("%s%d", codeLetter, rowNumber)
 		setFormula("Data", codeCell, codeFormula, textValue(values[codeCol]), true)
+		if len(data.Chart.Series) > 0 {
+			seriesCell, err := excelize.CoordinatesToCellName(originalSeriesCol+1, rowNumber)
+			check(err)
+			seriesFormula := "0"
+			for i := len(data.Chart.Series) - 1; i >= 0; i-- {
+				letter, err := excelize.ColumnNumberToName(i + 2)
+				check(err)
+				seriesFormula = fmt.Sprintf(`IF(EXACT(%s,'Diagram'!$%s$1),%d,%s)`, seriesCell, letter, i+1, seriesFormula)
+			}
+			setFormula("Data", fmt.Sprintf("%s%d", seriesLetter, rowNumber), seriesFormula, textValue(values[seriesCodeCol]), true)
+		}
 	}
 	for i, width := range widths {
 		letter, err := excelize.ColumnNumberToName(i + 1)
@@ -234,10 +272,14 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	check(workbook.SetColVisible("Data", groupLetter, false))
 	check(workbook.SetColVisible("Data", codeLetter, false))
+	if len(data.Chart.Series) > 0 {
+		check(workbook.SetColVisible("Data", seriesLetter, false))
+	}
 	endRow := max(2, len(rows)+1)
-	check(workbook.SetCellValue("Diagram", "A1", data.Chart.GroupLabel))
-	check(workbook.SetCellValue("Diagram", "B1", data.Chart.ValueLabel))
-	check(workbook.SetCellStyle("Diagram", "A1", "B1", headerStyle))
+	headerRow := strconv.Itoa(pointStart - 1)
+	check(workbook.SetCellValue("Diagram", "A"+headerRow, data.Chart.GroupLabel))
+	check(workbook.SetCellValue("Diagram", valueLetter+headerRow, data.Chart.ValueLabel))
+	check(workbook.SetCellStyle("Diagram", "A"+headerRow, valueLetter+headerRow, headerStyle))
 	groupWidth := max(12, utf8.RuneCountInString(data.Chart.GroupLabel)+2)
 	for _, point := range data.Chart.Points {
 		groupWidth = max(groupWidth, utf8.RuneCountInString(point.Label)+2)
@@ -246,6 +288,19 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	check(workbook.SetColWidth("Diagram", "B", "B", 23))
 	check(workbook.SetColWidth("Diagram", "C", "C", 3))
 	check(workbook.SetColWidth("Diagram", "D", "M", 12))
+	if len(data.Chart.Series) > 0 {
+		for index, series := range data.Chart.Series {
+			letter, err := excelize.ColumnNumberToName(index + 2)
+			check(err)
+			check(workbook.SetCellValue("Diagram", letter+"1", series.Label))
+			check(workbook.SetCellStyle("Diagram", letter+"1", letter+"1", headerStyle))
+			check(workbook.SetColWidth("Diagram", letter, letter, float64(max(18, utf8.RuneCountInString(series.Label)+2))))
+		}
+		check(workbook.SetCellValue("Diagram", "E1", "Total"))
+		check(workbook.SetCellStyle("Diagram", "E1", "E1", headerStyle))
+		check(workbook.SetColWidth("Diagram", "E", "E", 12))
+		check(workbook.SetColWidth("Diagram", "F", "F", 3))
+	}
 	groupRange := fmt.Sprintf("'Data'!$%s$2:$%s$%d", codeLetter, codeLetter, endRow)
 	amountRange := ""
 	if data.AmountCol >= 0 {
@@ -253,29 +308,87 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		check(err)
 		amountRange = fmt.Sprintf("'Data'!$%s$2:$%s$%d", letter, letter, endRow)
 	}
+	if data.Chart.Type == "summary-table" {
+		check(workbook.SetCellValue("Diagram", "A1", data.Chart.Title))
+		titleStyle, err := workbook.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: 18, Bold: true, Color: "173D52"}})
+		check(err)
+		check(workbook.SetCellStyle("Diagram", "A1", "A1", titleStyle))
+		check(workbook.SetCellValue("Diagram", "A2", fmt.Sprintf("Total tagihan bertanggal bayar (%d tagihan)", data.Total)))
+		var total float64
+		for _, point := range data.Chart.Points {
+			total += point.Value
+		}
+		setFormula("Diagram", "A3", "SUM("+amountRange+")", strconv.FormatFloat(total, 'f', -1, 64), true)
+		totalStyle, err := workbook.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: 28, Bold: true, Color: "173D52"}, CustomNumFmt: &currencyFormat})
+		check(err)
+		check(workbook.SetCellStyle("Diagram", "A3", "A3", totalStyle))
+		check(workbook.MergeCell("Diagram", "A3", "C3"))
+		check(workbook.SetRowHeight("Diagram", 3, 40))
+		check(workbook.SetCellValue("Diagram", "B5", "Porsi"))
+		check(workbook.SetCellValue("Diagram", "C5", "Nilai PNBP"))
+		check(workbook.SetColWidth("Diagram", "B", "B", 12))
+		check(workbook.SetColWidth("Diagram", "C", "C", 25))
+	}
 	for i, point := range data.Chart.Points {
-		number := i + 2
-		labelCell, valueCell := fmt.Sprintf("A%d", number), fmt.Sprintf("B%d", number)
+		number := i + pointStart
+		labelCell, valueCell := fmt.Sprintf("A%d", number), fmt.Sprintf("%s%d", valueLetter, number)
 		check(workbook.SetCellValue("Diagram", labelCell, point.Label))
+		check(workbook.SetCellStyle("Diagram", labelCell, labelCell, styleIDs["text"]))
+		if len(data.Chart.Series) > 0 {
+			seriesRange := fmt.Sprintf("'Data'!$%s$2:$%s$%d", seriesLetter, seriesLetter, endRow)
+			for index, series := range data.Chart.Series {
+				cell, err := excelize.CoordinatesToCellName(index+2, number)
+				check(err)
+				formula := fmt.Sprintf("COUNTIFS(%s,%d,%s,%d)", groupRange, i+1, seriesRange, index+1)
+				setFormula("Diagram", cell, formula, strconv.FormatFloat(series.Values[i], 'f', -1, 64), true)
+				check(workbook.SetCellStyle("Diagram", cell, cell, styleIDs["number"]))
+			}
+			totalCell := fmt.Sprintf("E%d", number)
+			setFormula("Diagram", totalCell, fmt.Sprintf("SUM(B%d:D%d)", number, number), strconv.FormatFloat(point.Value, 'f', -1, 64), true)
+			check(workbook.SetCellStyle("Diagram", totalCell, totalCell, styleIDs["number"]))
+			continue
+		}
 		formula := fmt.Sprintf("COUNTIF(%s,%d)", groupRange, i+1)
 		if data.Chart.Currency {
 			formula = fmt.Sprintf("SUMIF(%s,%d,%s)", groupRange, i+1, amountRange)
 		}
 		if point.Remainder {
-			formula = fmt.Sprintf("COUNTA('Data'!$A$2:$A$%d)-SUM(B2:B%d)", endRow, number-1)
+			formula = fmt.Sprintf("COUNTA('Data'!$A$2:$A$%d)-SUM(%s%d:%s%d)", endRow, valueLetter, pointStart, valueLetter, number-1)
 			if data.Chart.Currency {
-				formula = fmt.Sprintf("SUM(%s)-SUM(B2:B%d)", amountRange, number-1)
+				formula = fmt.Sprintf("SUM(%s)-SUM(%s%d:%s%d)", amountRange, valueLetter, pointStart, valueLetter, number-1)
 			}
 		}
 		setFormula("Diagram", valueCell, formula, strconv.FormatFloat(point.Value, 'f', -1, 64), true)
-		check(workbook.SetCellStyle("Diagram", labelCell, labelCell, styleIDs["text"]))
 		kind := "number"
 		if data.Chart.Currency {
 			kind = "currency"
 		}
 		check(workbook.SetCellStyle("Diagram", valueCell, valueCell, styleIDs[kind]))
+		if data.Chart.Type == "summary-table" {
+			var total float64
+			for _, item := range data.Chart.Points {
+				total += item.Value
+			}
+			share := 0.0
+			if total > 0 {
+				share = point.Value / total
+			}
+			shareCell := fmt.Sprintf("B%d", number)
+			setFormula("Diagram", shareCell, fmt.Sprintf("IFERROR(C%d/$A$3,0)", number), strconv.FormatFloat(share, 'f', -1, 64), true)
+			percentageFormat := "0.0%"
+			percentageStyle := base
+			percentageStyle.CustomNumFmt = &percentageFormat
+			style, err := workbook.NewStyle(&percentageStyle)
+			check(err)
+			check(workbook.SetCellStyle("Diagram", shareCell, shareCell, style))
+		}
 	}
-	if len(data.Chart.Points) > 0 {
+	if data.Chart.Type == "summary-table" && len(data.Chart.Points) > 0 {
+		end := len(data.Chart.Points) + pointStart - 1
+		check(workbook.SetConditionalFormat("Diagram", fmt.Sprintf("B6:B%d", end), []excelize.ConditionalFormatOptions{{Type: "2_color_scale", MinColor: "FFF8F0", MaxColor: "F2D5AF"}}))
+		check(workbook.SetConditionalFormat("Diagram", fmt.Sprintf("C6:C%d", end), []excelize.ConditionalFormatOptions{{Type: "2_color_scale", MinColor: "E8F5FB", MaxColor: "82CBE8"}}))
+	}
+	if len(data.Chart.Points) > 0 && data.Chart.Type != "summary-table" {
 		anchor := "D1"
 		if data.Chart.Type == "map" && len(chartImages) > 0 && len(chartImages[0]) > 0 {
 			config, _, err := image.DecodeConfig(bytes.NewReader(chartImages[0]))
@@ -293,24 +406,58 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if data.Chart.Type == "doughnut" {
 			chartType = excelize.Doughnut
 		}
+		if data.Chart.Type == "stacked-bar" {
+			chartType, anchor = excelize.BarStacked, "G1"
+		}
 		axisFormat, valueFormat := "#,##0", "#,##0"
 		if data.Chart.Currency {
 			axisFormat, valueFormat = `"Rp" 0,," jt"`, `"Rp" 0.0,," jt"`
 		}
 		zero := 0.0
 		end := len(data.Chart.Points) + 1
+		font := excelize.Font{Family: "Calibri", Size: 11, Color: "173D52"}
+		titleFont := font
+		titleFont.Size, titleFont.Bold = 16, true
+		legend := excelize.ChartLegend{Position: "none", Font: &font}
+		plot := excelize.ChartPlotArea{ShowVal: true, NumFmt: excelize.ChartNumFmt{CustomNumFmt: valueFormat}}
+		series := []excelize.ChartSeries{{Name: "'Diagram'!$B$1", Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$2:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"056992"}}, DataLabel: excelize.ChartDataLabel{Font: font}, DataLabelPosition: excelize.ChartDataLabelsPositionOutsideEnd}}
+		varyColors := false
+		if chartType == excelize.Doughnut {
+			varyColors, legend.Position = true, "right"
+			plot.ShowVal, plot.ShowPercent = false, true
+			plot.NumFmt = excelize.ChartNumFmt{CustomNumFmt: "0.0%"}
+			for index, point := range data.Chart.Points {
+				color := point.Color
+				if color == "" {
+					color = tableDonutColors[index%len(tableDonutColors)]
+				}
+				series[0].DataPoint = append(series[0].DataPoint, excelize.ChartDataPoint{Index: index, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{color}}})
+			}
+		}
+		if chartType == excelize.BarStacked {
+			plot.ShowVal, legend.Position = false, "bottom"
+			series = []excelize.ChartSeries{}
+			for index, item := range data.Chart.Series {
+				letter, err := excelize.ColumnNumberToName(index + 2)
+				check(err)
+				series = append(series, excelize.ChartSeries{Name: fmt.Sprintf("'Diagram'!$%s$1", letter), Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$%s$2:$%s$%d", letter, letter, end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{item.Color}}, DataLabel: excelize.ChartDataLabel{Font: font}})
+			}
+		}
+		overlap := 100
 		check(workbook.AddChart("Diagram", anchor, &excelize.Chart{
-			Type:      chartType,
-			Series:    []excelize.ChartSeries{{Name: "'Diagram'!$B$1", Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$2:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"056992"}}}},
-			Title:     excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: data.Chart.Title}}},
-			Legend:    excelize.ChartLegend{Position: "none"},
-			Dimension: excelize.ChartDimension{Width: 960, Height: uint(max(460, min(len(data.Chart.Points)*28, 1200)))},
-			PlotArea:  excelize.ChartPlotArea{ShowVal: true, NumFmt: excelize.ChartNumFmt{CustomNumFmt: valueFormat}},
-			XAxis:     excelize.ChartAxis{Font: excelize.Font{Size: 10}, ReverseOrder: chartType == excelize.Bar},
-			YAxis:     excelize.ChartAxis{Font: excelize.Font{Size: 10}, Minimum: &zero, NumFmt: excelize.ChartNumFmt{CustomNumFmt: axisFormat}},
-			HoleSize:  60,
+			Type:       chartType,
+			Series:     series,
+			Title:      excelize.ChartTitle{Font: &titleFont, Paragraph: []excelize.RichTextRun{{Text: data.Chart.Title, Font: &titleFont}}},
+			Legend:     legend,
+			Dimension:  excelize.ChartDimension{Width: 960, Height: uint(max(460, min(len(data.Chart.Points)*28, 1200)))},
+			PlotArea:   plot,
+			XAxis:      excelize.ChartAxis{Font: font, ReverseOrder: chartType == excelize.Bar || chartType == excelize.BarStacked},
+			YAxis:      excelize.ChartAxis{Font: font, Minimum: &zero, NumFmt: excelize.ChartNumFmt{CustomNumFmt: axisFormat}},
+			HoleSize:   38,
+			VaryColors: &varyColors,
+			Overlap:    &overlap,
 		}))
-	} else {
+	} else if data.Chart.Type != "summary-table" {
 		check(workbook.SetCellValue("Diagram", "A2", "Tidak ada data sesuai filter."))
 	}
 	calcMode, enabled := "auto", true

@@ -656,10 +656,8 @@ export default function MRQDashboard() {
   }, []);
 
   const openDrill = useCallback((filter: DrillFilter) => {
-    const title = filter.title.toLowerCase();
-    const group = title.includes("provinsi") ? "Provinsi" : title.includes("pelanggan") ? "Pelanggan" : title.includes("bulan") ? "Bulan" : title.includes("internal") || title.includes("eksternal") ? "Jenis Pelanggan" : filter.metric === "executor" || filter.metric === "supervisor" ? "Nama Petugas" : filter.metric === "requests" && title.includes("order mrq") ? "Status" : "Sublingkup";
-    const chartType = title.includes("peta") ? "map" : group === "Bulan" ? "column" : title.startsWith("pnbp mrq") || title.startsWith("order mrq") ? "doughnut" : "bar";
-    setActive({ ...filter, group: filter.group ?? group, chartType: filter.chartType ?? chartType });
+    const group = filter.metric === "executor" || filter.metric === "supervisor" ? "Nama Petugas" : "Sublingkup";
+    setActive({ group, chartType: "bar", ...filter });
   }, []);
 
   const closeDrill = useCallback(() => {
@@ -707,6 +705,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "pnbp",
               title: "PNBP MRQ (Seluruh Sublingkup)",
+              group: "Sublingkup", chartType: "doughnut",
               description: "Daftar kode tagihan unik bertanggal bayar tahun 2026 untuk permohonan kalibrasi Laboratorium Massa.",
               badge: "Semua sublingkup",
             })
@@ -719,6 +718,7 @@ export default function MRQDashboard() {
               openDrill({
                 metric: "pnbp",
                 title: "PNBP MRQ (Seluruh Sublingkup)",
+                group: "Sublingkup", chartType: "doughnut",
                 description: "Daftar kode tagihan unik bertanggal bayar tahun 2026 untuk permohonan kalibrasi Laboratorium Massa.",
                 badge: "Semua sublingkup",
               })
@@ -729,6 +729,7 @@ export default function MRQDashboard() {
                 scope: item.name,
                 title: `PNBP Sublingkup ${item.name}`,
                 description: `Tagihan unik bertanggal bayar tahun 2026 pada sublingkup ${item.name}.`,
+                group: "Sublingkup", chartType: "doughnut",
                 badge: `Sublingkup: ${item.name}`,
               })
             }
@@ -742,6 +743,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "requests",
               title: "Seluruh Permohonan (Order) MRQ 2026",
+              group: "Status", chartType: "doughnut",
               description: "Daftar permohonan kalibrasi Laboratorium Massa yang terdaftar pada tahun 2026.",
               badge: "Semua status",
             })
@@ -753,6 +755,7 @@ export default function MRQDashboard() {
               openDrill({
                 metric: "requests",
                 title: "Seluruh Permohonan (Order) MRQ 2026",
+                group: "Status", chartType: "doughnut",
                 description: "Daftar permohonan kalibrasi Laboratorium Massa yang terdaftar pada tahun 2026.",
                 badge: "Semua status",
               })
@@ -762,6 +765,7 @@ export default function MRQDashboard() {
                 metric: "requests",
                 status: item.name,
                 title: `Permohonan MRQ · Status ${item.name}`,
+                group: "Status", chartType: "doughnut",
                 description: `Baris permohonan kalibrasi Massa 2026 dengan status analitik "${item.name}".`,
                 badge: `Status: ${item.name}`,
               })
@@ -804,6 +808,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "pnbp",
               title: "Grand Total Tagihan Bertanggal Bayar 2026",
+              group: "Sublingkup", chartType: "summary-table",
               description: `Seluruh ${number(data.paidBillingCount)} baris tagihan unik bertanggal bayar yang membentuk Grand Total indikasi PNBP MRQ.`,
               badge: "Grand Total PNBP",
             })
@@ -816,6 +821,7 @@ export default function MRQDashboard() {
               openDrill({
                 metric: "pnbp",
                 title: "Grand Total Tagihan Bertanggal Bayar 2026",
+                group: "Sublingkup", chartType: "summary-table",
                 description: `Seluruh ${number(data.paidBillingCount)} baris tagihan unik bertanggal bayar yang membentuk Grand Total indikasi PNBP MRQ.`,
                 badge: "Grand Total PNBP",
               })
@@ -846,6 +852,7 @@ export default function MRQDashboard() {
                       metric: "pnbp",
                       scope: item.name,
                       title: `PNBP Sublingkup ${item.name}`,
+                      group: "Sublingkup", chartType: "summary-table",
                       description: `Daftar tagihan bertanggal bayar pada sublingkup ${item.name}.`,
                       badge: `Sublingkup: ${item.name}`,
                     })
@@ -936,6 +943,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "certificates",
               title: "Sertifikat MRQ · Internal vs Eksternal",
+              group: "Sublingkup", chartType: "stacked-bar",
               description: "Daftar sertifikat kalibrasi Massa 2026 beserta klasifikasi pelanggan Eksternal dan Internal/antar lab.",
               badge: "Semua jenis pelanggan",
             })
@@ -949,6 +957,7 @@ export default function MRQDashboard() {
                 scope,
                 relation,
                 title: `Sertifikat ${scope}${relation ? ` · ${relation}` : ""}`,
+                group: "Sublingkup", chartType: "stacked-bar",
                 description: `Daftar sertifikat sublingkup ${scope}${relation ? ` dengan jenis pelanggan ${relation}` : ""}.`,
                 badge: `${scope}${relation ? ` · ${relation}` : ""}`,
               })
@@ -965,6 +974,7 @@ export default function MRQDashboard() {
                     metric: "certificates",
                     relation: rel,
                     title: `Sertifikat MRQ · Pelanggan ${rel}`,
+                    group: "Sublingkup", chartType: "stacked-bar",
                     description: `Seluruh sertifikat kalibrasi Massa 2026 untuk kategori pelanggan ${rel}.`,
                     badge: `Pelanggan: ${rel}`,
                   })
@@ -989,6 +999,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "requests",
               title: "Permohonan Masuk per Bulan (2026)",
+              group: "Bulan", chartType: "column",
               description: "Seluruh permohonan kalibrasi Massa yang didaftarkan sepanjang tahun 2026.",
               badge: "Tahun 2026",
             })
@@ -1002,6 +1013,7 @@ export default function MRQDashboard() {
                 metric: "requests",
                 month: m,
                 title: `Permohonan Masuk · ${months[m - 1]} 2026`,
+                group: "Bulan", chartType: "column",
                 description: `Daftar permohonan kalibrasi Massa yang terdaftar pada bulan ${months[m - 1]} 2026.`,
                 badge: `Bulan: ${months[m - 1]} 2026`,
               })
@@ -1056,6 +1068,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "certificates",
               title: "Sertifikat Disahkan per Bulan (2026)",
+              group: "Bulan", chartType: "column",
               description: "Seluruh sertifikat kalibrasi Massa yang disahkan pada tahun 2026.",
               badge: "Sertifikat 2026",
             })
@@ -1069,6 +1082,7 @@ export default function MRQDashboard() {
                 metric: "certificates",
                 month: m,
                 title: `Sertifikat Disahkan · ${months[m - 1]} 2026`,
+                group: "Bulan", chartType: "column",
                 description: `Daftar sertifikat kalibrasi Massa yang disahkan pada bulan ${months[m - 1]} 2026.`,
                 badge: `Bulan: ${months[m - 1]} 2026`,
               })
@@ -1084,6 +1098,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "certificates",
               title: "Sertifikat per Bulan & Sublingkup (2026)",
+              group: "Bulan", chartType: "column",
               description: "Seluruh sertifikat kalibrasi Massa tahun 2026 menurut bulan pengesahan dan sublingkup.",
               badge: "Semua bulan & sublingkup",
             })
@@ -1097,6 +1112,7 @@ export default function MRQDashboard() {
                 month,
                 scope,
                 title: `Sertifikat ${scope ?? "Semua Sublingkup"} · ${months[month - 1]} 2026`,
+                group: "Bulan", chartType: "column",
                 description: `Daftar sertifikat kalibrasi Massa pada bulan ${months[month - 1]} 2026${scope ? ` untuk sublingkup ${scope}` : ""}.`,
                 badge: `${months[month - 1]} 2026${scope ? ` · ${scope}` : ""}`,
               })
@@ -1131,6 +1147,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "pnbp",
               title: "Tagihan Bertanggal Bayar menurut Pelanggan",
+              group: "Pelanggan",
               description: "Daftar seluruh tagihan unik bertanggal bayar tahun 2026 pada Laboratorium Massa.",
               badge: "Semua pelanggan",
             })
@@ -1145,6 +1162,7 @@ export default function MRQDashboard() {
                 metric: "pnbp",
                 customer: item.name,
                 title: `Tagihan Pelanggan · ${item.name}`,
+                group: "Pelanggan",
                 description: `Daftar tagihan bertanggal bayar tahun 2026 untuk pelanggan "${item.name}".`,
                 badge: item.name,
               })
@@ -1159,6 +1177,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "requests",
               title: "Permohonan Masuk menurut Pelanggan",
+              group: "Pelanggan",
               description: "Daftar seluruh permohonan kalibrasi Massa tahun 2026.",
               badge: "Semua pelanggan",
             })
@@ -1172,6 +1191,7 @@ export default function MRQDashboard() {
                 metric: "requests",
                 customer: item.name,
                 title: `Permohonan Pelanggan · ${item.name}`,
+                group: "Pelanggan",
                 description: `Daftar permohonan kalibrasi Massa tahun 2026 dari "${item.name}".`,
                 badge: item.name,
               })
@@ -1193,6 +1213,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "requests",
               title: "Permohonan MRQ per Provinsi Se-Indonesia",
+              group: "Provinsi",
               description: "Daftar seluruh permohonan kalibrasi Massa 2026 beserta provinsi hasil pemetaan alamat.",
               badge: "Seluruh Indonesia",
             })
@@ -1206,6 +1227,7 @@ export default function MRQDashboard() {
                 metric: "requests",
                 province: item.name,
                 title: `Permohonan Provinsi ${item.name}`,
+                group: "Provinsi",
                 description: `Daftar permohonan kalibrasi Massa tahun 2026 yang berasal dari Provinsi ${item.name}.`,
                 badge: `Provinsi: ${item.name}`,
               })
@@ -1221,6 +1243,7 @@ export default function MRQDashboard() {
             openDrill({
               metric: "requests",
               title: "Peta Sebaran Order per Provinsi",
+              group: "Provinsi", chartType: "map",
               description: "Daftar seluruh permohonan kalibrasi Massa 2026 menurut provinsi alamat pelanggan.",
               badge: "Peta Provinsi",
             })
@@ -1233,6 +1256,7 @@ export default function MRQDashboard() {
                 metric: "requests",
                 province,
                 title: `Permohonan Provinsi ${province}`,
+                group: "Provinsi", chartType: "map",
                 description: `Daftar permohonan kalibrasi Massa tahun 2026 dari Provinsi ${province}.`,
                 badge: `Provinsi: ${province}`,
               })

@@ -58,16 +58,26 @@ type tablePoint struct {
 	Label     string  `json:"label"`
 	Value     float64 `json:"value"`
 	Remainder bool    `json:"remainder,omitempty"`
+	Color     string  `json:"color,omitempty"`
+}
+
+type tableSeries struct {
+	Label  string    `json:"label"`
+	Color  string    `json:"color"`
+	Values []float64 `json:"values"`
 }
 
 type tableChart struct {
-	Title      string       `json:"title"`
-	Group      string       `json:"group"`
-	GroupLabel string       `json:"groupLabel"`
-	ValueLabel string       `json:"valueLabel"`
-	Type       string       `json:"type"`
-	Currency   bool         `json:"currency"`
-	Points     []tablePoint `json:"points"`
+	Title       string        `json:"title"`
+	Group       string        `json:"group"`
+	GroupLabel  string        `json:"groupLabel"`
+	ValueLabel  string        `json:"valueLabel"`
+	Type        string        `json:"type"`
+	Currency    bool          `json:"currency"`
+	Points      []tablePoint  `json:"points"`
+	Series      []tableSeries `json:"series,omitempty"`
+	SeriesGroup string        `json:"seriesGroup,omitempty"`
+	RecordCount int           `json:"recordCount,omitempty"`
 }
 
 type tableData struct {
@@ -225,18 +235,8 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, errors.New("Kelompok diagram tidak valid")
 	}
 	data.Chart = buildTableChart(data, group)
-	if chartType := query.Get("chartType"); chartType != "" {
-		switch chartType {
-		case "bar", "column", "doughnut":
-			data.Chart.Type = chartType
-		case "map":
-			if group != "Provinsi" {
-				return nil, 400, errors.New("Peta membutuhkan kelompok provinsi")
-			}
-			data.Chart.Type = chartType
-		default:
-			return nil, 400, errors.New("Jenis diagram tidak valid")
-		}
+	if err := configureTableChart(data, query); err != nil {
+		return nil, 400, err
 	}
 	data.Metrics = tableMetrics(data)
 	data.Query = query

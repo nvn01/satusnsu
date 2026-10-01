@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import SpartaAnalytics from "./SpartaAnalytics";
@@ -9,6 +9,8 @@ import MRQDashboard from "./MRQDashboard";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
 type NavGroup = { label: string; icon: IconName; items?: string[] };
+const subscribeDate = () => () => undefined;
+const currentDate = () => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Asia/Jakarta" }).format(new Date());
 
 // The full navigation follows the director's layout. Other sections receive
 // their own data sources later; the current screen only reports SPARTA facts.
@@ -55,7 +57,7 @@ export default function Home() {
       setSigningOut(false);
     }
   }
-  const today = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(new Date());
+  const today = useSyncExternalStore(subscribeDate, currentDate, () => "");
 
   return <div className="app-shell">
     <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>

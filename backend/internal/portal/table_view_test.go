@@ -81,6 +81,38 @@ func TestTableCSVUsesAllFilteredRowsAndEscapesText(t *testing.T) {
 	}
 }
 
+func TestTableFiltersIndependentDateEndpoints(t *testing.T) {
+	for _, test := range []struct {
+		name, from, to string
+		want           []string
+	}{
+		{"start only", "2026-09-08", "", []string{"S.26-002"}},
+		{"end only", "", "2026-09-07", []string{"S.26-001"}},
+		{"inclusive start", "2026-09-07", "", []string{"S.26-001", "S.26-002"}},
+		{"inclusive end", "", "2026-09-08", []string{"S.26-001", "S.26-002"}},
+		{"equal endpoints", "2026-09-08", "2026-09-08", []string{"S.26-002"}},
+		{"no dates", "", "", []string{"S.26-001", "S.26-002", "S.26-003"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := testTableData(t)
+			filterTable(data, "", test.from, test.to)
+			if data.Total != len(test.want) {
+				t.Fatalf("got %d rows, want %d", data.Total, len(test.want))
+			}
+			for i, certificate := range test.want {
+				if data.Records[i].Cells[0] != certificate {
+					t.Fatalf("row %d: got %v, want %s", i, data.Records[i].Cells[0], certificate)
+				}
+			}
+		})
+	}
+	api := &spartaAPI{}
+	_, status, err := api.loadTable(httptest.NewRequest("GET", "/?view=sparta&from=2026-09-08&to=2026-09-07", nil))
+	if status != 400 || err == nil {
+		t.Fatal("reversed endpoints must be rejected before loading source rows")
+	}
+}
+
 func TestExcelNativeChartRecalculatesFromData(t *testing.T) {
 	data := testTableData(t)
 	workbook, err := excelTableWorkbook(data)

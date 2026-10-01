@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ListOrdered, Users, X } from "lucide-react";
-import { DayPicker } from "react-day-picker";
+import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
 import { format } from "date-fns";
 import { id as indonesian } from "date-fns/locale";
 import styles from "./record-table.module.css";
@@ -23,6 +23,7 @@ const count = (value: number) => value.toLocaleString("id-ID", { maximumFraction
 const money = (value: number) => `Rp ${value.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
 const dateLabel = (value: string) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T12:00:00`)) : "";
 const dayKey = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+const rangeLabel = (range: Range) => range.from && range.to ? `${dateLabel(range.from)} – ${dateLabel(range.to)}` : range.from ? `mulai ${dateLabel(range.from)}` : range.to ? `sampai ${dateLabel(range.to)}` : "semua tanggal";
 const formatCell = (value: string | number | null, column: Column) => {
   if (value === null || value === "") return "–";
   if (column.type === "currency") return money(Number(value));
@@ -31,39 +32,61 @@ const formatCell = (value: string | number | null, column: Column) => {
   return String(value);
 };
 
+function CalendarCaption({ id, displayMonth }: CaptionProps) {
+  const { goToMonth, previousMonth, nextMonth } = useNavigation();
+  return <div className={styles.monthCaption}>
+    <button type="button" className={styles.monthNavigationButton} disabled={!previousMonth} aria-label="Bulan sebelumnya" onClick={() => previousMonth && goToMonth(previousMonth)}><ChevronLeft size={16} aria-hidden="true" /></button>
+    <span id={id} className={styles.monthName}>{format(displayMonth, "MMMM yyyy", { locale: indonesian })}</span>
+    <div className={styles.monthSelectors}>
+      <select aria-label="Bulan" value={displayMonth.getMonth()} onChange={event => goToMonth(new Date(displayMonth.getFullYear(), Number(event.target.value), 1))}>{Array.from({ length: 12 }, (_, month) => <option key={month} value={month}>{format(new Date(2026, month, 1), "MMMM", { locale: indonesian })}</option>)}</select>
+      <input key={displayMonth.getFullYear()} type="number" aria-label="Tahun" min={1000} max={9999} defaultValue={displayMonth.getFullYear()} onChange={event => { const year = Number(event.target.value); if (year >= 1000 && year <= 9999) goToMonth(new Date(year, displayMonth.getMonth(), 1)); }} onBlur={event => { event.target.value = String(displayMonth.getFullYear()); }} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
+    </div>
+    <button type="button" className={styles.monthNavigationButton} disabled={!nextMonth} aria-label="Bulan berikutnya" onClick={() => nextMonth && goToMonth(nextMonth)}><ChevronRight size={16} aria-hidden="true" /></button>
+  </div>;
+}
+
 function DateRangePicker({ value, label, disabled, onApply }: { value: Range; label: string; disabled: boolean; onApply: (range: Range) => void }) {
-  const [open, setOpen] = useState(false);
-  const selected = value.from ? { from: new Date(`${value.from}T12:00:00`), to: value.to ? new Date(`${value.to}T12:00:00`) : undefined } : undefined;
+  const [open, setOpen] = useState<"from" | "to" | null>(null);
+  const selectedValue = open ? value[open] : "";
+  const selected = selectedValue ? new Date(`${selectedValue}T12:00:00`) : undefined;
+  const opposite = open === "from" ? value.to : value.from;
+  const oppositeDate = opposite ? new Date(`${opposite}T12:00:00`) : undefined;
+  const fieldLabel = open === "from" ? "Tanggal mulai" : "Tanggal akhir";
   const root = useRef<HTMLDivElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const endButton = useRef<HTMLButtonElement>(null);
   const id = useId();
+  function close(restoreFocus = false) {
+    if (restoreFocus) (open === "from" ? startButton : endButton).current?.focus();
+    setOpen(null);
+  }
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); } };
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(null); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); (open === "from" ? startButton : endButton).current?.focus(); setOpen(null); } };
     document.addEventListener("pointerdown", outside);
     root.current?.addEventListener("keydown", escape);
     const node = root.current;
     return () => { document.removeEventListener("pointerdown", outside); node?.removeEventListener("keydown", escape); };
   }, [open]);
   return <div className={styles.datePicker} ref={root}>
-    <button type="button" className={styles.controlButton} disabled={disabled} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+    {(["from", "to"] as const).map(field => <button key={field} ref={field === "from" ? startButton : endButton} type="button" className={styles.controlButton} disabled={disabled} aria-haspopup="dialog" aria-expanded={open === field} aria-controls={open === field ? id : undefined} onClick={() => setOpen(open === field ? null : field)}>
       <CalendarDays aria-hidden="true" />
-      {selected?.from ? `${format(selected.from, "dd/MM/yyyy")}${selected.to ? ` – ${format(selected.to, "dd/MM/yyyy")}` : ""}` : "Pilih rentang tanggal"}
-    </button>
-    {open && <div className={styles.calendarPopover} id={id} role="dialog" aria-label={`Filter ${label}`}>
-      <DayPicker initialFocus mode="range" defaultMonth={selected?.from} selected={selected}
-        onSelect={next => onApply({ from: next?.from ? dayKey(next.from) : "", to: next?.to ? dayKey(next.to) : "" })}
-        numberOfMonths={2} showOutsideDays weekStartsOn={0} locale={indonesian}
-        labels={{ labelPrevious: () => "Bulan sebelumnya", labelNext: () => "Bulan berikutnya", labelDay: day => day.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) }}
-        components={{ IconLeft: () => <ChevronLeft size={16} aria-hidden="true" />, IconRight: () => <ChevronRight size={16} aria-hidden="true" /> }}
-        classNames={{ root: styles.calendar, months: styles.months, month: styles.month, caption: styles.monthCaption, caption_label: styles.monthLabel,
-          nav: styles.calendarNavigation, nav_button: styles.monthNavigationButton, nav_button_previous: styles.previousMonth, nav_button_next: styles.nextMonth,
+      {field === "from" ? "Tanggal mulai" : "Tanggal akhir"}{value[field] ? `: ${format(new Date(`${value[field]}T12:00:00`), "dd/MM/yyyy")}` : ""}
+    </button>)}
+    {open && <div className={`${styles.calendarPopover} ${open === "to" ? styles.endCalendar : ""}`} id={id} role="dialog" aria-label={`Pilih ${fieldLabel.toLowerCase()}`}>
+      <p className={styles.calendarHint}>{fieldLabel} · {label}</p>
+      <DayPicker key={open} initialFocus mode="single" required fromYear={1000} toYear={9999} defaultMonth={selected ?? oppositeDate} selected={selected}
+        disabled={oppositeDate ? open === "from" ? { after: oppositeDate } : { before: oppositeDate } : undefined}
+        onSelect={next => { if (next && open) { onApply({ ...value, [open]: dayKey(next) }); close(true); } }}
+        showOutsideDays weekStartsOn={0} locale={indonesian}
+        components={{ Caption: CalendarCaption }}
+        classNames={{ root: styles.calendar, months: styles.months, month: styles.month, caption: styles.monthCaption,
           table: styles.calendarTable, head_row: styles.week, head_cell: styles.weekday, row: styles.week, cell: styles.dayCell, day: styles.day,
-          day_selected: styles.selectedDay, day_outside: styles.outsideDay, day_range_start: styles.rangeStart, day_range_end: styles.rangeEnd,
-          day_range_middle: styles.rangeDay, day_today: styles.today, day_hidden: styles.hiddenDay }} />
+          day_selected: styles.selectedDay, day_outside: styles.outsideDay, day_disabled: styles.disabledDay, day_today: styles.today, day_hidden: styles.hiddenDay }} />
       <div className={styles.calendarFooter}>
-        {selected?.from && <p className={styles.calendarHint}>{format(selected.from, "d MMMM yyyy", { locale: indonesian })}{selected.to ? ` – ${format(selected.to, "d MMMM yyyy", { locale: indonesian })}` : ""}</p>}
-        <div className={styles.calendarActions}>{selected?.from && <button type="button" onClick={() => { onApply({ from: "", to: "" }); setOpen(false); }}>Hapus filter</button>}<button type="button" className={styles.primaryButton} onClick={() => setOpen(false)}>Tampilkan</button></div>
+        {opposite && <p className={styles.calendarHint}>{open === "from" ? `Paling akhir ${dateLabel(opposite)}` : `Paling awal ${dateLabel(opposite)}`}</p>}
+        <div className={styles.calendarActions}>{selected && <button type="button" onClick={() => { if (open) onApply({ ...value, [open]: "" }); close(true); }}>Hapus tanggal</button>}<button type="button" className={styles.primaryButton} onClick={() => close(true)}>Tutup</button></div>
       </div>
     </div>}
   </div>;
@@ -133,7 +156,8 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const searchId = useId();
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
-  if (range.from) { query.set("from", range.from); query.set("to", range.to || range.from); }
+  if (range.from) query.set("from", range.from);
+  if (range.to) query.set("to", range.to);
   if (group) query.set("group", group);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
@@ -199,7 +223,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
         <button type="button" className={styles.controlButton} disabled={disabled || !data?.total} onClick={downloadDiagram}><Download aria-hidden="true" />{busy === "png" ? "Membuat PNG…" : "Download diagram"}<span className={styles.fileType}>PNG</span></button>
       </div>
     </div>
-    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}{range.from ? `: ${dateLabel(range.from)}${range.to ? ` – ${dateLabel(range.to)}` : ""}` : ": semua tanggal"}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
+    <div className={styles.filterNote}><span>{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{(search || range.from || range.to) && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setRange({ from: "", to: "" }); changed(); }}>Hapus pencarian & tanggal</button>}</div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.tableShell} aria-busy={loading}>
       <div className={styles.tableScroll}>
@@ -225,6 +249,6 @@ export default function RecordTable({ source, description, badge, initialGroup }
       </div>
     </div>
     {/* The diagram is rendered outside the table layout only to generate downloads. */}
-    {data && <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from ? `${dateLabel(range.from)}${range.to ? ` – ${dateLabel(range.to)}` : ""} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></div>}
+    {data && <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {data.total.toLocaleString("id-ID")} BARIS SESUAI FILTER</span><h3>{data.chart.title}</h3><p>{range.from || range.to ? `${rangeLabel(range)} · ` : ""}{data.dateLabel}{search ? ` · Pencarian: ${search.trim()}` : ""}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris sesuai filter.</small>}</div></div>}
   </div>;
 }

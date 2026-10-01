@@ -47,9 +47,11 @@ row details, inclusive date ranges, inline row details, and page sizes of
 the complete filtered selection. Date labels identify the relevant source date
 for each view. Table screens end at pagination; diagrams are available through
 PNG and Excel downloads. Controls use Lucide SVG icons.
-The range calendar uses the same DayPicker v8 selection behavior as the patient
-management reference: clicks adjust the existing range, update the filter, and
-the Show control closes the calendar. Single dates and clearing remain supported.
+Separate start-date and end-date buttons each open a single-date calendar with
+direct month/year navigation. Choosing a date updates the filter and closes that
+calendar; the other endpoint stays unchanged. Either endpoint can be cleared for
+an open-ended filter. Equal endpoints select one day, and invalid ordering is
+disabled in the calendars and rejected by the API.
 
 `GET /api/table-view` reuses the existing source selectors and application access
 checks. `GET /api/table-view/export?format=csv|xlsx` exports all matching rows,

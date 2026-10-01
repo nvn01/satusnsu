@@ -164,10 +164,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 			return nil, 400, errors.New("Tanggal tidak valid")
 		}
 	}
-	if from != "" && to == "" {
-		to = from
-	}
-	if from == "" && to != "" || from != "" && to < from {
+	if from != "" && to != "" && to < from {
 		return nil, 400, errors.New("Rentang tanggal tidak valid")
 	}
 	view := query.Get("view")
@@ -425,7 +422,7 @@ func filterTable(data *tableData, search, from, to string) {
 	search = strings.ToLower(strings.TrimSpace(search))
 	filtered := make([]tableRow, 0, len(data.Records))
 	for _, row := range data.Records {
-		if from != "" && (row.Date == "" || row.Date < from || row.Date > to) {
+		if (from != "" || to != "") && (row.Date == "" || from != "" && row.Date < from || to != "" && row.Date > to) {
 			continue
 		}
 		if search != "" {

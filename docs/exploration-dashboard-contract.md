@@ -43,6 +43,13 @@ throughout. Source Kimia frequency and contribution labels are also aligned
 with their formula thresholds. These differences are explicit in the exported
 definitions; source workbooks are never overwritten.
 
+The original workbook name at source row 20986 contains trailing whitespace
+that the earlier workbook import trimmed. The audited source-only restoration
+in `database/imports/20261003_rekap2_original_name.sql` recovers that literal
+value so July UNIQUE/name frequency reproduces the original workbook. Published
+certificate facts, accounts and grants are preserved. Latest mode continues to
+use its published normalized names, with its own explicitly selected snapshot.
+
 ## Service exploration
 
 `GET /api/analytics/services?year=0|2017..2026&field=...` uses one registration per

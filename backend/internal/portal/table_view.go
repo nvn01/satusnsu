@@ -195,6 +195,12 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return api.loadComparisonTable(r)
 	}
 	view := query.Get("view")
+	if view == "recap" || view == "services" {
+		if hasContract {
+			return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")
+		}
+		return api.loadExplorationTable(r)
+	}
 	var handler http.HandlerFunc
 	switch view {
 	case "history":

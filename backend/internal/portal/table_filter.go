@@ -40,6 +40,8 @@ var tableFacetLabels = []string{
 	"Provinsi", "Direktorat", "Kantor Pelanggan", "Pelanggan", "Nama Pemilik",
 	"Alat Pelanggan", "Layanan / Alat", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia",
 	"Merek", "Model", "Merek / Model", "Disetujui Direktur", "Alasan", "Alasan Perubahan",
+	"Jenis Layanan", "Tahun Sumber", "Status Analitik", "Kelompok Umur", "Alat / Skema",
+	"Kelompok Pelanggan", "Rentang Tagihan", "Instansi", "Kategori Instansi", "Produk BA",
 }
 
 func tableFacetValue(data *tableData, row tableRow, label string) string {

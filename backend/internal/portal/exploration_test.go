@@ -1,0 +1,107 @@
+package portal
+
+import (
+	"net/url"
+	"testing"
+
+	"github.com/xuri/excelize/v2"
+)
+
+func recapPrice(value float64) *float64 { return &value }
+
+func TestRecapPartitionsCoverBoundaries(t *testing.T) {
+	for _, field := range []string{"", "massa"} {
+		for _, value := range []float64{1, 2, 3, 5, 6, 10, 11, 20, 21, 30, 31, 40, 41} {
+			bins := frequencyBins(field)
+			if recapBinIndex(bins, value) < 0 {
+				t.Fatalf("frequency %s missing %v", field, value)
+			}
+		}
+		for _, value := range []float64{1, 5e6, 5e6 + 1, 10e6, 10e6 + 1, 20e6, 30e6, 40e6, 50e6, 50e6 + 1} {
+			bins := contributionBins(field)
+			if recapBinIndex(bins, value) < 0 {
+				t.Fatalf("amount %s missing %v", field, value)
+			}
+			matches := 0
+			for _, b := range bins {
+				if value > b.Low && (b.High == 0 || value <= b.High) {
+					matches++
+				}
+			}
+			if matches != 1 {
+				t.Fatalf("amount %v has %d bins", value, matches)
+			}
+		}
+		if recapBinIndex(contributionBins(field), 0) != -1 {
+			t.Fatal("zero is not positive contribution")
+		}
+	}
+	if recapBinIndex(certificatePriceBins(), 0) != 5 || recapBinIndex(certificatePriceBins(), 1e6) != 5 || recapBinIndex(certificatePriceBins(), 1e6+1) != 4 {
+		t.Fatal("certificate price endpoints changed")
+	}
+}
+
+func TestRecapCustomerYearAndNames(t *testing.T) {
+	items := []recapCertificate{{ID: "1", Owner: "Unit A", Field: "massa", Year: 2025, Certificate: "S.25-1", Amount: recapPrice(7)}, {ID: "2", Owner: "UNIT A", Field: "massa", Year: 2025, Certificate: "S.25-2", Amount: recapPrice(9)}, {ID: "3", Owner: "Unit A ", Field: "massa", Year: 2025, Certificate: "S.25-3"}, {ID: "4", Owner: "Unit A", Field: "massa", Year: 2026, Certificate: "S.26-4", Amount: recapPrice(11)}}
+	groups := recapCustomers(items, "")
+	if len(groups) != 3 {
+		t.Fatalf("expected 3 annual names, got %d", len(groups))
+	}
+	sum := summarizeRecap(selectRecap(items, 2025, "massa"), 2025, "massa")
+	if sum.Certificates != 3 || sum.Customers != 2 || sum.RepeatCustomers != 1 || sum.Amount != 16 {
+		t.Fatalf("wrong annual grain: %+v", sum)
+	}
+	bins := populateRecapBins([]recapCertificate{{Year: 2026, Amount: recapPrice(0)}, {Year: 2026, Amount: nil}}, "", "price")
+	if bins[5].Count != 1 {
+		t.Fatal("missing amount was fabricated as zero")
+	}
+}
+
+func TestServiceDatesAndFilters(t *testing.T) {
+	p := explorationRequest{Kind: "kalibrasi", Registered: "2026-08-24", Started: "2026-09-03", Finished: "2026-09-03"}
+	label, age := requestAge(p, "2026-09-23")
+	if label != "0–30 hari" || age == nil || *age != 30 {
+		t.Fatal("queue reference changed")
+	}
+	p.Registered = "2026-09-24"
+	if _, age = requestAge(p, "2026-09-23"); age != nil {
+		t.Fatal("future request acquired negative age")
+	}
+	p.Registered = ""
+	if _, age = requestAge(p, "2026-09-23"); age != nil {
+		t.Fatal("undated request acquired an age")
+	}
+	if days, valid := measurementDays(p); !valid || days != 0 {
+		t.Fatal("same-day measurement should remain zero")
+	}
+	p.Finished = "2026-09-02"
+	if _, valid := measurementDays(p); valid {
+		t.Fatal("reversed dates were accepted")
+	}
+	for _, q := range []url.Values{{"year": {"2027"}}, {"field": {"unknown"}}, {"year": {"nonsense"}}, {"year": {"0"}}} {
+		if _, _, err := explorationFilter(q, 2021, false); err == nil {
+			t.Fatalf("invalid recap filter accepted: %v", q)
+		}
+	}
+	if y, _, err := explorationFilter(url.Values{"year": {"0"}}, 2017, true); err != nil || y != 0 {
+		t.Fatal("all source years should be allowed")
+	}
+}
+
+func TestRecapExportCachedNumbersAndCorrectedBoundary(t *testing.T) {
+	items := []recapCertificate{{ID: "1", Certificate: "S.21-1", Year: 2021, Owner: "One", Field: "massa", Agency: "Kemenperind", Amount: recapPrice(5000001)}, {ID: "2", Certificate: "S.21-2", Year: 2021, Owner: "Two", Field: "massa", Agency: "Kemenperind", Amount: recapPrice(5000000)}}
+	wb, err := excelRecapWorkbook(items, explorationSource{Mode: "july", Label: "Test", Cutoff: "2026-07-31"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wb.Close()
+	for cell, want := range map[string]string{"AE9": "1", "AK9": "5000001", "AK14": "5000001", "E4": "2", "K4": "10000001", "D4": "2"} {
+		value, err := wb.GetCellValue("Rekap2", cell, excelize.Options{RawCellValue: true})
+		if err != nil || value != want {
+			t.Fatalf("%s got %q want %q: %v", cell, value, want, err)
+		}
+	}
+	if formula, err := wb.GetCellFormula("Rekap2", "AE9"); err != nil || formula == "" {
+		t.Fatal("export lost native formula")
+	}
+}

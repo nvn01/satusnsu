@@ -1,0 +1,319 @@
+package portal
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+func newExplorationTable(title, dateLabel string, columns []tableColumn, groups []string) *tableData {
+	return &tableData{Title: title, DateLabel: dateLabel, Columns: columns, Groups: groups, Records: []tableRow{}, AmountCol: -1, DateCol: -1}
+}
+func addExplorationRow(data *tableData, id, sourceTable, sourceID, day string, cells []any, extras map[string]string) {
+	row := tableRow{ID: id, SourceTable: sourceTable, SourceID: sourceID, Date: day, Cells: cells, Details: []mrqField{}, Groups: map[string]string{}}
+	for i, col := range data.Columns {
+		row.Groups[col.Label] = textValue(cells[i])
+		row.Details = append(row.Details, mrqField{Label: col.Label, Value: textValue(cells[i])})
+	}
+	keys := []string{}
+	for k := range extras {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		row.Groups[k] = extras[k]
+		row.Details = append(row.Details, mrqField{Label: k, Value: extras[k]})
+	}
+	row.Groups["Bulan"] = "Tanpa tanggal"
+	if day != "" {
+		row.Groups["Bulan"] = day[:7]
+	}
+	data.Records = append(data.Records, row)
+}
+func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
+	q := r.URL.Query()
+	year, field, err := explorationFilter(q, 2021, false)
+	if err != nil {
+		return nil, 400, err
+	}
+	mode := q.Get("snapshot")
+	if mode != "" && mode != "july" && mode != "latest" {
+		return nil, 400, errors.New("Snapshot tidak valid")
+	}
+	items, source, err := api.fetchRecap(r.Context(), mode)
+	if err != nil {
+		return nil, 503, errors.New("Sumber rekap belum dapat dimuat")
+	}
+	items = selectRecap(items, year, field)
+	metric := q.Get("metric")
+	title := fmt.Sprintf("Rekap2 · %s · %d · %s", explorationFieldNames[field], year, source.Label)
+	data := newExplorationTable(title, "Tanggal pengesahan", []tableColumn{{"No. Sertifikat", "text"}, {"No. Order", "text"}, {"Nama Pemilik", "text"}, {"Bidang", "text"}, {"Instansi", "text"}, {"Kategori Instansi", "text"}, {"Tanggal Pengesahan", "date"}, {"Nilai Tagihan", "currency"}, {"Rentang Tagihan", "text"}}, []string{"Rentang Tagihan", "Bidang", "Instansi", "Kategori Instansi", "Nama Pemilik", "Bulan"})
+	data.DateCol = 6
+	switch metric {
+	case "frequency", "contribution", "customers":
+		data = newExplorationTable(title, "Tahun sertifikat (agregat pelanggan)", []tableColumn{{"Nama Pemilik", "text"}, {"Tahun", "number"}, {"Jumlah Sertifikat", "number"}, {"Nilai Tagihan", "currency"}, {"Kelompok Pelanggan", "text"}}, []string{"Kelompok Pelanggan", "Nama Pemilik", "Tahun"})
+		for _, g := range recapCustomers(items, field) {
+			bins := frequencyBins(field)
+			v := float64(g.Count)
+			if metric == "contribution" {
+				bins = contributionBins(field)
+				v = g.Amount
+			}
+			i := recapBinIndex(bins, v)
+			label := "Nilai tidak positif / tidak tersedia"
+			if i >= 0 {
+				label = bins[i].Label
+			}
+			addExplorationRow(data, g.ID, "agregat fakta sertifikat", g.ID, "", []any{g.Owner, float64(g.Year), float64(g.Count), g.Amount, label}, map[string]string{"Sertifikat pembentuk": strings.Join(g.Certificates, ", "), "Snapshot": source.Label})
+		}
+		if q.Get("value") == "amount" {
+			data.AmountCol = 3
+		}
+	case "price", "government":
+		for _, c := range items {
+			if metric == "government" && !isRecapGovernment(c) {
+				continue
+			}
+			label := "Tidak tersedia"
+			var amount any
+			if c.Amount != nil {
+				amount = *c.Amount
+				if i := recapBinIndex(certificatePriceBins(), *c.Amount); i >= 0 {
+					label = certificatePriceBins()[i].Label
+				}
+			}
+			sourceTable := "fakta_sertifikat"
+			if source.Mode == "july" {
+				sourceTable = "baris_impor · Olahan"
+			}
+			agency := c.Agency
+			if agency == "" {
+				agency = "Instansi belum diisi"
+			}
+			addExplorationRow(data, "certificate:"+c.ID, sourceTable, c.ID, tableDay(c.Date), []any{c.Certificate, c.Order, c.Owner, explorationFieldNames[c.Field], agency, c.Category, tableDay(c.Date), amount, label}, map[string]string{"Snapshot": source.Label})
+		}
+		if q.Get("value") == "amount" {
+			data.AmountCol = 7
+		}
+	default:
+		return nil, 400, errors.New("Metrik rekap tidak valid")
+	}
+	return data, 200, nil
+}
+func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
+	q := r.URL.Query()
+	year, field, err := explorationFilter(q, 2017, true)
+	if err != nil {
+		return nil, 400, err
+	}
+	metric := q.Get("metric")
+	if metric == "materials" {
+		data, err := api.materialTable(r.Context(), year, field)
+		if err != nil {
+			return nil, 503, errors.New("Sumber bahan acuan belum dapat dimuat")
+		}
+		if q.Get("value") == "amount" {
+			data.AmountCol = 6
+		}
+		return data, 200, nil
+	}
+	if metric != "requests" && metric != "queue" && metric != "measurement" && metric != "up" {
+		return nil, 400, errors.New("Metrik layanan tidak valid")
+	}
+	items, reference, err := api.fetchServiceRequests(r.Context())
+	if err != nil {
+		return nil, 503, errors.New("Sumber layanan belum dapat dimuat")
+	}
+	if metric == "up" {
+		year = 0
+	}
+	kind := q.Get("kind")
+	if kind != "" {
+		if _, ok := serviceKindNames[kind]; !ok {
+			return nil, 400, errors.New("Jenis layanan tidak valid")
+		}
+	}
+	items = selectServiceRequests(items, year, field, kind)
+	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationFieldNames[field], "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama Pemilik", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan"})
+	data.DateCol = 10
+	for _, p := range items {
+		if metric == "queue" && (p.Kind != "kalibrasi" || p.AnalyticalStatus != "diproses") {
+			continue
+		}
+		if metric == "up" && p.Kind != "uji_profisiensi" {
+			continue
+		}
+		var duration any
+		days, valid := measurementDays(p)
+		if p.Kind == "kalibrasi" && valid {
+			duration = days
+		}
+		if metric == "measurement" && (p.Kind != "kalibrasi" || !valid) {
+			continue
+		}
+		var age any
+		ageLabel := "Bukan antrean kalibrasi"
+		if p.Kind == "kalibrasi" && p.AnalyticalStatus == "diproses" {
+			var value *float64
+			ageLabel, value = requestAge(p, reference)
+			if value != nil {
+				age = *value
+			}
+		}
+		yearLabel := "Tidak tercatat"
+		if p.Year != 0 {
+			yearLabel = strconv.Itoa(p.Year)
+		}
+		lab := explorationLabName(p.Field)
+		instrument := p.Instrument
+		if instrument == "" {
+			instrument = p.Parameter
+		}
+		if instrument == "" {
+			instrument = "Tidak tercatat"
+		}
+		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "Acuan umur": reference, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
+	}
+	return data, 200, nil
+}
+
+// The existing table filters, row selection and native exports apply to these
+// sources too. Customer bins are formed before table search/facets, so selecting
+// one customer never recomputes its annual tier from a partial certificate set.
+func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, error) {
+	if status, err := api.authorizeExploration(r); err != nil {
+		return nil, status, err
+	}
+	q := r.URL.Query()
+	if value := q.Get("value"); value != "" && value != "count" && value != "amount" {
+		return nil, 400, errors.New("Nilai diagram tidak valid")
+	}
+	var data *tableData
+	var status int
+	var err error
+	if q.Get("view") == "recap" {
+		data, status, err = api.recapTable(r)
+	} else {
+		data, status, err = api.serviceTable(r)
+	}
+	if err != nil {
+		return nil, status, err
+	}
+	data.SourceTotal = len(data.Records)
+	buildTableFilterOptions(data)
+	if q.Get("category") != "" {
+		return nil, 400, errors.New("Gunakan filter kolom untuk analisis ini")
+	}
+	if err = filterTableFacets(data, q); err != nil {
+		return nil, 400, err
+	}
+	filterTable(data, q.Get("q"), q.Get("from"), q.Get("to"))
+	if err = selectTableRows(data, r); err != nil {
+		return nil, 400, err
+	}
+	group := q.Get("group")
+	if group == "" {
+		group = data.Groups[0]
+	}
+	valid := false
+	for _, g := range data.Groups {
+		if group == g {
+			valid = true
+		}
+	}
+	if !valid {
+		return nil, 400, errors.New("Kelompok diagram tidak valid")
+	}
+	data.Chart = buildTableChart(data, group)
+	if err = configureTableChart(data, q); err != nil {
+		return nil, 400, err
+	}
+	configureExplorationChart(data, q)
+	data.Metrics = tableMetrics(data)
+	data.Query = q
+	return data, 200, nil
+}
+
+func configureExplorationChart(data *tableData, q url.Values) {
+	// Preserve the dashboard's tier order, empty bins and ranking limits. Data
+	// keeps the complete cohort even when the diagram shows only a top list.
+	values := map[string]float64{}
+	for _, row := range data.Records {
+		label := row.Groups[data.Chart.Group]
+		if strings.TrimSpace(label) == "" {
+			label = "Tidak tercatat"
+		}
+		value := 1.0
+		if data.Chart.Currency {
+			value = tableNumber(row.Cells[data.AmountCol])
+		}
+		values[label] += value
+	}
+	points := []tablePoint{}
+	for label, value := range values {
+		points = append(points, tablePoint{Label: label, Value: value, Color: "056992"})
+	}
+	sort.Slice(points, func(i, j int) bool {
+		if points[i].Value == points[j].Value {
+			return points[i].Label < points[j].Label
+		}
+		return points[i].Value > points[j].Value
+	})
+	var order []string
+	metric, group := q.Get("metric"), data.Chart.Group
+	if q.Get("view") == "recap" && group == "Kelompok Pelanggan" {
+		bins := frequencyBins(q.Get("field"))
+		if metric == "contribution" {
+			bins = contributionBins(q.Get("field"))
+		}
+		for _, b := range bins {
+			order = append(order, b.Label)
+		}
+	}
+	if q.Get("view") == "recap" && group == "Rentang Tagihan" {
+		for _, b := range certificatePriceBins() {
+			order = append(order, b.Label)
+		}
+	}
+	if metric == "up" && group == "Tahun Sumber" {
+		for y := 2017; y <= 2026; y++ {
+			order = append(order, strconv.Itoa(y))
+		}
+	}
+	if len(order) > 0 {
+		points = []tablePoint{}
+		known := map[string]bool{}
+		for _, label := range order {
+			points = append(points, tablePoint{Label: label, Value: values[label], Color: "056992"})
+			known[label] = true
+		}
+		for label, value := range values {
+			if !known[label] {
+				points = append(points, tablePoint{Label: label, Value: value, Color: "056992"})
+			}
+		}
+	}
+	limit := 0
+	if metric == "government" && group == "Instansi" {
+		limit = 12
+	}
+	if metric == "customers" && group == "Nama Pemilik" {
+		limit = 10
+	}
+	if metric == "requests" && group == "Alat / Skema" {
+		limit = 12
+	}
+	if limit > 0 && len(points) > limit {
+		points = points[:limit]
+	}
+	if data.Chart.Currency {
+		for i := range points {
+			points[i].Color = "DC5B41"
+		}
+	}
+	data.Chart.Points = points
+}

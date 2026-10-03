@@ -380,7 +380,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
           if (JSON.stringify([next, nextBounds]) === JSON.stringify([filters, bounds])) return;
           setFilters(next); setBounds(nextBounds); changed(true);
         }} />
-        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={disabled} onApply={next => {
+        <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={disabled || source.view === "recap" && ["frequency", "contribution", "customers"].includes(String(source.metric))} onApply={next => {
           if (next.from === range.from && next.to === range.to) return;
           setRange(next); changed(true);
         }} />

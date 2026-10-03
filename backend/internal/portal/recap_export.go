@@ -220,7 +220,7 @@ func excelRecapWorkbook(items []recapCertificate, source explorationSource) (*ex
 		formula("Diagram", fmt.Sprintf("B%d", i+2), fmt.Sprintf(`COUNTIF(%s,A%d)`, rng("B"), i+2), float64(n))
 		chart.Points = append(chart.Points, tablePoint{Label: strconv.Itoa(year), Value: float64(n), Color: "056992"})
 	}
-	check(wb.AddChart("Diagram", "D2", &excelize.Chart{Type: excelize.Col, Series: []excelize.ChartSeries{{Name: "Diagram!$B$1", Categories: "Diagram!$A$2:$A$7", Values: "Diagram!$B$2:$B$7"}}, Title: excelize.ChartTitle{Name: []excelize.RichTextRun{{Text: chart.Title}}}}))
+	check(wb.AddChart("Diagram", "D2", &excelize.Chart{Type: excelize.Col, Series: []excelize.ChartSeries{{Name: "Diagram!$B$1", Categories: "Diagram!$A$2:$A$7", Values: "Diagram!$B$2:$B$7"}}, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: chart.Title}}}}))
 	head, err := wb.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF"}, Fill: excelize.Fill{Type: "pattern", Color: []string{"056992"}, Pattern: 1}, Alignment: &excelize.Alignment{WrapText: true}, Border: []excelize.Border{{Type: "bottom", Color: "BCC8D2", Style: 1}}})
 	check(err)
 	currency := "#,##0"

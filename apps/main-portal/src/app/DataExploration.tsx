@@ -92,7 +92,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
     <div className={styles.filters}>
       <label>Tahun<select value={year} disabled={loading || exporting} onChange={event => { resetForFilter(); setYear(Number(event.target.value)); }}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
       <label>Laboratorium<select value={field} disabled={loading || exporting} onChange={event => { resetForFilter(); setField(event.target.value); }}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
-      {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading || exporting} onChange={event => { resetForFilter(); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · workbook Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
+      {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading || exporting} onChange={event => { resetForFilter(); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · sumber asli Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {loading && <p className={styles.empty} role="status">Memuat data sumber…</p>}

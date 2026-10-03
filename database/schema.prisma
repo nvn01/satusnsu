@@ -153,6 +153,7 @@ model Laboratory {
   knowledgePublications KnowledgePublication[]
   permohonanLayanan     PermohonanLayanan[]
   katalogLayanan        KatalogLayanan[]
+  pihakLayanan          PihakLayanan[]
 
   @@map("laboratorium")
 }
@@ -432,6 +433,9 @@ model ImportBatch {
   katalogLayanan    KatalogLayanan[]
   permohonanLayanan PermohonanLayanan[]
   aktivitasLayanan  AktivitasLayanan[]
+  cakupanImpor      CakupanImpor[]
+  pihakLayanan      PihakLayanan[]
+  rincianLayanan    RincianLayanan[]
 
   @@unique([sourceSystem, fileChecksum])
   @@index([laboratoryId, uploadedAt])
@@ -454,6 +458,8 @@ model ImportRow {
 
   importBatch     ImportBatch      @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
   certificateFact CertificateFact?
+  pihakLayanan    PihakLayanan?
+  rincianLayanan  RincianLayanan?
 
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
@@ -510,6 +516,8 @@ model PermohonanLayanan {
   sumber              String    @db.VarChar(32)
   idSumber            String    @map("id_sumber") @db.VarChar(128)
   jenisLayanan        String    @map("jenis_layanan") @db.VarChar(64)
+  tabelSumber         String?   @map("tabel_sumber") @db.VarChar(96)
+  tahunSumber         Int?      @map("tahun_sumber")
   laboratoriumId      String?   @map("laboratorium_id") @db.Uuid
   bidangSumber        String?   @map("bidang_sumber") @db.VarChar(64)
   katalogLayananId    String?   @map("katalog_layanan_id") @db.Uuid
@@ -531,6 +539,12 @@ model PermohonanLayanan {
   tanggalTerimaUpk    DateTime? @map("tanggal_terima_upk") @db.Date
   tanggalTerimaLab    DateTime? @map("tanggal_terima_lab") @db.Date
   targetSelesai       DateTime? @map("target_selesai") @db.Date
+  tanggalMulaiPengukuran DateTime? @map("tanggal_mulai_pengukuran") @db.Date
+  tanggalSelesaiPengukuran DateTime? @map("tanggal_selesai_pengukuran") @db.Date
+  tanggalSelesaiLaporan DateTime? @map("tanggal_selesai_laporan") @db.Date
+  tanggalVerifikasi DateTime? @map("tanggal_verifikasi") @db.Date
+  tanggalKeluarLab DateTime? @map("tanggal_keluar_lab") @db.Date
+  tanggalDibatalkan DateTime? @map("tanggal_dibatalkan") @db.Date
   insitu              Boolean?
   rincianPnbpSumber  String?   @map("rincian_pnbp_sumber")
   hargaEstimasiRupiah BigInt?   @map("harga_estimasi_rupiah")
@@ -544,6 +558,7 @@ model PermohonanLayanan {
   importBatch    ImportBatch        @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
   aktivitas      AktivitasLayanan[]
   sertifikat     CertificateFact?
+  rincian        RincianLayanan[]
 
   @@unique([sumber, idSumber])
   @@index([laboratoriumId, tanggalDaftar])
@@ -556,6 +571,11 @@ model KatalogLayanan {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber          String   @db.VarChar(32)
   idSumber        String   @map("id_sumber") @db.VarChar(128)
+  jenisLayanan    String   @default("kalibrasi") @map("jenis_layanan") @db.VarChar(64)
+  tabelSumber     String?  @map("tabel_sumber") @db.VarChar(96)
+  tahunSumber     Int?     @map("tahun_sumber")
+  kodeProduk      String?  @map("kode_produk")
+  parameter       String?
   laboratoriumId  String?  @map("laboratorium_id") @db.Uuid
   bidangSumber    String?  @map("bidang_sumber") @db.VarChar(64)
   nama            String
@@ -567,6 +587,7 @@ model KatalogLayanan {
   laboratorium Laboratory?       @relation(fields: [laboratoriumId], references: [id], onDelete: SetNull)
   importBatch  ImportBatch        @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
   permohonan   PermohonanLayanan[]
+  rincian      RincianLayanan[]
 
   @@unique([sumber, idSumber])
   @@map("katalog_layanan")
@@ -606,6 +627,74 @@ model AktivitasLayanan {
   @@index([jenis, tanggalKejadian])
   @@index([permohonanId, jenis])
   @@map("aktivitas_layanan")
+}
+
+// Per-table source coverage includes empty and deliberately excluded tables.
+model CakupanImpor {
+  importBatchId String @map("batch_impor_id") @db.Uuid
+  tabelSumber String @map("tabel_sumber") @db.VarChar(96)
+  jumlahSumber Int @map("jumlah_sumber")
+  jumlahDiimpor Int @map("jumlah_diimpor")
+  kelompok String
+  keputusan String @db.VarChar(32)
+  strukturSumber Json @map("struktur_sumber")
+  kolomDiimpor Json @map("kolom_diimpor")
+  kolomDikecualikan Json @map("kolom_dikecualikan")
+  importBatch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  @@id([importBatchId,tabelSumber])
+  @@map("cakupan_impor")
+}
+
+// Source people/organizations are separate from application login accounts.
+model PihakLayanan {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sumber String @db.VarChar(32)
+  tabelSumber String @map("tabel_sumber") @db.VarChar(96)
+  idSumber String @map("id_sumber") @db.VarChar(128)
+  jenis String @db.VarChar(32)
+  nama String?
+  organisasi String?
+  email String?
+  telepon String?
+  alamat String?
+  kota String?
+  provinsi String?
+  kodePeserta String? @map("kode_peserta")
+  laboratoriumId String? @map("laboratorium_id") @db.Uuid
+  dihapusDiSumber Boolean @default(false) @map("dihapus_di_sumber")
+  importBatchId String @map("batch_impor_id") @db.Uuid
+  importRowId BigInt @unique @map("baris_impor_id")
+  laboratorium Laboratory? @relation(fields:[laboratoriumId],references:[id],onDelete:SetNull)
+  importBatch ImportBatch @relation(fields:[importBatchId],references:[id],onDelete:Restrict)
+  importRow ImportRow @relation(fields:[importRowId],references:[id],onDelete:Restrict)
+  @@unique([sumber,tabelSumber,idSumber])
+  @@map("pihak_layanan")
+}
+
+// Detail grain stays separate from registrations; uncertain parent links stay null.
+model RincianLayanan {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sumber String @db.VarChar(32)
+  tabelSumber String @map("tabel_sumber") @db.VarChar(96)
+  idSumber String @map("id_sumber") @db.VarChar(128)
+  jenis String @db.VarChar(64)
+  idIndukSumber String? @map("id_induk_sumber")
+  permohonanId String? @map("permohonan_id") @db.Uuid
+  katalogLayananId String? @map("katalog_layanan_id") @db.Uuid
+  nama String?
+  parameter String?
+  jumlah Decimal? @db.Decimal(18,6)
+  hargaRupiah BigInt? @map("harga_rupiah")
+  subtotalRupiah BigInt? @map("subtotal_rupiah")
+  statusKaitan String @map("status_kaitan") @db.VarChar(32)
+  importBatchId String @map("batch_impor_id") @db.Uuid
+  importRowId BigInt @unique @map("baris_impor_id")
+  permohonan PermohonanLayanan? @relation(fields:[permohonanId],references:[id],onDelete:SetNull)
+  katalogLayanan KatalogLayanan? @relation(fields:[katalogLayananId],references:[id],onDelete:SetNull)
+  importBatch ImportBatch @relation(fields:[importBatchId],references:[id],onDelete:Restrict)
+  importRow ImportRow @relation(fields:[importRowId],references:[id],onDelete:Restrict)
+  @@unique([sumber,tabelSumber,idSumber])
+  @@map("rincian_layanan")
 }
 
 

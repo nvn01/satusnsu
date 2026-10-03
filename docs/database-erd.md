@@ -1,6 +1,22 @@
 # Diagram relasi database SATU SNSU
 
-Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 28 September 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom `source_*`, nomor order, dan `baris_impor.entitas_tujuan_id` bukan relasi paksa. Tiga diagram ini bersama-sama mencakup 25 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
+Sumber: [`database/schema.prisma`](../database/schema.prisma), sesudah migrasi 3 Oktober 2026. Nama pada diagram adalah nama tabel PostgreSQL. Garis hanya menunjukkan *foreign key* yang benar-benar ada; kolom sumber, nomor order, dan `baris_impor.entitas_tujuan_id` bukan relasi paksa. Diagram bersama-sama mencakup 28 model aplikasi. `_prisma_migrations` adalah tabel teknis migrasi.
+
+## Cakupan sumber dan rincian layanan
+
+```mermaid
+erDiagram
+  batch_impor ||--o{ cakupan_impor : mencatat_cakupan
+  batch_impor ||--o{ pihak_layanan : asal_identitas
+  batch_impor ||--o{ rincian_layanan : asal_rincian
+  baris_impor ||--o| pihak_layanan : membentuk
+  baris_impor ||--o| rincian_layanan : membentuk
+  laboratorium o|--o{ pihak_layanan : penempatan_sumber
+  permohonan_layanan o|--o{ rincian_layanan : memiliki
+  katalog_layanan o|--o{ rincian_layanan : menjelaskan
+```
+
+Pihak layanan berbeda dari pengguna aplikasi. Rincian yang belum mempunyai induk terverifikasi tetap memiliki baris asal dan status kaitan. Katalog dan permohonan dibedakan menurut jenis layanan, bukan dibuat per laboratorium.
 
 ## Akses dan organisasi
 

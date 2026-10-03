@@ -61,6 +61,8 @@ when dates are unavailable; no synthetic January dates are assigned. Training
 requests in the present source cover 2018, not 2026. Portfolio counts are neither
 unique participants nor issued certificates. UP material names come from request
 text; the 159 unverified parameter-detail parent relations are not joined.
+The request name text can contain a scheme name, especially in UP. It is labeled
+as source request text and is not used to claim unique owners or participants.
 
 Queue metrics include only calibration analytical status `diproses`, within the
 selected registration-year cohort. Cancelled/rejected requests are excluded.

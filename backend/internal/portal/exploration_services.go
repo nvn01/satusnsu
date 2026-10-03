@@ -206,6 +206,7 @@ func (api *spartaAPI) serviceExploration(w http.ResponseWriter, r *http.Request)
 			"Tanggal cutoff dump belum diketahui. Umur permohonan memakai tanggal kejadian terakhir yang tercatat, bukan kondisi hari ini.",
 			"Kalibrasi dan bahan acuan: tahun tanggal daftar. Uji profisiensi dan pelatihan: tahun sumber; tanggal pendaftaran tidak tersedia.",
 			"Satu baris = satu ID permohonan, bukan jumlah peserta, sertifikat, atau barang. Baris yang dihapus di sumber dikecualikan.",
+			"Nama pada permohonan mengikuti teks sumber; pada UP dapat berisi nama skema. Identitas peserta unik tidak disimpulkan dari kolom ini.",
 			"Antrean hanya status analitik diproses. Lama pengukuran adalah selisih kalender mulai–selesai dengan pasangan valid; bukan SLA atau TAT menyeluruh.",
 		}},
 		"total": len(selected), "dated": dated, "parameters": parameters, "queueTotal": len(queue),

@@ -65,6 +65,10 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	switch metric {
 	case "frequency", "contribution", "customers":
 		data = newExplorationTable(title, "Tahun sertifikat (agregat pelanggan)", []tableColumn{{"Nama Pemilik", "text"}, {"Tahun", "text"}, {"Jumlah Sertifikat", "number"}, {"Nilai Tagihan", "currency"}, {"Kelompok Pelanggan", "text"}}, []string{"Kelompok Pelanggan", "Nama Pemilik", "Tahun"})
+		sourceTable := "agregat fakta_sertifikat"
+		if source.Mode == "july" {
+			sourceTable = "agregat baris_impor · Olahan"
+		}
 		for _, g := range recapCustomers(items, field) {
 			bins := frequencyBins(field)
 			v := float64(g.Count)
@@ -77,7 +81,7 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 			if i >= 0 {
 				label = bins[i].Label
 			}
-			addExplorationRow(data, g.ID, "agregat fakta sertifikat", g.ID, "", []any{g.Owner, strconv.Itoa(g.Year), float64(g.Count), g.Amount, label}, map[string]string{"Sertifikat pembentuk": strings.Join(g.Certificates, ", "), "Snapshot": source.Label})
+			addExplorationRow(data, g.ID, sourceTable, g.ID, "", []any{g.Owner, strconv.Itoa(g.Year), float64(g.Count), g.Amount, label}, map[string]string{"Sertifikat pembentuk": strings.Join(g.Certificates, ", "), "Snapshot": source.Label})
 		}
 		if q.Get("value") == "amount" {
 			data.AmountCol = 3
@@ -147,7 +151,7 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		}
 	}
 	items = selectServiceRequests(items, year, field, kind)
-	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationFieldNames[field], "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama Pemilik", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan"})
+	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationFieldNames[field], "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan"})
 	data.DateCol = 10
 	for _, p := range items {
 		if metric == "queue" && (p.Kind != "kalibrasi" || p.AnalyticalStatus != "diproses") {

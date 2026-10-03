@@ -17,7 +17,16 @@ func addExplorationRow(data *tableData, id, sourceTable, sourceID, day string, c
 	row := tableRow{ID: id, SourceTable: sourceTable, SourceID: sourceID, Date: day, Cells: cells, Details: []mrqField{}, Groups: map[string]string{}}
 	for i, col := range data.Columns {
 		row.Groups[col.Label] = textValue(cells[i])
-		row.Details = append(row.Details, mrqField{Label: col.Label, Value: textValue(cells[i])})
+		detail := textValue(cells[i])
+		if cells[i] != nil && detail != "" {
+			switch col.Type {
+			case "currency":
+				detail = mrqFormatRupiah(int64(tableNumber(cells[i])))
+			case "number":
+				detail = strconv.FormatFloat(tableNumber(cells[i]), 'f', -1, 64)
+			}
+		}
+		row.Details = append(row.Details, mrqField{Label: col.Label, Value: detail})
 	}
 	keys := []string{}
 	for k := range extras {
@@ -55,7 +64,7 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	data.DateCol = 6
 	switch metric {
 	case "frequency", "contribution", "customers":
-		data = newExplorationTable(title, "Tahun sertifikat (agregat pelanggan)", []tableColumn{{"Nama Pemilik", "text"}, {"Tahun", "number"}, {"Jumlah Sertifikat", "number"}, {"Nilai Tagihan", "currency"}, {"Kelompok Pelanggan", "text"}}, []string{"Kelompok Pelanggan", "Nama Pemilik", "Tahun"})
+		data = newExplorationTable(title, "Tahun sertifikat (agregat pelanggan)", []tableColumn{{"Nama Pemilik", "text"}, {"Tahun", "text"}, {"Jumlah Sertifikat", "number"}, {"Nilai Tagihan", "currency"}, {"Kelompok Pelanggan", "text"}}, []string{"Kelompok Pelanggan", "Nama Pemilik", "Tahun"})
 		for _, g := range recapCustomers(items, field) {
 			bins := frequencyBins(field)
 			v := float64(g.Count)
@@ -68,7 +77,7 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 			if i >= 0 {
 				label = bins[i].Label
 			}
-			addExplorationRow(data, g.ID, "agregat fakta sertifikat", g.ID, "", []any{g.Owner, float64(g.Year), float64(g.Count), g.Amount, label}, map[string]string{"Sertifikat pembentuk": strings.Join(g.Certificates, ", "), "Snapshot": source.Label})
+			addExplorationRow(data, g.ID, "agregat fakta sertifikat", g.ID, "", []any{g.Owner, strconv.Itoa(g.Year), float64(g.Count), g.Amount, label}, map[string]string{"Sertifikat pembentuk": strings.Join(g.Certificates, ", "), "Snapshot": source.Label})
 		}
 		if q.Get("value") == "amount" {
 			data.AmountCol = 3

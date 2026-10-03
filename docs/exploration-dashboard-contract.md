@@ -2,7 +2,9 @@
 
 The main portal provides separate SNSU, MRQ, service exploration and customer
 recap views. All new APIs require an active main-portal grant. The lab-massa API
-rejects cross-laboratory exploration, including table and export endpoints.
+does not register these cross-laboratory, table or export routes (404).
+A lab-massa session cannot authenticate the main
+portal (401). The portal exploration handler also enforces application scope.
 
 ## Certificate customer recap
 

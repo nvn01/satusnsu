@@ -245,9 +245,9 @@ function blobBase64(blob: Blob): Promise<string> {
 }
 
 export default function RecordTable({ source, description, badge, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
-  const baseQuery = new URLSearchParams(Object.entries(source).map(([key, value]) => [key, String(value)])).toString();
+  const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useState<FilterValues>(() => typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {});
   const [bounds, setBounds] = useState<BoundsValues>({});
   const [range, setRange] = useState<Range>({ from: "", to: "" });
   const [page, setPage] = useState(1);

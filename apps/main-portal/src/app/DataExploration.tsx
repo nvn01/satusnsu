@@ -38,7 +38,6 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(""); setRecap(null); setServices(null);
     const query = new URLSearchParams({ year: String(year), field, ...(kind === "recap" ? { snapshot } : {}) });
     fetch(`/api/analytics/${kind === "recap" ? "certificate-recap" : "services"}?${query}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Data belum tersedia"); if (kind === "recap") setRecap(body as Recap); else setServices(body as Services); })
@@ -46,6 +45,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [kind, year, field, snapshot]);
+  function resetForFilter() { setLoading(true); setError(""); setRecap(null); setServices(null); }
   useEffect(() => {
     if (!active) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -90,9 +90,9 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
     <header className={styles.heading}><div><span>{kind === "recap" ? "REKAP2 · PELANGGAN EKSTERNAL" : "SPARTA · LAYANAN LINTAS LAB"}</span><h2>{kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan aktivitas laboratorium"}</h2><p>{kind === "recap" ? "Empat kelompok rekap Excel, dihitung kembali dari baris sertifikat sumber." : "Kalibrasi, bahan acuan, uji profisiensi, dan pelatihan sesuai cakupan data yang tersedia."}</p></div>
       {kind === "recap" && <div className={styles.export}><button type="button" onClick={exportRecap} disabled={loading || exporting || !recap}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel Rekap2 lengkap"}</button><small>Semua lab · 2021–2026 · snapshot terpilih</small></div>}</header>
     <div className={styles.filters}>
-      <label>Tahun<select value={year} disabled={loading || exporting} onChange={event => setYear(Number(event.target.value))}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
-      <label>Laboratorium<select value={field} disabled={loading || exporting} onChange={event => setField(event.target.value)}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
-      {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading || exporting} onChange={event => setSnapshot(event.target.value)}><option value="july">Juli 2026 · workbook Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
+      <label>Tahun<select value={year} disabled={loading || exporting} onChange={event => { resetForFilter(); setYear(Number(event.target.value)); }}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+      <label>Laboratorium<select value={field} disabled={loading || exporting} onChange={event => { resetForFilter(); setField(event.target.value); }}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
+      {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading || exporting} onChange={event => { resetForFilter(); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · workbook Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {loading && <p className={styles.empty} role="status">Memuat data sumber…</p>}

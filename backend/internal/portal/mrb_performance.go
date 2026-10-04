@@ -13,6 +13,10 @@ import (
 
 const mrbSourceChecksum = "e2fa7bf2fbb0d656c9f588544dae022af8c4f4dbc3beb676c9c78c703f381f36"
 
+// The original sheet name has a trailing space. Preserve that identity and
+// source provenance; trimming it would silently discard all IKU observations.
+const mrbIKUSheet = "Renstra & IKU "
+
 var mrbPalette = []string{"056992", "DC5B41", "7DA0B6", "C89B25", "6A9560", "8668AB", "B45D89", "4F86A6", "56706B"}
 
 type mrbObservation struct {
@@ -269,7 +273,7 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 	push(monthly)
 	iku := mrbNewPlot("iku", "Capaian IKU terhadap target", "bullet", "Tiap indikator dibandingkan dengan targetnya sendiri (garis 100%). Tahun 2026 belum mempunyai realisasi; ditampilkan kosong. Tidak merata-ratakan indikator dengan satuan berbeda.", "% target")
 	for r := 59; r <= 64; r++ {
-		row := book["Renstra & IKU"][r]
+		row := book[mrbIKUSheet][r]
 		title := mrbString(row, "C")
 		for j, cols := range [][2]string{{"D", "E"}, {"G", "H"}} {
 			target := mrbIndicatorNumber(row.Cells[cols[0]])
@@ -280,7 +284,7 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 			}
 			year := strconv.Itoa(2025 + j)
 			status := fmt.Sprintf("Target: %s; realisasi: %s", mrbString(row, cols[0]), mrbString(row, cols[1]))
-			iku.add(book, "Renstra & IKU", r, cols[0]+":"+cols[1], title, year, year, "MRB", "% target", n, status, title)
+			iku.add(book, mrbIKUSheet, r, cols[0]+":"+cols[1], title, year, year, "MRB", "% target", n, status, title)
 		}
 	}
 	push(iku)
@@ -310,6 +314,9 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 				continue
 			}
 			status := mrbString(row, spec.statusCol)
+			if spec.sheet == "KTI" && status == "" {
+				status = mrbString(row, "D")
+			}
 			category, series := strconv.Itoa(year), "Catatan lainnya"
 			if spec.sheet == "KTI" {
 				category, series = lab, strconv.Itoa(year)

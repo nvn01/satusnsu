@@ -54,3 +54,17 @@ func TestMrbNegativeCompletionText(t *testing.T) {
 		t.Fatal("unfinished work classified complete")
 	}
 }
+
+func TestMrbIKUSourcePreservesSheetWhitespace(t *testing.T) {
+	b := mrbBook{"Renstra & IKU ": {59: {ID: "iku", Sheet: "Renstra & IKU ", Row: 59, Cells: map[string]any{"C": "Added capability", "D": "5 CMC", "E": "6 CMC", "G": "3 CMC"}}}}
+	d := buildMrbPerformance(b, 1)
+	for _, p := range d.Charts {
+		if p.ID == "iku" {
+			if len(p.Observations) != 2 || p.Observations[0].Sheet != "Renstra & IKU " || *p.Series[0].Values[0] != 120 || p.Series[1].Values[0] != nil {
+				t.Fatal("IKU source discarded or missing actual converted to zero")
+			}
+			return
+		}
+	}
+	t.Fatal("IKU plot absent")
+}

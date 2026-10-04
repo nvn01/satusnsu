@@ -500,7 +500,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			extra["Sel "+k+strconv.Itoa(o.Row)] = textValue(o.Source.Cells[k])
+			extra[mrbSourceCellLabel(o, k)] = textValue(o.Source.Cells[k])
 		}
 		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, day, []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
 	}

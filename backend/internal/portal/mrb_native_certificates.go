@@ -9,6 +9,15 @@ import (
 
 const spartaSQLChecksum = "037F4B21152F31C39E8A2EB70FAB5A02548DFF29D4BDE201DE1463462BAE5BC4"
 
+func mrbSourceCellLabel(o mrbObservation, column string) string {
+	if o.Sheet == "tb_pendaftarankalibrasi" {
+		// Native row identity is already retained separately. A source column
+		// must not become a new spreadsheet column for each certificate.
+		return "Kolom SPARTA · " + column
+	}
+	return "Sel " + column + strconv.Itoa(o.Row)
+}
+
 // Prefer the native SPARTA registration snapshot for calibration certificates.
 // The supplementary biology report is retained explicitly: a UP registration
 // is not evidence that an individual certificate was issued.

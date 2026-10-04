@@ -62,7 +62,9 @@ export default function SpartaAnalytics() {
       const selected = dimension === "division" ? displayDivision(value) : dimension === "month" ? `2026-${value.padStart(2, "0")}` : dimension === "target" ? value === "tepat" ? "Sesuai target" : "Melewati target" : dimension === "survey" ? value === "terisi" ? "Terisi" : "Belum terisi" : value;
       choices[labels[dimension]] = [selected];
     }
-    setActive({ dimension, value, title, description, group, chartId: sourceChart ?? chartIds[group ?? dimension], filters: Object.keys(choices).length ? JSON.stringify(choices) : undefined });
+    const chartId = sourceChart ?? chartIds[group ?? dimension];
+    const chartTitles: Record<string, string> = { "sparta-months": "Sertifikat per bulan", "sparta-divisions": "Sertifikat menurut bidang", "sparta-instruments": "Sertifikat menurut alat pelanggan", "sparta-customers": "Sertifikat menurut kantor pelanggan", "sparta-duration": "Durasi penyelesaian", "sparta-target": "Target selesai pada ekspor", "sparta-status": "Status pada sertifikat", "sparta-survey": "Tanggal survei terisi" };
+    setActive({ dimension, value, title: chartTitles[chartId] ?? title, description: chartTitles[chartId] ? "Daftar sertifikat pada snapshot SPARTA 2026. Pilihan dari grafik diterapkan melalui filter tabel dan dapat diubah." : description, group, chartId, filters: Object.keys(choices).length ? JSON.stringify(choices) : undefined });
   }, []);
   const close = useCallback(() => { setActive(null); }, []);
   useEffect(() => {

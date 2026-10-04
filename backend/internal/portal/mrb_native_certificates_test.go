@@ -2,9 +2,25 @@ package portal
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func TestNativeExportColumnsDoNotGrowPerCertificate(t *testing.T) {
+	d := &tableData{Columns: []tableColumn{{"Sertifikat", "text"}}}
+	for i := 1; i <= 252; i++ {
+		o := mrbObservation{Sheet: "tb_pendaftarankalibrasi", Row: i}
+		d.Records = append(d.Records, tableRow{Cells: []any{"S.21-" + strconv.Itoa(i)}, SourceTable: o.Sheet, SourceID: strconv.Itoa(i), Details: []mrqField{{Label: mrbSourceCellLabel(o, "attr_nosertifikat"), Value: "S.21-" + strconv.Itoa(i)}}})
+	}
+	columns, rows := tableExportRows(d)
+	if len(columns) != 4 || len(rows) != 252 || rows[251][1] != "S.21-252" || rows[251][3] != "252" {
+		t.Fatal("native columns multiplied by source row or lost certificate identity")
+	}
+	if mrbSourceCellLabel(mrbObservation{Sheet: "SDM", Row: 51}, "D") != "Sel D51" {
+		t.Fatal("supplementary workbook source coordinate changed")
+	}
+}
 
 func TestNativeCertificatesReplaceReportingCalibrationOnly(t *testing.T) {
 	b := mrbBook{"Sertifikat": {5: {ID: "old", Cells: map[string]any{"E": 999.0}}, 9: {ID: "bio", Cells: map[string]any{"I": 39.0}}}}

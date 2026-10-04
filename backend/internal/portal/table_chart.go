@@ -16,6 +16,14 @@ func configureTableChart(data *tableData, query url.Values) error {
 	}
 	switch kind {
 	case "bar", "column", "doughnut":
+	case "line", "grouped-column", "bullet", "dot":
+		if query.Get("view") != "mrb" {
+			return errors.New("Diagram membutuhkan sumber rekap MRB")
+		}
+	case "stacked-column":
+		if query.Get("view") != "mrb" {
+			return errors.New("Diagram membutuhkan sumber rekap MRB")
+		}
 	case "map":
 		if data.Chart.Group != "Provinsi" {
 			return errors.New("Peta membutuhkan kelompok provinsi")

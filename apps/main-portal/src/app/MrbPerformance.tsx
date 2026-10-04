@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Download, Table2, X } from "lucide-react";
+import RecordTable from "./RecordTable";
+import MrbVisual, { type MrbPlot } from "./MrbVisual";
+import styles from "./mrb-performance.module.css";
+import detailStyles from "./data-exploration.module.css";
+
+type Data = { charts: MrbPlot[]; unavailable: string[]; source: { label: string; sourceRows: number; sheets: number; cutoff: string }; checks: { personnelDetail: number; educationManualSummary: number; functionalDetail: number } };
+type Active = { plot: MrbPlot; filters?: string };
+const chartType = (plot: MrbPlot) => plot.type === "pie" ? "doughnut" : ["line", "grouped-column", "stacked-column", "bullet", "dot"].includes(plot.type) ? plot.type : "column";
+
+function PlotCard({ plot, onOpen }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void }) {
+  const [year, setYear] = useState("");
+  const supportsYear = ["cmc-profile", "certificates", "pnbp", "pnbp-monthly", "papers", "iku"].includes(plot.id);
+  const view = supportsYear && year ? { ...plot, series: plot.series.filter(s => s.label === year) } : plot;
+  const years = plot.series.filter(s => /^20\d\d$/.test(s.label)).map(s => s.label);
+  // Certificate years are categories; CMC/monthly/IKU/papers years are series.
+  const categoriesByYear = plot.id === "certificates" || plot.id === "pnbp";
+  const selected = categoriesByYear && year ? { ...plot, categories: plot.categories.filter(c => c === year), series: plot.series.map(s => ({ ...s, values: s.values.filter((_, i) => plot.categories[i] === year) })) } : view;
+  return <article className={`${styles.card} ${plot.type === "bullet" ? styles.wide : ""}`} aria-label={plot.title}>
+    <header><h3>{plot.title}</h3><button type="button" onClick={() => onOpen(plot, categoriesByYear ? year || undefined : undefined, categoriesByYear ? undefined : year || undefined)}><Table2 size={14} aria-hidden="true" />Lihat data</button></header>
+    {supportsYear && <label className={styles.slicer}>Tahun grafik<select value={year} onChange={event => setYear(event.target.value)}><option value="">Semua tahun dalam grafik</option>{(categoriesByYear ? plot.categories : years).map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
+    <MrbVisual plot={selected} onPoint={(category, series) => onOpen(plot, category, series)} />
+    <p className={styles.note}>{plot.note}</p>
+  </article>;
+}
+
+export default function MrbPerformance() {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [active, setActive] = useState<Active | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { const controller = new AbortController(); fetch("/api/analytics/mrb-performance", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
+  useEffect(() => {
+    if (!active) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflow = document.body.style.overflow; document.body.style.overflow = "hidden"; closeRef.current?.focus();
+    const handle = (event: KeyboardEvent) => { if (event.key === "Escape") setActive(null); if (event.key === "Tab") { const nodes = document.querySelectorAll<HTMLElement>("[data-mrb-dialog] button:not(:disabled), [data-mrb-dialog] input:not(:disabled), [data-mrb-dialog] select:not(:disabled), [data-mrb-dialog] a[href]"); const first = nodes[0], last = nodes[nodes.length - 1]; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } } };
+    document.addEventListener("keydown", handle); return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", handle); previous?.focus(); };
+  }, [active]);
+  function open(plot: MrbPlot, category?: string, series?: string) { const filters = { ...(category ? { Kategori: [category] } : {}), ...(series ? { Seri: [series] } : {}) }; setActive({ plot, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined }); }
+  async function download() {
+    setExporting(true);
+    try { const response = await fetch("/api/analytics/mrb-performance/export", { credentials: "same-origin", cache: "no-store" }); if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor gagal"); const url = URL.createObjectURL(await response.blob()), link = document.createElement("a"); link.href = url; link.download = "Rekap-Capaian-SNSU-MRB.xlsx"; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor gagal"); } finally { setExporting(false); }
+  }
+  return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
+    <div className={styles.heading}><div><span>REKAP CAPAIAN SNSU MRB</span><h2>Seluruh capaian dalam satu dashboard</h2><p>SDM, CMC, keuangan, layanan, dan kegiatan ilmiah. Angka dihitung dari database cloud; grafik mengikuti rekap pelaporan.</p></div><button type="button" onClick={download} disabled={!data || exporting}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap capaian"}</button></div>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+    {!data && !error && <p role="status">Memuat rekap capaian…</p>}
+    {data && <><div className={styles.totals}><div><span>Personel dari rincian tim</span><strong>{data.checks.personnelDetail}</strong><small>SDM · enam tim</small></div><div><span>Jabatan fungsional tercatat</span><strong>{data.checks.functionalDetail}</strong><small>Cakupan berbeda dari total personel</small></div><div><span>Lembar sumber dalam database</span><strong>{data.source.sheets}</strong><small>{data.source.sourceRows} baris tersimpan</small></div></div>
+      <p className={styles.caveat}>Rincian pendidikan berjumlah <strong>{data.checks.personnelDetail}</strong> orang; ringkasan manual pada sumber tertulis <strong>{data.checks.educationManualSummary}</strong>. Grafik menggunakan rincian tim. Periode SDM belum tercatat; PNBP 2026 masih parsial.</p>
+      <div className={styles.grid}>{data.charts.map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} />)}</div>
+      <details className={styles.coverage}><summary>Indikator yang belum mempunyai data pembentuk</summary><ul>{data.unavailable.map(note => <li key={note}>{note}</li>)}</ul></details><p className={styles.source}><strong>{data.source.label}</strong><br />{data.source.cutoff} Klik titik atau kolom untuk menyaring tabel; gunakan filter kolom sebagai pivot dan ekspor data terpilih.</p>
+    </>}
+    {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="REKAP PELAPORAN MRB" description={`${active.plot.note} Baris adalah observasi sumber; nilai kosong bukan nol.`} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
+  </section>;
+}

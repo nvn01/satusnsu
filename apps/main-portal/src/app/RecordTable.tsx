@@ -9,11 +9,12 @@ import { id as indonesian } from "date-fns/locale";
 import styles from "./record-table.module.css";
 import TableFilters, { type Facet, type NumericFilter, type FilterValues, type BoundsValues } from "./TableFilters";
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
+import MrbVisual from "./MrbVisual";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
-type Point = { label: string; value: number; remainder?: boolean; color?: string };
-type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[] }[]; recordCount?: number; percentage?: boolean };
+type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean };
+type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; recordCount?: number; percentage?: boolean };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
   total: number; sourceTotal: number; page: number; pageSize: number; undated: number;
@@ -105,6 +106,7 @@ function Diagram({ chart }: { chart: Chart }) {
   const value = (n: number) => chart.currency ? money(n) : count(n);
   const max = Math.max(...points.map(point => point.value), 1);
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
+  if (["line", "grouped-column", "bullet", "dot"].includes(chart.type)) return <MrbVisual plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.valueLabel, type: chart.type, categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));

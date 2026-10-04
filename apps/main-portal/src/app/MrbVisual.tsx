@@ -1,0 +1,53 @@
+"use client";
+
+import styles from "./mrb-performance.module.css";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+
+export type MrbPlot = { id: string; title: string; type: string; note: string; unit: string; categories: string[]; series: { label: string; color: string; values: (number | null)[] }[] };
+const number = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+const amount = (value: number) => `Rp ${new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
+const shortLabels: Record<string, string> = { "Akustik dan Vibrasi": "Akustik / Vibrasi", "Direktur MRB": "Direktur", "Radiasi Pengion": "Radiasi", "Metrolog Ahli Pertama": "Metrolog Pertama", "Metrolog Ahli Madya": "Metrolog Madya", "Metrolog Ahli Muda": "Metrolog Muda", "Metrolog Ahli Utama": "Metrolog Utama", "Penelaah Ketetelusuran Standar Pengukuran": "Penelaah Standar" };
+const short = (label: string) => shortLabels[label] ?? label;
+
+export default function MrbVisual({ plot, onPoint }: { plot: MrbPlot; onPoint?: (category: string, series?: string) => void }) {
+  const format = (n: number) => plot.unit === "IDR" ? amount(n) : `${number(n)}${plot.unit === "% target" ? "%" : ""}`;
+  const click = (category: string, series?: string) => () => onPoint?.(category, series);
+  const key = (category: string, series?: string) => (event: ReactKeyboardEvent<SVGGElement>) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPoint?.(category, series); } };
+  const interactive = (category: string, series?: string) => onPoint ? { role: "button", tabIndex: 0, onClick: click(category, series), onKeyDown: key(category, series), className: styles.svgPoint } : {};
+  if (!plot.categories.length) return <p className={styles.empty}>Belum ada catatan sumber.</p>;
+
+  if (plot.type === "dot") {
+    const max = Math.max(1, ...plot.series.flatMap(s => s.values.map(v => v ?? 0)));
+    return <div className={styles.dots}>{plot.categories.map((cat,i) => <div key={cat}><button type="button" onClick={click(cat)} disabled={!onPoint} title={cat}>{cat.length > 48 ? `${cat.slice(0,48)}…` : cat}</button><div>{plot.series.map(s => s.values[i] === null ? <span className={styles.noValue} key={s.label}>Belum diisi</span> : <button type="button" className={styles.dotValue} key={s.label} disabled={!onPoint} onClick={click(cat,s.label)} aria-label={`${cat}: ${format(s.values[i]!)}`}><i style={{left:`${(s.values[i] ?? 0)/max*90}%`,background:`#${s.color}`}}/><strong>{format(s.values[i]!)}</strong></button>)}</div></div>)}</div>;
+  }
+
+  if (plot.type === "heatmap") {
+    const max = Math.max(1, ...plot.series.flatMap(s => s.values.map(v => v ?? 0)));
+    return <div className={styles.matrix}><table aria-label={plot.title}><thead><tr><th>Laboratorium</th>{plot.series.map(s => <th key={s.label}>{s.label}</th>)}</tr></thead><tbody>{plot.categories.map((cat, i) => <tr key={cat}><th>{cat}</th>{plot.series.map(s => <td key={s.label}><button type="button" disabled={s.values[i] === null || !onPoint} onClick={click(cat, s.label)} style={{ background: s.values[i] === null ? "#f4f6f8" : `rgba(5,105,146,${.08 + (s.values[i] ?? 0) / max * .55})` }} aria-label={`${cat}, ${s.label}: ${s.values[i] === null ? "belum tercatat" : format(s.values[i]!)}`}>{s.values[i] === null ? "–" : format(s.values[i]!)}</button></td>)}</tr>)}</tbody></table><p className={styles.scale}>Warna lebih pekat = lebih banyak catatan. “–” = belum tercatat.</p></div>;
+  }
+  if (plot.type === "bullet") {
+    const max = Math.max(125, ...plot.series.flatMap(s => s.values.map(v => v ?? 0)));
+    return <div className={styles.bullets}>{plot.categories.map((cat, i) => <div key={cat}><strong>{cat}</strong>{plot.series.map(s => <div className={styles.bulletRow} key={s.label}><span>{s.label}</span><button type="button" disabled={s.values[i] === null || !onPoint} onClick={click(cat, s.label)} aria-label={`${cat}, ${s.label}: ${s.values[i] === null ? "realisasi belum diisi" : format(s.values[i]!)}`}><i style={{ width: `${Math.min(100, (s.values[i] ?? 0) / max * 100)}%`, background: `#${s.color}` }} /><b style={{ left: `${100 / max * 100}%` }} /><em>{s.values[i] === null ? "Belum diisi" : format(s.values[i]!)}</em></button></div>)}</div>)}<p className={styles.scale}>Garis vertikal menunjukkan 100% target masing-masing indikator.</p></div>;
+  }
+  if (plot.type === "pie") {
+    const values = plot.series[0]?.values ?? [];
+    const total = values.reduce<number>((sum, v) => sum + (v ?? 0), 0);
+    let cursor = -Math.PI / 2;
+    const colors = ["#4472c4", "#ed7d31", "#a5a5a5", "#ffc000"];
+    return <div className={styles.pieLayout}><svg viewBox="0 0 280 270" role="img" aria-label={`${plot.title}, ${number(total)} ${plot.unit}`}><title>{plot.title}</title>{values.map((v, i) => { if (v === null || !v || !total) return null; const start = cursor, end = cursor + v / total * Math.PI * 2; cursor = end; const x1 = 140 + 108 * Math.cos(start), y1 = 132 + 108 * Math.sin(start), x2 = 140 + 108 * Math.cos(end), y2 = 132 + 108 * Math.sin(end); return <g key={plot.categories[i]} {...interactive(plot.categories[i])} aria-label={`${plot.categories[i]}: ${number(v)} ${plot.unit}, ${number(v / total * 100)}%`}><path d={v === total ? "M 140 24 A 108 108 0 1 1 139.99 24 Z" : `M 140 132 L ${x1} ${y1} A 108 108 0 ${end - start > Math.PI ? 1 : 0} 1 ${x2} ${y2} Z`} fill={colors[i % colors.length]} stroke="white" strokeWidth="1.5" /><title>{plot.categories[i]}: {number(v)} ({number(v / total * 100)}%)</title></g>; })}</svg><ul>{plot.categories.map((cat, i) => <li key={cat}><button type="button" onClick={click(cat)} disabled={!onPoint}><i style={{ background: colors[i % colors.length] }} /><span>{cat}</span><strong>{values[i] === null ? "–" : `${number(values[i] ?? 0)} · ${number((values[i] ?? 0) / (total || 1) * 100)}%`}</strong></button></li>)}</ul></div>;
+  }
+
+  const series = plot.series;
+  const stacked = plot.type === "stacked-column";
+  const maxValue = stacked ? Math.max(1, ...plot.categories.map((_, i) => series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0))) : Math.max(1, ...series.flatMap(s => s.values.map(v => v ?? 0)));
+  const max = Math.ceil(maxValue / Math.pow(10, Math.floor(Math.log10(maxValue)))) * Math.pow(10, Math.floor(Math.log10(maxValue)));
+  const left = 70, top = 30, height = 220, width = 610;
+  const band = width / plot.categories.length;
+  const x = (i: number) => left + band * (i + .5);
+  const y = (v: number) => top + height - v / max * height;
+  return <><div className={styles.plotScroll}><svg viewBox="0 0 720 345" className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize="11" fill="#64748b">{plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize="11" fill="#64748b">{format(max * t / 4)}</text></g>)}
+    {plot.categories.map((cat, i) => <g key={cat}><text x={x(i)} y="275" fontSize="11" textAnchor="middle" fill="#475569">{short(cat).length <= 14 ? short(cat) : short(cat).slice(0, 14)}</text>{short(cat).length > 14 && <text x={x(i)} y="290" fontSize="10" textAnchor="middle" fill="#475569">{short(cat).slice(14, 29)}</text>}<title>{cat}</title></g>)}
+    {series.map((s, si) => { if (plot.type === "line") { const path = s.values.map((v, i) => v === null ? "" : `${i === 0 || s.values[i - 1] === null ? "M" : "L"}${x(i)},${y(v)}`).join(" "); return <g key={s.label}><path d={path} stroke={`#${s.color}`} strokeWidth="2.5" fill="none" />{s.values.map((v, i) => v === null ? null : <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><circle cx={x(i)} cy={y(v)} r="5" fill={`#${s.color}`} stroke="white" strokeWidth="1.5" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title></g>)}</g>; }
+      return <g key={s.label}>{s.values.map((v, i) => { if (v === null) return null; const below = stacked ? series.slice(0, si).reduce((sum, previous) => sum + (previous.values[i] ?? 0), 0) : 0; const barWidth = stacked ? band * .58 : band * .68 / Math.max(1, series.length); const start = stacked ? x(i) - barWidth / 2 : left + band * i + band * .16 + si * barWidth; return <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><rect x={start} y={y(v + below)} width={Math.max(2, barWidth - (stacked ? 0 : 2))} height={v / max * height} fill={`#${s.color}`} rx="1" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{series.length === 1 && <text x={x(i)} y={y(v) - 7} textAnchor="middle" fontSize="11" fill="#334155">{format(v)}</text>}</g>; })}</g>;
+    })}</svg></div><ul className={styles.legend}>{series.map(s => <li key={s.label}><i style={{ background: `#${s.color}` }} />{s.label}</li>)}</ul></>;
+}

@@ -1,0 +1,56 @@
+package portal
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestMrbBoundedFormulaAndMissingValues(t *testing.T) {
+	b := mrbBook{"A": {1: {Cells: map[string]any{"A": 2.0, "B": 3.0, "C": "=SUM(A1:B2)*10/2", "D": "='Second sheet'!A1+A1", "E": "=1/0", "F": "=G1", "G": "=F1", "H": "=[1]External!A1", "I": "=WEBSERVICE(\"https://example.invalid\")", "J": "=SUM(E1:E1)", "K": "=SUM(A2:B2)", "L": "=1+2*3", "M": "=(1+2)*3"}}}, "Second sheet": {1: {Cells: map[string]any{"A": 4.0}}}}
+	for cell, want := range map[string]float64{"C1": 25, "D1": 6, "K1": 0, "L1": 7, "M1": 9} {
+		n := b.number("A", cell)
+		if n == nil || *n != want {
+			t.Errorf("%s got %v want %v", cell, n, want)
+		}
+	}
+	for _, cell := range []string{"A2", "E1", "F1", "H1", "I1", "J1"} {
+		if n := b.number("A", cell); n != nil {
+			t.Errorf("invalid/missing %s evaluated %v", cell, *n)
+		}
+	}
+	if mrbNumeric(nil) != nil {
+		t.Fatal("missing converted to zero")
+	}
+	if n := mrbNumeric("Rp 1,234,500"); n == nil || *n != 1234500 {
+		t.Fatal("imported currency grouping")
+	}
+}
+func TestMrbObservationWeightsAndNulls(t *testing.T) {
+	b := mrbBook{"Test": {1: {ID: "1", Sheet: "Test", Row: 1, Cells: map[string]any{"A": 8.0}}, 2: {ID: "2", Sheet: "Test", Row: 2, Cells: map[string]any{"A": 12.0}}, 3: {ID: "3", Sheet: "Test", Row: 3, Cells: map[string]any{}}}}
+	p := mrbNewPlot("test", "Personnel", "line", "Missing is not zero", "orang")
+	p.add(b, "Test", 1, "A", "Team", "2025", "2025", "MRB", "orang", mrbPointer(8), "", "")
+	p.add(b, "Test", 2, "A", "Team", "2025", "2025", "MRB", "orang", mrbPointer(12), "", "")
+	p.add(b, "Test", 3, "A", "Team", "2026", "2026", "MRB", "orang", nil, "", "")
+	mrbFinishPlot(&p)
+	if *p.Series[0].Values[0] != 20 || p.Series[1].Values[0] != nil {
+		t.Fatal("aggregate observations counted as rows or missing converted to zero")
+	}
+	d := mrbPerformanceData{Charts: []mrbPlot{p}, Source: map[string]any{}, Unavailable: []string{}}
+	w, n, err := mrbWorkbook(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	if n != 3 {
+		t.Fatal(n)
+	}
+	v, err := w.GetCellValue("Grafik", "C3")
+	if err != nil || v != "" {
+		t.Fatalf("missing value exported as %q %v", v, err)
+	}
+}
+func TestMrbNegativeCompletionText(t *testing.T) {
+	if strings.HasPrefix(mrbStage("belum selesai", "Rekal"), "Selesai") {
+		t.Fatal("unfinished work classified complete")
+	}
+}

@@ -309,8 +309,12 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	groupRange := fmt.Sprintf("'Data'!$%s$2:$%s$%d", codeLetter, codeLetter, endRow)
 	amountRange := ""
-	if data.AmountCol >= 0 {
-		letter, err := excelize.ColumnNumberToName(data.AmountCol + 1)
+	valueCol := data.AmountCol
+	if data.WeightCol != nil {
+		valueCol = *data.WeightCol
+	}
+	if valueCol >= 0 {
+		letter, err := excelize.ColumnNumberToName(valueCol + 1)
 		check(err)
 		amountRange = fmt.Sprintf("'Data'!$%s$2:$%s$%d", letter, letter, endRow)
 	}
@@ -345,7 +349,13 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			for index, series := range data.Chart.Series {
 				cell, err := excelize.CoordinatesToCellName(index+2, number)
 				check(err)
+				if len(series.Missing) > i && series.Missing[i] {
+					continue
+				}
 				formula := fmt.Sprintf("COUNTIFS(%s,%d,%s,%d)", groupRange, i+1, seriesRange, index+1)
+				if data.WeightCol != nil {
+					formula = fmt.Sprintf("SUMIFS(%s,%s,%d,%s,%d)", amountRange, groupRange, i+1, seriesRange, index+1)
+				}
 				setFormula("Diagram", cell, formula, strconv.FormatFloat(series.Values[i], 'f', -1, 64), true)
 				check(workbook.SetCellStyle("Diagram", cell, cell, styleIDs["number"]))
 			}
@@ -359,7 +369,10 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			continue
 		}
 		formula := fmt.Sprintf("COUNTIF(%s,%d)", groupRange, i+1)
-		if data.Chart.Currency {
+		if point.Missing {
+			continue
+		}
+		if data.Chart.Currency || data.WeightCol != nil {
 			formula = fmt.Sprintf("SUMIF(%s,%d,%s)", groupRange, i+1, amountRange)
 		}
 		if point.Remainder {
@@ -412,6 +425,15 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		chartType := excelize.Bar
 		if data.Chart.Type == "column" {
 			chartType = excelize.Col
+		}
+		if data.Chart.Type == "grouped-column" {
+			chartType = excelize.Col
+		}
+		if data.Chart.Type == "line" {
+			chartType = excelize.Line
+		}
+		if data.Chart.Type == "dot" || data.Chart.Type == "bullet" {
+			chartType = excelize.Bar
 		}
 		if data.Chart.Type == "doughnut" {
 			chartType = excelize.Doughnut
@@ -475,7 +497,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			}
 		}
 		overlap := 100
-		if data.Chart.Type == "grouped-bar" {
+		if data.Chart.Type == "grouped-bar" || data.Chart.Type == "grouped-column" {
 			overlap = 0
 		}
 		check(workbook.AddChart("Diagram", anchor, &excelize.Chart{

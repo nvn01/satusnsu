@@ -91,3 +91,56 @@ Migration `202610030003_correct_pr_directorate` corrects Fotometri/Radiometri to
 SNSU TK using both Olahan.Direktorat and the MRB workbook's PNBP Per Lab headers.
 The earlier roster established laboratory identities but did not establish
 directorate membership. Existing applied migrations remain immutable.
+# Unified dashboard and MRB reporting contract (4 October 2026)
+
+The portal renders all existing SNSU, MRQ, service, and Rekap2 analyses on one
+continuous dashboard. The former four analysis tabs no longer control visibility.
+The MRB reporting graphs use the indicator definitions and visual families in
+`REKAP CAPAIAN SNSU MRB_awal.xlsx`; rearranging the complete page into its
+`DASHBOARD N` layout remains a later design step.
+
+`GET /api/analytics/mrb-performance` reads the applied source batch from cloud
+PostgreSQL `baris_impor`, selected by checksum. It does not open a workbook at
+runtime. Its 19 plots cover personnel, education, gender, functional positions,
+CMC stock/profile, reported certificates, PNBP target/actual/monthly values,
+individual IKU achievement, papers, development, recalibration, guidelines,
+ILC, training, SNI involvement, maintenance status, and estimated maintenance
+costs. Each plot exposes its definition and source coverage. Columns, grouped
+columns, stacked columns, lines, pie, heatmap, target bullets, and cost dots
+serve different questions rather than substituting one generic chart type.
+
+`view=mrb&metric=<plot id>` integrates source observations into the existing
+table, column-filter, selection, CSV, and XLSX workflow. Aggregate rows carry a
+numeric weight; a six-row team table must never count as six people. The source
+database row ID and original worksheet coordinate remain available. Missing
+numbers remain null, including unreached monthly periods and 2026 IKU actuals.
+Line exports preserve gaps in both sheet values and native chart caches.
+
+`GET /api/analytics/mrb-performance/export` returns the full reporting workbook
+with Dashboard, Grafik, Data, and Definisi sheets. Native chart caches are
+populated from the same database observations for immediate Excel/WPS display.
+The heatmap exports as a conditionally formatted worksheet matrix. Bullet and
+cost-dot views export as native comparison bars, with their definitions retained.
+This is a database-backed reporting export, not a byte copy of the source file.
+
+Important reconciliation limits:
+
+- SDM team/education detail totals 40; its manual education summary totals 42.
+  The detail drives the plots. The functional-position detail totals 37 and has
+  different coverage. No inferred employee roster or unassigned-person count.
+- CMC J5:K13 is the internal reporting source; external chart links and the empty
+  2026 pivot cache are excluded. The categorical line is explicitly not a time
+  trend. Stock is distinguished from new submissions and directorate scope.
+- Reported certificate totals include Biologi. The published certificate facts
+  have different coverage, including a two-certificate Panjang 2021 difference;
+  these sources are not silently merged. Existing fact-based graphs remain.
+- PNBP is reported revenue, distinguished from SPARTA indicative billing. Its
+  2026 actual is partial per 6 August. Imported arithmetic/internal references/SUM
+  are evaluated by a bounded allowlist parser; unsupported expressions, cycles,
+  external references, and division by zero yield no numeric result.
+- Paper entries are not all publications; development topics are not proof of
+  launched services; completed maintenance does not imply paid spending.
+- Empty QMS, Peer Review, TAT, Backlog, SKM, accuracy, Financial, Grant and
+  procurement sources are disclosed. Existing SPARTA flow analysis remains
+  separately labeled on the same dashboard.
+

@@ -60,12 +60,14 @@ type tablePoint struct {
 	Value     float64 `json:"value"`
 	Remainder bool    `json:"remainder,omitempty"`
 	Color     string  `json:"color,omitempty"`
+	Missing   bool    `json:"missing,omitempty"`
 }
 
 type tableSeries struct {
-	Label  string    `json:"label"`
-	Color  string    `json:"color"`
-	Values []float64 `json:"values"`
+	Label   string    `json:"label"`
+	Color   string    `json:"color"`
+	Values  []float64 `json:"values"`
+	Missing []bool    `json:"missing,omitempty"`
 }
 
 type tableChart struct {
@@ -97,6 +99,7 @@ type tableData struct {
 	Groups         []string             `json:"groups"`
 	Undated        int                  `json:"undated"`
 	AmountCol      int                  `json:"-"`
+	WeightCol      *int                 `json:"-"`
 	DateCol        int                  `json:"-"`
 	Query          url.Values           `json:"-"`
 	CategoryFilter *tableCategoryFilter `json:"categoryFilter,omitempty"`
@@ -195,6 +198,12 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return api.loadComparisonTable(r)
 	}
 	view := query.Get("view")
+	if view == "mrb" {
+		if hasContract {
+			return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")
+		}
+		return api.loadMrbTable(r)
+	}
 	if view == "recap" || view == "services" {
 		if hasContract {
 			return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")
@@ -529,6 +538,9 @@ func buildTableChart(data *tableData, group string) tableChart {
 			label = "Tidak tercatat"
 		}
 		value := 1.0
+		if data.WeightCol != nil {
+			value = tableNumber(row.Cells[*data.WeightCol])
+		}
 		if chart.Currency {
 			value = tableNumber(row.Cells[data.AmountCol])
 		}

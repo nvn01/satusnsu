@@ -159,6 +159,7 @@ func cacheTableFormulaXML(content []byte, cells map[string]tableFormulaCache) ([
 func cacheTableChartXML(content []byte, chart tableChart) ([]byte, error) {
 	categoryFormula := fmt.Sprintf("'Diagram'!$A$2:$A$%d", len(chart.Points)+1)
 	numericValues := map[string][]float64{}
+	numericMissing := map[string][]bool{}
 	seriesNames := map[string]string{}
 	if len(chart.Series) == 0 {
 		values := make([]float64, len(chart.Points))
@@ -166,6 +167,11 @@ func cacheTableChartXML(content []byte, chart tableChart) ([]byte, error) {
 			values[index] = point.Value
 		}
 		numericValues[fmt.Sprintf("'Diagram'!$B$2:$B$%d", len(chart.Points)+1)] = values
+		missing := make([]bool, len(chart.Points))
+		for i, p := range chart.Points {
+			missing[i] = p.Missing
+		}
+		numericMissing[fmt.Sprintf("'Diagram'!$B$2:$B$%d", len(chart.Points)+1)] = missing
 	} else {
 		for index, series := range chart.Series {
 			letter, err := excelize.ColumnNumberToName(index + 2)
@@ -173,6 +179,7 @@ func cacheTableChartXML(content []byte, chart tableChart) ([]byte, error) {
 				return nil, err
 			}
 			numericValues[fmt.Sprintf("'Diagram'!$%s$2:$%s$%d", letter, letter, len(chart.Points)+1)] = series.Values
+			numericMissing[fmt.Sprintf("'Diagram'!$%s$2:$%s$%d", letter, letter, len(chart.Points)+1)] = series.Missing
 			seriesNames[fmt.Sprintf("'Diagram'!$%s$1", letter)] = series.Label
 		}
 	}
@@ -198,6 +205,9 @@ func cacheTableChartXML(content []byte, chart tableChart) ([]byte, error) {
 			_ = xml.EscapeText(&replacement, []byte(reference.Formula))
 			fmt.Fprintf(&replacement, `</f><numCache><formatCode>General</formatCode><ptCount val="%d"/>`, len(values))
 			for index, value := range values {
+				if missing := numericMissing[reference.Formula]; len(missing) > index && missing[index] {
+					continue
+				}
 				fmt.Fprintf(&replacement, `<pt idx="%d"><v>%s</v></pt>`, index, strconv.FormatFloat(value, 'f', -1, 64))
 			}
 			replacement.WriteString("</numCache></numRef>")

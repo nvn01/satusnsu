@@ -29,9 +29,9 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
   border-right: 1px solid #d8e3e9;
   box-shadow: 8px 0 28px rgb(25 70 97 / 4%);
   transform: translateX(0);
-  transition: transform 220ms ease, visibility 220ms;
+  transition: transform 220ms ease, visibility 0s;
 }
-.sidebar-collapsed .sidebar { transform: translateX(-104%); visibility: hidden; }
+.sidebar-collapsed .sidebar { transform: translateX(-104%); visibility: hidden; transition-delay: 0s, 220ms; }
 
 .brand-block { display: flex; min-height: 94px; align-items: center; gap: 13px; padding: 18px 22px; border-bottom: 1px solid #e6eef3; }
 .brand-mark { width: 58px; height: 58px; flex: 0 0 58px; object-fit: contain; }
@@ -231,8 +231,8 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 }
 
 @media (max-width: 920px) {
-  .app-shell .sidebar { width: 282px; transform: translateX(-104%); visibility: hidden; }
-  .app-shell.sidebar-mobile-open .sidebar { transform: translateX(0); visibility: visible; }
+  .app-shell .sidebar { width: 282px; transform: translateX(-104%); visibility: hidden; transition-delay: 0s, 220ms; }
+  .app-shell.sidebar-mobile-open .sidebar { transform: translateX(0); visibility: visible; transition-delay: 0s; }
   .sidebar-close { display: block; }
   .sidebar-scrim { position: fixed; inset: 0; z-index: 20; display: block; background: rgb(12 35 50 / 38%); border: 0; }
   .main-area, .sidebar-collapsed .main-area { margin-left: 0; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import Image from "next/image";
 import SpartaAnalytics from "./SpartaAnalytics";
 import CertificateHistory from "./CertificateHistory";
@@ -114,7 +114,12 @@ export default function Home() {
     </aside>
     {mobileSidebarOpen ? <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} /> : null}
     <main className="main-area" inert={!isDesktop && mobileSidebarOpen}>
-      <header className="top-header"><div className="topbar"><button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Seluruh rekap dan analisis dalam satu halaman. Acuan visual mengikuti rekap capaian SNSU MRB.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Periode dan cakupan tercantum pada tiap grafik</span></div></div></header>
+      <div className="topbar">
+        <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
+        <div className="date-block"><strong>{today}</strong></div>
+        <div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+      </div>
+      <header className="top-header"><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Seluruh rekap dan analisis dalam satu halaman. Acuan visual mengikuti rekap capaian SNSU MRB.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Periode dan cakupan tercantum pada tiap grafik</span></div></div></header>
       <div className="dashboard-canvas"><MrbPerformance /><CertificateHistory /><SpartaAnalytics /><MRQDashboard /><DataExploration kind="services" /><DataExploration kind="recap" /></div>
     </main>
   </div>;

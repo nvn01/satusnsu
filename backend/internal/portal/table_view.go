@@ -105,6 +105,7 @@ type tableData struct {
 	CategoryFilter *tableCategoryFilter `json:"categoryFilter,omitempty"`
 	Facets         []tableFacet         `json:"facets"`
 	NumericFilters []tableNumericFilter `json:"numericFilters"`
+	FacetLabels    []string             `json:"-"`
 }
 
 type tableSourceResponse struct {

@@ -1,9 +1,26 @@
 package portal
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
+
+func TestMrbScopedPivotFilters(t *testing.T) {
+	d := newExplorationTable("MRB", "Periode", []tableColumn{{"Kategori", "text"}, {"Laboratorium", "text"}, {"Nilai", "number"}}, []string{"Kategori", "Laboratorium"})
+	d.FacetLabels = []string{"Kategori", "Laboratorium"}
+	addExplorationRow(d, "a", "test", "1", "", []any{"S1", "Team A", 7.0}, nil)
+	addExplorationRow(d, "b", "test", "2", "", []any{"S1", "Team B", 3.0}, nil)
+	addExplorationRow(d, "c", "test", "3", "", []any{"S2", "Team A", 2.0}, nil)
+	buildTableFilterOptions(d)
+	q := url.Values{"filters": {`{"Kategori":["S1"],"Laboratorium":["Team A"]}`}}
+	if err := filterTableFacets(d, q); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Records) != 1 || d.Records[0].Cells[2] != 7.0 {
+		t.Fatal("pivot selection lost its numeric observation")
+	}
+}
 
 func TestMrbBoundedFormulaAndMissingValues(t *testing.T) {
 	b := mrbBook{"A": {1: {Cells: map[string]any{"A": 2.0, "B": 3.0, "C": "=SUM(A1:B2)*10/2", "D": "='Second sheet'!A1+A1", "E": "=1/0", "F": "=G1", "G": "=F1", "H": "=[1]External!A1", "I": "=WEBSERVICE(\"https://example.invalid\")", "J": "=SUM(E1:E1)", "K": "=SUM(A2:B2)", "L": "=1+2*3", "M": "=(1+2)*3"}}}, "Second sheet": {1: {Cells: map[string]any{"A": 4.0}}}}

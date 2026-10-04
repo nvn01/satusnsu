@@ -91,7 +91,11 @@ func buildTableFilterOptions(data *tableData) {
 			available[field.Label] = true
 		}
 	}
-	for _, label := range tableFacetLabels {
+	labels := tableFacetLabels
+	if data.FacetLabels != nil {
+		labels = data.FacetLabels
+	}
+	for _, label := range labels {
 		if !available[label] {
 			continue
 		}

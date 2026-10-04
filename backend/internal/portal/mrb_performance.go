@@ -491,6 +491,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, "", []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
 	}
 	data.SourceTotal = len(data.Records)
+	data.FacetLabels = []string{"Kategori", "Seri", "Tahun Sumber", "Laboratorium", "Status / Keterangan"}
 	buildTableFilterOptions(data)
 	if q.Get("category") != "" {
 		return nil, 400, errors.New("Gunakan filter kolom untuk rekap MRB")

@@ -43,17 +43,18 @@ func mrbWorkbook(data mrbPerformanceData) (*excelize.File, int, error) {
 	check(w.SetSheetRow("Data", "A1", &dataHeaders))
 	check(w.SetCellStyle("Data", "A1", "M1", header))
 	check(w.SetColWidth("Data", "A", "M", 22))
-	definitionHeaders := []any{"Indikator", "Jenis visual dashboard", "Definisi / batasan"}
+	definitionHeaders := []any{"Indikator", "Jenis visual dashboard", "Definisi / batasan", "Asal data"}
 	check(w.SetSheetRow("Definisi", "A1", &definitionHeaders))
-	check(w.SetCellStyle("Definisi", "A1", "C1", header))
+	check(w.SetCellStyle("Definisi", "A1", "D1", header))
 	check(w.SetColWidth("Definisi", "A", "A", 55))
 	check(w.SetColWidth("Definisi", "B", "B", 22))
 	check(w.SetColWidth("Definisi", "C", "C", 120))
+	check(w.SetColWidth("Definisi", "D", "D", 75))
 	numeric := map[string][]*float64{}
 	labels := map[string][]string{}
 	dataRow, graphRow, chartNumber := 2, 1, 0
 	for i, p := range data.Charts {
-		defs := []any{p.Title, p.Type, p.Note}
+		defs := []any{p.Title, p.Type, p.Note, p.SourceLabel}
 		check(w.SetSheetRow("Definisi", fmt.Sprintf("A%d", i+2), &defs))
 		for _, o := range p.Observations {
 			var value any
@@ -251,12 +252,12 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	book, count, err := api.fetchMrbBook(r.Context())
+	data, err := api.fetchMrbPerformance(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
 		return
 	}
-	file, rows, err := mrbWorkbook(buildMrbPerformance(book, count))
+	file, rows, err := mrbWorkbook(data)
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Ekspor rekap MRB belum tersedia"})
 		return

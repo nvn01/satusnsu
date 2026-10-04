@@ -45,6 +45,8 @@ type mrbPlot struct {
 	Type         string           `json:"type"`
 	Note         string           `json:"note"`
 	Unit         string           `json:"unit"`
+	SourceLabel  string           `json:"sourceLabel"`
+	GrainNote    string           `json:"grainNote"`
 	Categories   []string         `json:"categories"`
 	Series       []mrbSeries      `json:"series"`
 	Observations []mrbObservation `json:"-"`
@@ -131,7 +133,11 @@ func (p *mrbPlot) add(book mrbBook, sheet string, row int, col, category, series
 }
 func mrbPointer(n float64) *float64 { return &n }
 func mrbNewPlot(id, title, kind, note, unit string) mrbPlot {
-	return mrbPlot{ID: id, Title: title, Type: kind, Note: note, Unit: unit, Observations: []mrbObservation{}}
+	grain := "Baris merupakan catatan pembentuk dari rekap pelaporan."
+	if unit == "orang" {
+		grain = "Baris merupakan rekap jumlah orang, bukan daftar pegawai. Nama pegawai dan jabatan fungsional individual belum tersedia pada sumber SPARTA yang diaudit."
+	}
+	return mrbPlot{ID: id, Title: title, Type: kind, Note: note, Unit: unit, SourceLabel: "Rekap Excel pelaporan MRB · tersimpan di database cloud", GrainNote: grain, Observations: []mrbObservation{}}
 }
 func mrbFinishPlot(p *mrbPlot) {
 	p.Categories = []string{}
@@ -163,7 +169,7 @@ func mrbFinishPlot(p *mrbPlot) {
 	}
 }
 func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
-	data := mrbPerformanceData{Charts: []mrbPlot{}, Source: map[string]any{"label": "Rekap pelaporan SNSU MRB · tersimpan di database cloud", "table": "baris_impor", "sourceRows": count, "sheets": len(book), "checksum": mrbSourceChecksum, "cutoff": "Periode mengikuti masing-masing catatan. PNBP 2026: per 6 Agustus; SDM tanpa tanggal snapshot."}, Unavailable: []string{"QMS compliance: lembar sumber kosong", "Peer Review: lembar sumber kosong", "SKM dan Certificate accuracy: belum ada hasil penilaian pada rekap", "TAT dan Backlog rate pada rekap MRB: lembar kosong; analisis alur SPARTA tersedia di bawah", "Financial, Grant, dan Grand Design Pengadaan Alat: belum ada realisasi pada rekap"}, Checks: map[string]any{}}
+	data := mrbPerformanceData{Charts: []mrbPlot{}, Source: map[string]any{"label": "SQL SPARTA untuk sertifikat kalibrasi; rekap Excel untuk indikator pelaporan tambahan", "table": "baris_impor", "sourceRows": count, "sheets": len(book), "checksum": mrbSourceChecksum, "cutoff": "Periode mengikuti masing-masing catatan. PNBP 2026: per 6 Agustus; SDM tanpa tanggal snapshot."}, Unavailable: []string{"Daftar pegawai menurut jabatan fungsional: SPARTA hanya menyediakan peran akun dan profil lab, belum roster SDM", "QMS compliance: lembar sumber kosong", "Peer Review: lembar sumber kosong", "SKM dan Certificate accuracy: belum ada hasil penilaian pada rekap", "TAT dan Backlog rate pada rekap MRB: lembar kosong; analisis alur SPARTA tersedia di bawah", "Financial, Grant, dan Grand Design Pengadaan Alat: belum ada realisasi pada rekap"}, Checks: map[string]any{}}
 	push := func(p mrbPlot) { mrbFinishPlot(&p); data.Charts = append(data.Charts, p) }
 	teams := []string{"Direktur MRB", "Akustik dan Vibrasi", "Massa", "Panjang", "Biologi", "Radiasi Pengion"}
 	staff := mrbNewPlot("personnel", "Jumlah personel per tim", "column", "Rincian enam tim, bukan daftar pegawai individual. Tanggal snapshot SDM belum tercatat.", "orang")
@@ -440,23 +446,22 @@ func (api *spartaAPI) mrbPerformance(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	book, count, err := api.fetchMrbBook(r.Context())
+	data, err := api.fetchMrbPerformance(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
 		return
 	}
-	writeJSON(w, 200, buildMrbPerformance(book, count))
+	writeJSON(w, 200, data)
 }
 func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 	if status, err := api.authorizeExploration(r); err != nil {
 		return nil, status, err
 	}
 	q := r.URL.Query()
-	book, count, err := api.fetchMrbBook(r.Context())
+	all, err := api.fetchMrbPerformance(r.Context())
 	if err != nil {
 		return nil, 503, errors.New("Sumber rekap MRB belum dapat dimuat")
 	}
-	all := buildMrbPerformance(book, count)
 	var plot *mrbPlot
 	for i := range all.Charts {
 		if all.Charts[i].ID == q.Get("metric") {
@@ -468,6 +473,10 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, errors.New("Indikator MRB tidak valid")
 	}
 	data := newExplorationTable(plot.Title, "Periode sumber (bukan tanggal kejadian)", []tableColumn{{"Kategori", "text"}, {"Seri", "text"}, {"Tahun Sumber", "text"}, {"Laboratorium", "text"}, {"Nilai", "number"}, {"Satuan", "text"}, {"Status / Keterangan", "text"}, {"Judul / Subjek", "text"}}, []string{"Kategori", "Seri", "Tahun Sumber", "Laboratorium", "Status / Keterangan"})
+	data.SourceLabel, data.GrainNote = plot.SourceLabel, plot.GrainNote
+	if plot.ID == "certificates" {
+		data.DateLabel = "Tanggal pengesahan (rekap Biologi tanpa tanggal)"
+	}
 	weight := 4
 	data.WeightCol = &weight
 	if plot.Unit == "IDR" {
@@ -479,7 +488,12 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		if o.Value != nil {
 			value = *o.Value
 		}
-		extra := map[string]string{"Lembar sumber": o.Sheet, "Baris sumber": strconv.Itoa(o.Row), "Sel sumber": o.Cell, "Catatan indikator": plot.Note}
+		extra := map[string]string{"Lembar sumber": o.Sheet, "Baris sumber": strconv.Itoa(o.Row), "Sel sumber": o.Cell, "Catatan indikator": plot.Note, "Asal data": "Rekap Excel pelaporan MRB"}
+		day := ""
+		if o.Sheet == "tb_pendaftarankalibrasi" {
+			extra["Asal data"] = "SQL SPARTA · snapshot db_sparta_230926.sql"
+			day = tableDay(textValue(o.Source.Cells["attr_pengesahan"]))
+		}
 		keys := []string{}
 		for k := range o.Source.Cells {
 			keys = append(keys, k)
@@ -488,7 +502,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		for _, k := range keys {
 			extra["Sel "+k+strconv.Itoa(o.Row)] = textValue(o.Source.Cells[k])
 		}
-		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, "", []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
+		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, day, []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
 	}
 	data.SourceTotal = len(data.Records)
 	data.FacetLabels = []string{"Kategori", "Seri", "Tahun Sumber", "Laboratorium", "Status / Keterangan"}
@@ -567,7 +581,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			observed++
 		}
 	}
-	data.Metrics = []tableMetric{{Label: "Observasi sumber", Value: float64(len(data.Records))}, {Label: "Nilai tersedia", Value: float64(observed)}, {Label: "Nilai belum diisi", Value: float64(len(data.Records) - observed)}}
+	data.Metrics = mrbObservationMetrics(data.Records, plot.Unit, observed)
 	data.Query = q
 	return data, 200, nil
 }

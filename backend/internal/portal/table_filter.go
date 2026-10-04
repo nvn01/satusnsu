@@ -3,6 +3,7 @@ package portal
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/url"
@@ -55,7 +56,30 @@ func tableFacetValue(data *tableData, row tableRow, label string) string {
 			return strings.TrimSpace(field.Value)
 		}
 	}
-	return ""
+	return row.Groups[label]
+}
+
+// Shared chart-click filters include empty calendar months and duration bands,
+// so zero bars can open an empty table and still offer the complete source.
+func buildSpartaChartFacets(data *tableData) {
+	months := []string{}
+	for month := 1; month <= 12; month++ {
+		months = append(months, fmt.Sprintf("2026-%02d", month))
+	}
+	for _, spec := range []struct {
+		label  string
+		values []string
+	}{{"Bulan", months}, {"Rentang durasi", []string{"0–30 hari", "31–60 hari", "61–90 hari", "91–180 hari", ">180 hari"}}} {
+		counts := map[string]int{}
+		for _, row := range data.Records {
+			counts[row.Groups[spec.label]]++
+		}
+		facet := tableFacet{Label: spec.label, Options: []tableFacetOption{}}
+		for _, value := range spec.values {
+			facet.Options = append(facet.Options, tableFacetOption{Value: value, Count: counts[value]})
+		}
+		data.Facets = append(data.Facets, facet)
+	}
 }
 
 // Build options once before any table filter or paging. Counts describe the

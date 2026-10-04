@@ -87,6 +87,8 @@ type tableChart struct {
 
 type tableData struct {
 	Title          string               `json:"title"`
+	SourceLabel    string               `json:"sourceLabel,omitempty"`
+	GrainNote      string               `json:"grainNote,omitempty"`
 	DateLabel      string               `json:"dateLabel"`
 	Columns        []tableColumn        `json:"columns"`
 	Records        []tableRow           `json:"records"`
@@ -269,6 +271,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	}
 	data.SourceTotal = len(data.Records)
 	buildTableFilterOptions(data)
+	if view == "sparta" {
+		buildSpartaChartFacets(data)
+	}
 	if err := filterTableCategory(data, query.Get("category")); err != nil {
 		return nil, 400, err
 	}

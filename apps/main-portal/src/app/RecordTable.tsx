@@ -22,6 +22,7 @@ type TableData = {
   chart: Chart;
   facets: Facet[];
   numericFilters: NumericFilter[];
+  sourceLabel?: string; grainNote?: string;
 };
 type Range = { from: string; to: string };
 type Selection = { all: boolean; ids: Set<string> };
@@ -370,13 +371,14 @@ export default function RecordTable({ source, description, badge, initialGroup }
     </div>;
   }
   return <div className={styles.tableView}>
-    <div className={styles.intro}><p>{description}</p>{badge && <span className={styles.badge}>Filter: {badge}</span>}</div>
+    <div className={styles.intro}><p>{description}</p>{badge && <span className={styles.badge}>Cakupan: {badge}</span>}</div>
+    {data?.sourceLabel && <p className={styles.filterNote}><span><strong>Sumber: {data.sourceLabel}.</strong> {data.grainNote}</span></p>}
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
       const MetricIcon = metric.unit === "IDR" ? Coins : /petugas|pelanggan|pemilik/i.test(metric.label) ? Users : /tanggal/i.test(metric.label) ? CalendarCheck : /order/i.test(metric.label) ? ListOrdered : FileCheck;
-      return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : count(metric.value)}</strong></article>;
+      return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : `${count(metric.value)}${metric.unit ? ` ${metric.unit}` : ""}`}</strong></article>;
     })}</div>
     <div className={styles.toolbar}>
-      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder="Sertifikat, order, bidang, kantor, alat, petugas…" onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>
+      <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder={source.view === "mrb" ? "Kategori, laboratorium, judul, status, sumber…" : "Sertifikat, order, bidang, kantor, alat, petugas…"} onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>
       <div className={styles.actions}>
         <TableFilters facets={data?.facets ?? []} numeric={data?.numericFilters ?? []} value={filters} bounds={bounds} disabled={!data || !!busy} onApply={(next, nextBounds) => {
           if (JSON.stringify([next, nextBounds]) === JSON.stringify([filters, bounds])) return;

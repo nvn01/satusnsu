@@ -3,7 +3,7 @@
 import styles from "./mrb-performance.module.css";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-export type MrbPlot = { id: string; title: string; type: string; note: string; unit: string; categories: string[]; series: { label: string; color: string; values: (number | null)[] }[] };
+export type MrbPlot = { id: string; title: string; type: string; note: string; unit: string; sourceLabel?: string; grainNote?: string; categories: string[]; series: { label: string; color: string; values: (number | null)[] }[] };
 const number = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const amount = (value: number) => `Rp ${new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
 const shortLabels: Record<string, string> = { "Akustik dan Vibrasi": "Akustik / Vibrasi", "Direktur MRB": "Direktur", "Radiasi Pengion": "Radiasi", "Metrolog Ahli Pertama": "Metrolog Pertama", "Metrolog Ahli Madya": "Metrolog Madya", "Metrolog Ahli Muda": "Metrolog Muda", "Metrolog Ahli Utama": "Metrolog Utama", "Penelaah Ketetelusuran Standar Pengukuran": "Penelaah Standar" };

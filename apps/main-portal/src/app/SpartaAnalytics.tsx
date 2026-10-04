@@ -16,7 +16,7 @@ type Insights = {
   targetKnown: number; onTime: number; late: number; targetByDivision: TargetDivision[];
   surveyFilled: number; sourceAsOf: string | null;
 };
-type Drilldown = { dimension: string; value: string; title: string; description: string; group?: string; chartId: string };
+type Drilldown = { dimension: string; value: string; title: string; description: string; group?: string; chartId: string; filters?: string };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const divisionNames: Record<string, string> = {
   massa: "Massa", panjang: "Panjang", suhu: "Suhu", akustik: "Akustik dan Vibrasi",
@@ -56,7 +56,13 @@ export default function SpartaAnalytics() {
   }, []);
   const open = useCallback((dimension: string, value: string, title: string, description: string, group?: string, sourceChart?: string) => {
     const chartIds: Record<string, string> = { all: "sparta-divisions", division: "sparta-divisions", month: "sparta-months", instrument: "sparta-instruments", customer: "sparta-customers", duration: "sparta-duration", target: "sparta-target", status: "sparta-status", survey: "sparta-survey", Bulan: "sparta-months", "Alat Pelanggan": "sparta-instruments", "Kantor Pelanggan": "sparta-customers", "Rentang durasi": "sparta-duration", "Target selesai": "sparta-target", "Status SPARTA": "sparta-status" };
-    setActive({ dimension, value, title, description, group, chartId: sourceChart ?? chartIds[group ?? dimension] });
+    const choices: Record<string, string[]> = {};
+    const labels: Record<string, string> = { division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", duration: "Rentang durasi", status: "Status SPARTA", target: "Kepatuhan target", survey: "Kelengkapan survei", month: "Bulan" };
+    if (dimension !== "all") {
+      const selected = dimension === "division" ? displayDivision(value) : dimension === "month" ? `2026-${value.padStart(2, "0")}` : dimension === "target" ? value === "tepat" ? "Sesuai target" : "Melewati target" : dimension === "survey" ? value === "terisi" ? "Terisi" : "Belum terisi" : value;
+      choices[labels[dimension]] = [selected];
+    }
+    setActive({ dimension, value, title, description, group, chartId: sourceChart ?? chartIds[group ?? dimension], filters: Object.keys(choices).length ? JSON.stringify(choices) : undefined });
   }, []);
   const close = useCallback(() => { setActive(null); }, []);
   useEffect(() => {
@@ -170,7 +176,7 @@ export default function SpartaAnalytics() {
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}:${active.chartId}`} source={{ view: "sparta", chartId: active.chartId, dimension: active.dimension, value: active.value }} description={active.description} badge={active.title} initialGroup={active.group ?? ({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
+      <div className={styles.detailBody}><RecordTable key={`${active.dimension}:${active.value}:${active.chartId}`} source={{ view: "sparta", chartId: active.chartId, dimension: "all", ...(active.filters ? { filters: active.filters } : {}) }} description={active.description} badge="Sertifikat SPARTA 2026" initialGroup={active.group ?? ({ all: "Bidang", month: "Bulan", division: "Bidang", instrument: "Alat Pelanggan", customer: "Kantor Pelanggan", status: "Status SPARTA", duration: "Rentang durasi", target: "Target selesai" } as Record<string, string>)[active.dimension]} /></div>
     </div>, document.body) : null}
   </>;
 }

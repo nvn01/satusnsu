@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -145,8 +146,19 @@ func applyDashboardChart(data *tableData, query url.Values, contract dashboardCh
 	if len(order) > 0 {
 		ordered := []tablePoint{}
 		seen := map[string]bool{}
+		choices := map[string][]string{}
+		_ = json.Unmarshal([]byte(query.Get("filters")), &choices)
 		for _, label := range order {
 			seen[label] = true
+			if selected := choices[contract.Group]; len(selected) > 0 {
+				matched := false
+				for _, value := range selected {
+					matched = matched || label == value
+				}
+				if !matched {
+					continue
+				}
+			}
 			if query.Get("scope") != "" && contract.Group == "Sublingkup" && query.Get("scope") != label {
 				continue
 			}

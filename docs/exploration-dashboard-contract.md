@@ -99,9 +99,13 @@ The MRB reporting graphs use the indicator definitions and visual families in
 `REKAP CAPAIAN SNSU MRB_awal.xlsx`; rearranging the complete page into its
 `DASHBOARD N` layout remains a later design step.
 
-`GET /api/analytics/mrb-performance` reads the applied source batch from cloud
-PostgreSQL `baris_impor`, selected by checksum. It does not open a workbook at
-runtime. Its 19 plots cover personnel, education, gender, functional positions,
+`GET /api/analytics/mrb-performance` reads applied source batches from cloud
+PostgreSQL, selected by checksum. M/L/AV/IR certificates use native SPARTA SQL
+registrations in `permohonan_layanan` linked to their original `baris_impor`.
+The remaining reporting indicators use the supplementary Excel reporting batch;
+being stored in PostgreSQL does not establish SPARTA as their upstream source.
+Every plot and table states its origin. No workbook is opened at runtime.
+Its 19 plots cover personnel, education, gender, functional positions,
 CMC stock/profile, reported certificates, PNBP target/actual/monthly values,
 individual IKU achievement, papers, development, recalibration, guidelines,
 ILC, training, SNI involvement, maintenance status, and estimated maintenance
@@ -115,6 +119,19 @@ numeric weight; a six-row team table must never count as six people. The source
 database row ID and original worksheet coordinate remain available. Missing
 numbers remain null, including unreached monthly periods and 2026 IKU actuals.
 Line exports preserve gaps in both sheet values and native chart caches.
+SDM tables explicitly distinguish the reported people total from the number of
+aggregate rows; no named employee roster can be reconstructed from those counts.
+Native certificate tables contain one source row per certificate; Biologi keeps
+its supplementary aggregate and source label. Date filters exclude that undated
+aggregate instead of inventing an authorization date.
+
+SPARTA 2026 chart clicks now initialize the same editable `filters` map used by
+the table panel (`Bulan`, `Bidang`, customer/instrument/status/duration/target/
+survey facets). The source is the complete authorized 2026 cohort. Empty months
+remain selectable. Clearing filters restores the cohort; filtered/selected
+exports follow the visible filters, while the full export includes the cohort.
+Both old and new charts already share `/api/table-view` and its export endpoint;
+this change removes hidden source predicates from the SPARTA chart UI, not routes.
 
 `GET /api/analytics/mrb-performance/export` returns the full reporting workbook
 with Dashboard, Grafik, Data, and Definisi sheets. Native chart caches are
@@ -131,9 +148,14 @@ Important reconciliation limits:
 - CMC J5:K13 is the internal reporting source; external chart links and the empty
   2026 pivot cache are excluded. The categorical line is explicitly not a time
   trend. Stock is distinguished from new submissions and directorate scope.
-- Reported certificate totals include Biologi. The published certificate facts
-  have different coverage, including a two-certificate Panjang 2021 difference;
-  these sources are not silently merged. Existing fact-based graphs remain.
+- Native SQL certificate counts match the reported M/L/AV/IR series, including
+  Panjang 2021 = 252. Published `fakta_sertifikat` retains its separate curated
+  coverage (Panjang 2021 = 250); its existing charts are unchanged.
+  Biologi 2025 reports 39 certificates in Excel, while the SQL snapshot has 40
+  UP registrations without populated certificate files. UP registrations are
+  not treated as issued certificates. The reporting definition and cutoff need
+  source-owner confirmation. Biologi 2023/2024 registrations total 17/25, matching
+  the reporting totals, but that alone does not prove the issuance definition.
 - PNBP is reported revenue, distinguished from SPARTA indicative billing. Its
   2026 actual is partial per 6 August. Imported arithmetic/internal references/SUM
   are evaluated by a bounded allowlist parser; unsupported expressions, cycles,

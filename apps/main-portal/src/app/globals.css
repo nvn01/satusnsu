@@ -28,7 +28,10 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
   background: #fff;
   border-right: 1px solid #d8e3e9;
   box-shadow: 8px 0 28px rgb(25 70 97 / 4%);
+  transform: translateX(0);
+  transition: transform 220ms ease, visibility 220ms;
 }
+.sidebar-collapsed .sidebar { transform: translateX(-104%); visibility: hidden; }
 
 .brand-block { display: flex; min-height: 94px; align-items: center; gap: 13px; padding: 18px 22px; border-bottom: 1px solid #e6eef3; }
 .brand-mark { width: 58px; height: 58px; flex: 0 0 58px; object-fit: contain; }
@@ -52,12 +55,15 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 
 .header-profile > span:first-child { display: grid; place-items: center; color: #fff; background: #6257d4; border-radius: 12px; font-weight: 800; }
 
-.main-area { min-height: 100vh; margin-left: var(--sidebar-width); }
+.main-area { min-height: 100vh; margin-left: var(--sidebar-width); transition: margin-left 220ms ease; }
+.sidebar-collapsed .main-area { margin-left: 0; }
 .top-header { position: relative; z-index: 5; min-height: 236px; padding: 0 34px; color: #fff; background: linear-gradient(118deg, #148edb 0%, #239eef 68%, #1489d5 100%); border-radius: 0 0 26px 26px; }
 .top-header::after { position: absolute; right: 3%; bottom: 0; width: 320px; height: 180px; content: ""; opacity: .3; background: radial-gradient(circle at 30% 30%, transparent 0 22%, rgb(255 255 255 / 18%) 23% 24%, transparent 25% 38%, rgb(255 255 255 / 13%) 39% 40%, transparent 41%); pointer-events: none; }
 .topbar { position: relative; z-index: 2; display: flex; min-height: 78px; align-items: center; border-bottom: 1px solid rgb(255 255 255 / 22%); }
-.menu-button { display: none; width: 42px; height: 42px; place-items: center; gap: 4px; padding: 10px; background: rgb(255 255 255 / 14%); border: 1px solid rgb(255 255 255 / 30%); border-radius: 10px; }
-.menu-button span { width: 18px; height: 2px; background: #fff; }
+.menu-button { display: flex; width: 40px; height: 40px; flex: 0 0 40px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; margin-right: 14px; padding: 8px; color: #fff; background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.menu-button:hover { background: rgb(255 255 255 / 15%); }
+.menu-button:focus-visible { outline-color: #fff; }
+.menu-button span { width: 22px; height: 2px; background: currentColor; }
 .date-block { display: flex; align-items: baseline; gap: 10px; }
 .date-block span { opacity: .78; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }
 .date-block strong { font-size: 14px; }
@@ -225,12 +231,11 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 }
 
 @media (max-width: 920px) {
-  .sidebar { width: 282px; transform: translateX(-104%); transition: transform 180ms ease; }
-  .sidebar-open { transform: translateX(0); }
+  .app-shell .sidebar { width: 282px; transform: translateX(-104%); visibility: hidden; }
+  .app-shell.sidebar-mobile-open .sidebar { transform: translateX(0); visibility: visible; }
   .sidebar-close { display: block; }
   .sidebar-scrim { position: fixed; inset: 0; z-index: 20; display: block; background: rgb(12 35 50 / 38%); border: 0; }
-  .main-area { margin-left: 0; }
-  .menu-button { display: grid; margin-right: 13px; }
+  .main-area, .sidebar-collapsed .main-area { margin-left: 0; }
   .top-header { padding-inline: 22px; }
   .bottom-grid { grid-template-columns: 1fr; }
 }
@@ -261,4 +266,5 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  .sidebar, .main-area { transition: none; }
 }

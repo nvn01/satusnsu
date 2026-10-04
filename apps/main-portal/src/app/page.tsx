@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import SpartaAnalytics from "./SpartaAnalytics";
@@ -13,6 +13,14 @@ type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "f
 type NavGroup = { label: string; icon: IconName; items?: string[] };
 const subscribeDate = () => () => undefined;
 const currentDate = () => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Asia/Jakarta" }).format(new Date());
+const desktopNavigationQuery = "(min-width: 921px)";
+function subscribeNavigationViewport(onChange: () => void) {
+  const query = window.matchMedia(desktopNavigationQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const desktopNavigationSnapshot = () => window.matchMedia(desktopNavigationQuery).matches;
+const serverNavigationSnapshot = () => true;
 
 // The full navigation follows the director's layout. Other sections receive
 // their own data sources later; the current screen only reports SPARTA facts.
@@ -36,10 +44,44 @@ function Icon({ name }: { name: IconName }) {
 }
 
 export default function Home() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const isDesktop = useSyncExternalStore(subscribeNavigationViewport, desktopNavigationSnapshot, serverNavigationSnapshot);
+  const sidebarOpen = isDesktop ? desktopSidebarOpen : mobileSidebarOpen;
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  useEffect(() => {
+    if (isDesktop || !mobileSidebarOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    sidebarRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    function handleNavigationKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileSidebarOpen(false);
+      } else if (event.key === "Tab") {
+        const controls = sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']");
+        const first = controls?.[0];
+        const last = controls?.[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    }
+    document.addEventListener("keydown", handleNavigationKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleNavigationKey);
+      menuButtonRef.current?.focus();
+    };
+  }, [isDesktop, mobileSidebarOpen]);
   useEffect(() => {
     fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
       .then(async (response) => { if (response.ok) setUser(await response.json()); else window.location.replace("/login"); })
@@ -60,15 +102,19 @@ export default function Home() {
     }
   }
   const today = useSyncExternalStore(subscribeDate, currentDate, () => "");
+  function toggleSidebar() {
+    if (isDesktop) setDesktopSidebarOpen((open) => !open);
+    else setMobileSidebarOpen((open) => !open);
+  }
 
-  return <div className="app-shell">
-    <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-      <div className="brand-block"><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)}>×</button></div>
+  return <div className={`app-shell${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+    <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
+      <div className="brand-block"><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama"><p className="nav-label">Menu utama</p>{navigation.map((group) => <div className="nav-group" key={group.label}><button className={`nav-parent ${group.label === "Dashboard" ? "active" : ""}`} type="button"><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span>{group.items ? <ChevronDown size={16} aria-hidden="true" /> : null}</button>{group.items ? <div className="nav-children">{group.items.map((item) => <button type="button" key={item}>{item}</button>)}</div> : null}</div>)}</nav>
     </aside>
-    {sidebarOpen ? <button className="sidebar-scrim" aria-label="Tutup navigasi" onClick={() => setSidebarOpen(false)} /> : null}
-    <main className="main-area">
-      <header className="top-header"><div className="topbar"><button className="menu-button" type="button" aria-label="Buka navigasi" onClick={() => setSidebarOpen(true)}><span /><span /><span /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Seluruh rekap dan analisis dalam satu halaman. Acuan visual mengikuti rekap capaian SNSU MRB.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Periode dan cakupan tercantum pada tiap grafik</span></div></div></header>
+    {mobileSidebarOpen ? <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} /> : null}
+    <main className="main-area" inert={!isDesktop && mobileSidebarOpen}>
+      <header className="top-header"><div className="topbar"><button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" /></button><div className="date-block"><strong>{today}</strong></div><div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div></div><div className="page-intro"><div><span className="page-kicker">SNSU MRB &amp; TK</span><h1>Dashboard Kinerja SNSU</h1><p>Seluruh rekap dan analisis dalam satu halaman. Acuan visual mengikuti rekap capaian SNSU MRB.</p></div><div className="period-control"><label>Periode data</label><span className="period-static">Periode dan cakupan tercantum pada tiap grafik</span></div></div></header>
       <div className="dashboard-canvas"><MrbPerformance /><CertificateHistory /><SpartaAnalytics /><MRQDashboard /><DataExploration kind="services" /><DataExploration kind="recap" /></div>
     </main>
   </div>;

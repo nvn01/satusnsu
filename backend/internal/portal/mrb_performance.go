@@ -123,7 +123,11 @@ func (p *mrbPlot) add(book mrbBook, sheet string, row int, col, category, series
 	if !ok {
 		return
 	}
-	p.Observations = append(p.Observations, mrbObservation{ID: x.ID + ":" + p.ID + ":" + col, Sheet: sheet, Row: row, Cell: col + strconv.Itoa(row), Category: category, Series: series, Year: year, Lab: lab, Unit: unit, Value: value, Status: status, Subject: subject, Source: x})
+	cell := col + strconv.Itoa(row)
+	if parts := strings.Split(col, ":"); len(parts) == 2 {
+		cell = parts[0] + strconv.Itoa(row) + ":" + parts[1] + strconv.Itoa(row)
+	}
+	p.Observations = append(p.Observations, mrbObservation{ID: x.ID + ":" + p.ID + ":" + col, Sheet: sheet, Row: row, Cell: cell, Category: category, Series: series, Year: year, Lab: lab, Unit: unit, Value: value, Status: status, Subject: subject, Source: x})
 }
 func mrbPointer(n float64) *float64 { return &n }
 func mrbNewPlot(id, title, kind, note, unit string) mrbPlot {

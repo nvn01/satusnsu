@@ -60,7 +60,7 @@ func TestMrbIKUSourcePreservesSheetWhitespace(t *testing.T) {
 	d := buildMrbPerformance(b, 1)
 	for _, p := range d.Charts {
 		if p.ID == "iku" {
-			if len(p.Observations) != 2 || p.Observations[0].Sheet != "Renstra & IKU " || *p.Series[0].Values[0] != 120 || p.Series[1].Values[0] != nil {
+			if len(p.Observations) != 2 || p.Observations[0].Sheet != "Renstra & IKU " || p.Observations[0].Cell != "D59:E59" || *p.Series[0].Values[0] != 120 || p.Series[1].Values[0] != nil {
 				t.Fatal("IKU source discarded or missing actual converted to zero")
 			}
 			return

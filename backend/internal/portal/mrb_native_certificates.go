@@ -27,7 +27,8 @@ func (api *spartaAPI) fetchMrbPerformance(ctx context.Context) (mrbPerformanceDa
 		'attr_parameter',r.data_mentah->'attr_parameter','attr_status',r.data_mentah->'attr_status'),
 		p.bidang_sumber,EXTRACT(year FROM p.tanggal_pengesahan_sumber)::int,p.nomor_sertifikat_sumber
 		FROM permohonan_layanan p JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id
-		AND r.lembar_sumber=p.tabel_sumber AND r.nomor_baris_sumber::text=p.id_sumber
+		AND r.lembar_sumber=p.tabel_sumber
+		AND r.nomor_baris_sumber=CASE WHEN p.tabel_sumber='tb_pendaftarankalibrasi' THEN p.id_sumber::int END
 		JOIN batch_impor b ON b.id=r.batch_impor_id
 		WHERE b.checksum_berkas=$1 AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
 		AND NOT p.dihapus_di_sumber AND p.nomor_sertifikat_sumber IS NOT NULL

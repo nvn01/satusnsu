@@ -589,9 +589,6 @@ function ProvinceMap({
             </svg>
             <span>{number(max)}</span>
           </div>
-          <span className={styles.mapMetaHint}>
-            Klik gelembung pada peta atau pilih provinsi di bawah untuk melihat rincian baris tabel sumber
-          </span>
         </div>
       </div>
 
@@ -1277,7 +1274,6 @@ export default function MRQDashboard() {
       <div className={styles.subheading}>
         <span>PELAKSANAAN DAN PENYELIAAN</span>
         <h2>Kontribusi petugas</h2>
-        <p>Satu catatan aktivitas sumber dihitung satu kali menurut tanggal kegiatannya. Klik nama petugas untuk melihat rincian order dan alat yang ditangani.</p>
       </div>
       <div className={styles.grid}>
         <Chart
@@ -1406,10 +1402,6 @@ export default function MRQDashboard() {
           </Chart>
         ))}
       </div>
-
-      <p className={styles.footerNote}>
-        Semua diagram dihitung secara dinamis dari baris database (`permohonan_layanan`, `fakta_sertifikat`, `aktivitas_layanan`, dan `katalog_layanan`). Nilai tagihan bertanggal bayar merupakan indikasi operasional dan perlu rekonsiliasi dengan laporan PNBP resmi sebelum dipakai sebagai angka keuangan final.
-      </p>
 
       {active && typeof document !== "undefined"
         ? createPortal(

@@ -3,7 +3,7 @@
 .chartPreview{margin:0 0 20px;padding:16px 22px 18px;border:1px solid #cbdfea;border-radius:12px;background:#fff}
 .chartPreview header{position:relative;text-align:center;margin-bottom:10px}
 .chartPreview header>span{color:#71899a;font-size:10px;font-weight:600;letter-spacing:.08em}
-.chartPreview h3{margin:5px 0;color:#173d52;font-size:17px;font-weight:650}
+.chartPreview h3{margin:5px 0;color:#173d52;font-size:19px;font-weight:650}
 .chartPreview header>.chartUpdating{position:absolute;right:0;top:0;color:#168bd2;letter-spacing:0}
 .chartContent{max-width:980px;margin:auto;min-height:160px;overflow:visible}
 .chartContent>div{max-height:none;overflow:visible}
@@ -13,8 +13,8 @@
 .chartPreview table{width:100%;min-width:0;table-layout:fixed}
 .chartPreview th,.chartPreview td{overflow-wrap:anywhere}
 .chartPreview[aria-busy=true] .chartContent{pointer-events:none}
-.chartContent [data-chart-category]{transition:opacity 140ms ease,filter 140ms ease}
-.chartContent [data-selected=false]{filter:grayscale(1);opacity:.32}
+.chartContent [data-selected]{transition:opacity 140ms ease,filter 140ms ease}
+.chartContent [data-selected=false]{filter:grayscale(1);opacity:.5}
 .chartContent [data-selected=true]{filter:none;opacity:1}
 .chartPoint{cursor:pointer;outline:none}
 .chartPoint:hover{filter:brightness(1.12)}
@@ -23,8 +23,8 @@
 .tableContent:not([data-loading=true]){animation:tableReveal 150ms ease-out both}
 @keyframes detailReveal{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes tableReveal{from{opacity:.5}to{opacity:1}}
-@media(max-width:600px){.chartPreview{padding:14px 12px}.chartPreview h3{font-size:15px}.chartContent[data-scroll=true]{max-height:320px}.chartPreview header>.chartUpdating{position:static;display:block}}
-@media(prefers-reduced-motion:reduce){.tableView,.chartContent:not([data-loading=true]),.tableContent:not([data-loading=true]){animation:none}.chartContent [data-chart-category]{transition:none}}
+@media(max-width:600px){.chartPreview{padding:14px 12px}.chartPreview h3{font-size:17px}.chartContent[data-scroll=true]{max-height:320px}.chartPreview header>.chartUpdating{position:static;display:block}}
+@media(prefers-reduced-motion:reduce){.tableView,.chartContent:not([data-loading=true]),.tableContent:not([data-loading=true]){animation:none}.chartContent [data-selected]{transition:none}}
 .filterControl{position:relative}.filterCount{display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:5px;background:#e4f2fb;font-size:11px;font-weight:600}
 .filterPanel{position:fixed;top:100px;right:28px;z-index:8;display:flex;flex-direction:column;width:560px;max-width:calc(100vw - 40px);max-height:calc(100dvh - 124px);border:1px solid #cbdfea;border-radius:14px;background:#fff;box-shadow:0 12px 40px #173d5229;overflow:hidden}
 .filterHeader{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid #dce7ed}.filterHeader h3{margin:0;font-size:22px;font-weight:650}.filterHeader button{display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:#f0f5f7;color:#173d52;cursor:pointer}

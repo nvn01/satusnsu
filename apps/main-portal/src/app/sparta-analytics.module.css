@@ -31,7 +31,7 @@
 .panelHeader { align-items: center; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .panelHeader > div { width: 100%; text-align: center; }
 .panelHeader span { font-size: 9px; }
-.panelHeader h3 { margin: 3px 0 0; font-size: 14px; }
+.panelHeader h3 { margin: 3px 0 0; font-size: 16px; }
 .panelHeader button { padding: 4px 9px; font-size: 10px; }
 .monthChart { height: 162px; gap: 5px; padding-top: 14px; }
 .monthTrack { height: 126px; }
@@ -51,10 +51,10 @@
 .kpi strong { font-size: 26px; }
 .activityGrid { gap: 10px; }
 .activityCard { padding: 12px; border-radius: 10px; box-shadow: none; }
-.activityTitle { justify-content: center; text-align: center; min-height: 30px; color: #173d52; font-size: 11px; }
+.activityTitle { justify-content: center; text-align: center; min-height: 30px; color: #173d52; font-size: 13px; }
 .activityTitle b { font-size: 12px; }
 .activityCard > strong { text-align: center; font-size: 24px; }
 .activityCard > small { text-align: center; font-size: 9px; }
 .activityBars { height: 55px; margin-top: 10px; }
-@container (min-width: 1100px) { .activityGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 1100px) { .activityGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (max-width: 560px) { .heroGrid, .twoGrid, .processGrid { grid-template-columns: 1fr; } .sectionHeading h2 { font-size: 14px; } }

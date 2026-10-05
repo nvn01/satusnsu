@@ -63,11 +63,11 @@
 .filters select, .filters input { height: 30px; min-width: 130px; font-size: 10px; }
 .grid { gap: 10px; }
 .card { padding: 12px; border-radius: 10px; box-shadow: none; }
-.cardTitle { justify-content: center; text-align: center; min-height: 30px; color: #173d52; font-size: 11px; }
+.cardTitle { justify-content: center; text-align: center; min-height: 30px; color: #173d52; font-size: 13px; }
 .cardTitle b { font-size: 12px; }
 .card > strong { text-align: center; font-size: 24px; }
 .card > small { display: block; text-align: center; font-size: 9px; }
 .bars { height: 95px; margin-top: 10px; }
 .barTrack { height: 56px; }
-@container (min-width: 1100px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 1100px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (max-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

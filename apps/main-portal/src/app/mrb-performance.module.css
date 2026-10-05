@@ -8,7 +8,7 @@
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .card { display: flex; flex-direction: column; min-width: 0; padding: 12px 12px 0; border: 1px solid #d5e2eb; border-radius: 9px; background: #fff; overflow: hidden; }
 .card header { display: grid; align-items: center; min-height: 36px; margin-bottom: 7px; }
-.card h3 { margin: 0; text-align: center; font-size: 13px; font-weight: 650; line-height: 1.4; }
+.card h3 { margin: 0; text-align: center; font-size: 15px; font-weight: 650; line-height: 1.4; }
 .wide { grid-column: 1 / -1; }
 .slicer { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; color: #64748b; font-size: 10px; }
 .slicer select { max-width: 100%; min-width: 0; height: 26px; padding: 0 22px 0 7px; background: #fff; border: 1px solid #cbdfea; border-radius: 5px; color: #173d52; font: inherit; font-size: 10px; }
@@ -79,7 +79,7 @@
   .grid[data-layout="people"], .grid[data-layout="capacity"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (min-width: 1150px) {
-  .grid[data-layout="scientific"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .grid[data-layout="scientific"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (max-width: 540px) {
   .heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; }

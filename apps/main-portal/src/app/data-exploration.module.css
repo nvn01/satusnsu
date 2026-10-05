@@ -23,7 +23,7 @@
 .grid { gap: 10px; margin-bottom: 10px; }
 .panel { padding: 12px 14px; border-radius: 10px; }
 .panel header { align-items: center; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.panel h3 { width: 100%; font-size: 14px; text-align: center; line-height: 1.4; }
+.panel h3 { width: 100%; font-size: 16px; text-align: center; line-height: 1.4; }
 .panel header button { padding: 4px 9px; font-size: 10px; }
 .bars { gap: 5px; max-height: 235px; overflow: auto; }
 .barRow { grid-template-columns: minmax(80px, 1.2fr) minmax(30px, 1fr) 75px; gap: 6px; }

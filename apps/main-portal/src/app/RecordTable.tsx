@@ -274,6 +274,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [chartSelection, setChartSelection] = useState<ChartSelection | null>(null);
+  const [chartContext, setChartContext] = useState<Chart | null>(null);
   const closeRow = useCallback(() => setExpanded(null), [setExpanded]);
   const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
   const [selection, setSelection] = useState<Selection>({ all: false, ids: new Set() });
@@ -336,6 +337,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   function changed(clearSelection = false, point: ChartSelection | null = null) {
     setPage(1); setExpanded(null); setLoading(true); setExportOpen(null);
     setChartSelection(point);
+    if (!point) setChartContext(null);
     if (clearSelection) setSelection({ all: false, ids: new Set() });
   }
   function applyChartPoint(category: string, series?: string) {
@@ -347,9 +349,15 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
       const missing = ["Tidak tercatat", "Tanpa tanggal", "Belum diisi"].includes(value);
       next[facet.label] = [missing && !facet.options.some(option => option.value === value) && facet.options.some(option => option.value === "") ? "" : value];
     };
-    apply(data.chart.group, category);
-    if (series) apply(data.chart.seriesGroup, series);
-    if (JSON.stringify(next) === JSON.stringify(filters)) return;
+    const context = chartContext ?? data.chart;
+    apply(context.group, category);
+    if (series) apply(context.seriesGroup, series);
+    // Keep the comparison chart and scale while point filters update the table.
+    setChartContext(context);
+    if (JSON.stringify(next) === JSON.stringify(filters)) {
+      setChartSelection({ category, series });
+      return;
+    }
     setFilters(next);
     changed(true, { category, series });
   }
@@ -397,7 +405,8 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const currentPage = data?.page ?? page;
   const selectedRow = data?.records.find(row => row.id === expanded);
-  const visibleChart = data && source.view === "mrb" && source.metric === "papers" && data.chart.group === "Kategori" ? { ...data.chart, type: "heatmap" } : data?.chart;
+  const contextChart = chartContext ?? data?.chart;
+  const visibleChart = contextChart && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { ...contextChart, type: "heatmap" } : contextChart;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>

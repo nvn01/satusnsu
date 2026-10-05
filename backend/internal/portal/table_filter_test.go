@@ -17,6 +17,48 @@ func categoryFixture() *tableData {
 	return data
 }
 
+func TestCalendarChartFiltersKeepTheCompleteSourceOptions(t *testing.T) {
+	fixture := func() *tableData {
+		data := &tableData{Groups: []string{"Tahun", "Bulan", "Triwulan"}, SourceTotal: 3, Records: []tableRow{
+			{ID: "old", Groups: map[string]string{"Tahun": "2025", "Bulan": "2025-01", "Triwulan": "TW 1"}},
+			{ID: "new", Groups: map[string]string{"Tahun": "2026", "Bulan": "2026-07", "Triwulan": "TW 3"}},
+			{ID: "undated", Groups: map[string]string{"Tahun": "", "Bulan": "Tanpa tanggal", "Triwulan": "Tanpa tanggal"}},
+		}}
+		buildTableFilterOptions(data)
+		return data
+	}
+	for _, test := range []struct{ filters, id string }{
+		{`{"Tahun":["2025"]}`, "old"},
+		{`{"Bulan":["2026-07"]}`, "new"},
+		{`{"Triwulan":["TW 3"]}`, "new"},
+		{`{"Tahun":["2025"],"Bulan":["2025-01"]}`, "old"},
+		{`{"Bulan":["Tanpa tanggal"]}`, "undated"},
+	} {
+		data := fixture()
+		if err := filterTableFacets(data, url.Values{"filters": {test.filters}}); err != nil {
+			t.Fatalf("chart calendar selection rejected: %s: %v", test.filters, err)
+		}
+		if len(data.Records) != 1 || data.Records[0].ID != test.id || data.SourceTotal != 3 {
+			t.Fatalf("calendar filter selected the wrong cohort: %s", test.filters)
+		}
+		if len(data.Facets) != 3 || len(data.Facets[1].Options) != 5 || len(data.Facets[0].Options) != 25 {
+			t.Fatal("filtering must keep options for all source years, months, quarters and missing dates")
+		}
+	}
+	for _, filters := range []string{`{"Bulan":["2026-12"]}`, `{"Triwulan":["TW 4"]}`} {
+		data := fixture()
+		if err := filterTableFacets(data, url.Values{"filters": {filters}}); err != nil || len(data.Records) != 0 {
+			t.Fatalf("zero calendar marks must select an empty table: %s: %v", filters, err)
+		}
+	}
+	for _, filters := range []string{`{"Tahun":["2027"]}`, `{"Bulan":["2026-13"]}`, `{"Triwulan":["TW 5"]}`} {
+		data := fixture()
+		if err := filterTableFacets(data, url.Values{"filters": {filters}}); err == nil || len(data.Records) != 3 {
+			t.Fatalf("calendar filters must reject values outside the source: %s", filters)
+		}
+	}
+}
+
 func TestExactCategoryExcludesSearchMatchesInOtherColumns(t *testing.T) {
 	data := categoryFixture()
 	filterTable(data, "panjang", "", "")

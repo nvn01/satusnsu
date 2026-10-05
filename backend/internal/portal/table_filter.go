@@ -43,6 +43,7 @@ var tableFacetLabels = []string{
 	"Merek", "Model", "Merek / Model", "Disetujui Direktur", "Alasan", "Alasan Perubahan",
 	"Jenis Layanan", "Tahun Sumber", "Status Analitik", "Kelompok Umur", "Alat / Skema",
 	"Kelompok Pelanggan", "Rentang Tagihan", "Instansi", "Kategori Instansi", "Produk BA",
+	"Bulan", "Triwulan", "Tahun",
 }
 
 func tableFacetValue(data *tableData, row tableRow, label string) string {
@@ -77,6 +78,12 @@ func buildSpartaChartFacets(data *tableData) {
 		facet := tableFacet{Label: spec.label, Options: []tableFacetOption{}}
 		for _, value := range spec.values {
 			facet.Options = append(facet.Options, tableFacetOption{Value: value, Count: counts[value]})
+		}
+		for i, existing := range data.Facets {
+			if existing.Label == spec.label {
+				data.Facets = append(data.Facets[:i], data.Facets[i+1:]...)
+				break
+			}
 		}
 		data.Facets = append(data.Facets, facet)
 	}
@@ -115,6 +122,9 @@ func buildTableFilterOptions(data *tableData) {
 			available[field.Label] = true
 		}
 	}
+	for _, group := range data.Groups {
+		available[group] = true
+	}
 	labels := tableFacetLabels
 	if data.FacetLabels != nil {
 		labels = data.FacetLabels
@@ -126,6 +136,28 @@ func buildTableFilterOptions(data *tableData) {
 		counts := map[string]int{}
 		for _, row := range data.Records {
 			counts[tableFacetValue(data, row, label)]++
+		}
+		// Calendar marks can include zero months or quarters. Their filters are
+		// still valid and select an empty table within the opened source.
+		if label == "Bulan" {
+			for value := range counts {
+				if len(value) == 7 && value[4] == '-' {
+					for month := 1; month <= 12; month++ {
+						key := fmt.Sprintf("%s-%02d", value[:4], month)
+						if _, exists := counts[key]; !exists {
+							counts[key] = 0
+						}
+					}
+				}
+			}
+		}
+		if label == "Triwulan" {
+			for quarter := 1; quarter <= 4; quarter++ {
+				key := fmt.Sprintf("TW %d", quarter)
+				if _, exists := counts[key]; !exists {
+					counts[key] = 0
+				}
+			}
 		}
 		options := []tableFacetOption{}
 		for value, count := range counts {

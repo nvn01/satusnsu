@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   output: "standalone",
   poweredByHeader: false,
+  // Full database workbooks may exceed the rewrite proxy's 30-second default.
+  // Ordinary API handlers retain their own 15-second response deadline.
+  experimental: { proxyTimeout: 95_000 },
   async rewrites() {
     return [
       {

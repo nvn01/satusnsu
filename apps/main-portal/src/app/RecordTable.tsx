@@ -275,6 +275,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   const [expanded, setExpanded] = useState<string | null>(null);
   const [chartSelection, setChartSelection] = useState<ChartSelection | null>(null);
   const [chartContext, setChartContext] = useState<Chart | null>(null);
+  const hasChartSelection = chartSelection !== null;
   const closeRow = useCallback(() => setExpanded(null), [setExpanded]);
   const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
   const [selection, setSelection] = useState<Selection>({ all: false, ids: new Set() });
@@ -310,12 +311,17 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
       setLoading(true); setError("");
       fetch(`/api/table-view?${queryString}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
         .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Tabel belum dapat dimuat."); return body as TableData; })
-        .then(setData)
+        .then(body => {
+          if (controller.signal.aborted) return;
+          setData(body);
+          // Replace comparison context only when the new query has settled.
+          if (!hasChartSelection) setChartContext(null);
+        })
         .catch(cause => { if (cause.name !== "AbortError") { setData(null); setError(cause.message); } })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, debounceSearch ? 250 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [queryString]);
+  }, [queryString, hasChartSelection]);
   useEffect(() => {
     if (!exportOpen) return;
     const node = (exportOpen === "all" ? allExportRef : selectedExportRef).current;
@@ -337,13 +343,13 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   function changed(clearSelection = false, point: ChartSelection | null = null) {
     setPage(1); setExpanded(null); setLoading(true); setExportOpen(null);
     setChartSelection(point);
-    if (!point) setChartContext(null);
+    if (!point) setChartContext(previous => previous ?? data?.chart ?? null);
     if (clearSelection) setSelection({ all: false, ids: new Set() });
   }
   function resetFilters() {
     setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" });
     changed(true);
-    if (!hasFilters && page === 1) setLoading(false);
+    if (!hasFilters && page === 1) { setChartContext(null); setLoading(false); }
   }
   function applyChartPoint(category: string, series?: string) {
     if (loading || busy || !data) return;

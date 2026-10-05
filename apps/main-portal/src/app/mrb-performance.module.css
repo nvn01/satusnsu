@@ -3,6 +3,14 @@
 .heading h2 { margin: 0; font-size: 22px; letter-spacing: -.025em; }
 .heading > button { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #056992; border-radius: 8px; background: #056992; color: #fff; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
 .heading > button:disabled { opacity: .5; cursor: wait; }
+.exportMenu { position: relative; }
+.exportMenu summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #056992; border-radius: 8px; background: #056992; color: #fff; font-size: 11px; font-weight: 650; cursor: pointer; list-style: none; }
+.exportMenu summary::-webkit-details-marker { display: none; }
+.exportMenu summary[aria-disabled="true"] { opacity: .5; cursor: wait; }
+.exportMenu > div { position: absolute; right: 0; top: calc(100% + 5px); z-index: 5; width: 240px; padding: 5px; border: 1px solid #cbdfea; border-radius: 8px; background: #fff; box-shadow: 0 8px 20px #173d521a; }
+.exportMenu button { display: block; width: 100%; padding: 10px; border: 0; border-radius: 4px; background: #fff; color: #173d52; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.exportMenu button:hover { background: #edf6fc; }
+.exportMenu summary:focus-visible, .exportMenu button:focus-visible { outline: 2px solid #119cd9; outline-offset: 2px; }
 .chartSection { padding: 12px; margin-top: 18px; background: #edf6fc; border: 1px solid #d5e6f1; border-radius: 14px; }
 .sectionTitle { width: fit-content; min-width: min(260px, 100%); max-width: 100%; margin: -24px auto 12px; padding: 7px 22px; border: 1px solid #bdd8e9; border-radius: 7px; background: #dceefa; color: #17618b; text-align: center; font-size: 13px; font-weight: 700; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -39,15 +47,15 @@
 .preview .pieLayout ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; }
 .preview .pieLayout li button { grid-template-columns: 7px 1fr auto; gap: 5px; font-size: 9px; padding: 3px 0; }
 .preview .pieLayout li i { width: 7px; height: 7px; }
-.bullets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 26px; }
-.bullets > div > strong { display: block; min-height: 38px; margin-bottom: 7px; font-size: 12px; line-height: 1.45; font-weight: 650; }
-.bulletRow { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 6px; margin: 5px 0; font-size: 10px; color: #64748b; }
+.bullets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.bullets > div { min-width: 0; padding: 14px 16px; border: 1px solid #e1ebf2; border-radius: 8px; background: #fbfdff; }
+.bullets > div > strong { display: block; margin-bottom: 12px; font-size: 13px; line-height: 1.5; font-weight: 650; }
+.bulletRow { display: grid; grid-template-columns: 35px minmax(0, 1fr) 72px; align-items: center; gap: 10px; margin: 8px 0; font-size: 11px; color: #64748b; }
 .bulletRow button { position: relative; height: 27px; padding: 0; border: 0; background: #edf2f7; cursor: pointer; }
 .bulletRow i { position: absolute; left: 0; top: 5px; height: 17px; }
 .bulletRow b { position: absolute; top: 0; bottom: 0; width: 2px; background: #334155; }
-.bulletRow em { position: relative; display: block; padding: 6px 7px; color: #173d52; font-size: 10px; font-style: normal; text-align: right; }
-.preview .bullets { gap: 16px 22px; }
-.preview .bullets > div > strong { min-height: 34px; font-size: 11px; }
+.bulletRow em { color: #173d52; font-size: 11px; font-style: normal; text-align: right; white-space: nowrap; }
+.preview .bullets > div > strong { font-size: 12px; }
 .matrix { max-width: 100%; overflow: auto; }
 .matrix table { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 11px; color: #475569; }
 .matrix th { text-align: left; padding: 5px; font-weight: 600; }
@@ -73,7 +81,6 @@
 .error { padding: 14px; border: 1px solid #f0c1b2; border-radius: 8px; background: #fff3ee; color: #9c3827; font-size: 13px; }
 @container (min-width: 850px) {
   .grid[data-layout="services"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .preview .bullets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 1050px) {
   .grid[data-layout="people"], .grid[data-layout="capacity"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }

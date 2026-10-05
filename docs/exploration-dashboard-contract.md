@@ -133,12 +133,38 @@ exports follow the visible filters, while the full export includes the cohort.
 Both old and new charts already share `/api/table-view` and its export endpoint;
 this change removes hidden source predicates from the SPARTA chart UI, not routes.
 
-`GET /api/analytics/mrb-performance/export` returns the full reporting workbook
-with Dashboard, Grafik, Data, and Definisi sheets. Native chart caches are
-populated from the same database observations for immediate Excel/WPS display.
-The heatmap exports as a conditionally formatted worksheet matrix. Bullet and
-cost-dot views export as native comparison bars, with their definitions retained.
-This is a database-backed reporting export, not a byte copy of the source file.
+`GET /api/analytics/mrb-performance/export?workbook=mrb|certificates|all`
+uses the existing exploration authorization. `mrb` preserves the 32 worksheet
+names/order, cell formats, widths, merges, page setup and native chart styles of
+`REKAP CAPAIAN SNSU MRB_awal.xlsx`. `certificates` preserves the eight sheets of
+`2020_sd_2026_Analisis_rekap_Sertifikat_Jul31_min.xlsx`. `all` downloads both in
+one ZIP. Formatting assets are scrubbed: no embedded source records, pictures,
+pivot results, external workbook links or cached numbers. There is no import or
+source workbook read at request time.
+
+MRB source-coordinate tables are populated from all available reporting rows in
+PostgreSQL. Certificate M/L/AV/IR values retain the dashboard's native SQL grain;
+Biologi remains supplementary reporting. `Olahan` contains all curated database
+certificates, including internal, external and unknown-category records; summary
+tables retain the reference's explicit E/external criteria and year ranges.
+Customer tables are regenerated without the old fixed row limit. A `Sumber
+Database` sheet retains all fact/source fields and provenance for follow-up.
+MRB additionally includes fresh chart matrices, database row/cell evidence and
+notes for unavailable inputs. Native chart/formula caches are calculated before
+download. Blank inputs stay blank. Unsupported/corrupt MRB formulas yield a
+blank output with a coordinate note and the original expression in source rows.
+
+Known corrections: education totals use D5:G10 (40); the inappropriate average
+of unlike IKU quantities is omitted; customer empty-filter counts become zero;
+the >5,000,001 gap becomes >5,000,000; kimia criteria use the metkim source key.
+Image-only content and the unimported LK KAN roster remain unavailable rather
+than copying stale reference data. The reference label PNBP in certificate
+analysis describes indicative billing, not proof of received cash.
+
+Dashboard chart previews open general details; point selection is available
+inside details. Comparison categories stay visible with unselected points grey.
+Reset removes highlights immediately and retains the comparison graph until the
+unfiltered response commits; pagination cannot replace that graph with a subset.
 
 Important reconciliation limits:
 

@@ -4,11 +4,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -246,10 +249,45 @@ func cacheMrbWorkbook(w *excelize.File, numeric map[string][]*float64, labels ma
 	}
 	return excelize.OpenReader(bytes.NewReader(out.Bytes()))
 }
+
+var reportExportLimit = make(chan struct{}, 1)
+
 func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if status, err := api.authorizeExploration(r); err != nil {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
+		return
+	}
+	kind := r.URL.Query().Get("workbook")
+	if kind == "" {
+		kind = "mrb"
+	}
+	if kind != "mrb" && kind != "certificates" && kind != "all" {
+		writeJSON(w, 400, map[string]string{"error": "Pilihan workbook tidak valid"})
+		return
+	}
+	select {
+	case reportExportLimit <- struct{}{}:
+		defer func() { <-reportExportLimit }()
+	default:
+		w.Header().Set("Retry-After", "5")
+		writeJSON(w, 429, map[string]string{"error": "Ekspor sedang disiapkan. Coba lagi sesaat."})
+		return
+	}
+	// Full template families take longer than ordinary JSON requests. Extend
+	// only this authenticated, concurrency-limited response, not the whole API.
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(90 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		writeJSON(w, 503, map[string]string{"error": "Ekspor belum dapat disiapkan"})
+		return
+	}
+	items, err := api.fetchReportCertificates(r.Context())
+	if err != nil {
+		writeJSON(w, 503, map[string]string{"error": "Data sertifikat belum dapat dimuat"})
+		return
+	}
+	book, _, err := api.fetchMrbBook(r.Context())
+	if err != nil {
+		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
 		return
 	}
 	data, err := api.fetchMrbPerformance(r.Context())
@@ -257,19 +295,52 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
 		return
 	}
-	file, rows, err := mrbWorkbook(data)
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Ekspor rekap MRB belum tersedia"})
-		return
+	kinds := []string{kind}
+	if kind == "all" {
+		kinds = []string{"mrb", "certificates"}
 	}
-	defer file.Close()
-	buffer, err := file.WriteToBuffer()
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Ekspor rekap MRB belum tersedia"})
+	files := map[string][]byte{}
+	for _, selection := range kinds {
+		file, err := formattedReport(selection, book, data, items)
+		if err != nil {
+			log.Printf("report export %s: %v", selection, err)
+			writeJSON(w, 503, map[string]string{"error": "Ekspor rekap belum tersedia"})
+			return
+		}
+		buffer, err := file.WriteToBuffer()
+		file.Close()
+		if err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Ekspor rekap belum tersedia"})
+			return
+		}
+		files[selection] = buffer.Bytes()
+	}
+	names := map[string]string{"mrb": "REKAP-CAPAIAN-SNSU-MRB-Database.xlsx", "certificates": "2020-2026-Analisis-Rekap-Sertifikat-Database.xlsx"}
+	w.Header().Set("X-Export-Rows", strconv.Itoa(len(items)))
+	if kind == "all" {
+		var output bytes.Buffer
+		writer := zip.NewWriter(&output)
+		for _, selection := range kinds {
+			part, err := writer.Create(names[selection])
+			if err != nil {
+				writeJSON(w, 503, map[string]string{"error": "Ekspor belum tersedia"})
+				return
+			}
+			if _, err = part.Write(files[selection]); err != nil {
+				writeJSON(w, 503, map[string]string{"error": "Ekspor belum tersedia"})
+				return
+			}
+		}
+		if err = writer.Close(); err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Ekspor belum tersedia"})
+			return
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", `attachment; filename="Rekap-SNSU-Database.zip"`)
+		w.Write(output.Bytes())
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", `attachment; filename="Rekap-Capaian-SNSU-MRB.xlsx"`)
-	w.Header().Set("X-Export-Rows", strconv.Itoa(rows))
-	w.Write(buffer.Bytes())
+	w.Header().Set("Content-Disposition", `attachment; filename="`+names[kind]+`"`)
+	w.Write(files[kind])
 }

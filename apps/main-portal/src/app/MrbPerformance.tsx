@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Table2, X } from "lucide-react";
+import { ChevronDown, Download, Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
@@ -43,6 +43,7 @@ export default function MrbPerformance() {
   const [exporting, setExporting] = useState(false);
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const exportRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => { const controller = new AbortController(); fetch("/api/analytics/mrb-performance", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
   useEffect(() => {
     if (!active) return;
@@ -52,12 +53,13 @@ export default function MrbPerformance() {
     document.addEventListener("keydown", handle); return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", handle); previous?.focus(); };
   }, [active]);
   function open(plot: MrbPlot, category?: string, series?: string) { const filters = { ...(category ? { Kategori: [category] } : {}), ...(series ? { Seri: [series] } : {}) }; setActive({ plot, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined }); }
-  async function download() {
+  async function download(workbook: "mrb" | "certificates" | "all") {
+    if (exportRef.current) exportRef.current.open = false;
     setExporting(true);
-    try { const response = await fetch("/api/analytics/mrb-performance/export", { credentials: "same-origin", cache: "no-store" }); if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor gagal"); const url = URL.createObjectURL(await response.blob()), link = document.createElement("a"); link.href = url; link.download = "Rekap-Capaian-SNSU-MRB.xlsx"; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor gagal"); } finally { setExporting(false); }
+    try { const response = await fetch(`/api/analytics/mrb-performance/export?workbook=${workbook}`, { credentials: "same-origin", cache: "no-store" }); if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor gagal"); const url = URL.createObjectURL(await response.blob()), link = document.createElement("a"); link.href = url; link.download = workbook === "all" ? "Rekap-SNSU-Database.zip" : workbook === "mrb" ? "REKAP-CAPAIAN-SNSU-MRB-Database.xlsx" : "2020-2026-Analisis-Rekap-Sertifikat-Database.xlsx"; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor gagal"); } finally { setExporting(false); }
   }
   return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
-    <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2><button type="button" onClick={download} disabled={!data || exporting}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap capaian"}</button></div>
+    <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2><details ref={exportRef} className={styles.exportMenu}><summary aria-disabled={!data || exporting} onClick={event => { if (!data || exporting) event.preventDefault(); }}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap capaian"}<ChevronDown size={14} aria-hidden="true" /></summary><div aria-label="Pilihan workbook rekap"><button type="button" disabled={!data || exporting} onClick={() => download("mrb")}>Rekap capaian SNSU MRB</button><button type="button" disabled={!data || exporting} onClick={() => download("certificates")}>Analisis rekap sertifikat</button><button type="button" disabled={!data || exporting} onClick={() => download("all")}>Unduh kedua Excel (.zip)</button></div></details></div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
     {data && <>{sections.map(group => <section className={styles.chartSection} key={group.layout} aria-labelledby={`mrb-section-${group.layout}`}>

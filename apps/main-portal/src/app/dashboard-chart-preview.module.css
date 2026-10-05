@@ -1,3 +1,4 @@
 .preview { cursor: pointer; }
-/* Missing-value marks still navigate to the full dataset from the dashboard. */
-.preview button:disabled { pointer-events: none; }
+/* The whole preview opens the full source; point hover belongs to the detail. */
+.preview button, .preview [role="button"] { pointer-events: none; }
+.preview [data-chart-controls], .preview [data-chart-controls] * { pointer-events: auto; }

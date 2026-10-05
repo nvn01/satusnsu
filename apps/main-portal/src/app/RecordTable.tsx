@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ImageDown, ListChecks, ListOrdered, LoaderCircle, Users, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ImageDown, ListChecks, ListOrdered, LoaderCircle, RotateCcw, Users, X } from "lucide-react";
 import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
 import { format } from "date-fns";
 import { id as indonesian } from "date-fns/locale";
@@ -340,6 +340,11 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
     if (!point) setChartContext(null);
     if (clearSelection) setSelection({ all: false, ids: new Set() });
   }
+  function resetFilters() {
+    setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" });
+    changed(true);
+    if (!hasFilters && page === 1) setLoading(false);
+  }
   function applyChartPoint(category: string, series?: string) {
     if (loading || busy || !data) return;
     const next = { ...filters };
@@ -429,6 +434,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
           if (JSON.stringify([next, nextBounds]) === JSON.stringify([filters, bounds])) return;
           setFilters(next); setBounds(nextBounds); changed(true);
         }} />
+        <button type="button" className={styles.controlButton} disabled={!data || !!busy || !hasFilters && !chartSelection} onClick={resetFilters}><RotateCcw aria-hidden="true" />Reset filter</button>
         <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={disabled || source.view === "recap" && ["frequency", "contribution", "customers"].includes(String(source.metric))} onApply={next => {
           if (next.from === range.from && next.to === range.to) return;
           setRange(next); changed(true);
@@ -436,7 +442,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
         {exportControl("all")}
       </div>
     </div>
-    <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`)).map(note => `${note} · `)}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{hasFilters && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" }); changed(true); }}>Hapus filter</button>}</div>
+    <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`)).map(note => `${note} · `)}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span></div>
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>

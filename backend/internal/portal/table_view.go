@@ -319,6 +319,9 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 	switch view {
 	case "history":
 		data.Title, data.DateLabel = "Sertifikat tahun "+query.Get("year"), "Tanggal pengesahan"
+		if query.Get("year") == "0" {
+			data.Title = "Riwayat sertifikat seluruh tahun"
+		}
 		labels = []string{"No. Sertifikat", "No. Order", "Bidang", "Direktorat", "Jenis Pelanggan", "Nama Pemilik", "Tanggal Pengesahan"}
 		keys = []string{"certificate", "order", "field", "directorate", "relation", "owner", "authorized"}
 		dateKey = "authorized"

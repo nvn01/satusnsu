@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
+import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./sparta-analytics.module.css";
 
 type Activity = { kind: string; title: string; count: number; monthly: number[]; undated: number; paymentDateFilled?: number };
@@ -46,7 +47,7 @@ export default function SpartaActivities() {
       return <article className={styles.activityCard} key={activity.kind}>
         <button type="button" className={styles.activityTitle} onClick={() => open(activity)}><span>{activity.title}</span><b>↗</b></button>
         <strong>{number(activity.count)}</strong><small>{activity.kind === "billing" ? `${number(activity.paymentDateFilled ?? 0)} memiliki tanggal bayar` : activity.undated ? `${number(activity.undated)} tanpa tanggal untuk grafik bulanan` : "catatan pada ekspor 2026"}</small>
-        <div className={styles.activityBars} role="group" aria-label={`${activity.title} per bulan`}>{activity.monthly.map((count, index) => <button key={months[index]} type="button" onClick={() => open(activity, index + 1)} title={`${months[index]}: ${number(count)} catatan`} aria-label={`${activity.title} ${months[index]}: ${number(count)} catatan`}><i style={{ height: `${count / max * 100}%`, background: accent }} /></button>)}</div>
+        <DashboardChartPreview className={styles.activityBars} label={`${activity.title} per bulan`} onOpen={() => open(activity)}>{activity.monthly.map((count, index) => <button key={months[index]} type="button" onClick={() => open(activity)} title={`${months[index]}: ${number(count)} catatan`} aria-label={`${activity.title} ${months[index]}: ${number(count)} catatan`}><i style={{ height: `${count / max * 100}%`, background: accent }} /></button>)}</DashboardChartPreview>
         <div className={styles.activityMonths}><span>Jan</span><span>Jun</span><span>Des</span></div>
       </article>;
     })}</div>}

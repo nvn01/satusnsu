@@ -454,7 +454,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
       {loading && <div className={styles.tableLoading} role="status"><span className={styles.loadingBars} aria-hidden="true">{[0, 1, 2, 3, 4].map(bar => <i key={bar} />)}</span><span>Memuat data…</span></div>}
       </div>
       <div className={styles.footer}>
-        <label>Baris per halaman<select aria-label="Baris per halaman" value={pageSize} disabled={!!busy} onChange={event => { setPageSize(Number(event.target.value)); changed(); }}>{[5, 10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+        <label>Baris per halaman<select aria-label="Baris per halaman" value={pageSize} disabled={disabled} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); setExpanded(null); setLoading(true); setExportOpen(null); }}>{[5, 10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
         <span className={styles.pageCount}>{loading ? <><LoaderCircle className={styles.paginationSpinner} size={15} aria-hidden="true" />Memuat…</> : data ? `${data.total ? count((currentPage - 1) * data.pageSize + 1) : "0"}–${count((currentPage - 1) * data.pageSize + data.records.length)} dari ${count(data.total)}` : "–"}</span>
         <nav aria-label="Halaman tabel">
           <button type="button" disabled={disabled || currentPage === 1} aria-label="Halaman pertama" onClick={() => { setPage(1); setExpanded(null); setLoading(true); }}><ChevronsLeft size={16} aria-hidden="true" /></button>

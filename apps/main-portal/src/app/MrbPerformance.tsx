@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
+import DashboardChartPreview from "./DashboardChartPreview";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./mrb-performance.module.css";
 import detailStyles from "./data-exploration.module.css";
@@ -27,11 +28,12 @@ function PlotCard({ plot, onOpen }: { plot: MrbPlot; onOpen: (plot: MrbPlot, cat
   // Certificate years are categories; CMC/monthly/IKU/papers years are series.
   const categoriesByYear = plot.id === "certificates" || plot.id === "pnbp";
   const selected = categoriesByYear && year ? { ...plot, categories: plot.categories.filter(c => c === year), series: plot.series.map(s => ({ ...s, values: s.values.filter((_, i) => plot.categories[i] === year) })) } : view;
+  const openData = () => onOpen(plot, categoriesByYear ? year || undefined : undefined, categoriesByYear ? undefined : year || undefined);
   return <article className={`${styles.card} ${plot.type === "bullet" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
     <header><h3>{plot.title}</h3></header>
     {supportsYear && <label className={styles.slicer}>Tahun<select aria-label={`Tahun grafik ${plot.title}`} value={year} onChange={event => setYear(event.target.value)}><option value="">Semua tahun</option>{(categoriesByYear ? plot.categories : years).map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
-    <div className={styles.preview} data-kind={plot.type}><MrbVisual compact plot={selected} onPoint={(category, series) => onOpen(plot, category, series)} /></div>
-    <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={() => onOpen(plot, categoriesByYear ? year || undefined : undefined, categoriesByYear ? undefined : year || undefined)}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
+    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact plot={selected} onPoint={openData} /></DashboardChartPreview>
+    <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }
 

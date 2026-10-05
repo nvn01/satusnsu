@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
+import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 import ValidatedActivities from "./ValidatedActivities";
@@ -33,7 +34,7 @@ function Panel({ title, kicker, onOpen, children, className = "" }: {
 }) {
   return <article className={`${styles.panel} ${className}`}>
     <header className={styles.panelHeader}><div><span>{kicker}</span><h3>{title}</h3></div><button type="button" onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button></header>
-    {children}
+    <DashboardChartPreview label={title} onOpen={onOpen}>{children}</DashboardChartPreview>
   </article>;
 }
 

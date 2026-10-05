@@ -74,7 +74,7 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 	}
 	year, yearErr := strconv.Atoi(r.URL.Query().Get("year"))
 	page, pageErr := strconv.Atoi(r.URL.Query().Get("page"))
-	if yearErr != nil || year < 2000 || year > 2100 || pageErr != nil || page < 1 || page > 100000 {
+	if yearErr != nil || (year != 0 && (year < 2000 || year > 2100)) || pageErr != nil || page < 1 || page > 100000 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun atau halaman tidak valid"})
 		return
 	}
@@ -87,7 +87,7 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 	var total int
 	err := api.db.QueryRow(r.Context(), `
 		SELECT count(*)::int FROM fakta_sertifikat
-		WHERE tanggal_pengesahan >= make_date($1,1,1) AND tanggal_pengesahan < make_date($1+1,1,1)
+		WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')`, year, api.division, search).Scan(&total)
@@ -100,7 +100,7 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		       COALESCE(kode_direktorat::text,''), COALESCE(kode_relasi_pelanggan,''),
 		       COALESCE(nama_pemilik,''), tanggal_pengesahan::text
 		FROM fakta_sertifikat
-		WHERE tanggal_pengesahan >= make_date($1,1,1) AND tanggal_pengesahan < make_date($1+1,1,1)
+		WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')

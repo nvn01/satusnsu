@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
+import DashboardChartPreview from "./DashboardChartPreview";
 import {
   INDONESIA_PROVINCE_PATHS,
   MAP_HEIGHT,
@@ -75,7 +76,7 @@ function Chart({
           Lihat data <span aria-hidden="true">↗</span>
         </button>
       </header>
-      {children}
+      <DashboardChartPreview label={title} onOpen={onOpen}>{children}</DashboardChartPreview>
     </article>
   );
 }
@@ -436,7 +437,7 @@ function ProvinceMap({
   return (
     <div className={styles.mapContainer}>
       <div className={styles.mapFrame}>
-        <div className={styles.mapControls} role="group" aria-label="Pilih cakupan peta">
+        <div className={styles.mapControls} role="group" aria-label="Pilih cakupan peta" data-chart-controls>
           <button
             type="button"
             className={focusRegion === "all" ? styles.mapControlActive : styles.mapControlBtn}

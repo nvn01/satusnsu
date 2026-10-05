@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
+import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./validated-activities.module.css";
 
 type Chart = {
@@ -79,7 +80,7 @@ export default function ValidatedActivities() {
       return <article className={styles.card} key={chart.kind}>
         <button type="button" className={styles.cardTitle} onClick={() => open(chart)}><span>{chart.label}</span><b aria-hidden="true">↗</b></button>
         <strong>{number(chart.count)}</strong><small>kejadian bertanggal sampai {summary.through}</small>
-        <div className={styles.bars} role="group" aria-label={`${chart.label} menurut triwulan`}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart, index + 1)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</div>
+        <DashboardChartPreview className={styles.bars} label={`${chart.label} menurut triwulan`} onOpen={() => open(chart)}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</DashboardChartPreview>
       </article>;
     })}</div>
 

@@ -261,7 +261,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const closeRow = useCallback(() => setExpanded(null), []);
+  const closeRow = useCallback(() => setExpanded(null), [setExpanded]);
   const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
   const [selection, setSelection] = useState<Selection>({ all: false, ids: new Set() });
   const [capture, setCapture] = useState<{ data: TableData; scope: ExportScope } | null>(null);

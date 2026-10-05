@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ImageDown, ListChecks, ListOrdered, LoaderCircle, Users, X } from "lucide-react";
 import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
@@ -15,7 +15,8 @@ import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean };
-type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; recordCount?: number; percentage?: boolean };
+type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean };
+type ChartSelection = { category: string; series?: string };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
   total: number; sourceTotal: number; page: number; pageSize: number; undated: number;
@@ -101,14 +102,25 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
   </div>;
 }
 
-function Diagram({ chart }: { chart: Chart }) {
+function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (category: string, series?: string) => void; selection?: ChartSelection | null }) {
   const points = chart.points;
   const colors = ["#056992", "#4f86a6", "#7da0b6", "#a9becb", "#d8dee3", "#e5b8a4", "#df8c6d", "#dc5b41"];
   const pointColor = (point: Point, index: number) => point.color ? `#${point.color}` : colors[index % colors.length];
   const value = (n: number) => chart.currency ? money(n) : count(n);
   const max = Math.max(...points.map(point => point.value), 1);
+  const interactive = (point: Point, series?: string) => ({
+    "data-chart-category": point.label,
+    "data-chart-series": series,
+    "data-selected": selection ? selection.category === point.label && (!selection.series || !series || selection.series === series) : undefined,
+    ...(onPoint && !point.remainder && !point.missing ? {
+      role: "button", tabIndex: 0, className: styles.chartPoint,
+      "aria-label": `${point.label}${series ? `, ${series}` : ""}`,
+      onClick: (event: ReactMouseEvent<SVGElement>) => { event.stopPropagation(); onPoint(point.label, series); },
+      onKeyDown: (event: ReactKeyboardEvent<SVGElement>) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onPoint(point.label, series); } },
+    } : {}),
+  });
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
-  if (["line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
+  if (["line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual onPoint={onPoint} selection={selection} plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
@@ -117,7 +129,7 @@ function Diagram({ chart }: { chart: Chart }) {
       {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 134} x2={190 + tick * 134} y1="0" y2={points.length * 50} stroke="#e3edf4" />)}
       {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * 50 + 5})`}>
         <text x="170" y="27" textAnchor="end" fontSize="15" fill="#173d52">{point.label}</text>
-        {series.map((item, seriesIndex) => <rect key={item.label} x="190" y={seriesIndex * 17 + 3} width={item.values[index] / seriesMax * 670} height="13" rx="2" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>)}
+        {series.map((item, seriesIndex) => <rect key={item.label} {...interactive(point, item.label)} x="190" y={seriesIndex * 17 + 3} width={item.values[index] / seriesMax * 670} height="13" rx="2" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>)}
         <text x="950" y="27" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{series.map(item => value(item.values[index])).join(" / ")}</text>
       </g>)}
       {series.map((item, index) => <g key={item.label} transform={`translate(${190 + index * 320} ${legendY})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><text x="24" fontSize="15" fill="#173d52">{item.label}</text></g>)}
@@ -131,7 +143,7 @@ function Diagram({ chart }: { chart: Chart }) {
       {points.map((point, index) => <g key={point.label}>{series.map((item, seriesIndex) => {
         const below = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
         const height = item.values[index] / max * 220;
-        return <rect key={item.label} x={75 + index * width + width * .18} y={270 - (below + item.values[index]) / max * 220} width={width * .64} height={height} fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
+        return <rect key={item.label} {...interactive(point, item.label)} x={75 + index * width + width * .18} y={270 - (below + item.values[index]) / max * 220} width={width * .64} height={height} fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
       })}<text x={75 + index * width + width / 2} y={260 - point.value / max * 220} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? count(point.value) : ""}</text><text x={75 + index * width + width / 2} y="296" textAnchor="middle" fontSize="12" fill="#173d52">{point.label}</text></g>)}
       {series.map((item, index) => <g key={item.label} transform={`translate(${65 + index % 4 * 225} ${345 + Math.floor(index / 4) * 30})`}><circle cx="5" cy="-4" r="6" fill={`#${item.color}`} /><text x="20" fontSize="13" fill="#173d52">{item.label}</text></g>)}
     </svg>;
@@ -145,7 +157,7 @@ function Diagram({ chart }: { chart: Chart }) {
       <text x="25" y="37" fontSize="28" fontWeight="700" fill="#173d52">{count(totals[0] ?? 0)} <tspan fontSize="17" fontWeight="400">dari {count(total)} sertifikat</tspan></text>
       {points.map((point, index) => <g key={point.label} transform={`translate(0 ${75 + index * 36})`}><text x="185" y="19" textAnchor="end" fontSize="14" fill="#173d52">{point.label}</text>{series.map((item, seriesIndex) => {
         const below = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
-        return <rect key={item.label} x={205 + below / Math.max(point.value, 1) * 620} y="0" width={item.values[index] / Math.max(point.value, 1) * 620} height="25" fill={`#${item.color}`}><title>{point.label} · {item.label}: {count(item.values[index])}</title></rect>;
+        return <rect key={item.label} {...interactive(point, item.label)} x={205 + below / Math.max(point.value, 1) * 620} y="0" width={item.values[index] / Math.max(point.value, 1) * 620} height="25" fill={`#${item.color}`}><title>{point.label} · {item.label}: {count(item.values[index])}</title></rect>;
       })}<text x="945" y="19" textAnchor="end" fontSize="14" fontWeight="600" fill="#173d52">{count((series[0]?.values[index] ?? 0) / Math.max(point.value, 1) * 100)}%</text></g>)}
       {series.map((item, index) => <g key={item.label} transform={`translate(${25 + index * 310} ${legendY + 12})`}><circle cx="5" cy="-5" r="6" fill={`#${item.color}`}/><text x="20" fontSize="14" fill="#173d52">{item.label}: {count(totals[index])}</text></g>)}
     </svg>;
@@ -155,9 +167,9 @@ function Diagram({ chart }: { chart: Chart }) {
     <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#bcbcbc"/>
     <g fill="#efefef" stroke="#d5d5d5" strokeWidth=".7">{NEIGHBOR_PATHS.map(country => <path key={country.name} d={country.d}/>)}</g>
     <g fill="#f7f7f7" stroke="#d4d4d4" strokeWidth=".85">{INDONESIA_PROVINCE_PATHS.map(province => <path key={province.name} d={province.d}/>)}</g>
-    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <circle key={point.label} cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle> : null; })}
+    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <circle key={point.label} {...interactive(point)} cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle> : null; })}
     </svg>
-    {points.map((point, index) => <g key={point.label} transform={`translate(${(index % 3) * MAP_WIDTH / 3 + 10} ${MAP_HEIGHT + 30 + Math.floor(index / 3) * 28})`}><circle cx="5" cy="-5" r="4" fill="#168bd2"/><text x="18" y="0" fontSize="13" fill="#173d52">{point.label}</text><text x={MAP_WIDTH / 3 - 27} y="0" fontSize="13" fontWeight="600" textAnchor="end" fill="#173d52">{value(point.value)}</text></g>)}
+    {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(${(index % 3) * MAP_WIDTH / 3 + 10} ${MAP_HEIGHT + 30 + Math.floor(index / 3) * 28})`}><circle cx="5" cy="-5" r="4" fill="#168bd2"/><text x="18" y="0" fontSize="13" fill="#173d52">{point.label}</text><text x={MAP_WIDTH / 3 - 27} y="0" fontSize="13" fontWeight="600" textAnchor="end" fill="#173d52">{value(point.value)}</text></g>)}
   </svg>;
   if (chart.type === "stacked-bar") {
     const series = chart.series ?? [];
@@ -168,7 +180,7 @@ function Diagram({ chart }: { chart: Chart }) {
         <text x="165" y="20" textAnchor="end" fontSize="15" fill="#173d52">{point.label}</text>
         {series.map((item, seriesIndex) => {
           const offset = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
-          return <rect key={item.label} x={190 + offset / max * 690} y="0" width={item.values[index] / max * 690} height="27" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
+          return <rect key={item.label} {...interactive(point, item.label)} x={190 + offset / max * 690} y="0" width={item.values[index] / max * 690} height="27" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
         })}
         <text x="950" y="20" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text>
       </g>)}
@@ -185,7 +197,7 @@ function Diagram({ chart }: { chart: Chart }) {
       <line x1="0" x2="960" y1="122" y2="122" stroke="#cbdfea" />
       {points.map((point, index) => {
         const ratio = point.value / max;
-        return <g key={point.label} transform={`translate(0 ${165 + index * 40})`}>
+        return <g key={point.label} {...interactive(point)} transform={`translate(0 ${165 + index * 40})`}>
           <rect x="445" width="155" height="39" fill={`rgba(224,145,50,${.07 + ratio * .31})`} />
           <rect x="600" width="360" height="39" fill={`rgba(17,156,217,${.1 + ratio * .78})`} />
           <line x1="0" x2="960" y1="0" y2="0" stroke="#e3edf4" />
@@ -203,7 +215,7 @@ function Diagram({ chart }: { chart: Chart }) {
         const circumference = 2 * Math.PI * 100;
         const length = total ? point.value / total * circumference : 0;
         const offset = total ? points.slice(0, index).reduce((sum, previous) => sum + previous.value, 0) / total * circumference : 0;
-        return <circle key={point.label} r="100" fill="none" stroke={pointColor(point, index)} strokeWidth="90" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
+        return <circle key={point.label} {...interactive(point)} r="100" fill="none" stroke={pointColor(point, index)} strokeWidth="90" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
       })}</g>
       {points.map((point, index) => {
         if (!total || point.value / total < .065) return null;
@@ -212,7 +224,7 @@ function Diagram({ chart }: { chart: Chart }) {
         const color = pointColor(point, index).toLowerCase();
         return <text key={point.label} x={210 + Math.cos(angle) * 100} y={200 + Math.sin(angle) * 100} dy=".35em" textAnchor="middle" fontSize="15" fontWeight="600" fill={color === "#056992" || color === "#4f86a6" ? "#ffffff" : "#173d52"}>{count(point.value / total * 100)}%</text>;
       })}
-      {points.map((point, index) => <g key={point.label} transform={`translate(420 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={pointColor(point, index)}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 36)}</text><text x="525" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
+      {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(420 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={pointColor(point, index)}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 36)}</text><text x="525" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
       <text x="420" y={100 + points.length * 32} fontSize="15" fontWeight="600" fill="#173d52">Total: {value(total)}</text>
     </svg>;
   }
@@ -220,11 +232,11 @@ function Diagram({ chart }: { chart: Chart }) {
     const width = 850 / points.length;
     return <svg className={styles.diagramSvg} viewBox="0 0 960 350" role="img" aria-label={chart.title}>
       {[0, 1, 2, 3, 4].map(tick => <g key={tick}><line x1="70" x2="935" y1={270 - tick * 55} y2={270 - tick * 55} stroke="#e3edf4"/><text x="60" y={274 - tick * 55} textAnchor="end" fontSize="12" fill="#6c8292">{chart.currency ? `${count(max * tick / 4 / 1e6)} jt` : count(max * tick / 4)}</text></g>)}
-      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><text x={x + width / 2} y="296" textAnchor="middle" fontSize="13" fill="#173d52">{point.label}</text></g>; })}
+      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><text x={x + width / 2} y="296" textAnchor="middle" fontSize="13" fill="#173d52">{point.label}</text></g>; })}
     </svg>;
   }
   return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(170, points.length * 38 + 24)}`} role="img" aria-label={chart.title}>
-    {points.map((point, index) => <g key={point.label} transform={`translate(0 ${18 + index * 38})`}><text x="0" y="18" fontSize="14" fill="#173d52">{point.label.length > 39 ? `${point.label.slice(0, 38)}…` : point.label}</text><rect x="345" y="1" width="440" height="23" rx="4" fill="#eef5fa"/><rect x="345" y="1" width={point.value / max * 440} height="23" rx="4" fill={point.color ? `#${point.color}` : point.remainder ? "#7da0b6" : "#056992"}/><text x="945" y="18" textAnchor="end" fontSize="14" fontWeight="600" fill="#173d52">{value(point.value)}</text><title>{point.label}: {value(point.value)}</title></g>)}
+    {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(0 ${18 + index * 38})`}><text x="0" y="18" fontSize="14" fill="#173d52">{point.label.length > 39 ? `${point.label.slice(0, 38)}…` : point.label}</text><rect x="345" y="1" width="440" height="23" rx="4" fill="#eef5fa"/><rect x="345" y="1" width={point.value / max * 440} height="23" rx="4" fill={point.color ? `#${point.color}` : point.remainder ? "#7da0b6" : "#056992"}/><text x="945" y="18" textAnchor="end" fontSize="14" fontWeight="600" fill="#173d52">{value(point.value)}</text><title>{point.label}: {value(point.value)}</title></g>)}
   </svg>;
 }
 
@@ -248,7 +260,7 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, description, badge, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
+export default function RecordTable({ source, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<FilterValues>(() => typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {});
@@ -261,6 +273,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [chartSelection, setChartSelection] = useState<ChartSelection | null>(null);
   const closeRow = useCallback(() => setExpanded(null), [setExpanded]);
   const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
   const [selection, setSelection] = useState<Selection>({ all: false, ids: new Set() });
@@ -320,9 +333,25 @@ export default function RecordTable({ source, description, badge, initialGroup }
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected;
   }, [selectedCount, allSelected]);
-  function changed(clearSelection = false) {
+  function changed(clearSelection = false, point: ChartSelection | null = null) {
     setPage(1); setExpanded(null); setLoading(true); setExportOpen(null);
+    setChartSelection(point);
     if (clearSelection) setSelection({ all: false, ids: new Set() });
+  }
+  function applyChartPoint(category: string, series?: string) {
+    if (loading || busy || !data) return;
+    const next = { ...filters };
+    const apply = (label: string | undefined, value: string) => {
+      const facet = data.facets.find(item => item.label === label);
+      if (!facet) return;
+      const missing = ["Tidak tercatat", "Tanpa tanggal", "Belum diisi"].includes(value);
+      next[facet.label] = [missing && !facet.options.some(option => option.value === value) && facet.options.some(option => option.value === "") ? "" : value];
+    };
+    apply(data.chart.group, category);
+    if (series) apply(data.chart.seriesGroup, series);
+    if (JSON.stringify(next) === JSON.stringify(filters)) return;
+    setFilters(next);
+    changed(true, { category, series });
   }
   function toggleRow(id: string, checked: boolean) {
     setSelection(previous => {
@@ -376,12 +405,14 @@ export default function RecordTable({ source, description, badge, initialGroup }
     </div>;
   }
   return <div className={styles.tableView}>
-    <div className={styles.intro}><p>{description}</p>{badge && <span className={styles.badge}>Cakupan: {badge}</span>}</div>
-    {data?.sourceLabel && <p className={styles.filterNote}><span><strong>Sumber: {data.sourceLabel}.</strong> {data.grainNote}</span></p>}
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
       const MetricIcon = metric.unit === "IDR" ? Coins : /petugas|pelanggan|pemilik/i.test(metric.label) ? Users : /tanggal/i.test(metric.label) ? CalendarCheck : /order/i.test(metric.label) ? ListOrdered : FileCheck;
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : `${count(metric.value)}${metric.unit ? ` ${metric.unit}` : ""}`}</strong></article>;
     })}</div>
+    {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
+      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
+      <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>
+    </section>}
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder={source.view === "mrb" ? "Kategori, laboratorium, judul, status, sumber…" : "Sertifikat, order, bidang, kantor, alat, petugas…"} onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>
       <div className={styles.actions}>
@@ -397,17 +428,13 @@ export default function RecordTable({ source, description, badge, initialGroup }
       </div>
     </div>
     <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`)).map(note => `${note} · `)}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{hasFilters && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" }); changed(true); }}>Hapus filter</button>}</div>
-    {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
-      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3></header>
-      <div className={styles.chartContent}>{loading ? <p className={styles.message} role="status">Memuat grafik…</p> : <Diagram chart={visibleChart} />}</div>
-    </section>}
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.tableShell} aria-busy={loading}>
-      <div className={styles.tableContent}>
+      <div className={styles.tableContent} data-loading={loading}>
       <div className={styles.tableScroll}>
         <table>
           <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>

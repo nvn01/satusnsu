@@ -14,8 +14,8 @@
 .chartPreview th,.chartPreview td{overflow-wrap:anywhere}
 .chartPreview[aria-busy=true] .chartContent{pointer-events:none}
 .chartContent [data-selected]{transition:opacity 140ms ease,filter 140ms ease}
-.chartContent [data-selected=false]{filter:grayscale(1);opacity:.5}
-.chartContent [data-selected=true]{filter:none;opacity:1}
+.chartPreview .chartContent [data-selected=false]{filter:grayscale(1);opacity:.5}
+.chartPreview .chartContent [data-selected=true]{filter:none;opacity:1}
 .chartPoint{cursor:pointer;outline:none}
 .chartPoint:hover{filter:brightness(1.12)}
 .chartPoint:focus-visible{outline:2px solid #168bd2;outline-offset:3px}

@@ -23,3 +23,38 @@
 @media(max-width:1200px){.activityGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .activitiesSection{margin-top:4px}
 @media(max-width:540px){.activityGrid{grid-template-columns:1fr}}
+.sectionHeading { display: block; text-align: center; margin: 22px 0 12px; padding: 8px 14px; border: 1px solid #bdd8e9; border-radius: 8px; background: #dceefa; }
+.sectionHeading h2 { margin: 2px 0; color: #17618b; font-size: 15px; letter-spacing: 0; }
+.sectionHeading span { color: #557187; font-size: 9px; letter-spacing: .05em; }
+.heroGrid, .twoGrid, .processGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.panel { padding: 12px 14px; border-radius: 10px; box-shadow: none; }
+.panelHeader { align-items: center; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.panelHeader > div { width: 100%; text-align: center; }
+.panelHeader span { font-size: 9px; }
+.panelHeader h3 { margin: 3px 0 0; font-size: 14px; }
+.panelHeader button { padding: 4px 9px; font-size: 10px; }
+.monthChart { height: 162px; gap: 5px; padding-top: 14px; }
+.monthTrack { height: 126px; }
+.rankedBars { gap: 5px; max-height: 220px; overflow: auto; }
+.rankRow { grid-template-columns: minmax(90px, 1.15fr) minmax(45px, 1.4fr) 38px 30px; }
+.rankLabel { font-size: 10px; }
+.rankTrack { height: 17px; }
+.rankTrack i { height: 12px; }
+.median { margin: 0 0 10px; padding-bottom: 8px; }
+.median strong { font-size: 25px; }
+.targetSplit button { padding: 8px 10px; }
+.targetSplit strong { font-size: 22px; }
+.stackedBar { margin: 10px 0 12px; }
+.surveyNumber strong { font-size: 28px; }
+.kpiGrid { gap: 10px; margin-bottom: 14px; }
+.kpi { padding: 12px; min-height: 84px; box-shadow: none; }
+.kpi strong { font-size: 26px; }
+.activityGrid { gap: 10px; }
+.activityCard { padding: 12px; border-radius: 10px; box-shadow: none; }
+.activityTitle { justify-content: center; text-align: center; min-height: 30px; color: #173d52; font-size: 11px; }
+.activityTitle b { font-size: 12px; }
+.activityCard > strong { text-align: center; font-size: 24px; }
+.activityCard > small { text-align: center; font-size: 9px; }
+.activityBars { height: 55px; margin-top: 10px; }
+@container (min-width: 1100px) { .activityGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (max-width: 560px) { .heroGrid, .twoGrid, .processGrid { grid-template-columns: 1fr; } .sectionHeading h2 { font-size: 14px; } }

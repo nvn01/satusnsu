@@ -27,13 +27,13 @@ const displayDivision = (value: string) => divisionNames[value] ?? value;
 const number = (value: number) => value.toLocaleString("id-ID");
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value)) : "–";
 
-function Panel({ title, kicker, note, onOpen, children, className = "" }: {
+function Panel({ title, kicker, onOpen, children, className = "" }: {
   title: string; kicker: string; note?: string; onOpen: () => void;
   children: React.ReactNode; className?: string;
 }) {
   return <article className={`${styles.panel} ${className}`}>
     <header className={styles.panelHeader}><div><span>{kicker}</span><h3>{title}</h3></div><button type="button" onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button></header>
-    {children}{note ? <p className={styles.panelNote}>* {note}</p> : null}
+    {children}
   </article>;
 }
 
@@ -119,10 +119,9 @@ export default function SpartaAnalytics() {
           <div><span>Sesuai target selesai</span><strong>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat ↗</small></div>
         </button>
       </div>
-      <div className={styles.kpiFootnote}>* Sumber: ekspor SPARTA ({sourceDate}) · klik kartu atau grafik untuk membuka tabel baris pembentuk</div>
     </div>
 
-    <div className={styles.sectionHeading}><div><span>VOLUME LAYANAN</span><h2>Bagaimana sertifikat tersebar?</h2></div><p>Hitungan berdasarkan tanggal pengesahan, bukan jumlah permohonan masuk.</p></div>
+    <div className={styles.sectionHeading}><div><span>SERTIFIKAT · {sourceDate}</span><h2>Volume layanan</h2></div></div>
     <div className={styles.heroGrid}>
       <Panel title="Sertifikat per bulan" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
         <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><span className={styles.monthTrack}>{count ? <strong style={{ bottom: `calc(${count / maxMonth * 100}% + 3px)` }}>{number(count)}</strong> : null}<i style={{ height: `${count / maxMonth * 100}%` }} /></span><small>{months[index]}</small></button>)}</div>
@@ -132,7 +131,7 @@ export default function SpartaAnalytics() {
       </Panel>
     </div>
 
-    <div className={styles.sectionHeading}><div><span>PELANGGAN & ALAT</span><h2>Siapa dan apa yang paling sering dilayani?</h2></div><p>Satu sertifikat dihitung satu kali; nama mengikuti penulisan sumber.</p></div>
+    <div className={styles.sectionHeading}><div><h2>Pelanggan & alat</h2></div></div>
     <div className={styles.twoGrid}>
       <Panel title="Alat pelanggan terbanyak" kicker={`${number(data.distinctInstruments)} JENIS NAMA ALAT`} onOpen={() => open("all", "", "Alat pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut nama alat.", "Alat Pelanggan")} note="Daftar menunjukkan 8 nama alat teratas.">
         <RankedBars items={data.topInstruments} total={data.total} color="#056992" onSelect={item => open("instrument", item.name, item.name, "Sertifikat untuk nama alat ini pada ekspor SPARTA.")} />
@@ -142,7 +141,7 @@ export default function SpartaAnalytics() {
       </Panel>
     </div>
 
-    <div className={styles.sectionHeading}><div><span>PROSES KALIBRASI</span><h2>Berapa lama sampai sertifikat disahkan?</h2></div><p>Dihitung dari tanggal daftar sampai tanggal pengesahan.</p></div>
+    <div className={styles.sectionHeading}><div><h2>Proses kalibrasi</h2></div></div>
     <div className={styles.processGrid}>
       <Panel title="Durasi penyelesaian" kicker="DARI PENDAFTARAN" onOpen={() => open("all", "", "Durasi penyelesaian", "Rentang dari tanggal daftar hingga pengesahan sertifikat.", "Rentang durasi")} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
         <div className={styles.median}><strong>{number(data.medianDays)}</strong><span>hari median</span></div>
@@ -174,7 +173,6 @@ export default function SpartaAnalytics() {
     </div>
     <ValidatedActivities />
     <SpartaActivities />
-    <p className={styles.sourceNote}>Ringkasan sertifikat di atas berasal dari ekspor per 18 September 2026. Diagram MRQ di bawah memakai permohonan dan aktivitas yang juga sudah tersimpan di database; setiap kelompok menyebutkan cakupan serta batas perhitungannya.</p>
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>

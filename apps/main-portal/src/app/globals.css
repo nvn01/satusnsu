@@ -9,6 +9,9 @@
   --sidebar-width: 282px;
   --topbar-height: 78px;
 }
+.dashboard-canvas { container-type: inline-size; padding: 20px 18px 30px; border-radius: 18px; }
+.page-intro { padding-top: 26px; padding-bottom: 28px; }
+@media (max-width: 760px) { .dashboard-canvas { padding: 18px 10px 26px; } }
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--topbar-height) + 16px); background: var(--sky); color: var(--ink); font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif; }

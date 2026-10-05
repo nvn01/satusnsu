@@ -162,3 +162,33 @@
 @media (max-width: 1150px) { .donutWrap { flex-direction: column; align-items: stretch; } .donutSvg { margin: auto; } .intro { align-items: start; flex-direction: column; } .cutoffs { display: flex; flex-wrap: wrap; gap: 8px 16px; } }
 @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } .wide { grid-column: auto; } .chart { padding: 18px; } .donutWrap { flex-direction: row; } .monthBars, .scopeMonthChart { min-width: 550px; } .chart:has(.monthBars), .chart:has(.scopeMonthChart) { overflow-x: auto; } .recordDetail dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .detailIntro, .toolbar, .tableFooter { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 540px) { .donutWrap { flex-direction: column; } .barRow { grid-template-columns: 90px minmax(55px, 1fr) auto 30px; } .recordDetail dl { grid-template-columns: 1fr; } }
+.section { container-type: inline-size; margin-top: 24px; }
+.intro { display: block; margin-bottom: 12px; text-align: center; padding: 10px 14px; border: 1px solid #bdd8e9; border-radius: 8px; background: #dceefa; }
+.intro h2 { margin: 4px 0 8px; font-size: 19px; color: #17618b; letter-spacing: 0; }
+.eyebrow { font-size: 9px; letter-spacing: .06em; }
+.cutoffs { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; font-size: 10px; }
+.subheading { margin: 20px 0 12px; padding: 9px 14px; text-align: center; border: 1px solid #bdd8e9; border-radius: 8px; background: #dceefa; }
+.subheading > span { font-size: 9px; letter-spacing: .06em; }
+.subheading h2 { margin: 3px 0; font-size: 15px; color: #17618b; letter-spacing: 0; }
+.grid { gap: 10px; }
+.chart { padding: 12px 14px; border-radius: 10px; box-shadow: none; }
+.chartHeader { align-items: center; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.chart h3 { width: 100%; text-align: center; font-size: 14px; }
+.openBtn { padding: 4px 9px; font-size: 10px; }
+.bars { max-height: 230px; gap: 4px; }
+.barRow { font-size: 10px; grid-template-columns: minmax(90px, 1.15fr) minmax(40px, 2fr) minmax(50px, auto) 28px; gap: 0 6px; }
+.barRow > span, .barRow strong { font-size: 10px; }
+.track { height: 18px; }
+.track i { height: 13px; }
+.donutWrap { gap: 10px; min-height: 150px; }
+.donutSvg { width: 135px; height: 135px; }
+.legendItem { gap: 6px; padding: 3px 4px; font-size: 10px; }
+.legendItem strong { font-size: 10px; }
+.monthBars { height: 162px; gap: 4px; padding-top: 13px; }
+.metric { margin-bottom: 10px; padding: 7px 10px; font-size: 23px; }
+.scopeMonthChart { height: 175px; gap: 6px; }
+.heatTable { max-height: 245px; overflow: auto; }
+.grandTotalBtn { padding: 10px 12px; margin-bottom: 10px; }
+.grandTotal { font-size: 27px; }
+@container (min-width: 1050px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 600px) { .grid { grid-template-columns: 1fr; } .donutSvg { width: 130px; height: 130px; } }

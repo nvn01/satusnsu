@@ -64,11 +64,10 @@ export default function ValidatedActivities() {
   if (summaryError) return <p role="alert" className={styles.message}>{summaryError}</p>;
   if (!summary) return <p className={styles.message}>Memuat analisis aktivitas…</p>;
   const maxThrough = summary.source.asOf.slice(0, 10);
-  const ambiguous = summary.charts.reduce((sum, chart) => sum + chart.ambiguous, 0);
 
   return <section className={styles.section} aria-labelledby="validated-title">
     <div className={styles.heading}>
-      <div><span>AKTIVITAS LAYANAN · SPARTA</span><h2 id="validated-title">Pelaksana, penyelia, perubahan target, dan revisi</h2><p>Unit hitung: kejadian sumber yang tertaut ke sertifikat 2026 yang telah dipublikasikan. Triwulan memakai tanggal kejadian.</p></div>
+      <div><span>AKTIVITAS LAYANAN · SPARTA</span><h2 id="validated-title">Pelaksana, penyelia, target & revisi</h2></div>
       <div className={styles.filters}>
         <label>Bidang <select value={field} onChange={event => { setField(event.target.value); setSummary(null); setSummaryError(""); close(); }}><option value="">Semua bidang</option>{(summary.fields ?? []).map(value => <option key={value} value={value}>{display(value)}</option>)}</select></label>
         <label>Cutoff <input type="date" min="2026-01-01" max={maxThrough} value={through || summary.through} onChange={event => { setThrough(event.target.value); setSummary(null); setSummaryError(""); close(); }} /></label>
@@ -81,10 +80,8 @@ export default function ValidatedActivities() {
         <button type="button" className={styles.cardTitle} onClick={() => open(chart)}><span>{chart.label}</span><b aria-hidden="true">↗</b></button>
         <strong>{number(chart.count)}</strong><small>kejadian bertanggal sampai {summary.through}</small>
         <div className={styles.bars} role="group" aria-label={`${chart.label} menurut triwulan`}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart, index + 1)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</div>
-        <p>* {number(chart.linkedRows)} dari {number(chart.sourceRows)} kejadian terkait sertifikat 2026 terbit; {number(chart.outsideScope)} di luar cakupan sertifikat, {number(chart.unmatched)} tanpa permohonan.</p>
       </article>;
     })}</div>
-    <p className={styles.note}>Sumber kejadian: {summary.source.file}, SHA-256 {summary.source.sha256.slice(0, 12)}… · {number(summary.source.certificateRows)} sertifikat 2026 yang sudah dipublikasikan hingga {maxThrough}. Grafik memakai cutoff {summary.through}; kejadian dan pengesahan sertifikat harus berada pada atau sebelum tanggal itu. {ambiguous ? `${number(ambiguous)} baris dengan relasi ambigu dikecualikan.` : "Relasi kejadian memakai ID permohonan sumber."} Rincian lengkap kontribusi per petugas ditampilkan pada diagram batang Pelaksanaan &amp; Penyeliaan di bawah.</p>
 
     {selection && typeof document !== "undefined" ? createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="validated-detail-title">
       <div className={styles.modalHeader}><div><small>BARIS PEMBENTUK · {summary.through}</small><h2 id="validated-detail-title">{selection.chart.label}{selection.quarter ? ` · ${quarters[selection.quarter - 1]}` : " · 2026"}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>

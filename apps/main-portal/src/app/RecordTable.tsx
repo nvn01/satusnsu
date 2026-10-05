@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ImageDown, ListChecks, ListOrdered, LoaderCircle, Users, X } from "lucide-react";
 import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
@@ -10,9 +10,10 @@ import styles from "./record-table.module.css";
 import TableFilters, { type Facet, type NumericFilter, type FilterValues, type BoundsValues } from "./TableFilters";
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 import MrbVisual from "./MrbVisual";
+import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
-type Row = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
+type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean };
 type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; recordCount?: number; percentage?: boolean };
 type TableData = {
@@ -107,7 +108,7 @@ function Diagram({ chart }: { chart: Chart }) {
   const value = (n: number) => chart.currency ? money(n) : count(n);
   const max = Math.max(...points.map(point => point.value), 1);
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
-  if (["line", "grouped-column", "bullet", "dot"].includes(chart.type)) return <MrbVisual plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.valueLabel, type: chart.type, categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
+  if (["line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
@@ -260,6 +261,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const closeRow = useCallback(() => setExpanded(null), []);
   const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
   const [selection, setSelection] = useState<Selection>({ all: false, ids: new Set() });
   const [capture, setCapture] = useState<{ data: TableData; scope: ExportScope } | null>(null);
@@ -270,6 +272,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const selectedExportRef = useRef<HTMLDivElement>(null);
   const searchId = useId();
   const selectionNoteId = useId();
+  const chartTitleId = useId();
   const lastRequestedSearch = useRef("");
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
@@ -364,6 +367,8 @@ export default function RecordTable({ source, description, badge, initialGroup }
   const disabled = loading || !!busy || !data;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const currentPage = data?.page ?? page;
+  const selectedRow = data?.records.find(row => row.id === expanded);
+  const visibleChart = data && source.view === "mrb" && source.metric === "papers" && data.chart.group === "Kategori" ? { ...data.chart, type: "heatmap" } : data?.chart;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
@@ -392,6 +397,10 @@ export default function RecordTable({ source, description, badge, initialGroup }
       </div>
     </div>
     <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`)).map(note => `${note} · `)}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span>{hasFilters && <button type="button" disabled={!!busy} onClick={() => { setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" }); changed(true); }}>Hapus filter</button>}</div>
+    {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
+      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3></header>
+      <div className={styles.chartContent}>{loading ? <p className={styles.message} role="status">Memuat grafik…</p> : <Diagram chart={visibleChart} />}</div>
+    </section>}
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>
@@ -402,10 +411,7 @@ export default function RecordTable({ source, description, badge, initialGroup }
       <div className={styles.tableScroll}>
         <table>
           <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
-          <tbody>{data?.records.map(row => <Fragment key={row.id}>
-            <tr className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-expanded={expanded === row.id} aria-controls={`record-${row.id}`} onClick={() => setExpanded(expanded === row.id ? null : row.id)}>Rincian {expanded === row.id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</button></td></tr>
-            {expanded === row.id && <tr className={styles.detailRow}><td colSpan={data.columns.length + 2}><section id={`record-${row.id}`} className={styles.recordDetail}><header><div><small>{row.sourceTable} · ID / baris {row.sourceId}</small><h3>{row.cells[0]}</h3></div><button type="button" onClick={() => setExpanded(null)} aria-label="Tutup rincian baris"><X size={18} aria-hidden="true" /></button></header><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl></section></td></tr>}
-          </Fragment>)}</tbody>
+          <tbody>{data?.records.map(row => <tr key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
         </table>
         {!loading && data?.total === 0 && <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p>}
       </div>
@@ -423,7 +429,8 @@ export default function RecordTable({ source, description, badge, initialGroup }
         </nav>
       </div>
     </div>
-    {/* The diagram is rendered outside the table layout only to generate downloads. */}
+    {selectedRow && <RecordDrawer row={selectedRow} onClose={closeRow} />}
+    {/* Downloads render their exact export selection in a separate canvas. */}
     {capture && <ExportDiagram data={capture.data} chartRef={captureRef} caption={capture.scope === "all" ? "BARIS" : "BARIS TERPILIH"} note={capture.scope === "all" ? capture.data.dateLabel : `${capture.data.dateLabel} · Ekspor terpilih`}/>}
   </div>;
 }

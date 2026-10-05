@@ -57,7 +57,6 @@ const sum = (items: Value[]) => items.reduce((total, item) => total + item.value
 
 function Chart({
   title,
-  note,
   onOpen,
   children,
   wide = false,
@@ -77,7 +76,6 @@ function Chart({
         </button>
       </header>
       {children}
-      {note ? <p className={styles.note}>* {note}</p> : null}
     </article>
   );
 }
@@ -698,9 +696,6 @@ export default function MRQDashboard() {
         <div>
           <span className={styles.eyebrow}>LABORATORIUM MASSA DAN BESARAN TERKAIT · 2026</span>
           <h2 id="mrq-title">Kinerja MRQ</h2>
-          <p>
-            Seluruh diagram dihitung langsung dari tabel database (permohonan, sertifikat, dan aktivitas layanan) serta akan otomatis diperbarui mengikuti data terbaru. Klik diagram atau tombol <strong>Lihat data ↗</strong> untuk melihat baris tabel pembentuknya.
-          </p>
         </div>
         <div className={styles.cutoffs}>
           <span>Permohonan sampai <strong>{shortDate(data.requestThrough)}</strong></span>

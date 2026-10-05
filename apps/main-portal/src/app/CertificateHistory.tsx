@@ -32,10 +32,9 @@ export default function CertificateHistory() {
   const external = years.reduce((sum, item) => sum + item.external, 0);
   const internal = years.reduce((sum, item) => sum + item.internal, 0);
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
-  const known = external + internal + interlab;
   function open(year: number) { setSelected(year); }
   return <section className={styles.section}>
-    <div className={styles.heading}><div><span>RIWAYAT SERTIFIKAT</span><h2>Perkembangan 2020–2026</h2><p>Nomor sertifikat yang sama dihitung sekali meski muncul di dua berkas.</p></div><strong>{format(total)}<small> sertifikat</small></strong></div>
+    <div className={styles.heading}><div><span>RIWAYAT SERTIFIKAT</span><h2>Perkembangan 2020–2026</h2></div><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
       <div className={styles.chart} role="group" aria-label="Sertifikat menurut tahun">
         {years.map(item => (
@@ -49,7 +48,6 @@ export default function CertificateHistory() {
         <p><span>Eksternal</span><strong style={{ background: relationShades[0] }}>{format(external)}</strong></p>
         <p><span>Internal laboratorium</span><strong style={{ background: relationShades[1] }}>{format(internal)}</strong></p>
         <p><span>Antarlaboratorium</span><strong style={{ background: relationShades[2] }}>{format(interlab)}</strong></p>
-        <small>Jenis pelanggan tersedia pada {format(known)} dari {format(total)} sertifikat. Data 2026 menggabungkan rekap Juli dan ekspor September.</small>
       </div>
     </div>
     {selected !== null && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label={`Sertifikat tahun ${selected}`}>

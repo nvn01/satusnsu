@@ -39,7 +39,7 @@ export default function SpartaActivities() {
     setActive({ activity, month });
   }
   return <section className={styles.activitiesSection}>
-    <div className={styles.sectionHeading}><div><span>RIWAYAT PROSES PADA EKSPOR</span><h2>Perubahan dan catatan layanan</h2></div><p>Angka di sini menghitung baris kejadian, bukan jumlah order atau PNBP.</p></div>
+    <div className={styles.sectionHeading}><div><h2>Perubahan dan catatan layanan</h2></div></div>
     {error ? <p role="alert" className={styles.loadState}>{error}</p> : !activities.length ? <p className={styles.loadState}>Memuat riwayat proses…</p> : <div className={styles.activityGrid}>{activities.map((activity, cardIdx) => {
       const max = Math.max(...activity.monthly, 1);
       const accent = activityAccents[activity.kind] ?? fallbackAccents[cardIdx % fallbackAccents.length];

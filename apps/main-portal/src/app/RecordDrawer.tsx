@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import styles from "./record-drawer.module.css";
+
+export type RecordRow = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
+
+export default function RecordDrawer({ row, onClose }: { row: RecordRow; onClose: () => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const title = String(row.details.find(field => field.label === "Judul / Subjek")?.value || row.cells[0] || "Data sumber");
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflow = document.body.style.overflow;
+    closeRef.current?.focus();
+    const background = [...document.body.children].filter((node): node is HTMLElement => node instanceof HTMLElement && node !== rootRef.current);
+    const previousInert = background.map(node => node.inert);
+    background.forEach(node => { node.inert = true; });
+    document.body.style.overflow = "hidden";
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onClose();
+      } else if (event.key === "Tab") {
+        // The parent table dialog must not trap keys while this drawer is open.
+        event.stopImmediatePropagation();
+        const controls = rootRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex='0']");
+        const first = controls?.[0], last = controls?.[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
+    document.addEventListener("keydown", keydown, true);
+    return () => {
+      document.removeEventListener("keydown", keydown, true);
+      background.forEach((node, index) => { node.inert = previousInert[index]; });
+      document.body.style.overflow = overflow;
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [onClose]);
+
+  return createPortal(<div ref={rootRef} className={styles.overlay} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className={styles.drawer} id={`record-${row.id}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <header className={styles.header}><div><span>RINCIAN DATA</span><h2 id={titleId}>{title}</h2></div><button ref={closeRef} type="button" aria-label="Tutup rincian baris" onClick={onClose}><X size={22} aria-hidden="true" /></button></header>
+      <div className={styles.body}><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl>
+        <footer><span>{row.sourceTable}</span><span>ID / baris {row.sourceId}</span></footer>
+      </div>
+    </section>
+  </div>, document.body);
+}

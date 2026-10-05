@@ -134,6 +134,52 @@ func TestDashboardActivityBillingCountsEventsRatherThanMoney(t *testing.T) {
 	}
 }
 
+func TestDashboardMonthSelectionMatchesTheVisibleCalendarLabels(t *testing.T) {
+	query := url.Values{"view": {"activities"}, "kind": {"pelaksana"}, "chartId": {"activity-months"}}
+	contract, _, err := resolveDashboardChart(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := func() *tableData {
+		data := &tableData{AmountCol: -1, DateCol: -1, SourceTotal: 4, Groups: []string{"Bulan"}, Records: []tableRow{
+			{ID: "old-july", Date: "2025-07-01", Groups: map[string]string{"Bulan": "2025-07"}},
+			{ID: "new-july", Date: "2026-07-02", Groups: map[string]string{"Bulan": "2026-07"}},
+			{ID: "august", Date: "2026-08-02", Groups: map[string]string{"Bulan": "2026-08"}},
+			{ID: "undated", Groups: map[string]string{"Bulan": "Tanpa tanggal"}},
+		}}
+		normalizeDashboardChartPeriod(data, contract)
+		buildTableFilterOptions(data)
+		return data
+	}
+	data := fixture()
+	if len(data.Facets) != 1 || len(data.Facets[0].Options) != 13 {
+		t.Fatal("all twelve calendar labels and the undated source option must remain available")
+	}
+	query.Set("filters", `{"Bulan":["Jul"]}`)
+	if err := filterTableFacets(data, query); err != nil {
+		t.Fatal(err)
+	}
+	filterTable(data, "", "", "")
+	data.Chart = buildTableChart(data, "Bulan")
+	applyDashboardChart(data, query, contract)
+	if data.Total != 2 || data.SourceTotal != 4 || len(data.Chart.Points) != 1 || data.Chart.Points[0].Label != "Jul" || data.Chart.Points[0].Value != 2 {
+		t.Fatal("the visible July mark must filter July events across source years")
+	}
+	if data.Records[0].Date != "2025-07-01" || data.Records[1].Date != "2026-07-02" || len(data.Facets[0].Options) != 13 {
+		t.Fatal("calendar filtering must retain original event dates and complete source options")
+	}
+	data = fixture()
+	query.Set("filters", `{"Bulan":["Nov"]}`)
+	if err := filterTableFacets(data, query); err != nil || len(data.Records) != 0 {
+		t.Fatalf("an empty visible month must be selectable: %v", err)
+	}
+	data = fixture()
+	query.Set("filters", `{"Bulan":["2026-07"]}`)
+	if err := filterTableFacets(data, query); err == nil {
+		t.Fatal("the year-month format must not replace a month-of-year chart label")
+	}
+}
+
 func assertNativeDashboardSeries(t *testing.T, workbook *excelize.File, direction, grouping string, count int) {
 	t.Helper()
 	var chart struct {

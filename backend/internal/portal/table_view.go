@@ -269,6 +269,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 			data.Records[i].Groups["Ringkasan"] = "Tanggal survei"
 		}
 	}
+	if hasContract {
+		normalizeDashboardChartPeriod(data, contract)
+	}
 	data.SourceTotal = len(data.Records)
 	buildTableFilterOptions(data)
 	if view == "sparta" {

@@ -70,18 +70,23 @@ func resolveDashboardChart(query url.Values) (dashboardChartContract, bool, erro
 	return contract, true, nil
 }
 
-func applyDashboardChart(data *tableData, query url.Values, contract dashboardChartContract) {
-	monthNames := []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+var dashboardMonthNames = []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+
+func normalizeDashboardChartPeriod(data *tableData, contract dashboardChartContract) {
 	data.Chart.MonthOfYear = contract.Period == "month-of-year"
 	if data.Chart.MonthOfYear {
 		// The source-history dashboard groups calendar months across the snapshot,
 		// including older events. Their full source dates remain visible in Data.
 		for _, row := range data.Records {
 			if day := tableDay(row.Date); day != "" {
-				row.Groups[contract.Group] = monthNames[int((day[5]-'0')*10+day[6]-'0')-1]
+				row.Groups[contract.Group] = dashboardMonthNames[int((day[5]-'0')*10+day[6]-'0')-1]
 			}
 		}
 	}
+}
+
+func applyDashboardChart(data *tableData, query url.Values, contract dashboardChartContract) {
+	normalizeDashboardChartPeriod(data, contract)
 	data.Chart.Currency = contract.Metric == "pnbp"
 	if !data.Chart.Currency {
 		data.Chart.ValueLabel = "Jumlah baris"
@@ -117,7 +122,7 @@ func applyDashboardChart(data *tableData, query url.Values, contract dashboardCh
 	order := contract.Order
 	if contract.Period == "month-of-year" {
 		order = []string{}
-		for index, name := range monthNames {
+		for index, name := range dashboardMonthNames {
 			if query.Get("month") == "" || query.Get("month") == "0" || query.Get("month") == fmt.Sprint(index+1) {
 				order = append(order, name)
 			}

@@ -140,6 +140,13 @@ func buildTableFilterOptions(data *tableData) {
 		// Calendar marks can include zero months or quarters. Their filters are
 		// still valid and select an empty table within the opened source.
 		if label == "Bulan" {
+			if data.Chart.MonthOfYear {
+				for _, month := range dashboardMonthNames {
+					if _, exists := counts[month]; !exists {
+						counts[month] = 0
+					}
+				}
+			}
 			for value := range counts {
 				if len(value) == 7 && value[4] == '-' {
 					for month := 1; month <= 12; month++ {

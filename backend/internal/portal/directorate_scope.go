@@ -61,6 +61,13 @@ func directorateScope(ctx context.Context) string {
 	return code
 }
 
+func explorationScopeName(ctx context.Context, field string) string {
+	if field == "" && directorateScope(ctx) == "SNSU_MRB" {
+		return "SNSU MRB"
+	}
+	return explorationFieldNames[field]
+}
+
 func scopeMrbPerformance(data mrbPerformanceData) mrbPerformanceData {
 	charts := make([]mrbPlot, len(data.Charts))
 	for i, plot := range data.Charts {

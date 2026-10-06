@@ -59,7 +59,7 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	}
 	items = selectRecap(items, year, field)
 	metric := q.Get("metric")
-	title := fmt.Sprintf("Rekap2 · %s · %d · %s", explorationFieldNames[field], year, source.Label)
+	title := fmt.Sprintf("Rekap2 · %s · %d · %s", explorationScopeName(r.Context(), field), year, source.Label)
 	data := newExplorationTable(title, "Tanggal pengesahan", []tableColumn{{"No. Sertifikat", "text"}, {"No. Order", "text"}, {"Nama Pemilik", "text"}, {"Bidang", "text"}, {"Instansi", "text"}, {"Kategori Instansi", "text"}, {"Tanggal Pengesahan", "date"}, {"Nilai Tagihan", "currency"}, {"Rentang Tagihan", "text"}}, []string{"Rentang Tagihan", "Bidang", "Instansi", "Kategori Instansi", "Nama Pemilik", "Bulan"})
 	data.DateCol = 6
 	switch metric {
@@ -151,7 +151,7 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		}
 	}
 	items = selectServiceRequests(items, year, field, kind)
-	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationFieldNames[field], "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan", "Alat / Skema"})
+	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationScopeName(r.Context(), field), "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan", "Alat / Skema"})
 	data.DateCol = 10
 	for _, p := range items {
 		if metric == "queue" && (p.Kind != "kalibrasi" || p.AnalyticalStatus != "diproses") {

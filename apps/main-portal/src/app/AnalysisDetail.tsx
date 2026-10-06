@@ -51,6 +51,7 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
           {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => setSnapshot(event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
         </div>
         {page.note && <p className={styles.note}>{page.note}</p>}
+        {chart.source.view === "activities" && <p className={styles.note}>Hanya catatan yang dapat dikaitkan ke laboratorium MRB ikut dihitung. Angka nol di sini belum membuktikan tidak ada kegiatan; catatan tanpa kaitan lab belum tercakup.</p>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>IKU Perjanjian Kinerja yang diminta</h2><table><thead><tr><th>Indikator</th><th>Ketersediaan data</th><th>Detail</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data <ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
         <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} description={chart.title} explorable />
       </>}

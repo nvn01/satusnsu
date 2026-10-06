@@ -44,13 +44,13 @@ export default function SpartaActivities() {
     setActive({ activity, month });
   }
   return <section className={styles.activitiesSection}>
-    <div className={styles.sectionHeading}><div><h2>Perubahan dan catatan layanan</h2></div></div>
+    <div className={styles.sectionHeading}><div><h2>Perubahan dan catatan layanan MRB</h2></div></div>
     {error ? <p role="alert" className={styles.loadState}>{error}</p> : !activities.length ? <p className={styles.loadState}>Memuat riwayat proses…</p> : <div className={styles.activityGrid}>{activities.map((activity, cardIdx) => {
       const max = Math.max(...activity.monthly, 1);
       const accent = activityAccents[activity.kind] ?? fallbackAccents[cardIdx % fallbackAccents.length];
       return <article className={styles.activityCard} key={activity.kind}>
         <button type="button" className={styles.activityTitle} onClick={() => open(activity)}><span>{activity.title}</span><b>↗</b></button>
-        <strong>{number(activity.count)}</strong><small>{activity.kind === "billing" ? `${number(activity.paymentDateFilled ?? 0)} memiliki tanggal bayar` : activity.undated ? `${number(activity.undated)} tanpa tanggal untuk grafik bulanan` : "catatan pada ekspor 2026"}</small>
+        <strong>{number(activity.count)}</strong><small>{activity.kind === "billing" ? `${number(activity.paymentDateFilled ?? 0)} memiliki tanggal bayar` : activity.undated ? `${number(activity.undated)} tanpa tanggal untuk grafik bulanan` : "catatan ekspor yang terkait MRB"}</small>
         <DashboardChartPreview className={styles.activityBars} label={`${activity.title} per bulan`} onOpen={() => open(activity)}>{activity.monthly.map((count, index) => <button key={months[index]} type="button" onClick={() => open(activity)} title={`${months[index]}: ${number(count)} catatan`} aria-label={`${activity.title} ${months[index]}: ${number(count)} catatan`}><i style={{ height: `${count / max * 100}%`, background: accent }} /></button>)}</DashboardChartPreview>
         <div className={styles.activityMonths}><span>Jan</span><span>Jun</span><span>Des</span></div>
       </article>;

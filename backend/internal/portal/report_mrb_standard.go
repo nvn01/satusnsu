@@ -40,7 +40,11 @@ func (b *mrbReport) cell(sheet, cell string, value any) {
 		b.values[sheet] = map[string]*reportCell{}
 	}
 	if s, ok := value.(string); ok {
-		value = strings.TrimSpace(strings.NewReplacer("_x000B_", "\n", "\v", "\n", "\r\n", "\n").Replace(s))
+		s = strings.TrimSpace(strings.NewReplacer("_x000B_", "\n", "\v", "\n", "\r\n", "\n").Replace(s))
+		value = s
+		if s == "" {
+			value = nil
+		}
 	}
 	b.values[sheet][cell] = &reportCell{Cell: cell, Value: value}
 	b.check(b.w.SetCellValue(sheet, cell, value))
@@ -134,6 +138,20 @@ func (b *mrbReport) money(sheet string, start, end int, cols ...int) {
 	for _, col := range cols {
 		b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("%s%d", mrbColName(col), start), fmt.Sprintf("%s%d", mrbColName(col), end), b.styles["money"]))
 	}
+}
+
+// Excel stores drawing bounds using the column widths and row heights present
+// when AddChart runs. Set the final geometry first so later layout changes do
+// not stretch charts or make neighboring diagrams overlap.
+func (b *mrbReport) chart(sheet, anchor string, row int, chart *excelize.Chart) {
+	for i, width := range b.widths[sheet] {
+		col := mrbColName(i + 2)
+		b.check(b.w.SetColWidth(sheet, col, col, width))
+	}
+	for r := row; r < row+20; r++ {
+		b.check(b.w.SetRowHeight(sheet, r, 20))
+	}
+	b.check(b.w.AddChart(sheet, anchor, chart))
 }
 func (b *mrbReport) total(sheet, label string, start, end, first, last int) int {
 	r := end + 1
@@ -777,13 +795,16 @@ func (b *mrbReport) charts(data mrbPerformanceData) {
 			col := mrbColName(i + 3)
 			series = append(series, excelize.ChartSeries{Name: fmt.Sprintf("'Data Grafik'!$%s$%d", col, start-1), Categories: fmt.Sprintf("'Data Grafik'!$B$%d:$B$%d", start, end), Values: fmt.Sprintf("'Data Grafik'!$%s$%d:$%s$%d", col, start, col, end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{s.Color}}})
 		}
-		anchor := b.next[sheet] + 1
-		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Arial", Size: 12, Bold: true}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Arial", Size: 10}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9}}}
-		b.chartsByID[p.ID] = chart
-		b.check(b.w.AddChart(sheet, fmt.Sprintf("B%d", anchor), &chart))
-		for r := anchor; r < anchor+19; r++ {
-			b.check(b.w.SetRowHeight(sheet, r, 20))
+		if kind == excelize.Pie && len(series) > 0 {
+			palette := []string{"056992", "E6603B", "7BA1B5", "DDA82A", "355C86"}
+			for i := range p.Categories {
+				series[0].DataPoint = append(series[0].DataPoint, excelize.ChartDataPoint{Index: i, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{palette[i%len(palette)]}}})
+			}
 		}
+		anchor := b.next[sheet] + 1
+		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Arial", Size: 12, Bold: true, Color: "173D52"}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Arial", Size: 10, Color: "173D52"}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9, Color: "173D52"}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9, Color: "173D52"}}}
+		b.chartsByID[p.ID] = chart
+		b.chart(sheet, fmt.Sprintf("B%d", anchor), anchor, &chart)
 		b.next[sheet] = anchor + 21
 	}
 }
@@ -815,10 +836,7 @@ func (b *mrbReport) summary(data mrbPerformanceData) {
 				col = "D"
 			}
 			chart.Dimension = excelize.ChartDimension{Width: 450, Height: 330}
-			b.check(b.w.AddChart("Ringkasan", fmt.Sprintf("%s%d", col, row), &chart))
-			for r := row; r < row+20; r++ {
-				b.check(b.w.SetRowHeight("Ringkasan", r, 20))
-			}
+			b.chart("Ringkasan", fmt.Sprintf("%s%d", col, row), row, &chart)
 		}
 	}
 	b.next["Ringkasan"] = 59

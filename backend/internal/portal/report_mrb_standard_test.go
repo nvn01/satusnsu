@@ -1,7 +1,11 @@
 package portal
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/xml"
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
@@ -49,6 +53,66 @@ func TestStandardMRBReportScopeAndMissingPeriods(t *testing.T) {
 	if bytes.Contains(buffer.Bytes(), []byte("WEBSERVICE")) {
 		t.Fatal("unexpected executable external formula")
 	}
+}
+
+func TestMRBSummaryChartsKeepSeparateDrawingBounds(t *testing.T) {
+	data := mrbPerformanceData{}
+	for _, id := range []string{"personnel", "gender", "education", "positions"} {
+		data.Charts = append(data.Charts, mrbPlot{ID: id, Title: id, Categories: []string{"Massa", "Panjang"}, Series: []mrbSeries{{Label: "Jumlah", Color: "056992", Values: []*float64{mrbPointer(5), mrbPointer(3)}}}})
+	}
+	w, err := standardMRBReport(mrbBook{}, data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	buffer, err := w.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type marker struct {
+		Col int `xml:"col"`
+		Row int `xml:"row"`
+	}
+	for _, file := range z.File {
+		if !strings.HasPrefix(file.Name, "xl/drawings/drawing") || !strings.HasSuffix(file.Name, ".xml") {
+			continue
+		}
+		r, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(r)
+		r.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var drawing struct {
+			Anchors []struct {
+				From marker `xml:"from"`
+				To   marker `xml:"to"`
+			} `xml:"twoCellAnchor"`
+		}
+		if err := xml.Unmarshal(content, &drawing); err != nil {
+			t.Fatal(err)
+		}
+		if len(drawing.Anchors) != 4 || drawing.Anchors[0].From.Row != 15 {
+			continue
+		}
+		for i, anchor := range drawing.Anchors {
+			if i%2 == 0 && anchor.To.Col >= drawing.Anchors[i+1].From.Col {
+				t.Fatalf("left chart overlaps right chart: %+v", drawing.Anchors)
+			}
+			if anchor.To.Row >= anchor.From.Row+21 {
+				t.Fatalf("chart exceeds its row allocation: %+v", anchor)
+			}
+		}
+		return
+	}
+	t.Fatal("missing four summary chart drawings")
 }
 
 func TestMRBScopedPlotsDoNotMutateDashboard(t *testing.T) {

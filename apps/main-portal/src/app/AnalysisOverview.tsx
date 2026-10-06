@@ -41,6 +41,17 @@ function OverviewVisual({ chart, wide }: { chart: Chart; wide: boolean }) {
     const circumference = 2 * Math.PI * 76;
     return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)}</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
   }
+  if (chart.type === "progress" || chart.type === "target") {
+    const series = chart.series ?? [];
+    const totals = series.map(item => item.values.reduce((sum, number) => sum + number, 0));
+    const total = totals.reduce((sum, number) => sum + number, 0);
+    return <div className={styles.progressPreview}><p><strong>{count(totals[0] ?? 0)}</strong> dari {count(total)} sertifikat</p><div className={styles.barList}>{chart.points.map((point, index) => <div key={point.label}><span>{point.label}</span><div>{series.map(item => <i key={item.label} title={`${item.label}: ${count(item.values[index])}`} style={{ width: item.values[index] / Math.max(point.value, 1) * 100 + "%", background: "#" + item.color }} />)}</div><strong>{count((series[0]?.values[index] ?? 0) / Math.max(point.value, 1) * 100)}%</strong></div>)}</div><ul className={styles.seriesLegend}>{series.map((item, index) => <li key={item.label}><i style={{ background: "#" + item.color }} /><span>{item.label}: {count(totals[index])}</span></li>)}</ul></div>;
+  }
+  if (chart.type === "summary-table") {
+    const total = chart.points.reduce((sum, point) => sum + point.value, 0);
+    const rupiah = (number: number) => "Rp " + number.toLocaleString("id-ID", { maximumFractionDigits: 0 });
+    return <div className={styles.summaryPreview}><p>Total tagihan bertanggal bayar ({count(chart.recordCount ?? 0)} tagihan)<strong>{rupiah(total)}</strong></p><table><thead><tr><th>Sublingkup</th><th>Porsi</th><th>Nilai PNBP</th></tr></thead><tbody>{chart.points.map(point => <tr key={point.label}><th scope="row">{point.label}</th><td>{count(total ? point.value / total * 100 : 0)}%</td><td>{rupiah(point.value)}</td></tr>)}</tbody></table></div>;
+  }
   if (["line", "column", "grouped-column", "stacked-column", "heatmap"].includes(chart.type)) return <MrbVisual compact={compact || !wide} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
   return <Diagram chart={chart} />;
 }

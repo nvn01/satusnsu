@@ -36,6 +36,18 @@
 .barList>div>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
 .barList i{display:block;height:100%;border-radius:3px}
 .barList strong{text-align:right;white-space:nowrap;font-weight:600}
+.progressPreview>p{margin:0 0 24px;font-size:14px;line-height:1.6}
+.progressPreview>p strong{font-size:25px;margin-right:5px}
+.progressPreview .barList>div>div{display:flex}
+.seriesLegend{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-wrap:wrap;gap:10px 20px;font-size:12px;line-height:1.5}
+.seriesLegend li{display:flex;align-items:center;gap:7px}
+.seriesLegend i{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
+.summaryPreview>p{font-size:13px;line-height:1.6;margin:0 0 18px}
+.summaryPreview>p strong{display:block;font-size:23px;overflow-wrap:anywhere}
+.summaryPreview table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.5}
+.summaryPreview th,.summaryPreview td{padding:9px 7px;border-bottom:1px solid #e0ebf2;text-align:right;vertical-align:top}
+.summaryPreview th:first-child{text-align:left;font-weight:500}
+.summaryPreview thead{color:#557187;background:#f4f9fc}
 .donut{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1fr);gap:15px;align-items:center}
 .donut svg{max-width:250px;max-height:250px}
 .donut ul{margin:0;padding:0;list-style:none;display:grid;gap:11px}

@@ -81,14 +81,34 @@ func mrbRows(source mrbBook, sheet string) []int {
 	return rows
 }
 func (b *mrbReport) style(sheet string, row, first, last int, name string) {
-	b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("%s%d", mrbColName(first), row), fmt.Sprintf("%s%d", mrbColName(last), row), b.styles[name]))
+	if sheet == "Rekap PNBP" && (name == "body" || name == "money" || name == "percent") {
+		if value := b.values[sheet][fmt.Sprintf("B%d", row)]; value != nil {
+			if year, ok := value.Value.(float64); ok && year >= 2027 {
+				name += "-future"
+			}
+		}
+	}
+	b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("%s%d", mrbColName(first), row), fmt.Sprintf("%s%d", mrbColName(last), row), b.styleID(sheet, name)))
+}
+func (b *mrbReport) styleID(sheet, name string) int {
+	prefix := ""
+	switch sheet {
+	case "Rekap PNBP":
+		prefix = "pnbp-"
+	case "PNBP Per Lab":
+		prefix = "monthly-"
+	}
+	if id, ok := b.styles[prefix+name]; ok {
+		return id
+	}
+	return b.styles[name]
 }
 func (b *mrbReport) row(sheet string, row int, values []any, style string, widths []float64) {
 	for i, v := range values {
 		b.cell(sheet, fmt.Sprintf("%s%d", mrbColName(i+2), row), v)
 	}
 	b.style(sheet, row, 2, len(values)+1, style)
-	height := 25.0
+	height := 21.0
 	for i, v := range values {
 		if i >= len(widths) {
 			continue
@@ -97,7 +117,7 @@ func (b *mrbReport) row(sheet string, row int, values []any, style string, width
 		for _, line := range strings.Split(textValue(v), "\n") {
 			lines += max(1, int(math.Ceil(float64(utf8.RuneCountInString(line))/max(5, widths[i]-3))))
 		}
-		height = max(height, float64(lines)*14+10)
+		height = max(height, float64(lines)*15+5)
 	}
 	b.check(b.w.SetRowHeight(sheet, row, min(409, height)))
 }
@@ -118,25 +138,35 @@ func (b *mrbReport) table(sheet, title string, headers []string, widths []float6
 	b.cell(sheet, fmt.Sprintf("B%d", r), title)
 	b.check(b.w.MergeCell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("%s%d", end, r)))
 	b.style(sheet, r, 2, len(headers)+1, "section")
-	b.check(b.w.SetRowHeight(sheet, r, 28))
+	b.check(b.w.SetRowHeight(sheet, r, 23))
 	h := make([]any, len(headers))
 	for i, s := range headers {
 		h[i] = s
 	}
 	b.row(sheet, r+1, h, "header", widths)
+	if sheet == "Rekap PNBP" {
+		b.style(sheet, r+1, 2, 2, "year-header")
+	} else if sheet == "PNBP Per Lab" {
+		b.style(sheet, r+1, 2, 2, "label-header")
+	}
 	for i, data := range rows {
-		style := "body"
-		if i%2 == 1 {
-			style = "stripe"
+		b.row(sheet, r+2+i, data, "body", widths)
+		if sheet == "Rekap PNBP" {
+			b.style(sheet, r+2+i, 2, 2, "year")
+		} else if sheet == "PNBP Per Lab" {
+			b.style(sheet, r+2+i, 2, 2, "label")
+		} else if sheet == "Sertifikat" {
+			b.style(sheet, r+2+i, 2, len(headers)+1, "center")
 		}
-		b.row(sheet, r+2+i, data, style, widths)
 	}
 	b.next[sheet] = r + len(rows) + 4
 	return r + 2, r + len(rows) + 1
 }
 func (b *mrbReport) money(sheet string, start, end int, cols ...int) {
 	for _, col := range cols {
-		b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("%s%d", mrbColName(col), start), fmt.Sprintf("%s%d", mrbColName(col), end), b.styles["money"]))
+		for row := start; row <= end; row++ {
+			b.style(sheet, row, col, col, "money")
+		}
 	}
 }
 
@@ -207,6 +237,7 @@ func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCe
 	b.activities()
 	b.risk()
 	b.regulations()
+	b.cooperation()
 	b.charts(data)
 	b.summary(data)
 	filtered := []reportCertificate{}
@@ -232,21 +263,59 @@ func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCe
 }
 
 func (b *mrbReport) makeStyles() {
-	borders := []excelize.Border{{Type: "top", Color: "D0DAE5", Style: 1}, {Type: "bottom", Color: "D0DAE5", Style: 1}, {Type: "left", Color: "D0DAE5", Style: 1}, {Type: "right", Color: "D0DAE5", Style: 1}}
+	// Match the three Excel references: blue/white tables, green PNBP, and
+	// peach monthly MRB cells. Titles remain plain and unfilled.
 	for _, s := range []struct {
-		name, fill, color string
-		size              float64
-		bold              bool
-		format            string
+		name, fill, color, border, horizontal string
+		size                                  float64
+		bold                                  bool
+		format                                string
 	}{
-		{"title", "355C86", "FFFFFF", 15, true, ""}, {"section", "DDE8F3", "173D52", 11, true, ""},
-		{"header", "B4C6E7", "173D52", 10, true, ""}, {"body", "FFFFFF", "173D52", 10, false, ""},
-		{"stripe", "EFF3F8", "173D52", 10, false, ""}, {"total", "F8D7BF", "173D52", 10, true, ""},
-		{"money", "FFFFFF", "173D52", 10, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
-		{"money-total", "F8D7BF", "173D52", 10, true, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
-		{"percent", "FFFFFF", "173D52", 10, false, "0.0%"}, {"note", "FFFFFF", "61788C", 10, false, ""},
+		{"title", "", "000000", "", "left", 12, true, ""},
+		{"note", "", "000000", "", "left", 11, false, ""},
+		{"section", "B4C6E7", "000000", "FFFFFF", "center", 11, true, ""},
+		{"header", "B4C6E7", "000000", "FFFFFF", "center", 11, true, ""},
+		{"body", "E9EDF4", "000000", "FFFFFF", "", 11, false, ""},
+		{"center", "E9EDF4", "000000", "FFFFFF", "center", 11, false, ""},
+		{"total", "FCD5B5", "000000", "FFFFFF", "", 11, true, ""},
+		{"money", "E9EDF4", "000000", "FFFFFF", "right", 11, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"money-total", "FCD5B5", "000000", "FFFFFF", "right", 11, true, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"percent", "E9EDF4", "000000", "FFFFFF", "right", 11, false, "0.0%"},
+		{"pnbp-section", "70AD47", "FFFFFF", "000000", "center", 11, true, ""},
+		{"pnbp-header", "70AD47", "FFFFFF", "000000", "center", 11, true, ""},
+		{"pnbp-year-header", "A6A6A6", "FFFFFF", "000000", "center", 11, true, ""},
+		{"pnbp-year", "F2F2F2", "000000", "000000", "right", 11, false, "0"},
+		{"pnbp-body", "E2EFDA", "000000", "000000", "", 11, false, ""},
+		{"pnbp-body-future", "FFFFFF", "000000", "000000", "", 11, false, ""},
+		{"pnbp-money", "E2EFDA", "000000", "000000", "right", 11, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"pnbp-money-future", "FFFFFF", "000000", "000000", "right", 11, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"pnbp-percent", "E2EFDA", "000000", "000000", "right", 11, false, "0.0%"},
+		{"pnbp-percent-future", "FFFFFF", "000000", "000000", "right", 11, false, "0.0%"},
+		{"monthly-section", "C6E0B4", "000000", "", "center", 11, true, ""},
+		{"monthly-header", "FCE4D6", "000000", "000000", "center", 11, true, ""},
+		{"monthly-label-header", "FFFFFF", "000000", "000000", "center", 11, true, ""},
+		{"monthly-body", "FCE4D6", "000000", "000000", "", 11, false, ""},
+		{"monthly-label", "FFFFFF", "000000", "000000", "left", 11, false, ""},
+		{"monthly-total", "FCE4D6", "000000", "000000", "", 11, true, ""},
+		{"monthly-money", "FCE4D6", "000000", "000000", "right", 11, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"monthly-money-total", "FCE4D6", "000000", "000000", "right", 11, true, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
 	} {
-		style := &excelize.Style{Font: &excelize.Font{Family: "Arial", Size: s.size, Bold: s.bold, Color: s.color}, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{s.fill}}, Border: borders, Alignment: &excelize.Alignment{Vertical: "top", WrapText: true}}
+		style := &excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: s.size, Bold: s.bold, Color: s.color}, Alignment: &excelize.Alignment{Horizontal: s.horizontal, Vertical: "top", WrapText: true}}
+		if s.fill != "" {
+			style.Fill = excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{s.fill}}
+		}
+		if s.border != "" {
+			weight := 1
+			if s.border == "FFFFFF" {
+				weight = 2
+			}
+			for _, edge := range []string{"top", "bottom", "left", "right"} {
+				style.Border = append(style.Border, excelize.Border{Type: edge, Color: s.border, Style: weight})
+			}
+		}
+		if s.bold {
+			style.Alignment.Vertical = "center"
+		}
 		if s.format != "" {
 			style.CustomNumFmt = &s.format
 		}
@@ -695,6 +764,19 @@ func (b *mrbReport) regulations() {
 	b.table("Regulasi", "Daftar regulasi yang disebut pada sumber", []string{"No.", "Judul regulasi", "Kelengkapan isi"}, []float64{8, 110, 65}, rows)
 }
 
+func (b *mrbReport) cooperation() {
+	rows := [][]any{}
+	for _, row := range mrbRows(b.source, "Cooperation") {
+		if partner := b.text("Cooperation", "A", row); partner != "" {
+			rows = append(rows, []any{len(rows) + 1, partner})
+		}
+	}
+	if len(rows) == 0 {
+		rows = append(rows, []any{nil, "Daftar mitra belum tersedia pada pilihan sumber."})
+	}
+	b.table("Cooperation", "Mitra yang disebut dalam rekap • rincian kegiatan belum tercatat", []string{"No.", "Mitra"}, []float64{10, 65}, rows)
+}
+
 func mrbScopedPlot(p mrbPlot) mrbPlot {
 	if p.ID != "cmc-profile" && p.ID != "cmc-count" {
 		return p
@@ -791,18 +873,18 @@ func (b *mrbReport) charts(data mrbPerformanceData) {
 			kind = excelize.Bar
 		}
 		series := []excelize.ChartSeries{}
-		for i, s := range p.Series {
+		palette := []string{"4472C4", "ED7D31", "A5A5A5", "FFC000", "5B9BD5", "70AD47"}
+		for i := range p.Series {
 			col := mrbColName(i + 3)
-			series = append(series, excelize.ChartSeries{Name: fmt.Sprintf("'Data Grafik'!$%s$%d", col, start-1), Categories: fmt.Sprintf("'Data Grafik'!$B$%d:$B$%d", start, end), Values: fmt.Sprintf("'Data Grafik'!$%s$%d:$%s$%d", col, start, col, end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{s.Color}}})
+			series = append(series, excelize.ChartSeries{Name: fmt.Sprintf("'Data Grafik'!$%s$%d", col, start-1), Categories: fmt.Sprintf("'Data Grafik'!$B$%d:$B$%d", start, end), Values: fmt.Sprintf("'Data Grafik'!$%s$%d:$%s$%d", col, start, col, end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{palette[i%len(palette)]}}})
 		}
 		if kind == excelize.Pie && len(series) > 0 {
-			palette := []string{"056992", "E6603B", "7BA1B5", "DDA82A", "355C86"}
 			for i := range p.Categories {
 				series[0].DataPoint = append(series[0].DataPoint, excelize.ChartDataPoint{Index: i, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{palette[i%len(palette)]}}})
 			}
 		}
 		anchor := b.next[sheet] + 1
-		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Arial", Size: 12, Bold: true, Color: "173D52"}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Arial", Size: 10, Color: "173D52"}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9, Color: "173D52"}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9, Color: "173D52"}}}
+		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Calibri", Size: 12, Bold: true, Color: "000000"}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}}
 		b.chartsByID[p.ID] = chart
 		b.chart(sheet, fmt.Sprintf("B%d", anchor), anchor, &chart)
 		b.next[sheet] = anchor + 21
@@ -895,7 +977,7 @@ func (b *mrbReport) certificateSources(items []reportCertificate) {
 		}
 		b.check(stream.SetRow(address, cells, excelize.RowOpts{Height: height}))
 	}
-	row("B2", []any{"SUMBER SERTIFIKAT INDIVIDUAL MRB"}, b.styles["title"], 34)
+	row("B2", []any{"SUMBER SERTIFIKAT INDIVIDUAL MRB"}, b.styles["title"], 23)
 	row("B3", []any{"Seluruh kolom fakta dan asal baris dari database • khusus SNSU_MRB"}, b.styles["note"], 26)
 	headers := make([]any, len(columns))
 	for i, k := range columns {
@@ -917,11 +999,7 @@ func (b *mrbReport) certificateSources(items []reportCertificate) {
 				values[i] = string(raw)
 			}
 		}
-		style := "body"
-		if r%2 == 1 {
-			style = "stripe"
-		}
-		row(fmt.Sprintf("B%d", r+6), values, b.styles[style], 30)
+		row(fmt.Sprintf("B%d", r+6), values, b.styles["body"], 30)
 	}
 	b.check(stream.Flush())
 	b.next[sheet] = len(items) + 7
@@ -1000,7 +1078,7 @@ func (b *mrbReport) notes(count int) {
 	}
 	b.table("Catatan & Sumber", "Panduan pembacaan dan batas data", []string{"Bagian", "Catatan"}, []float64{32, 130}, rows)
 	rows = [][]any{}
-	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "List UP", "TAT", "Backlog rate", "SKM", "Cert accuracy", "Grand Design Pengadaan Alat", "PROSES BISNIS", "Cooperation"} {
+	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "List UP", "TAT", "Backlog rate", "SKM", "Cert accuracy", "Grand Design Pengadaan Alat", "PROSES BISNIS"} {
 		rows = append(rows, []any{name, "Tabel rekap belum tersedia dalam sumber database MRB; tidak dibuat sebagai sheet kosong."})
 	}
 	b.table("Catatan & Sumber", "Topik acuan yang belum memiliki tabel data", []string{"Topik", "Status"}, []float64{32, 130}, rows)
@@ -1031,8 +1109,7 @@ func (b *mrbReport) finish() {
 			col := mrbColName(i + 2)
 			b.check(b.w.SetColWidth(sheet, col, col, width))
 		}
-		// Remove the template's unused title color to the right of this sheet's
-		// actual content. Every visible report still begins at B2.
+		// Every report starts at B2; the title has no banner or body-cell border.
 		if len(widths) < 15 {
 			b.check(b.w.SetCellStyle(sheet, mrbColName(len(widths)+2)+"2", "P3", 0))
 		}
@@ -1040,10 +1117,10 @@ func (b *mrbReport) finish() {
 		b.style(sheet, 2, 2, len(widths)+1, "title")
 		b.check(b.w.MergeCell(sheet, "B3", end+"3"))
 		b.style(sheet, 3, 2, len(widths)+1, "note")
-		b.check(b.w.SetRowHeight(sheet, 2, 35))
-		b.check(b.w.SetRowHeight(sheet, 3, 31))
-		grid := false
-		zoom := 85.0
+		b.check(b.w.SetRowHeight(sheet, 2, 23))
+		b.check(b.w.SetRowHeight(sheet, 3, 22))
+		grid := true
+		zoom := 90.0
 		b.check(b.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
 		b.check(b.w.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 1, YSplit: 6, TopLeftCell: "B7", ActivePane: "bottomRight"}))
 		orientation := "landscape"

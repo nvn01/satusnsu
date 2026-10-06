@@ -6,17 +6,19 @@ import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./certificate-history.module.css";
+import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
 const format = (value: number) => value.toLocaleString("id-ID");
 const relationShades = ["rgba(17, 156, 217, 0.28)", "rgba(17, 156, 217, 0.16)", "rgba(17, 156, 217, 0.08)"];
 
 export default function CertificateHistory() {
+  const shortcut = useAnalysisShortcut();
   const [years, setYears] = useState<Year[] | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    apiFetch("/api/certificates/history", { cache: "no-store" })
+    apiFetch("/api/certificates/history?directorate=mrb", { cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error(); setYears((await response.json()).years); })
       .catch(() => setError("Riwayat sertifikat belum tersedia."));
   }, []);
@@ -34,7 +36,7 @@ export default function CertificateHistory() {
   const external = years.reduce((sum, item) => sum + item.external, 0);
   const internal = years.reduce((sum, item) => sum + item.internal, 0);
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
-  function open() { setIsOpen(true); }
+  function open() { if (!shortcut({ view: "history", chartId: "history-year", year: 0 })) setIsOpen(true); }
   return <section className={styles.section}>
     <div className={styles.heading}><div><span>RIWAYAT SERTIFIKAT</span><h2>Perkembangan 2020–2026</h2></div><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>

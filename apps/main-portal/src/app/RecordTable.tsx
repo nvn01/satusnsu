@@ -24,6 +24,8 @@ type TableData = {
   total: number; sourceTotal: number; page: number; pageSize: number; undated: number;
   metrics: { label: string; value: number; unit?: string }[];
   chart: Chart;
+  nativeChartType?: string;
+  presentations?: { value: string; label: string }[];
   facets: Facet[];
   numericFilters: NumericFilter[];
   sourceLabel?: string; grainNote?: string;
@@ -267,7 +269,7 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, initialGroup }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string }) {
+export default function RecordTable({ source, initialGroup, explorable = false }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; explorable?: boolean }) {
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<FilterValues>(() => typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {});
@@ -282,6 +284,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   const [expanded, setExpanded] = useState<string | null>(null);
   const [chartSelection, setChartSelection] = useState<ChartSelection | null>(null);
   const [chartContext, setChartContext] = useState<Chart | null>(null);
+  const [presentation, setPresentation] = useState("");
   const hasChartSelection = chartSelection !== null;
   const closeRow = useCallback(() => setExpanded(null), [setExpanded]);
   const [exportOpen, setExportOpen] = useState<ExportScope | null>(null);
@@ -303,6 +306,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   if (Object.keys(filters).length) query.set("filters", JSON.stringify(filters));
   if (Object.keys(bounds).length) query.set("bounds", JSON.stringify(Object.fromEntries(Object.entries(bounds).map(([label, limit]) => [label, { ...(limit.min !== "" ? { min: Number(limit.min) } : {}), ...(limit.max !== "" ? { max: Number(limit.max) } : {}) }]))));
   if (group) query.set("group", group);
+  if (presentation) query.set("presentation", presentation);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
   const hasFilters = !!(search.trim() || range.from || range.to || Object.keys(filters).length || Object.keys(bounds).length);
@@ -424,7 +428,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
   const currentPage = data?.page ?? page;
   const selectedRow = data?.records.find(row => row.id === expanded);
   const contextChart = chartContext ?? data?.chart;
-  const visibleChart = contextChart && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { ...contextChart, type: "heatmap" } : contextChart;
+  const visibleChart = contextChart && !presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { ...contextChart, type: "heatmap" } : contextChart;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
@@ -432,6 +436,12 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
     </div>;
   }
   return <div className={styles.tableView}>
+    {explorable && (data?.presentations?.length ?? 0) > 1 && <label className={styles.presentation}>Bentuk grafik<select aria-label="Bentuk grafik" value={presentation} disabled={disabled} onChange={event => {
+      const next = event.target.value;
+      setPresentation(next);
+      if (chartSelection) setChartContext(previous => ({ ...(previous ?? data!.chart), type: next || data!.nativeChartType || data!.chart.type }));
+      changed(false, chartSelection);
+    }}><option value="">Sesuai grafik</option>{data?.presentations?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
       const MetricIcon = metric.unit === "IDR" ? Coins : /petugas|pelanggan|pemilik/i.test(metric.label) ? Users : /tanggal/i.test(metric.label) ? CalendarCheck : /order/i.test(metric.label) ? ListOrdered : FileCheck;
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : `${count(metric.value)}${metric.unit ? ` ${metric.unit}` : ""}`}</strong></article>;

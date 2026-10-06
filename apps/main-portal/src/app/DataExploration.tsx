@@ -7,6 +7,8 @@ import { Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./data-exploration.module.css";
+import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { mrbLaboratories } from "../lib/analysis-pages";
 
 type Source = { mode?: string; label: string; cutoff: string; sourceRows: number; unclassified: number; notes: string[] };
 type Point = { label: string; count: number; amount?: number };
@@ -14,7 +16,7 @@ type Annual = { year: number; certificates: number; customers: number; repeatCus
 type Recap = { source: Source; summary: Annual; annual: Annual[]; frequency: Point[]; contribution: Point[]; prices: Point[]; government: { name: string; category: string; certificates: number; customers: number; amount: number }[]; topCustomers: Point[]; topTenAmount: number };
 type Services = { source: Source; total: number; dated: number; parameters: number; queueTotal: number; kinds: Point[]; labs: Point[]; statuses: Point[]; queueLabs: Point[]; queueAge: Point[]; upTrend: Point[]; upMaterials: Point[]; materials: Point[]; measurement: { label: string; count: number; median: number }[] };
 type Drill = { title: string; description: string; source: Record<string, string | number>; group: string };
-const fields = [["", "SNSU keseluruhan"], ["massa", "Massa"], ["panjang", "Panjang"], ["akustik", "Akustik dan Vibrasi"], ["pr", "Fotometri dan Radiometri"], ["kelistrikan", "Kelistrikan"], ["waktu&frekuensi", "Waktu dan Frekuensi"], ["suhu", "Suhu"], ["radiasipengion", "Radiasi Pengion"], ["metkim", "Kimia"], ["biologi", "Biologi"]];
+const fields = [["", "Semua laboratorium MRB"], ...mrbLaboratories.map(lab => [lab.field, lab.label])];
 const count = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const money = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const compactMoney = (n: number) => `Rp${new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(n)}`;
@@ -28,6 +30,7 @@ function Chart({ title, points, currency = false, onOpen }: { title: string; not
 }
 
 export default function DataExploration({ kind }: { kind: "recap" | "services" }) {
+  const shortcut = useAnalysisShortcut();
   const [year, setYear] = useState(2026);
   const [field, setField] = useState("");
   const [snapshot, setSnapshot] = useState("july");
@@ -39,7 +42,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const controller = new AbortController();
-    const query = new URLSearchParams({ year: String(year), field, ...(kind === "recap" ? { snapshot } : {}) });
+    const query = new URLSearchParams({ directorate: "mrb", year: String(year), field, ...(kind === "recap" ? { snapshot } : {}) });
     apiFetch(`/api/analytics/${kind === "recap" ? "certificate-recap" : "services"}?${query}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Data belum tersedia"); if (kind === "recap") setRecap(body as Recap); else setServices(body as Services); })
       .catch(cause => { if (cause.name !== "AbortError") setError(cause.message); })
@@ -69,6 +72,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
     const scopedFilters = { ...(extraFilters ?? {}) };
     const serviceKind = scopedFilters["Jenis Layanan"]?.[0] === "Kalibrasi" ? "kalibrasi" : scopedFilters["Jenis Layanan"]?.[0] === "Uji profisiensi" ? "uji_profisiensi" : "";
     if (serviceKind) delete scopedFilters["Jenis Layanan"];
+    if (shortcut({ view: kind, metric, year: overrideYear ?? year, field, value: currency ? "amount" : "count", ...(kind === "recap" ? { snapshot } : {}), ...(serviceKind ? { kind: serviceKind } : {}) }, group)) return;
     const filters = { ...scopedFilters, ...(label ? { [group]: [label] } : {}) };
     setActive({ title, description, group, source: { view: kind, metric, year: overrideYear ?? year, field, value: currency ? "amount" : "count", ...(kind === "recap" ? { snapshot } : {}), ...(serviceKind ? { kind: serviceKind } : {}), ...(Object.keys(filters).length ? { filters: JSON.stringify(filters) } : {}) } });
   }

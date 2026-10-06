@@ -192,3 +192,35 @@ Important reconciliation limits:
   procurement sources are disclosed. Existing SPARTA flow analysis remains
   separately labeled on the same dashboard.
 
+## MRB analysis navigation
+
+The main portal now reports MRB only. Existing root charts remain summaries;
+their general detail actions navigate to the corresponding Scientific, QMS,
+Services or Financial page. Point selection happens on those pages, preserves
+the full comparison chart, and filters its forming table. Laboratory entry
+starts with five MRB laboratory boxes.
+
+The source catalogue is `apps/main-portal/src/lib/analysis-pages.ts`. Dedicated
+pages reuse `/api/table-view` and its exports with `directorate=mrb`. This is a
+reporting cohort and does not replace the authenticated application's lab grant.
+Omitting the parameter preserves existing deputy/TK endpoint contracts. The
+cohort also applies to facets, full exports and source statistics. Raw workbook
+events require a matched request/detail source ID or an order whose requests all
+belong to MRB; ambiguous and unassigned events are excluded from MRB reporting.
+
+`presentation` changes only the diagram shape. Choices preserve series grain
+and distinguish missing values from zero. Choices are derived before additional
+point/search/date/row selections, retaining lab/year/directorate source limits.
+Changing shape does not change forming rows, metrics or export scope.
+
+The five requested PK indicators remain distinct from the six imported Renstra
+indicators. Official submission/new-service/SLA/PK targets still need owner
+confirmation. Budget displays reported PNBP pagu/usage, not all directorate
+spending. Pending source topics have an explicit unavailable state.
+
+Narrative papers/guidelines can use the existing `KnowledgePublication`
+(`publikasi_pengetahuan`) model: type, title, lab/directorate, authors, progress,
+status, dates, DOI, URL and linked document. Current diagrams retain audited
+imported forming rows; no schema change or unvalidated publication import is
+part of this navigation release.
+

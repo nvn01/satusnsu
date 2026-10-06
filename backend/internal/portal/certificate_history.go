@@ -33,7 +33,8 @@ func (api *spartaAPI) certificateHistory(w http.ResponseWriter, r *http.Request)
 		       count(*) FILTER (WHERE kode_relasi_pelanggan='AL')::int
 		FROM fakta_sertifikat
 		WHERE ($1='' OR bidang_pengukuran=$1)
-		GROUP BY 1 ORDER BY 1`, api.division)
+		  AND ($2='' OR kode_direktorat::text=$2)
+		GROUP BY 1 ORDER BY 1`, api.reportField(r), directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Riwayat belum tersedia"})
 		return
@@ -90,7 +91,8 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
-		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')`, year, api.division, search).Scan(&total)
+		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
+		  AND ($4='' OR kode_direktorat::text=$4)`, year, api.reportField(r), search, directorateScope(r.Context())).Scan(&total)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return
@@ -104,8 +106,9 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
-		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $4 OFFSET $5`,
-		year, api.division, search, pageSize, (page-1)*pageSize)
+		  AND ($4='' OR kode_direktorat::text=$4)
+		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $5 OFFSET $6`,
+		year, api.reportField(r), search, directorateScope(r.Context()), pageSize, (page-1)*pageSize)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return

@@ -110,16 +110,18 @@ func (api *spartaAPI) fetchRecap(ctx context.Context, mode string) ([]recapCerti
             FROM baris_impor r JOIN batch_impor b ON b.id=r.batch_impor_id
             CROSS JOIN LATERAL (SELECT r.data_mentah d) x
             WHERE b.checksum_berkas=$1 AND r.lembar_sumber='Olahan' AND d->>'Jenis Pelanggan'='E'
+            AND ($2::text='' OR lower(d->>'Bidang SNSU') IN ('massa','panjang','akustik','radiasipengion','biologi'))
             ORDER BY r.id`
-		args = []any{recapJulyChecksum}
+		args = []any{recapJulyChecksum, directorateScope(ctx)}
 	case "latest":
 		source.Label, source.Cutoff = "Sertifikat terpublikasi · September 2026", "2026-09-18"
 		source.Notes = append(source.Notes, "Publikasi terbaru memakai koreksi nama dan klasifikasi yang tersedia; sertifikat tanpa kode E tidak diasumsikan sebagai eksternal.")
 		sql = `SELECT nomor_sertifikat,nomor_sertifikat,COALESCE(nomor_pesanan,''),COALESCE(nama_pemilik,''),
             bidang_pengukuran,COALESCE(singkatan_instansi_pemerintah,''),COALESCE(kode_kategori_pemilik,''),
             tanggal_pengesahan::text,harga_tagihan_rupiah::double precision
-            FROM fakta_sertifikat WHERE kode_relasi_pelanggan='E' ORDER BY nomor_sertifikat`
-		if err := api.db.QueryRow(ctx, `SELECT count(*) FROM fakta_sertifikat WHERE kode_relasi_pelanggan IS NULL`).Scan(&source.Unclassified); err != nil {
+            FROM fakta_sertifikat WHERE kode_relasi_pelanggan='E' AND ($1='' OR kode_direktorat::text=$1) ORDER BY nomor_sertifikat`
+		args = []any{directorateScope(ctx)}
+		if err := api.db.QueryRow(ctx, `SELECT count(*) FROM fakta_sertifikat WHERE kode_relasi_pelanggan IS NULL AND ($1='' OR kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&source.Unclassified); err != nil {
 			return nil, source, err
 		}
 	default:

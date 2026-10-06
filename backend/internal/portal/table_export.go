@@ -537,7 +537,7 @@ func (api *spartaAPI) tableExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
 		return
 	}
-	data, status, err := api.loadTable(r)
+	data, status, err := api.loadPresentedTable(r)
 	if err != nil {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return

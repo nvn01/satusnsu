@@ -54,8 +54,12 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .nav-icon { display: grid; width: 30px; height: 30px; place-items: center; }
 .nav-children { position: relative; display: grid; gap: 1px; margin: 2px 0 8px 47px; padding-left: 13px; }
 .nav-children::before { position: absolute; inset: 6px auto 6px 0; width: 1px; content: ""; background: #dbe7ed; }
-.nav-children button { padding: 7px 0; color: #738793; text-align: left; background: none; border: 0; cursor: pointer; font-size: 12px; }
-.nav-children button:hover { color: var(--blue-deep); }
+.nav-children[hidden] { display: none; }
+.nav-parent { text-decoration: none; }
+.nav-children a { padding: 7px 5px; color: #738793; text-align: left; border-radius: 5px; text-decoration: none; font-size: 12px; line-height: 1.5; }
+.nav-children a:hover, .nav-children a.active { color: var(--blue-deep); background: #edf7fd; }
+.nav-children a.active { font-weight: 700; }
+.nav-children a:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
 .header-profile > span:first-child { display: grid; place-items: center; color: #fff; background: #6257d4; border-radius: 12px; font-weight: 800; }
 

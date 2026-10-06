@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { analysisPages, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
+
+test("every existing named root chart has a dedicated MRB destination", async () => {
+  const contracts = await readFile(new URL("../../../backend/internal/portal/table_chart_contracts.go", import.meta.url), "utf8");
+  for (const [, chartId, view] of contracts.matchAll(/"([\w-]+)":\s*\{View: "(\w+)"/g)) {
+    const destination = dashboardDestination({ view, chartId });
+    assert.ok(destination, chartId);
+    const url = new URL(destination, "https://portal.test");
+    const [section, slug] = url.pathname.slice(1).split("/");
+    const page = findAnalysisPage(section, slug);
+    assert.ok(page?.charts.some(chart => chart.id === url.searchParams.get("chart")), chartId);
+  }
+  const mrb = await readFile(new URL("../../../backend/internal/portal/mrb_performance.go", import.meta.url), "utf8");
+  for (const [, metric] of mrb.matchAll(/mrbNewPlot\("([\w-]+)"/g)) {
+    assert.ok(dashboardDestination({ view: "mrb", metric }), metric);
+  }
+});
+
+test("a root point opens general details while preserving its source cohort", () => {
+  const destination = new URL(dashboardDestination({ view: "recap", metric: "price", year: 2025, field: "panjang", snapshot: "latest", value: "amount", filters: '{"Bidang":["PR"]}', category: "Panjang", q: "client" }, "Rentang Tagihan"), "https://portal.test");
+  assert.equal(destination.pathname, "/services/crm");
+  assert.deepEqual([...destination.searchParams.keys()].sort(), ["chart", "lab", "snapshot", "year"]);
+  assert.equal(destination.searchParams.get("lab"), "panjang");
+  assert.equal(destination.searchParams.get("year"), "2025");
+  assert.equal(destination.searchParams.get("snapshot"), "latest");
+  const history = new URL(dashboardDestination({ view: "history", chartId: "history-year" }), "https://portal.test");
+  assert.equal(history.pathname, "/services/certificate-issued");
+});
+
+test("lab entry and navigation expose MRB only and unknown sources remain unmapped", () => {
+  assert.deepEqual(mrbLaboratories.map(lab => lab.field), ["massa", "panjang", "akustik", "radiasipengion", "biologi"]);
+  for (const page of analysisPages) {
+    assert.equal(new Set(page.charts.map(chart => chart.id)).size, page.charts.length, page.slug);
+    assert.ok(!page.charts.length === !!page.pending, page.slug);
+  }
+  const unknown = dashboardDestination({ view: "mrb", metric: "not-imported" });
+  assert.equal(unknown, undefined);
+  const tk = new URL(dashboardDestination({ view: "sparta", chartId: "sparta-divisions", field: "pr" }), "https://portal.test");
+  assert.equal(tk.searchParams.has("lab"), false);
+  const fixed = new URL(dashboardDestination({ view: "mrq", chartId: "mrq-comparison", field: "panjang" }), "https://portal.test");
+  assert.equal(fixed.searchParams.get("lab"), "massa");
+});

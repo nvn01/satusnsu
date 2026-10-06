@@ -86,28 +86,30 @@ type tableChart struct {
 }
 
 type tableData struct {
-	Title          string               `json:"title"`
-	SourceLabel    string               `json:"sourceLabel,omitempty"`
-	GrainNote      string               `json:"grainNote,omitempty"`
-	DateLabel      string               `json:"dateLabel"`
-	Columns        []tableColumn        `json:"columns"`
-	Records        []tableRow           `json:"records"`
-	Total          int                  `json:"total"`
-	SourceTotal    int                  `json:"sourceTotal"`
-	Page           int                  `json:"page"`
-	PageSize       int                  `json:"pageSize"`
-	Metrics        []tableMetric        `json:"metrics"`
-	Chart          tableChart           `json:"chart"`
-	Groups         []string             `json:"groups"`
-	Undated        int                  `json:"undated"`
-	AmountCol      int                  `json:"-"`
-	WeightCol      *int                 `json:"-"`
-	DateCol        int                  `json:"-"`
-	Query          url.Values           `json:"-"`
-	CategoryFilter *tableCategoryFilter `json:"categoryFilter,omitempty"`
-	Facets         []tableFacet         `json:"facets"`
-	NumericFilters []tableNumericFilter `json:"numericFilters"`
-	FacetLabels    []string             `json:"-"`
+	Title           string               `json:"title"`
+	SourceLabel     string               `json:"sourceLabel,omitempty"`
+	GrainNote       string               `json:"grainNote,omitempty"`
+	DateLabel       string               `json:"dateLabel"`
+	Columns         []tableColumn        `json:"columns"`
+	Records         []tableRow           `json:"records"`
+	Total           int                  `json:"total"`
+	SourceTotal     int                  `json:"sourceTotal"`
+	Page            int                  `json:"page"`
+	PageSize        int                  `json:"pageSize"`
+	Metrics         []tableMetric        `json:"metrics"`
+	Chart           tableChart           `json:"chart"`
+	NativeChartType string               `json:"nativeChartType,omitempty"`
+	Presentations   []tablePresentation  `json:"presentations,omitempty"`
+	Groups          []string             `json:"groups"`
+	Undated         int                  `json:"undated"`
+	AmountCol       int                  `json:"-"`
+	WeightCol       *int                 `json:"-"`
+	DateCol         int                  `json:"-"`
+	Query           url.Values           `json:"-"`
+	CategoryFilter  *tableCategoryFilter `json:"categoryFilter,omitempty"`
+	Facets          []tableFacet         `json:"facets"`
+	NumericFilters  []tableNumericFilter `json:"numericFilters"`
+	FacetLabels     []string             `json:"-"`
 }
 
 type tableSourceResponse struct {
@@ -650,7 +652,7 @@ func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
 		return
 	}
-	data, status, err := api.loadTable(r)
+	data, status, err := api.loadPresentedTable(r)
 	if err != nil {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return

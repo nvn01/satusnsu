@@ -1,0 +1,30 @@
+.page{animation:detailEntry 160ms ease-out;color:#173d52}
+.back{display:inline-flex;align-items:center;gap:7px;margin-bottom:20px;color:#17618b;text-decoration:none;font-size:13px}
+.back:hover{text-decoration:underline}
+.controls{display:flex;flex-wrap:wrap;align-items:end;gap:14px;margin-bottom:20px;padding:18px 20px;background:#fff;border:1px solid #cbdfea;border-radius:10px}
+.controls label{display:grid;gap:8px;color:#557187;font-size:12px;max-width:100%}
+.controls label:first-child{flex:1 1 360px;min-width:0}
+.controls select{max-width:100%;min-width:150px;min-height:42px;padding:9px 30px 9px 12px;background:#fff;border:1px solid #bdd7e7;border-radius:7px;color:#173d52;font:inherit;font-size:14px}
+.controls label:first-child select{width:100%}
+.note{margin:0 0 20px;font-size:13px;color:#557187;line-height:1.65;max-width:1000px}
+.pending{padding:28px;background:#fff;border:1px solid #cbdfea;border-radius:10px}
+.pending h2,.labPicker h2,.pkTable h2{font-size:18px;margin:0 0 14px;line-height:1.4}
+.pending p{font-size:14px;line-height:1.6;margin:0;color:#557187}
+.labPicker{margin-bottom:24px}
+.labPicker>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.labPicker button{display:flex;gap:12px;align-items:center;padding:20px;background:#fff;border:1px solid #cbdfea;border-radius:9px;text-align:left;color:#173d52;cursor:pointer}
+.labPicker button strong{flex:1;font-size:15px;line-height:1.5}
+.labPicker button svg{flex:0 0 auto;color:#17618b}
+.labPicker button[aria-pressed=true]{background:#deeffa;border-color:#168fdb}
+.labPicker button:hover{border-color:#168fdb}
+.pkTable{margin:0 0 24px;padding:20px;background:#fff;border:1px solid #cbdfea;border-radius:10px;overflow-x:auto}
+.pkTable table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;line-height:1.55}
+.pkTable th,.pkTable td{padding:12px;border-bottom:1px solid #e0ebf2;vertical-align:top}
+.pkTable thead{background:#f4f9fc;color:#557187}
+.pkTable th[scope=row]{min-width:150px;font-weight:600}
+.pkTable td:last-child{min-width:110px}
+.pkTable a{display:inline-flex;align-items:center;gap:6px;color:#17618b;text-decoration:none;white-space:nowrap}
+@keyframes detailEntry{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.labPicker>div{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{padding:14px;gap:12px}.controls label{flex:1 1 160px}.controls select{min-width:0;width:100%}.pkTable{padding:12px}}
+@media(max-width:430px){.labPicker>div{grid-template-columns:1fr}.labPicker button{padding:15px}}
+@media(prefers-reduced-motion:reduce){.page{animation:none}}

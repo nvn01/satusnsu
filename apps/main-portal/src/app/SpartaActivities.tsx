@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./sparta-analytics.module.css";
+import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
 type Activity = { kind: string; title: string; count: number; monthly: number[]; undated: number; paymentDateFilled?: number };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -21,11 +22,12 @@ const fallbackAccents = ["#056992", "#4f86a6", "#dc5b41", "#e09132", "#7da0b6", 
 const number = (value: number) => value.toLocaleString("id-ID");
 
 export default function SpartaActivities() {
+  const shortcut = useAnalysisShortcut();
   const [activities, setActivities] = useState<Activity[]>([]);
   const [error, setError] = useState("");
   const [active, setActive] = useState<{ activity: Activity; month: number } | null>(null);
   useEffect(() => {
-    apiFetch("/api/sparta/activities", { credentials: "same-origin", cache: "no-store" })
+    apiFetch("/api/sparta/activities?directorate=mrb", { credentials: "same-origin", cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error("unavailable"); const body = await response.json(); setActivities(body.activities); })
       .catch(() => setError("Riwayat proses belum dapat dimuat."));
   }, []);
@@ -38,6 +40,7 @@ export default function SpartaActivities() {
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
   }, [active, close]);
   function open(activity: Activity, month = 0) {
+    if (shortcut({ view: "activities", kind: activity.kind })) return;
     setActive({ activity, month });
   }
   return <section className={styles.activitiesSection}>

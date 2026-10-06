@@ -50,7 +50,7 @@ func (api *spartaAPI) fetchServiceRequests(ctx context.Context) ([]explorationRe
 	var reference string
 	// The last observed workflow date is an age reference, not a claimed live
 	// SPARTA snapshot date. Never age queues against the browser's current day.
-	err := api.db.QueryRow(ctx, `SELECT GREATEST(max(tanggal_daftar),max(tanggal_selesai_pengukuran),max(tanggal_selesai_laporan),max(tanggal_verifikasi))::text FROM permohonan_layanan WHERE NOT dihapus_di_sumber`).Scan(&reference)
+	err := api.db.QueryRow(ctx, `SELECT GREATEST(max(p.tanggal_daftar),max(p.tanggal_selesai_pengukuran),max(p.tanggal_selesai_laporan),max(p.tanggal_verifikasi))::text FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&reference)
 	if err != nil {
 		return nil, "", err
 	}
@@ -61,7 +61,7 @@ func (api *spartaAPI) fetchServiceRequests(ctx context.Context) ([]explorationRe
         COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(p.tanggal_pengesahan_sumber::text,''),
         COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0)
         FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
-        WHERE NOT p.dihapus_di_sumber ORDER BY p.id`)
+		WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id`, directorateScope(ctx))
 	if err != nil {
 		return nil, "", err
 	}

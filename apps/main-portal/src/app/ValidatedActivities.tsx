@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./validated-activities.module.css";
+import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
 type Chart = {
   kind: string; label: string; count: number; quarterly: number[];
@@ -33,6 +34,7 @@ const number = (value: number) => value.toLocaleString("id-ID");
 const display = (value: string) => value ? value.replaceAll("&", " & ").toUpperCase() : "Semua bidang";
 
 export default function ValidatedActivities() {
+  const shortcut = useAnalysisShortcut();
   const [field, setField] = useState("");
   const [through, setThrough] = useState("");
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -41,7 +43,7 @@ export default function ValidatedActivities() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ directorate: "mrb" });
     if (field) params.set("field", field);
     if (through) params.set("through", through);
     apiFetch(`/api/analytics/service-activity?${params}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
@@ -60,6 +62,7 @@ export default function ValidatedActivities() {
   }, [selection, close]);
 
   function open(chart: Chart, quarter = 0) {
+    if (shortcut({ view: "validated", kind: chart.kind, field })) return;
     setSelection({ chart, quarter });
   }
 

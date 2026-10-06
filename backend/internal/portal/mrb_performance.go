@@ -451,6 +451,9 @@ func (api *spartaAPI) mrbPerformance(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
 		return
 	}
+	if directorateScope(r.Context()) == "SNSU_MRB" {
+		data = scopeMrbPerformance(data)
+	}
 	writeJSON(w, 200, data)
 }
 func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
@@ -458,9 +461,18 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		return nil, status, err
 	}
 	q := r.URL.Query()
+	if year := q.Get("year"); year != "" && year != "0" {
+		n, err := strconv.Atoi(year)
+		if err != nil || n < 2020 || n > 2029 {
+			return nil, 400, errors.New("Tahun rekap MRB tidak valid")
+		}
+	}
 	all, err := api.fetchMrbPerformance(r.Context())
 	if err != nil {
 		return nil, 503, errors.New("Sumber rekap MRB belum dapat dimuat")
+	}
+	if directorateScope(r.Context()) == "SNSU_MRB" {
+		all = scopeMrbPerformance(all)
 	}
 	var plot *mrbPlot
 	for i := range all.Charts {
@@ -468,6 +480,14 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			plot = &all.Charts[i]
 			break
 		}
+	}
+	if q.Get("metric") == "budget" {
+		book, _, fetchErr := api.fetchMrbBook(r.Context())
+		if fetchErr != nil {
+			return nil, 503, errors.New("Sumber anggaran belum dapat dimuat")
+		}
+		budget := buildMrbBudget(book)
+		plot = &budget
 	}
 	if plot == nil {
 		return nil, 400, errors.New("Indikator MRB tidak valid")
@@ -484,6 +504,12 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		data.Columns[4].Type = "currency"
 	}
 	for _, o := range plot.Observations {
+		if field := q.Get("field"); field != "" && o.Lab != explorationLabName(field) {
+			continue
+		}
+		if year := q.Get("year"); year != "" && year != "0" && o.Year != year {
+			continue
+		}
 		var value any
 		if o.Value != nil {
 			value = *o.Value
@@ -584,4 +610,16 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 	data.Metrics = mrbObservationMetrics(data.Records, plot.Unit, observed)
 	data.Query = q
 	return data, 200, nil
+}
+
+func buildMrbBudget(book mrbBook) mrbPlot {
+	plot := mrbNewPlot("budget", "Anggaran PNBP MRB · pagu dan penggunaan", "grouped-column", "Pagu dan penggunaan dana PNBP dilaporkan; bukan seluruh pagu direktorat. Nilai yang belum diisi tetap kosong.", "IDR")
+	for row := 7; row <= 11; row++ {
+		year := mrbString(book["Rekap PNBP"][row], "B")
+		for index, column := range []string{"E", "F"} {
+			plot.add(book, "Rekap PNBP", row, column, year, []string{"Pagu", "Penggunaan"}[index], year, "MRB", "IDR", book.number("Rekap PNBP", fmt.Sprintf("%s%d", column, row)), "", "Anggaran bersumber PNBP")
+		}
+	}
+	mrbFinishPlot(&plot)
+	return plot
 }

@@ -1,0 +1,92 @@
+export type AnalysisOption = {
+  id: string;
+  title: string;
+  source: Record<string, string | number>;
+  group: string;
+  labs?: boolean;
+  years?: boolean;
+  fixedLab?: string;
+};
+export type AnalysisPage = {
+  section: string;
+  slug: string;
+  label: string;
+  charts: AnalysisOption[];
+  note?: string;
+  pending?: string;
+  labEntry?: boolean;
+};
+export const mrbLaboratories = [
+  { field: "massa", label: "Massa" },
+  { field: "panjang", label: "Panjang" },
+  { field: "akustik", label: "Akustik dan Vibrasi" },
+  { field: "radiasipengion", label: "Radiasi Pengion" },
+  { field: "biologi", label: "Biologi" },
+];
+const mrb = (id: string, title: string, type: string, labs = true): AnalysisOption => ({ id: "mrb-" + id, title, source: { view: "mrb", metric: id, chartType: type }, group: "Kategori", labs, years: !["personnel", "gender", "education", "positions", "cmc-count", "guidelines", "ilc"].includes(id) });
+const sparta = (id: string, title: string): AnalysisOption => ({ id, title, source: { view: "sparta", chartId: id, dimension: "all" }, group: "", labs: true });
+const mrq = (id: string, title: string, metric: string): AnalysisOption => ({ id, title, source: { view: "mrq", chartId: id, metric }, group: "", fixedLab: "massa" });
+const service = (metric: string, group: string, title: string, extra: Record<string, string | number> = {}): AnalysisOption => ({ id: "services-" + metric + "-" + group + "-" + (extra.value ?? "count") + "-" + (extra.kind ?? ""), title, source: { view: "services", metric, year: 2026, value: "count", ...extra }, group, labs: true, years: true });
+const recap = (metric: string, group: string, title: string, currency = false): AnalysisOption => ({ id: "recap-" + metric + "-" + (currency ? "amount" : "count"), title, source: { view: "recap", metric, year: 2026, snapshot: "july", value: currency ? "amount" : "count" }, group, labs: true, years: true });
+const activity = (kind: string, title: string, validated = true): AnalysisOption => ({ id: (validated ? "validated-" : "activities-") + kind, title, source: { view: validated ? "validated" : "activities", kind, chartId: validated ? "validated-quarters" : "activity-months", quarter: 0, month: 0 }, group: validated ? "Triwulan" : "Bulan", labs: validated });
+
+// Navigation and dashboard shortcuts use the same source catalogue. Source
+// cohorts are never inferred from a display title or a clicked point.
+export const analysisPages: AnalysisPage[] = [
+  { section: "scientific", slug: "cmc", label: "CMC", charts: [mrb("cmc-profile", "Profil CMC MRB · per lab dan tahun", "line"), mrb("cmc-count", "Jumlah CMC MRB · 2026", "column")], note: "Jumlah CMC adalah stok kemampuan yang dilaporkan. Target dan realisasi submit CMC pada Perjanjian Kinerja belum tersedia." },
+  { section: "scientific", slug: "key-comparison", label: "Key Comparison", charts: [mrb("ilc", "Partisipasi ILC menurut jenis perbandingan", "column"), { ...mrb("ilc", "Partisipasi per laboratorium", "column"), id: "mrb-ilc-lab", group: "Laboratorium" }], note: "Status dan nama perbandingan mengikuti catatan sumber; pengukuran selesai belum berarti hasil akhir terbit." },
+  { section: "scientific", slug: "peer-review", label: "Peer Review", charts: [], pending: "Catatan peer review MRB belum tersedia di sumber yang sudah diimpor." },
+  { section: "scientific", slug: "new-development", label: "New Development", charts: [mrb("development", "Pengembangan kemampuan · status catatan", "stacked-column"), { ...mrb("development", "Topik pengembangan menurut laboratorium", "column"), id: "mrb-development-lab", group: "Laboratorium" }], note: "Topik pengembangan belum dapat dihitung sebagai layanan baru yang sudah tersedia. Target PK dan tanggal layanan mulai tersedia perlu dilengkapi." },
+  { section: "scientific", slug: "recalibration", label: "Recalibration", charts: [mrb("recalibration", "Rekalibrasi · tahap pelaksanaan", "stacked-column"), { ...mrb("recalibration", "Catatan rekalibrasi per lab", "column"), id: "mrb-recalibration-lab", group: "Laboratorium" }] },
+  { section: "scientific", slug: "snsu-guideline", label: "SNSU Guideline", charts: [mrb("guidelines", "Panduan SNSU yang telah diterbitkan", "column")], note: "Sumber sekarang memuat stok panduan dan catatan rencana review per lab; belum ada daftar lengkap judul dan berkas setiap panduan." },
+  { section: "scientific", slug: "scientific-paper", label: "Scientific Paper", charts: [mrb("papers", "Catatan karya ilmiah per lab dan tahun", "grouped-column"), { ...mrb("papers", "Status karya ilmiah", "bar"), id: "mrb-papers-status", group: "Status / Keterangan" }], note: "Judul, penulis, dan status tersedia pada Rincian. Catatan karya ilmiah mencakup yang terbit, dipresentasikan, dan status yang belum diisi." },
+  { section: "scientific", slug: "sni", label: "Dukungan SNI", charts: [mrb("sni", "Dukungan perumusan SNI", "column")] },
+  { section: "qms", slug: "compliance", label: "Compliance", charts: [], pending: "Sumber QMS compliance belum memuat hasil penilaian. Persentase compliance belum dapat dihitung." },
+  { section: "qms", slug: "human-resources", label: "Human Resources", charts: [mrb("personnel", "Jumlah personel per tim", "column"), mrb("gender", "Gender per tim", "grouped-column"), mrb("education", "Kualifikasi pendidikan", "doughnut"), mrb("positions", "Jabatan fungsional", "column", false), mrb("training", "Pengembangan kompetensi SDM", "column", false)] },
+  { section: "services", slug: "laboratories", label: "Laboratorium", labEntry: true, charts: [service("requests", "Jenis Layanan", "Jenis permohonan layanan"), service("requests", "Status Analitik", "Status permohonan"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean"), service("measurement", "Bidang", "Observasi lama pengukuran"), { id: "history-year", title: "Sertifikat menurut tahun", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true }, mrq("mrq-comparison", "Massa · daftar vs sertifikat", "comparison"), mrq("mrq-provinces", "Massa · order per provinsi", "requests"), mrq("mrq-province-map", "Massa · peta order", "requests"), mrq("mrq-insitu", "Massa · insitu", "insitu")] },
+  { section: "services", slug: "certificate-issued", label: "Certificate Issued", charts: [mrb("certificates", "Sertifikat yang dilaporkan MRB · 2021–2025", "grouped-column"), { id: "history-year-issued", title: "Riwayat sertifikat database · 2020–2026", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true }, sparta("sparta-months", "Sertifikat disahkan per bulan · 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan"), sparta("sparta-status", "Status pada sertifikat"), mrq("mrq-certificates", "Massa · sertifikat per sublingkup", "certificates"), mrq("mrq-customer-split", "Massa · internal dan eksternal", "certificates"), mrq("mrq-cert-months", "Massa · sertifikat per bulan", "certificates"), mrq("mrq-scope-months", "Massa · sertifikat per bulan dan sublingkup", "certificates")] },
+  { section: "services", slug: "turnaround-time", label: "Turnaround Time", charts: [sparta("sparta-duration", "Durasi daftar sampai pengesahan"), sparta("sparta-target", "Pengesahan dibanding target selesai"), service("measurement", "Bidang", "Observasi lama pengukuran")], note: "Target selesai yang tersimpan pada snapshot belum menjadi definisi resmi ketepatan layanan pada PK. Lama pengukuran memakai pasangan tanggal mulai–selesai, bukan seluruh turnaround time." },
+  { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },
+  { section: "services", slug: "satisfaction-score", label: "Satisfaction Score", charts: [sparta("sparta-survey", "Kelengkapan tanggal pengisian survei")], note: "Sumber hanya memuat tanggal pengisian survei. Skor kepuasan belum tersedia; grafik ini menunjukkan kelengkapan tanggal." },
+  { section: "services", slug: "certificate-accuracy", label: "Certificate Accuracy", charts: [activity("revisi", "Revisi sertifikat · aktivitas bertanggal"), activity("revisi", "Revisi pada ekspor sumber", false)], note: "Catatan revisi tersedia. Revisi belum dapat disamakan dengan sertifikat tidak akurat tanpa klasifikasi alasan dan definisi indikator." },
+  { section: "services", slug: "crm", label: "CRM", charts: [sparta("sparta-customers", "Kantor pelanggan terbanyak"), recap("frequency", "Kelompok Pelanggan", "Frekuensi layanan per pelanggan"), recap("contribution", "Kelompok Pelanggan", "Pelanggan menurut kontribusi tagihan"), recap("contribution", "Kelompok Pelanggan", "Tagihan menurut kelompok pelanggan", true), recap("price", "Rentang Tagihan", "Sertifikat menurut rentang tagihan"), recap("price", "Rentang Tagihan", "Nilai tagihan per rentang sertifikat", true), recap("government", "Instansi", "Layanan instansi pemerintah dan PTN"), recap("government", "Instansi", "Tagihan instansi pemerintah dan PTN", true), recap("customers", "Nama Pemilik", "Pelanggan dengan tagihan terbesar", true), mrq("mrq-order-customers", "Massa · pelanggan dengan order terbanyak", "requests")] },
+  { section: "services", slug: "pt", label: "PT", charts: [service("up", "Tahun Sumber", "Pendaftaran uji profisiensi 2017–2026", { year: 0 }), service("requests", "Alat / Skema", "Bahan uji yang didaftarkan untuk UP", { kind: "uji_profisiensi" })], note: "Jumlah pendaftaran UP bukan jumlah peserta unik atau hasil uji. Rincian parameter yang relasinya belum tervalidasi tidak digabungkan." },
+  { section: "services", slug: "operations", label: "Operasional layanan", charts: [service("requests", "Jenis Layanan", "Jenis permohonan layanan"), service("requests", "Bidang", "Permohonan layanan per lab"), service("requests", "Status Analitik", "Status seluruh permohonan"), service("requests", "Bidang", "Permohonan kalibrasi per lab", { kind: "kalibrasi" }), service("materials", "Produk BA", "Produk pada pesanan bahan acuan"), service("materials", "Produk BA", "Subtotal pesanan bahan acuan", { value: "amount" }), mrq("mrq-order", "Massa · status order", "requests"), mrq("mrq-requests-scope", "Massa · permohonan per sublingkup", "requests"), mrq("mrq-request-months", "Massa · pendaftaran per bulan", "requests"), mrq("mrq-executor", "Massa · pelaksanaan", "executor"), mrq("mrq-supervisor", "Massa · penyeliaan", "supervisor"), ...["pelaksana", "penyelia", "target-selesai", "target-terima", "billing"].flatMap((kind, index) => [activity(kind, ["Pelaksana", "Penyelia", "Perubahan target selesai", "Perubahan target terima alat", "Catatan tagihan"][index]), activity(kind, ["Pelaksana", "Penyelia", "Perubahan target selesai", "Perubahan target terima alat", "Catatan tagihan"][index] + " · ekspor sumber", false)])] },
+  { section: "cooperation", slug: "international-representation", label: "Int’l Representation", charts: [], pending: "Data perwakilan internasional MRB belum tersedia dalam sumber yang diimpor." },
+  { section: "cooperation", slug: "national-cooperation", label: "National Cooperation", charts: [], pending: "Sumber baru menyebut Pusarpedal sebagai mitra; rincian kerja sama nasional belum tersedia." },
+  { section: "cooperation", slug: "international-cooperation", label: "Int’l Cooperation", charts: [], pending: "Sumber baru menyebut UNIDO dan IAEA; rincian kegiatan kerja sama internasional belum tersedia." },
+  { section: "financial", slug: "performance", label: "Perjanjian Kinerja & IKU", charts: [mrb("iku", "Capaian IKU terhadap target", "bullet", false)], note: "Target dan realisasi mengikuti enam indikator pada Renstra & IKU. Pemetaan lima IKU PK yang diminta Pak Ian masih perlu konfirmasi; nilai yang belum diisi tetap kosong." },
+  { section: "financial", slug: "budget", label: "Budget", charts: [mrb("budget", "Anggaran PNBP MRB · pagu dan penggunaan", "grouped-column", false)], note: "Pagu dan penggunaan pada rekap PNBP adalah anggaran bersumber PNBP. Angka ini belum mewakili seluruh anggaran direktorat." },
+  { section: "financial", slug: "pnbp", label: "PNBP", charts: [mrb("pnbp", "PNBP dilaporkan · target dan capaian", "grouped-column", false), mrb("pnbp-monthly", "PNBP MRB per bulan · 2025–2026", "line", false), mrq("mrq-pnbp", "Massa · tagihan bertanggal bayar per sublingkup", "pnbp"), mrq("mrq-pnbp-scope", "Massa · tagihan per sublingkup", "pnbp"), mrq("mrq-grand-total", "Massa · ringkasan tagihan", "pnbp"), mrq("mrq-paid-customers", "Massa · pelanggan dengan tagihan dibayar terbesar", "pnbp")], note: "PNBP pelaporan dan tagihan SPARTA memiliki sumber serta definisi berbeda. Tagihan bertanggal bayar masih memerlukan rekonsiliasi penerimaan kas." },
+  { section: "financial", slug: "grant", label: "Grant", charts: [], pending: "Data hibah MRB belum tersedia dalam sumber yang diimpor." },
+  { section: "financial", slug: "maintenance", label: "Maintenance", charts: [mrb("maintenance", "Status pemeliharaan sarana dan prasarana", "stacked-column", false), mrb("maintenance-estimates", "Estimasi biaya pemeliharaan · 2026", "dot", false)] },
+];
+
+export const navigationGroups = [
+  { label: "Scientific", section: "scientific", icon: "science" },
+  { label: "QMS", section: "qms", icon: "qms" },
+  { label: "Services", section: "services", icon: "service" },
+  { label: "Cooperation", section: "cooperation", icon: "cooperation" },
+  { label: "Financial", section: "financial", icon: "financial" },
+] as const;
+export const analysisPath = (page: AnalysisPage) => "/" + page.section + "/" + page.slug;
+export const findAnalysisPage = (section: string, slug: string) => analysisPages.find(page => page.section === section && page.slug === slug);
+
+export function dashboardDestination(source: Record<string, string | number>, group?: string): string | undefined {
+  const candidates = analysisPages.filter(page => !page.labEntry).flatMap(page => page.charts.map(chart => ({ page, chart }))).concat(analysisPages.filter(page => page.labEntry).flatMap(page => page.charts.map(chart => ({ page, chart }))));
+  const found = candidates.find(({ chart }) => {
+    if (chart.source.view !== source.view) return false;
+    if (source.chartId) return chart.source.chartId === source.chartId;
+    if (source.view === "mrb") return chart.source.metric === source.metric && chart.group === "Kategori";
+    if (source.view === "activities" || source.view === "validated") return chart.source.kind === source.kind;
+    return chart.source.metric === source.metric && chart.group === group && (chart.source.value ?? "count") === (source.value ?? "count") && (chart.source.kind ?? "") === (source.kind ?? "");
+  });
+  if (!found) return undefined;
+  const query = new URLSearchParams({ chart: found.chart.id });
+  const field = found.chart.fixedLab ?? String(source.field ?? "");
+  if (mrbLaboratories.some(lab => lab.field === field)) query.set("lab", field);
+  if (found.chart.years && source.year !== undefined) query.set("year", String(source.year));
+  if (source.snapshot === "july" || source.snapshot === "latest") query.set("snapshot", source.snapshot);
+  // Point values, table filters and bounds intentionally stay inside details.
+  return analysisPath(found.page) + "?" + query.toString();
+}

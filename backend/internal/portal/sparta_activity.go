@@ -34,7 +34,8 @@ func (api *spartaAPI) activities(w http.ResponseWriter, r *http.Request) {
 	rows, err := api.db.Query(r.Context(), `SELECT lembar_sumber,data_mentah FROM baris_impor
 		WHERE batch_impor_id=(SELECT id FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'
 		ORDER BY tanggal_data_sumber DESC NULLS LAST, diunggah_pada DESC LIMIT 1)
-		AND lembar_sumber IN ('Daftar Pelaksana','Daftar Penyelia','Perubahan Target Selesai','Perubahan Target Terima Alat','Revisi Sertifikat','Billing')`)
+		AND lembar_sumber IN ('Daftar Pelaksana','Daftar Penyelia','Perubahan Target Selesai','Perubahan Target Terima Alat','Revisi Sertifikat','Billing')
+		AND `+workbookActivityScopeSQL(1), directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 		return
@@ -126,6 +127,10 @@ func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
 	where := `batch_impor_id=(SELECT id FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'
 		ORDER BY tanggal_data_sumber DESC NULLS LAST, diunggah_pada DESC LIMIT 1) AND lembar_sumber=$1`
 	args := []any{definition.Sheet}
+	if code := directorateScope(r.Context()); code != "" {
+		args = append(args, code)
+		where += ` AND ` + workbookActivityScopeSQL(2)
+	}
 	if month > 0 {
 		args = append(args, fmt.Sprintf("2026-%02d", month))
 		where += fmt.Sprintf(` AND LEFT(data_mentah->>'%s',7)=$%d`, definition.DateKey, len(args))

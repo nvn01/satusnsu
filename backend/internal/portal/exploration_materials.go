@@ -14,10 +14,12 @@ func (api *spartaAPI) materialTable(ctx context.Context, year int, field string)
         COALESCE(p.status_sumber,''),d.status_kaitan,COALESCE(k.id_sumber,''),COALESCE(d.id_induk_sumber,'')
         FROM rincian_layanan d JOIN permohonan_layanan p ON p.id=d.permohonan_id
         LEFT JOIN katalog_layanan k ON k.id=d.katalog_layanan_id
+        LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
         WHERE d.jenis='bahan_acuan' AND d.status_kaitan='matched' AND NOT p.dihapus_di_sumber
         AND ($1::int=0 OR EXTRACT(year FROM p.tanggal_daftar)::int=$1)
         AND ($2::text='' OR CASE p.bidang_sumber WHEN 'kimia' THEN 'metkim' ELSE p.bidang_sumber END=$2)
-        ORDER BY d.id`, year, field)
+        AND ($3::text='' OR l.kode_direktorat::text=$3)
+        ORDER BY d.id`, year, field, directorateScope(ctx))
 	if err != nil {
 		return nil, err
 	}

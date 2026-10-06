@@ -60,6 +60,9 @@ func tableExportFilename(data *tableData, extension string, now time.Time) strin
 	if year := q.Get("year"); len(year) == 4 && !strings.Contains(title, year) {
 		context = append(context, year)
 	}
+	if q.Get("directorate") == "mrb" {
+		context = append(context, "SNSU-MRB")
+	}
 	if field := q.Get("field"); field != "" {
 		context = append(context, "lab-"+field)
 	}

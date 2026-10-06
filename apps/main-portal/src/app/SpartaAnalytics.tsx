@@ -8,6 +8,7 @@ import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 import ValidatedActivities from "./ValidatedActivities";
+import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
 type Item = { name: string; count: number };
 type TargetDivision = { name: string; total: number; known: number; onTime: number };
@@ -47,12 +48,13 @@ function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { item
 }
 
 export default function SpartaAnalytics() {
+  const shortcut = useAnalysisShortcut();
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState("");
   const [active, setActive] = useState<Drilldown | null>(null);
 
   useEffect(() => {
-    apiFetch("/api/sparta/insights", { credentials: "same-origin", cache: "no-store" })
+    apiFetch("/api/sparta/insights?directorate=mrb", { credentials: "same-origin", cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error("Data belum tersedia."); setData(await response.json()); })
       .catch(() => setError("Data SPARTA belum dapat dimuat. Coba muat ulang halaman."));
   }, []);
@@ -65,9 +67,10 @@ export default function SpartaAnalytics() {
       choices[labels[dimension]] = [selected];
     }
     const chartId = sourceChart ?? chartIds[group ?? dimension];
+    if (shortcut({ view: "sparta", chartId, dimension: "all" })) return;
     const chartTitles: Record<string, string> = { "sparta-months": "Sertifikat per bulan", "sparta-divisions": "Sertifikat menurut bidang", "sparta-instruments": "Sertifikat menurut alat pelanggan", "sparta-customers": "Sertifikat menurut kantor pelanggan", "sparta-duration": "Durasi penyelesaian", "sparta-target": "Target selesai pada ekspor", "sparta-status": "Status pada sertifikat", "sparta-survey": "Tanggal survei terisi" };
     setActive({ dimension, value, title: chartTitles[chartId] ?? title, description: chartTitles[chartId] ? "Daftar sertifikat pada snapshot SPARTA 2026. Pilihan dari grafik diterapkan melalui filter tabel dan dapat diubah." : description, group, chartId, filters: Object.keys(choices).length ? JSON.stringify(choices) : undefined });
-  }, []);
+  }, [shortcut]);
   const close = useCallback(() => { setActive(null); }, []);
   useEffect(() => {
     if (!active) return;
@@ -92,7 +95,7 @@ export default function SpartaAnalytics() {
             <polyline points="14 2 14 8 20 8" />
             <path d="m9 15 2 2 4-4" />
           </svg>
-          <div><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Seluruh bidang pada ekspor ↗</small></div>
+          <div><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Bidang MRB pada ekspor ↗</small></div>
         </button>
         <button type="button" className={styles.kpi} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}>
           <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

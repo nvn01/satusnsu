@@ -63,7 +63,8 @@ func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, e
 	}
 	err = api.db.QueryRow(r.Context(), `SELECT count(*),max(tanggal_data_sumber)
 		FROM fakta_sertifikat
-		WHERE tanggal_pengesahan >= DATE '2026-01-01' AND tanggal_pengesahan < DATE '2027-01-01'`).
+		WHERE tanggal_pengesahan >= DATE '2026-01-01' AND tanggal_pengesahan < DATE '2027-01-01'
+		AND ($1='' OR kode_direktorat::text=$1)`, directorateScope(r.Context())).
 		Scan(&result.Certificates, &result.SourceAsOf)
 	if err != nil {
 		return result, err
@@ -71,7 +72,8 @@ func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, e
 	rows, err := api.db.Query(r.Context(), `SELECT DISTINCT lower(bidang_pengukuran)
 		FROM fakta_sertifikat
 		WHERE tanggal_pengesahan >= DATE '2026-01-01' AND tanggal_pengesahan < DATE '2027-01-01'
-		ORDER BY lower(bidang_pengukuran)`)
+		AND ($1='' OR kode_direktorat::text=$1)
+		ORDER BY lower(bidang_pengukuran)`, directorateScope(r.Context()))
 	if err != nil {
 		return result, err
 	}
@@ -96,14 +98,16 @@ func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, e
 		c.nomor_sertifikat,c.nomor_pesanan,lower(c.bidang_pengukuran),c.tanggal_pengesahan
 		FROM aktivitas_layanan a
 		LEFT JOIN permohonan_layanan p ON p.id=a.permohonan_id
+		LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		LEFT JOIN fakta_sertifikat c ON c.permohonan_id=p.id
 		  AND c.tanggal_pengesahan >= DATE '2026-01-01' AND c.tanggal_pengesahan < DATE '2027-01-01'
 		WHERE a.dihapus_di_sumber=false
 		  AND (p.id IS NULL OR p.dihapus_di_sumber=false)
+		  AND ($2='' OR l.kode_direktorat::text=$2)
 		  AND (a.tanggal_kejadian IS NULL OR a.tanggal_kejadian <= $1::date)
 		  AND ((a.tanggal_kejadian >= DATE '2026-01-01')
 		    OR (c.tanggal_pengesahan >= DATE '2026-01-01' AND c.tanggal_pengesahan < DATE '2027-01-01'))
-		ORDER BY a.tabel_sumber,a.id_sumber`, result.SourceAsOf.In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02"))
+		ORDER BY a.tabel_sumber,a.id_sumber`, result.SourceAsOf.In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02"), directorateScope(r.Context()))
 	if err != nil {
 		return result, err
 	}

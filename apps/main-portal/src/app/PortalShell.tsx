@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronDown, Menu } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { apiFetch } from "../lib/portal-api";
+import { analysisPages, analysisPath, navigationGroups } from "../lib/analysis-pages";
+
+type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
+const subscribeDate = () => () => undefined;
+const currentDate = () => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Asia/Jakarta" }).format(new Date());
+const desktopNavigationQuery = "(min-width: 921px)";
+function subscribeNavigationViewport(onChange: () => void) {
+  const query = window.matchMedia(desktopNavigationQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const desktopNavigationSnapshot = () => window.matchMedia(desktopNavigationQuery).matches;
+const serverNavigationSnapshot = () => true;
+
+function Icon({ name }: { name: IconName }) {
+  const common = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (name === "dashboard") return <svg {...common}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>;
+  if (name === "science") return <svg {...common}><path d="M9 3h6" /><path d="M10 3v6l-5.2 8.4A2.3 2.3 0 0 0 6.8 21h10.4a2.3 2.3 0 0 0 2-3.6L14 9V3" /><path d="M7.4 16h9.2" /></svg>;
+  if (name === "qms") return <svg {...common}><path d="m12 3 7 3v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3Z" /><path d="m9 12 2 2 4-4" /></svg>;
+  if (name === "service") return <svg {...common}><path d="M4 5h16v14H4z" /><path d="M8 3v4M16 3v4M4 10h16" /><path d="m9 15 2 2 4-4" /></svg>;
+  if (name === "cooperation") return <svg {...common}><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c.5-4 2.2-6 5-6s4.5 2 5 6" /><path d="M14 15c3.5-.4 5.7 1.2 6.5 4.5" /></svg>;
+  return <svg {...common}><path d="M4 20V10M9 20V4M15 20v-7M20 20V7" /><path d="M2 20h20" /></svg>;
+}
+
+export default function PortalShell({ children, title = "Dashboard Kinerja SNSU MRB", subtitle = "Rekap capaian, layanan, dan kegiatan laboratorium.", section }: { children: React.ReactNode; title?: string; subtitle?: string; section?: string }) {
+  const pathname = usePathname();
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const isDesktop = useSyncExternalStore(subscribeNavigationViewport, desktopNavigationSnapshot, serverNavigationSnapshot);
+  const sidebarOpen = isDesktop ? desktopSidebarOpen : mobileSidebarOpen;
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  useEffect(() => {
+    if (isDesktop || !mobileSidebarOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const menuButton = menuButtonRef.current;
+    document.body.style.overflow = "hidden";
+    sidebarRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    function handleNavigationKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileSidebarOpen(false);
+      } else if (event.key === "Tab") {
+        const controls = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? []).filter(node => node.getClientRects().length > 0);
+        const first = controls?.[0];
+        const last = controls?.[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    }
+    document.addEventListener("keydown", handleNavigationKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleNavigationKey);
+      menuButton?.focus();
+    };
+  }, [isDesktop, mobileSidebarOpen]);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let checking = false;
+    async function checkSession() {
+      if (checking || controller.signal.aborted) return;
+      checking = true;
+      window.clearTimeout(timer);
+      try {
+        const response = await apiFetch("/api/auth/me", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("Akun belum dapat diperiksa");
+        const account = await response.json();
+        if (controller.signal.aborted) return;
+        setUser(account);
+        const expires = Date.parse(account.sessionExpiresAt);
+        const serverTime = Date.parse(response.headers.get("date") ?? "") || Date.now();
+        timer = window.setTimeout(checkSession, Number.isFinite(expires) ? Math.min(2_147_483_647, Math.max(1000, expires - serverTime + 1000)) : 60_000);
+      } catch (cause) {
+        if (!controller.signal.aborted && !(cause instanceof DOMException && cause.name === "AbortError")) timer = window.setTimeout(checkSession, 30_000);
+      } finally {
+        checking = false;
+      }
+    }
+    const checkWhenVisible = () => { if (document.visibilityState === "visible") void checkSession(); };
+    void checkSession();
+    window.addEventListener("focus", checkWhenVisible);
+    window.addEventListener("online", checkWhenVisible);
+    document.addEventListener("visibilitychange", checkWhenVisible);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", checkWhenVisible);
+      window.removeEventListener("online", checkWhenVisible);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+    };
+  }, []);
+  const initials = user?.displayName.split(" ").map((part) => part[0]).slice(0, 2).join("") ?? "··";
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const response = await apiFetch("/api/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("Logout gagal");
+      window.location.replace("/login");
+    } catch {
+      setSignOutError("Gagal keluar. Coba lagi.");
+      setSigningOut(false);
+    }
+  }
+  const today = useSyncExternalStore(subscribeDate, currentDate, () => "");
+  function toggleSidebar() {
+    if (isDesktop) setDesktopSidebarOpen((open) => !open);
+    else setMobileSidebarOpen((open) => !open);
+  }
+
+  return <div className={`app-shell${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+    <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
+      <div className="brand-block"><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
+      <nav className="main-nav" aria-label="Navigasi utama"><p className="nav-label">Menu utama · MRB</p>
+        <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link>
+        {navigationGroups.map(group => {
+          const expanded = !collapsedGroups.includes(group.section);
+          return <div className="nav-group" key={group.section}><button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setCollapsedGroups(previous => expanded ? [...previous, group.section] : previous.filter(item => item !== group.section))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown size={16} aria-hidden="true" style={{ transform: expanded ? undefined : "rotate(-90deg)" }} /></button><div className="nav-children" id={"nav-" + group.section} hidden={!expanded}>{analysisPages.filter(page => page.section === group.section).map(page => <Link href={analysisPath(page)} key={page.slug} className={pathname === analysisPath(page) ? "active" : undefined} aria-current={pathname === analysisPath(page) ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div>;
+        })}
+      </nav>
+    </aside>
+    {mobileSidebarOpen ? <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} /> : null}
+    <main className="main-area" inert={!isDesktop && mobileSidebarOpen}>
+      <div className="topbar">
+        <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
+        <div className="date-block"><strong>{today}</strong></div>
+        <div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+      </div>
+      <header className="top-header"><div className="page-intro"><div><span className="page-kicker">SNSU MRB</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>
+      <div className="dashboard-canvas">{children}</div>
+    </main>
+  </div>;
+}

@@ -1,5 +1,6 @@
 "use client";
 import { apiFetch } from "../lib/portal-api";
+import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -636,6 +637,7 @@ function StaffBars({
 }
 
 export default function MRQDashboard() {
+  const shortcut = useAnalysisShortcut();
   const [data, setData] = useState<MRQData | null>(null);
   const [error, setError] = useState("");
   const [active, setActive] = useState<DrillFilter | null>(null);
@@ -666,8 +668,9 @@ export default function MRQDashboard() {
     if (filter.metric === "pnbp" && filter.chartType === "doughnut") chartId = "mrq-pnbp";
     if (filter.chartType === "summary-table") chartId = "mrq-grand-total";
     if (filter.chartType === "stacked-bar") chartId = "mrq-customer-split";
+    if (shortcut({ view: "mrq", metric: filter.metric, chartId: filter.chartId ?? chartId, field: "massa" })) return;
     setActive({ group, chartType: "bar", chartId, ...filter });
-  }, []);
+  }, [shortcut]);
 
   const closeDrill = useCallback(() => {
     setActive(null);

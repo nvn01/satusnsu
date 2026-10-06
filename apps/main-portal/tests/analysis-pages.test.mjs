@@ -43,3 +43,9 @@ test("lab entry and navigation expose MRB only and unknown sources remain unmapp
   const fixed = new URL(dashboardDestination({ view: "mrq", chartId: "mrq-comparison", field: "panjang" }), "https://portal.test");
   assert.equal(fixed.searchParams.get("lab"), "massa");
 });
+
+test("exploration root cohorts include calibration-only status and UP charts", () => {
+  for (const [metric, group, kind] of [["requests", "Status Analitik", "kalibrasi"], ["requests", "Alat / Skema", "uji_profisiensi"], ["queue", "Bidang", ""], ["up", "Tahun Sumber", ""]]) {
+    assert.ok(dashboardDestination({ view: "services", metric, kind, value: "count", year: 2026 }, group), [metric,group,kind].join(" / "));
+  }
+});

@@ -48,6 +48,7 @@ func workbookActivityScopeSQL(parameter int) string {
         WHEN COALESCE(data_mentah->>'ID Pendaftarankalibrasi Detil','')<>'' THEN
             EXISTS (SELECT 1 FROM rincian_layanan d JOIN permohonan_layanan p ON p.id=d.permohonan_id
                 JOIN laboratorium l ON l.id=p.laboratorium_id WHERE d.sumber='SPARTA'
+                AND d.tabel_sumber='tb_pendaftarankalibrasi_detil'
                 AND d.id_sumber=data_mentah->>'ID Pendaftarankalibrasi Detil' AND l.kode_direktorat::text=$%[1]d)
         ELSE COALESCE(data_mentah->>'No. Order','')<>'' AND data_mentah->>'No. Order' IN
             (SELECT p.nomor_pesanan FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id

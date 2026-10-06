@@ -216,13 +216,27 @@ Important reconciliation limits:
 
 ## MRB analysis navigation
 
-The main portal reports MRB only. Sidebar menus open an overview with related
-diagram cards grouped by data source. SDM and training are separate groups, as
-are reported PNBP and SPARTA billing. A card or its `Lihat data` action opens
+The main portal reports MRB only. The root dashboard presents 17 selected
+diagrams and four KPI cards; detailed analyses remain in the sidebar menus.
+Repeated customer, instrument, geographic and billing presentations are omitted
+from the root rather than repeating the same insight in multiple sections.
+Sidebar menus open an overview with related diagram cards grouped by data
+source. SDM and training are separate groups. PNBP contains two full-width MRB
+report charts; the two distinct Massa billing previews are in Laboratory >
+Massa, linked from PNBP. The old billing chart detail routes remain available.
+A card or its `Lihat data` action opens
 that diagram's detail route (`?chart=<id>`), with source controls and forming
 rows. Point selection happens only in detail, preserves the full comparison
 chart, and filters its forming table. Root dashboard chart shortcuts continue
-to open general diagram detail while retaining their source cohort. Laboratory
+to open general diagram detail while retaining their laboratory/directorate
+cohort. They do not preselect a year or point. Dated detail sources load every
+available source year (`year=0`); legacy detail `year` query parameters do not
+add a hidden restriction. Year selection uses the existing table's `Tahun` or
+`Tahun Sumber` facet, alongside date controls and point selection. There is no
+separate year selector above the diagrams. Reset clears that year facet too.
+The filter toolbar has a 22 px gap before the table on desktop and mobile.
+The Satu SNSU logo links to the root dashboard and closes the mobile drawer.
+Laboratory
 entry starts with five MRB laboratory boxes and then shows the selected lab's
 grouped diagrams. The shared portal frame stays mounted during menu navigation
 to retain sidebar scroll position and expanded groups.
@@ -237,7 +251,7 @@ belong to MRB; ambiguous and unassigned events are excluded from MRB reporting.
 
 `presentation` changes only the diagram shape. Choices preserve series grain
 and distinguish missing values from zero. Choices are derived before additional
-point/search/date/row selections, retaining lab/year/directorate source limits.
+point/search/date/row selections, retaining laboratory/directorate source limits.
 Changing shape does not change forming rows, metrics or export scope.
 
 The five requested PK indicators remain distinct from the six imported Renstra

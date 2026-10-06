@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import PortalFrame from "./PortalFrame";
 
 export const metadata: Metadata = {
   title: "Dashboard Kinerja | Satu SNSU",
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="id">
-      <body>{children}</body>
+      <body><PortalFrame>{children}</PortalFrame></body>
     </html>
   );
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { analysisPages, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
+import { analysisPages, analysisGroups, analysisSource, analysisDetailPath, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
 
 test("every existing named root chart has a dedicated MRB destination", async () => {
   const contracts = await readFile(new URL("../../../backend/internal/portal/table_chart_contracts.go", import.meta.url), "utf8");
@@ -48,4 +48,31 @@ test("exploration root cohorts include calibration-only status and UP charts", (
   for (const [metric, group, kind] of [["requests", "Status Analitik", "kalibrasi"], ["requests", "Alat / Skema", "uji_profisiensi"], ["queue", "Bidang", ""], ["up", "Tahun Sumber", ""]]) {
     assert.ok(dashboardDestination({ view: "services", metric, kind, value: "count", year: 2026 }, group), [metric,group,kind].join(" / "));
   }
+});
+
+test("overviews separate reporting and billing and retain every source exactly once", () => {
+  const pnbp = analysisGroups(findAnalysisPage("financial", "pnbp"));
+  assert.equal(pnbp.length, 2);
+  assert.ok(pnbp[0].charts.every(chart => chart.source.view === "mrb"));
+  assert.ok(pnbp[1].charts.every(chart => chart.source.view === "mrq"));
+  const hr = analysisGroups(findAnalysisPage("qms", "human-resources"));
+  assert.equal(hr[0].charts.length, 4);
+  assert.deepEqual(hr[1].charts.map(chart => chart.source.metric), ["training"]);
+  for (const page of analysisPages) {
+    assert.deepEqual(analysisGroups(page).flatMap(group => group.charts.map(chart => chart.id)).sort(), page.charts.map(chart => chart.id).sort());
+  }
+});
+
+test("laboratory overview and detail retain cohort without adding point filters", () => {
+  const page = findAnalysisPage("services", "laboratories");
+  const groups = analysisGroups(page, "panjang");
+  assert.ok(groups.flatMap(group => group.charts).every(chart => !chart.fixedLab || chart.fixedLab === "panjang"));
+  const chart = groups[0].charts[0];
+  const href = new URL(analysisDetailPath(page, chart, "panjang"), "https://portal.test");
+  assert.equal(href.searchParams.get("lab"), "panjang");
+  assert.deepEqual([...href.searchParams.keys()].sort(), ["chart", "lab"]);
+  const source = analysisSource(chart, "panjang");
+  assert.equal(source.field, "panjang");
+  assert.equal(source.directorate, "mrb");
+  assert.equal(source.year, "2026");
 });

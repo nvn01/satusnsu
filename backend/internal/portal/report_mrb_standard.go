@@ -122,6 +122,24 @@ func (b *mrbReport) row(sheet string, row int, values []any, style string, width
 	b.check(b.w.SetRowHeight(sheet, row, min(409, height)))
 }
 func (b *mrbReport) table(sheet, title string, headers []string, widths []float64, rows [][]any) (int, int) {
+	widths = append([]float64(nil), widths...)
+	for i, width := range widths {
+		widths[i] = min(width, 80)
+		if i >= len(headers) {
+			continue
+		}
+		switch headers[i] {
+		case "Lab", "Laboratorium", "Lab / lokasi":
+			widths[i] = min(widths[i], 22)
+		case "Tahun":
+			// Ringkasan reuses this column for its sheet-name links below the charts.
+			if sheet != "Ringkasan" {
+				widths[i] = min(widths[i], 10)
+			}
+		case "Tim / jabatan", "Jabatan / catatan sumber":
+			widths[i] = min(widths[i], 42)
+		}
+	}
 	r := b.next[sheet]
 	if r == 0 {
 		r = 5
@@ -226,6 +244,14 @@ func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCe
 	if err != nil {
 		return nil, err
 	}
+	// StreamWriter serializes the sheet view when it starts. Clear the template
+	// panes before streaming the certificate appendix as well as normal sheets.
+	for _, sheet := range w.GetSheetList() {
+		if err := w.SetPanes(sheet, &excelize.Panes{}); err != nil {
+			w.Close()
+			return nil, err
+		}
+	}
 	b := &mrbReport{w: w, source: source, read: newReportEvaluator(book), values: map[string]map[string]*reportCell{}, next: map[string]int{}, widths: map[string][]float64{}, styles: map[string]int{}, missing: map[string]string{}, chartsByID: map[string]excelize.Chart{}}
 	b.makeStyles()
 	b.finance()
@@ -247,7 +273,11 @@ func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCe
 		}
 	}
 	b.certificateSources(filtered)
-	b.recapSources()
+	for _, sheet := range w.GetSheetList() {
+		if sheet == "Baris Rekap MRB" {
+			b.check(w.DeleteSheet(sheet))
+		}
+	}
 	b.notes(len(filtered))
 	b.finish()
 	if b.err != nil {
@@ -418,10 +448,11 @@ func (b *mrbReport) certificates(data mrbPerformanceData) {
 		}
 	}
 	headers := []string{"Tahun", "Lab", "Target", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des", "Capaian", "% capaian", "Tepat waktu", "Terlambat", "% tepat waktu"}
-	widths := []float64{12, 20, 12}
-	for i := 3; i < len(headers); i++ {
-		widths = append(widths, 14)
+	widths := []float64{10, 16, 12}
+	for i := 0; i < 12; i++ {
+		widths = append(widths, 7.5)
 	}
+	widths = append(widths, 12, 12, 13, 12, 14)
 	b.table("Rekap Rincian Sertifikat", "Rincian bulanan MRB • rekap pelaporan tersimpan", headers, widths, rows)
 }
 
@@ -584,7 +615,7 @@ func (b *mrbReport) roadmap() {
 			}
 		}
 	}
-	widths := []float64{28, 14, 40, 130}
+	widths := []float64{22, 14, 40, 80}
 	b.table("ROADMAP", "Rencana MRB 2025–2029 • per lab, tahun dan bidang kegiatan", []string{"Laboratorium", "Tahun", "Bidang kegiatan", "Rencana / kebutuhan"}, widths, rows)
 	start, _ := b.table("ROADMAP", "Pembobotan topik pengembangan • rincian per parameter", []string{"Laboratorium", "Nilai", "Parameter", "Topik pengembangan"}, widths, weights)
 	for _, offset := range totalOffsets {
@@ -1006,62 +1037,6 @@ func (b *mrbReport) certificateSources(items []reportCertificate) {
 	b.check(b.w.AutoFilter(sheet, fmt.Sprintf("B5:%s%d", mrbColName(len(columns)+1), len(items)+5), nil))
 }
 
-func mrbReportSourceCell(sheet, col string, row int) bool {
-	switch sheet {
-	case "Rekap PNBP":
-		return mrbCol(col) >= 2 && mrbCol(col) <= 6 || col == "L" || col == "M" || col == "N"
-	case "PNBP Per Lab":
-		return mrbCol(col) <= 8 || mrbCol(col) >= 16 && mrbCol(col) <= 22 && row >= 27 && row <= 32
-	case "Sertifikat":
-		return row <= 10
-	case "CMC Submission":
-		if mrbCol(col) >= 8 {
-			return (row == 5 || row == 6 || row == 7 || row == 9 || row == 36) && mrbCol(col) <= 12
-		}
-		return mrbCol(col) <= 6
-	case "Kebutuhan Stakeholder":
-		return row < 7 || row > 12
-	}
-	return true
-}
-
-func (b *mrbReport) recapSources() {
-	rows := [][]any{}
-	allowed := map[string]bool{}
-	for sheet := range b.next {
-		allowed[sheet] = true
-	}
-	allowed[mrbIKUSheet] = true
-	allowed["Rekap Rincian sertifikat "] = true
-	allowed["PIVOT"] = true
-	sheets := []string{}
-	for s := range b.source {
-		if allowed[s] {
-			sheets = append(sheets, s)
-		}
-	}
-	sort.Strings(sheets)
-	for _, s := range sheets {
-		for _, r := range mrbRows(b.source, s) {
-			source := b.source[s][r]
-			cols := []string{}
-			for c := range source.Cells {
-				if mrbReportSourceCell(s, c, r) {
-					cols = append(cols, c)
-				}
-			}
-			sort.Slice(cols, func(i, j int) bool { return mrbCol(cols[i]) < mrbCol(cols[j]) })
-			for _, c := range cols {
-				rows = append(rows, []any{s, r, c + strconv.Itoa(r), source.ID, textValue(source.Cells[c])})
-			}
-		}
-	}
-	b.table("Baris Rekap MRB", "Asal sel rekap • bagian MRB dan register bersama yang disertakan", []string{"Sheet sumber", "Baris", "Sel", "ID baris database", "Isi sel sumber"}, []float64{30, 10, 15, 42, 130}, rows)
-	if len(rows) > 0 {
-		b.check(b.w.AutoFilter("Baris Rekap MRB", fmt.Sprintf("B6:F%d", len(rows)+6), nil))
-	}
-}
-
 func (b *mrbReport) notes(count int) {
 	rows := [][]any{
 		{"Cakupan", "MRB; SPIP MR dan Regulasi tetap mencakup register bersama SNSU sesuai permintaan."},
@@ -1122,7 +1097,6 @@ func (b *mrbReport) finish() {
 		grid := true
 		zoom := 90.0
 		b.check(b.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
-		b.check(b.w.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 1, YSplit: 6, TopLeftCell: "B7", ActivePane: "bottomRight"}))
 		orientation := "landscape"
 		size, width, height := 8, 1, 0
 		fit := true

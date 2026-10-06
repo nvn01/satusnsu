@@ -544,6 +544,12 @@ func formattedReport(kind string, source mrbBook, data mrbPerformanceData, items
 			return nil, err
 		}
 	}
+	for _, sheet := range w.GetSheetList() {
+		if err = w.SetPanes(sheet, &excelize.Panes{}); err != nil {
+			w.Close()
+			return nil, err
+		}
+	}
 	return cacheReportCharts(w)
 }
 

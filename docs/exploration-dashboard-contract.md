@@ -194,11 +194,16 @@ Important reconciliation limits:
 
 ## MRB analysis navigation
 
-The main portal now reports MRB only. Existing root charts remain summaries;
-their general detail actions navigate to the corresponding Scientific, QMS,
-Services or Financial page. Point selection happens on those pages, preserves
-the full comparison chart, and filters its forming table. Laboratory entry
-starts with five MRB laboratory boxes.
+The main portal reports MRB only. Sidebar menus open an overview with related
+diagram cards grouped by data source. SDM and training are separate groups, as
+are reported PNBP and SPARTA billing. A card or its `Lihat data` action opens
+that diagram's detail route (`?chart=<id>`), with source controls and forming
+rows. Point selection happens only in detail, preserves the full comparison
+chart, and filters its forming table. Root dashboard chart shortcuts continue
+to open general diagram detail while retaining their source cohort. Laboratory
+entry starts with five MRB laboratory boxes and then shows the selected lab's
+grouped diagrams. The shared portal frame stays mounted during menu navigation
+to retain sidebar scroll position and expanded groups.
 
 The source catalogue is `apps/main-portal/src/lib/analysis-pages.ts`. Dedicated
 pages reuse `/api/table-view` and its exports with `directorate=mrb`. This is a
@@ -223,4 +228,8 @@ Narrative papers/guidelines can use the existing `KnowledgePublication`
 status, dates, DOI, URL and linked document. Current diagrams retain audited
 imported forming rows; no schema change or unvalidated publication import is
 part of this navigation release.
+
+Excel exports have no frozen or split panes. The MRB workbook omits the raw
+`Baris Rekap MRB` cell appendix, retains individual certificate records, and
+uses narrower month/laboratory columns with wrapped narrative descriptions.
 

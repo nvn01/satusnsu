@@ -72,6 +72,37 @@ export const navigationGroups = [
 export const analysisPath = (page: AnalysisPage) => "/" + page.section + "/" + page.slug;
 export const findAnalysisPage = (section: string, slug: string) => analysisPages.find(page => page.section === section && page.slug === slug);
 
+export function analysisSource(chart: AnalysisOption, lab = "", year = String(chart.source.year ?? 0), snapshot = String(chart.source.snapshot ?? "july")) {
+  return { ...chart.source, directorate: "mrb", ...(chart.labs && lab ? { field: lab } : {}), ...(chart.years ? { year } : {}), ...(chart.source.view === "recap" ? { snapshot } : {}) };
+}
+
+export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "") {
+  const query = new URLSearchParams({ chart: chart.id });
+  const field = chart.fixedLab ?? lab;
+  if (mrbLaboratories.some(item => item.field === field)) query.set("lab", field);
+  return analysisPath(page) + "?" + query;
+}
+
+export function analysisGroups(page: AnalysisPage, lab = "") {
+  const groups = new Map<string, AnalysisOption[]>();
+  for (const chart of page.charts) {
+    if (lab && chart.fixedLab && chart.fixedLab !== lab) continue;
+    const view = chart.source.view;
+    let label = page.label;
+    if (page.slug === "human-resources") label = chart.source.metric === "training" ? "Pengembangan kompetensi" : "Komposisi SDM";
+    else if (page.slug === "certificate-issued") label = view === "mrb" ? "Rekap pelaporan MRB" : view === "history" ? "Riwayat sertifikat" : view === "sparta" ? "Sertifikat SPARTA · 2026" : "Sertifikat layanan Massa";
+    else if (page.slug === "pnbp") label = view === "mrb" ? "PNBP pelaporan MRB" : "Tagihan layanan · Massa";
+    else if (page.slug === "crm") label = view === "sparta" ? "Sertifikat dan kantor pelanggan" : view === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan layanan Massa";
+    else if (page.slug === "operations") label = view === "services" ? chart.source.metric === "materials" ? "Pesanan bahan acuan" : "Permohonan layanan" : view === "mrq" ? "Pelaksanaan layanan Massa" : view === "validated" ? "Kegiatan layanan bertanggal" : "Catatan ekspor kegiatan";
+    else if (page.labEntry) label = view === "history" ? "Riwayat sertifikat" : view === "mrq" ? "Layanan Massa" : "Permohonan dan pelaksanaan layanan";
+    else if (page.slug === "turnaround-time") label = view === "services" ? "Lama pengukuran" : "Durasi dan target layanan";
+    else if (page.slug === "certificate-accuracy") label = view === "validated" ? "Aktivitas revisi bertanggal" : "Catatan revisi ekspor";
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label)!.push(chart);
+  }
+  return [...groups].map(([label, charts]) => ({ label, charts }));
+}
+
 export function dashboardDestination(source: Record<string, string | number>, group?: string): string | undefined {
   const candidates = [...analysisPages.filter(page => !page.labEntry), ...analysisPages.filter(page => page.labEntry)].flatMap(page => page.charts.map(chart => ({ page, chart })));
   const found = candidates.find(({ chart }) => {

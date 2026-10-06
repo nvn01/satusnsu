@@ -17,7 +17,7 @@ import ChartLabel, { chartLabelLines } from "./ChartLabel";
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean };
-type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean };
+export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean };
 type ChartSelection = { category: string; series?: string };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
@@ -106,7 +106,7 @@ function DateRangePicker({ value, label, disabled, onApply }: { value: Range; la
   </div>;
 }
 
-function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (category: string, series?: string) => void; selection?: ChartSelection | null }) {
+export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (category: string, series?: string) => void; selection?: ChartSelection | null }) {
   const points = chart.points;
   const colors = ["#056992", "#4f86a6", "#7da0b6", "#a9becb", "#d8dee3", "#e5b8a4", "#df8c6d", "#dc5b41"];
   const pointColor = (point: Point, index: number) => point.color ? `#${point.color}` : colors[index % colors.length];

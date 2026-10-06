@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Building2, Table2 } from "lucide-react";
+import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisGroups, analysisSource, mrbLaboratories } from "../lib/analysis-pages";
+import { apiFetch } from "../lib/portal-api";
+import DashboardChartPreview from "./DashboardChartPreview";
+import { Diagram, type Chart } from "./RecordTable";
+import MrbVisual from "./MrbVisual";
+import styles from "./analysis-detail.module.css";
+
+const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+const colors = ["056992", "4f86a6", "7da0b6", "a9becb", "dc5b41"];
+const pkSources = [
+  ["Jumlah layanan baru", "Topik tersedia; layanan operasional dan target belum dikonfirmasi.", "/scientific/new-development?chart=mrb-development"],
+  ["Submit CMC", "Stok tersedia; data pengajuan dan target belum tersedia.", "/scientific/cmc?chart=mrb-cmc-count"],
+  ["Jumlah sertifikat", "Rekap tersedia; target PK perlu dikonfirmasi.", "/services/certificate-issued?chart=mrb-certificates"],
+  ["% ketepatan layanan", "Tanggal target tersedia; definisi dan target PK belum dikonfirmasi.", "/services/turnaround-time?chart=sparta-target"],
+  ["Serapan anggaran", "Rekap anggaran tersedia; cakupan PK perlu dikonfirmasi.", "/financial/budget?chart=mrb-budget"],
+];
+
+function OverviewVisual({ chart, wide }: { chart: Chart; wide: boolean }) {
+  const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
+  if (chart.type === "bar" || chart.type === "column" && chart.points.length > 6 && (chart.series?.length ?? 1) === 1) {
+    const max = Math.max(1, ...chart.points.map(point => point.value));
+    return <div className={styles.barList} role="img" aria-label={chart.title}>{chart.points.map((point, i) => <div key={point.label} title={point.label + ": " + value(point.value)}><span>{point.label}</span><div><i style={{ width: point.value / max * 100 + "%", background: "#" + (point.color ?? colors[i % colors.length]) }} /></div><strong>{point.missing ? "–" : value(point.value)}</strong></div>)}</div>;
+  }
+  if (chart.type === "doughnut") {
+    const total = chart.points.reduce((sum, point) => sum + point.value, 0);
+    const circumference = 2 * Math.PI * 76;
+    return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)}</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
+  }
+  if (["line", "column", "grouped-column", "stacked-column", "heatmap"].includes(chart.type)) return <MrbVisual compact={!wide} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
+  return <Diagram chart={chart} />;
+}
+
+function OverviewChart({ page, option, lab, single }: { page: AnalysisPage; option: AnalysisOption; lab: string; single: boolean }) {
+  const router = useRouter();
+  const root = useRef<HTMLElement>(null);
+  const [ready, setReady] = useState(false);
+  const [result, setResult] = useState<{ chart?: Chart; error?: string }>({});
+  const query = new URLSearchParams(Object.entries(analysisSource(option, lab)).map(([key, value]) => [key, String(value)]));
+  query.set("group", option.group);
+  query.set("pageSize", "5");
+  const queryString = query.toString();
+  const href = analysisDetailPath(page, option, lab);
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setReady(true); observer.disconnect(); }
+    }, { rootMargin: "250px" });
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
+    apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+      .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
+      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart }); })
+      .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
+    return () => controller.abort();
+  }, [ready, queryString]);
+  const chart = result.chart && option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { ...result.chart, type: "heatmap" } : result.chart;
+  const wide = single || !!chart && (["bullet", "dot", "map", "summary-table", "progress", "target", "heatmap"].includes(chart.type) || chart.type !== "bar" && chart.points.length > 6 || (chart.series?.length ?? 0) > 3);
+  return <article ref={root} className={styles.overviewCard + (wide ? " " + styles.wideCard : "")} aria-label={option.title} aria-busy={!chart && !result.error}>
+    <h3><Link href={href}>{option.title}</Link></h3>
+    {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => router.push(href)}><OverviewVisual chart={chart} wide={wide} /></DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + option.title}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>
+  </article>;
+}
+
+export default function AnalysisOverview({ page, initialLab }: { page: AnalysisPage; initialLab: string }) {
+  const [lab, setLab] = useState(mrbLaboratories.some(item => item.field === initialLab) ? initialLab : "");
+  const groups = analysisGroups(page, page.labEntry ? lab : "");
+  return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · MRB"}>
+    {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
+      {page.labEntry && <div className={styles.labPicker}><h2>Pilih laboratorium MRB</h2><div>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => setLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div></div>}
+      {(!page.labEntry || lab) && <>
+        {page.note && <details className={styles.dataNote}><summary>Catatan data</summary><p>{page.note}</p></details>}
+        {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
+        {groups.map(group => <section className={styles.overviewGroup} key={group.label} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid}>{group.charts.map(option => <OverviewChart key={option.id + lab} page={page} option={option} lab={page.labEntry ? lab : ""} single={group.charts.length === 1} />)}</div></section>)}
+      </>}
+    </>}
+  </section>;
+}

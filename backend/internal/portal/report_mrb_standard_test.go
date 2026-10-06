@@ -23,6 +23,24 @@ func TestStandardMRBReportScopeAndMissingPeriods(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Close()
+	for _, sheet := range w.GetSheetList() {
+		if sheet == "Baris Rekap MRB" {
+			t.Fatal("unrequested source-cell appendix retained")
+		}
+		panes, err := w.GetPanes(sheet)
+		if err != nil || panes.Freeze || panes.Split || panes.XSplit != 0 || panes.YSplit != 0 {
+			t.Fatalf("sticky or split panes on %s: %+v err=%v", sheet, panes, err)
+		}
+	}
+	for _, tc := range []struct {
+		sheet, col string
+		max        float64
+	}{{"ROADMAP", "B", 22}, {"ROADMAP", "E", 80}, {"Rekap Rincian Sertifikat", "E", 8}} {
+		width, err := w.GetColWidth(tc.sheet, tc.col)
+		if err != nil || width > tc.max {
+			t.Fatalf("oversized column %s!%s=%v err=%v", tc.sheet, tc.col, width, err)
+		}
+	}
 	for _, tc := range []struct{ sheet, cell, want string }{{"PNBP Per Lab", "H7", "300"}, {"PNBP Per Lab", "H23", "30"}, {"PNBP Per Lab", "H24", ""}, {"SDM", "G13", "7"}, {"Sertifikat", "G12", "6"}, {"Sertifikat", "H12", ""}} {
 		v, err := w.GetCellValue(tc.sheet, tc.cell, excelize.Options{RawCellValue: true})
 		if err != nil || v != tc.want {

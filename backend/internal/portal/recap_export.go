@@ -237,14 +237,12 @@ func excelRecapWorkbook(items []recapCertificate, source explorationSource) (*ex
 			check(wb.SetColWidth(sheet, "AC", "AD", 25))
 			check(wb.SetColWidth(sheet, "AS", "AT", 25))
 			check(wb.SetRowHeight(sheet, 3, 42))
-			check(wb.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 4, YSplit: 3, TopLeftCell: "E4", ActivePane: "bottomRight"}))
 		} else {
 			lastCol := "K"
 			if sheet == "Pelanggan" {
 				lastCol = "F"
 			}
 			check(wb.SetCellStyle(sheet, "A1", lastCol+"1", head))
-			check(wb.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}))
 			check(wb.SetColWidth(sheet, "C", "E", 30))
 		}
 	}

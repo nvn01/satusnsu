@@ -154,7 +154,7 @@ func recapSnapshotFilename(mode string) string {
 func reportExportNames(now time.Time) map[string]string {
 	return map[string]string{
 		"mrb":          datedExportFilename("Rekap capaian SNSU MRB", []string{"database-lengkap"}, "xlsx", now),
-		"certificates": datedExportFilename("Analisis rekap sertifikat 2020-2026", []string{"database-lengkap"}, "xlsx", now),
+		"certificates": datedExportFilename("Analisis rekap sertifikat dan SNSU 2020-2026", []string{"database-lengkap"}, "xlsx", now),
 		"all":          datedExportFilename("Rekap capaian MRB dan analisis sertifikat", []string{"database-lengkap"}, "zip", now),
 	}
 }

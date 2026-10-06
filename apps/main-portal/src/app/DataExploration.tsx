@@ -3,7 +3,7 @@ import { apiFetch } from "../lib/portal-api";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Table2, X } from "lucide-react";
+import { Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./data-exploration.module.css";
@@ -35,7 +35,6 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
   const [services, setServices] = useState<Services | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [exporting, setExporting] = useState(false);
   const [active, setActive] = useState<Drill | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -76,24 +75,13 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
   function chart(metric: string, group: string, title: string, note: string, points: Point[], currency = false, overrideYear?: number, extraFilters?: Record<string, string[]>) {
     return <Chart key={`${metric}-${group}-${currency}`} title={title} note={note} points={points} currency={currency} onOpen={() => open(metric, group, title, note, undefined, currency, overrideYear, extraFilters)} />;
   }
-  async function exportRecap() {
-    setExporting(true); setError("");
-    try {
-      const response = await apiFetch(`/api/analytics/certificate-recap/export?snapshot=${snapshot}`, { credentials: "same-origin", cache: "no-store" });
-      if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil");
-      const link = document.createElement("a"), url = URL.createObjectURL(await response.blob());
-      link.href = url; link.download = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "Rekap2-SNSU.xlsx";
-      document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor belum berhasil"); }
-    finally { setExporting(false); }
-  }
   return <section className={styles.section} aria-label={kind === "recap" ? "Rekap2 pelanggan dan tagihan" : "Layanan lintas laboratorium"}>
     <header className={styles.heading}><div><span>{kind === "recap" ? "REKAP2 · PELANGGAN EKSTERNAL" : "SPARTA · LAYANAN LINTAS LAB"}</span><h2>{kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan aktivitas laboratorium"}</h2></div>
-      {kind === "recap" && <div className={styles.export}><button type="button" onClick={exportRecap} disabled={loading || exporting || !recap}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel Rekap2 lengkap"}</button><small>Semua lab · 2021–2026 · snapshot terpilih</small></div>}</header>
+    </header>
     <div className={styles.filters}>
-      <label>Tahun<select value={year} disabled={loading || exporting} onChange={event => { resetForFilter(); setYear(Number(event.target.value)); }}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
-      <label>Laboratorium<select value={field} disabled={loading || exporting} onChange={event => { resetForFilter(); setField(event.target.value); }}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
-      {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading || exporting} onChange={event => { resetForFilter(); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · sumber asli Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
+      <label>Tahun<select value={year} disabled={loading} onChange={event => { resetForFilter(); setYear(Number(event.target.value)); }}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+      <label>Laboratorium<select value={field} disabled={loading} onChange={event => { resetForFilter(); setField(event.target.value); }}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
+      {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading} onChange={event => { resetForFilter(); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · sumber asli Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {loading && <p className={styles.empty} role="status">Memuat data sumber…</p>}

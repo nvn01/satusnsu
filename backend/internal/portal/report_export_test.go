@@ -164,7 +164,7 @@ func TestReportDatabaseQA(t *testing.T) {
 			v, err := check.GetCellValue("Rekap1", "O5", excelize.Options{RawCellValue: true})
 			t.Log("2026 external certificates", v, err)
 		} else {
-			v, err := check.GetCellValue("SDM", "H11", excelize.Options{RawCellValue: true})
+			v, err := check.GetCellValue("SDM", "G13", excelize.Options{RawCellValue: true})
 			if err != nil || v != "40" {
 				t.Fatal("education total", v, err)
 			}

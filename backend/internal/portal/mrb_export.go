@@ -316,7 +316,16 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		files[selection] = buffer.Bytes()
 	}
 	names := reportExportNames(time.Now())
-	w.Header().Set("X-Export-Rows", strconv.Itoa(len(items)))
+	rowCount := len(items)
+	if kind == "mrb" {
+		rowCount = 0
+		for _, item := range items {
+			if textValue(item.Fact["kode_direktorat"]) == "SNSU_MRB" {
+				rowCount++
+			}
+		}
+	}
+	w.Header().Set("X-Export-Rows", strconv.Itoa(rowCount))
 	if kind == "all" {
 		var output bytes.Buffer
 		writer := zip.NewWriter(&output)

@@ -1,0 +1,1099 @@
+package portal
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/xuri/excelize/v2"
+)
+
+// The public, data-free layout is authored separately. Runtime values always
+// come from database records, never from an uploaded reference workbook.
+type mrbReport struct {
+	w          *excelize.File
+	source     mrbBook
+	read       *reportEvaluator
+	values     map[string]map[string]*reportCell
+	next       map[string]int
+	widths     map[string][]float64
+	err        error
+	styles     map[string]int
+	missing    map[string]string
+	chartsByID map[string]excelize.Chart
+}
+
+func (b *mrbReport) check(err error) {
+	if b.err == nil && err != nil {
+		b.err = err
+	}
+}
+func (b *mrbReport) cell(sheet, cell string, value any) {
+	if b.values[sheet] == nil {
+		b.values[sheet] = map[string]*reportCell{}
+	}
+	if s, ok := value.(string); ok {
+		value = strings.TrimSpace(strings.NewReplacer("_x000B_", "\n", "\v", "\n", "\r\n", "\n").Replace(s))
+	}
+	b.values[sheet][cell] = &reportCell{Cell: cell, Value: value}
+	b.check(b.w.SetCellValue(sheet, cell, value))
+}
+func (b *mrbReport) formula(sheet, cell, formula string) {
+	b.cell(sheet, cell, nil)
+	b.values[sheet][cell].Formula = formula
+	b.check(b.w.SetCellFormula(sheet, cell, formula))
+}
+func (b *mrbReport) value(sheet, col string, row int) any {
+	cell := fmt.Sprintf("%s%d", col, row)
+	v, err := b.read.cell(sheet, cell)
+	if err != nil {
+		b.missing[sheet+"!"+cell] = "Rumus sumber tidak valid; hasil dibiarkan kosong."
+		return nil
+	}
+	if v.kind == 'n' {
+		return v.number
+	}
+	if v.kind == 's' {
+		return v.text
+	}
+	return nil
+}
+func (b *mrbReport) text(sheet, col string, row int) string {
+	return strings.TrimSpace(textValue(b.value(sheet, col, row)))
+}
+func mrbRows(source mrbBook, sheet string) []int {
+	rows := make([]int, 0, len(source[sheet]))
+	for r := range source[sheet] {
+		rows = append(rows, r)
+	}
+	sort.Ints(rows)
+	return rows
+}
+func (b *mrbReport) style(sheet string, row, first, last int, name string) {
+	b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("%s%d", mrbColName(first), row), fmt.Sprintf("%s%d", mrbColName(last), row), b.styles[name]))
+}
+func (b *mrbReport) row(sheet string, row int, values []any, style string, widths []float64) {
+	for i, v := range values {
+		b.cell(sheet, fmt.Sprintf("%s%d", mrbColName(i+2), row), v)
+	}
+	b.style(sheet, row, 2, len(values)+1, style)
+	height := 25.0
+	for i, v := range values {
+		if i >= len(widths) {
+			continue
+		}
+		lines := 0
+		for _, line := range strings.Split(textValue(v), "\n") {
+			lines += max(1, int(math.Ceil(float64(utf8.RuneCountInString(line))/max(5, widths[i]-3))))
+		}
+		height = max(height, float64(lines)*14+10)
+	}
+	b.check(b.w.SetRowHeight(sheet, row, min(409, height)))
+}
+func (b *mrbReport) table(sheet, title string, headers []string, widths []float64, rows [][]any) (int, int) {
+	r := b.next[sheet]
+	if r == 0 {
+		r = 5
+	}
+	current := b.widths[sheet]
+	for len(current) < len(widths) {
+		current = append(current, 0)
+	}
+	for i, width := range widths {
+		current[i] = max(current[i], width)
+	}
+	b.widths[sheet] = current
+	end := mrbColName(len(headers) + 1)
+	b.cell(sheet, fmt.Sprintf("B%d", r), title)
+	b.check(b.w.MergeCell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("%s%d", end, r)))
+	b.style(sheet, r, 2, len(headers)+1, "section")
+	b.check(b.w.SetRowHeight(sheet, r, 28))
+	h := make([]any, len(headers))
+	for i, s := range headers {
+		h[i] = s
+	}
+	b.row(sheet, r+1, h, "header", widths)
+	for i, data := range rows {
+		style := "body"
+		if i%2 == 1 {
+			style = "stripe"
+		}
+		b.row(sheet, r+2+i, data, style, widths)
+	}
+	b.next[sheet] = r + len(rows) + 4
+	return r + 2, r + len(rows) + 1
+}
+func (b *mrbReport) money(sheet string, start, end int, cols ...int) {
+	for _, col := range cols {
+		b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("%s%d", mrbColName(col), start), fmt.Sprintf("%s%d", mrbColName(col), end), b.styles["money"]))
+	}
+}
+func (b *mrbReport) total(sheet, label string, start, end, first, last int) int {
+	r := end + 1
+	b.cell(sheet, fmt.Sprintf("B%d", r), label)
+	for c := first; c <= last; c++ {
+		col := mrbColName(c)
+		// An entirely unfilled period stays blank, not a false reported zero.
+		b.formula(sheet, fmt.Sprintf("%s%d", col, r), fmt.Sprintf(`IF(COUNT(%s%d:%s%d)=0,"",SUM(%s%d:%s%d))`, col, start, col, end, col, start, col, end))
+	}
+	b.style(sheet, r, 2, last, "total")
+	b.check(b.w.SetRowHeight(sheet, r, 27))
+	return r
+}
+func (b *mrbReport) sourceTable(sheet, title, source string, first, last int, cols, headers []string, widths []float64, required string) {
+	rows := [][]any{}
+	for _, r := range mrbRows(b.source, source) {
+		if r < first || r > last || required != "" && b.text(source, required, r) == "" {
+			continue
+		}
+		v := []any{}
+		for _, col := range cols {
+			v = append(v, b.value(source, col, r))
+		}
+		rows = append(rows, v)
+	}
+	b.table(sheet, title, headers, widths, rows)
+}
+
+func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCertificate) (*excelize.File, error) {
+	_, book, _, err := loadReportFormat("mrb")
+	if err != nil {
+		return nil, err
+	}
+	// Resolve known source formula faults, but do not replace the official
+	// reporting certificate table with a different snapshot or counting grain.
+	populateReportMRB(book, source, mrbPerformanceData{})
+	template, err := reportFormats.ReadFile("templates/mrb-standard.xlsx")
+	if err != nil {
+		return nil, err
+	}
+	w, err := excelize.OpenReader(bytes.NewReader(template))
+	if err != nil {
+		return nil, err
+	}
+	b := &mrbReport{w: w, source: source, read: newReportEvaluator(book), values: map[string]map[string]*reportCell{}, next: map[string]int{}, widths: map[string][]float64{}, styles: map[string]int{}, missing: map[string]string{}, chartsByID: map[string]excelize.Chart{}}
+	b.makeStyles()
+	b.finance()
+	b.certificates(data)
+	b.planning()
+	b.staff()
+	b.stakeholders()
+	b.roadmap()
+	b.activities()
+	b.risk()
+	b.regulations()
+	b.charts(data)
+	b.summary(data)
+	filtered := []reportCertificate{}
+	for _, item := range items {
+		if textValue(item.Fact["kode_direktorat"]) == "SNSU_MRB" {
+			filtered = append(filtered, item)
+		}
+	}
+	b.certificateSources(filtered)
+	b.recapSources()
+	b.notes(len(filtered))
+	b.finish()
+	if b.err != nil {
+		w.Close()
+		return nil, b.err
+	}
+	cached, err := b.cacheFormulas()
+	w.Close()
+	if err != nil {
+		return nil, err
+	}
+	return cacheReportCharts(cached)
+}
+
+func (b *mrbReport) makeStyles() {
+	borders := []excelize.Border{{Type: "top", Color: "D0DAE5", Style: 1}, {Type: "bottom", Color: "D0DAE5", Style: 1}, {Type: "left", Color: "D0DAE5", Style: 1}, {Type: "right", Color: "D0DAE5", Style: 1}}
+	for _, s := range []struct {
+		name, fill, color string
+		size              float64
+		bold              bool
+		format            string
+	}{
+		{"title", "355C86", "FFFFFF", 15, true, ""}, {"section", "DDE8F3", "173D52", 11, true, ""},
+		{"header", "B4C6E7", "173D52", 10, true, ""}, {"body", "FFFFFF", "173D52", 10, false, ""},
+		{"stripe", "EFF3F8", "173D52", 10, false, ""}, {"total", "F8D7BF", "173D52", 10, true, ""},
+		{"money", "FFFFFF", "173D52", 10, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"money-total", "F8D7BF", "173D52", 10, true, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
+		{"percent", "FFFFFF", "173D52", 10, false, "0.0%"}, {"note", "FFFFFF", "61788C", 10, false, ""},
+	} {
+		style := &excelize.Style{Font: &excelize.Font{Family: "Arial", Size: s.size, Bold: s.bold, Color: s.color}, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{s.fill}}, Border: borders, Alignment: &excelize.Alignment{Vertical: "top", WrapText: true}}
+		if s.format != "" {
+			style.CustomNumFmt = &s.format
+		}
+		id, err := b.w.NewStyle(style)
+		b.check(err)
+		b.styles[s.name] = id
+	}
+}
+
+func (b *mrbReport) finance() {
+	rows := [][]any{}
+	for r := 7; r <= 14; r++ {
+		if b.text("Rekap PNBP", "B", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{b.value("Rekap PNBP", "B", r), b.value("Rekap PNBP", "C", r), b.value("Rekap PNBP", "D", r), b.value("Rekap PNBP", "E", r), b.value("Rekap PNBP", "F", r), nil})
+	}
+	start, end := b.table("Rekap PNBP", "Target, capaian dan penggunaan PNBP MRB", []string{"Tahun", "Target PNBP", "Capaian PNBP", "Pagu penggunaan", "Penggunaan PNBP", "% capaian"}, []float64{12, 25, 25, 25, 25, 16}, rows)
+	b.money("Rekap PNBP", start, end, 3, 4, 5, 6)
+	for r := start; r <= end; r++ {
+		b.formula("Rekap PNBP", fmt.Sprintf("G%d", r), fmt.Sprintf(`IF(COUNT(C%d:D%d)=2,IF(C%d>0,D%d/C%d,""),"")`, r, r, r, r, r))
+		b.style("Rekap PNBP", r, 7, 7, "percent")
+	}
+	rows = [][]any{}
+	for r := 8; r <= 11; r++ {
+		if b.text("Rekap PNBP", "L", r) != "" {
+			rows = append(rows, []any{b.value("Rekap PNBP", "L", r), b.value("Rekap PNBP", "M", r), b.value("Rekap PNBP", "N", r)})
+		}
+	}
+	b.table("Rekap PNBP", "Target dan capaian sertifikat MRB • rekap pelaporan", []string{"Tahun", "Target", "Capaian"}, []float64{12, 25, 25}, rows)
+	for _, year := range []int{2025, 2026} {
+		first := 6
+		if year == 2026 {
+			first = 28
+		}
+		rows = [][]any{}
+		for r := first; r < first+12; r++ {
+			v := []any{b.value("PNBP Per Lab", "B", r)}
+			for _, col := range []string{"C", "D", "E", "F", "G"} {
+				x := b.value("PNBP Per Lab", col, r)
+				if n := mrbNumeric(x); n != nil {
+					x = *n
+				}
+				v = append(v, x)
+			}
+			v = append(v, nil)
+			rows = append(rows, v)
+		}
+		start, end = b.table("PNBP Per Lab", fmt.Sprintf("PNBP layanan per laboratorium MRB • %d", year), []string{"Bulan", "Akustik / Vibrasi", "Massa", "Panjang", "Biologi", "Radiasi Pengion", "Total MRB"}, []float64{18, 24, 24, 24, 24, 24, 25}, rows)
+		for r := start; r <= end; r++ {
+			b.formula("PNBP Per Lab", fmt.Sprintf("H%d", r), fmt.Sprintf(`IF(COUNT(C%d:G%d)=0,"",SUM(C%d:G%d))`, r, r, r, r))
+		}
+		total := b.total("PNBP Per Lab", "TOTAL MRB", start, end, 3, 8)
+		b.money("PNBP Per Lab", start, end, 3, 4, 5, 6, 7, 8)
+		b.style("PNBP Per Lab", total, 3, 8, "money-total")
+	}
+}
+
+func (b *mrbReport) certificates(data mrbPerformanceData) {
+	for _, external := range []bool{false, true} {
+		rows := [][]any{}
+		for r := 5; r <= 9; r++ {
+			v := []any{b.value("Sertifikat", "C", r)}
+			first := 5
+			if external {
+				first = 11
+			}
+			for c := first; c < first+5; c++ {
+				v = append(v, b.value("Sertifikat", mrbColName(c), r))
+			}
+			if !external {
+				v = append(v, b.value("Sertifikat", "J", r))
+			}
+			rows = append(rows, v)
+		}
+		headers := []string{"Laboratorium", "2021", "2022", "2023", "2024", "2025"}
+		widths := []float64{27, 15, 15, 15, 15, 15}
+		title := "Jumlah sertifikat MRB • rekap pelaporan (eksternal + internal)"
+		if external {
+			title = "Sertifikat eksternal MRB • rekap pelaporan"
+		} else {
+			headers = append(headers, "2026")
+			widths = append(widths, 15)
+		}
+		start, end := b.table("Sertifikat", title, headers, widths, rows)
+		b.total("Sertifikat", "TOTAL MRB", start, end, 3, len(headers)+1)
+	}
+	// These reporting figures intentionally remain separate from the SQL
+	// calibration series below and the individual certificates in the appendix.
+	_ = data
+	rows := [][]any{}
+	for _, block := range []struct{ year, start int }{{2024, 4}, {2025, 15}, {2026, 25}} {
+		for r := block.start; r < block.start+5; r++ {
+			v := []any{block.year, b.value("Rekap Rincian sertifikat ", "B", r), b.value("Rekap Rincian sertifikat ", "C", r)}
+			for c := 4; c <= 15; c++ {
+				v = append(v, b.value("Rekap Rincian sertifikat ", mrbColName(c), r))
+			}
+			v = append(v, b.value("Rekap Rincian sertifikat ", "P", r), b.value("Rekap Rincian sertifikat ", "Q", r), b.value("Rekap Rincian sertifikat ", "R", r), b.value("Rekap Rincian sertifikat ", "S", r), b.value("Rekap Rincian sertifikat ", "T", r))
+			rows = append(rows, v)
+		}
+	}
+	headers := []string{"Tahun", "Lab", "Target", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des", "Capaian", "% capaian", "Tepat waktu", "Terlambat", "% tepat waktu"}
+	widths := []float64{12, 20, 12}
+	for i := 3; i < len(headers); i++ {
+		widths = append(widths, 14)
+	}
+	b.table("Rekap Rincian Sertifikat", "Rincian bulanan MRB • rekap pelaporan tersimpan", headers, widths, rows)
+}
+
+func (b *mrbReport) planning() {
+	b.table("Renstra & IKU", "Sasaran strategis MRB", []string{"No.", "Sasaran"}, []float64{10, 110}, [][]any{{1, b.value(mrbIKUSheet, "B", 59)}, {2, b.value(mrbIKUSheet, "B", 63)}})
+	rows := [][]any{}
+	for r := 59; r <= 64; r++ {
+		for _, y := range []int{2025, 2026} {
+			cols := []string{"D", "E", "F"}
+			if y == 2026 {
+				cols = []string{"G", "H", "I"}
+			}
+			v := []any{r - 58, b.value(mrbIKUSheet, "C", r), y}
+			for _, c := range cols {
+				x := b.value(mrbIKUSheet, c, r)
+				if n, ok := x.(float64); ok && r >= 61 && r != 62 && (c == "D" || c == "E" || c == "G" || c == "H") {
+					x = strconv.FormatFloat(n*100, 'f', 2, 64) + "%"
+				}
+				v = append(v, x)
+			}
+			rows = append(rows, v)
+		}
+	}
+	b.table("Renstra & IKU", "IKU MRB • target, realisasi dan capaian per tahun", []string{"No.", "Indikator kinerja", "Tahun", "Target", "Realisasi", "% capaian"}, []float64{8, 95, 12, 22, 22, 18}, rows)
+	rows = [][]any{}
+	group := ""
+	for r := 5; r <= 40; r++ {
+		if s := b.text("Dukungan SNI", "A", r); s != "" {
+			group = s
+		}
+		if b.text("Dukungan SNI", "C", r) == "" && b.text("Dukungan SNI", "D", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{group, b.value("Dukungan SNI", "B", r), b.value("Dukungan SNI", "C", r), b.value("Dukungan SNI", "D", r), b.value("Dukungan SNI", "E", r)})
+	}
+	b.table("Dukungan SNI", "Dukungan laboratorium Biologi • daftar dan potensi dukungan", []string{"Bentuk dukungan", "No.", "Nomor SNI / regulasi", "Judul / produk", "Tahun penetapan"}, []float64{45, 8, 35, 100, 16}, rows)
+}
+
+func (b *mrbReport) staff() {
+	rows := [][]any{}
+	for r := 5; r <= 10; r++ {
+		rows = append(rows, []any{b.value("SDM", "C", r), b.value("SDM", "D", r), b.value("SDM", "E", r), b.value("SDM", "F", r), b.value("SDM", "G", r), nil})
+	}
+	start, end := b.table("SDM", "Personel dan kualifikasi pendidikan per tim", []string{"Tim / jabatan", "< S1", "S1", "S2", "S3", "Jumlah orang"}, []float64{55, 16, 16, 16, 16, 20}, rows)
+	for r := start; r <= end; r++ {
+		b.formula("SDM", fmt.Sprintf("G%d", r), fmt.Sprintf("SUM(C%d:F%d)", r, r))
+	}
+	b.total("SDM", "TOTAL PERSONEL", start, end, 3, 7)
+	rows = [][]any{}
+	for r := 36; r <= 41; r++ {
+		rows = append(rows, []any{b.value("SDM", "C", r), b.value("SDM", "D", r), b.value("SDM", "E", r), nil})
+	}
+	start, end = b.table("SDM", "Gender per tim", []string{"Tim / jabatan", "Laki-laki", "Perempuan", "Jumlah orang"}, []float64{55, 20, 20, 20}, rows)
+	for r := start; r <= end; r++ {
+		b.formula("SDM", fmt.Sprintf("E%d", r), fmt.Sprintf("SUM(C%d:D%d)", r, r))
+	}
+	b.total("SDM", "TOTAL PERSONEL", start, end, 3, 5)
+	rows = [][]any{}
+	for r := 48; r <= 54; r++ {
+		title := b.text("SDM", "C", r)
+		if note := b.text("SDM", "E", r); note != "" {
+			title += "\nCatatan sumber: " + note
+		}
+		rows = append(rows, []any{title, b.value("SDM", "D", r)})
+	}
+	b.table("SDM", "Jabatan fungsional • cakupan sesuai rincian sumber", []string{"Jabatan / catatan sumber", "Jumlah orang"}, []float64{55, 20}, rows)
+	rows = [][]any{}
+	year := ""
+	for r := 69; r <= 89; r++ {
+		if y := b.text("SDM", "B", r); y == "2025" || y == "2026" {
+			year = y
+		}
+		if b.text("SDM", "C", r) != "" {
+			rows = append(rows, []any{year, b.value("SDM", "C", r), b.value("SDM", "D", r), b.value("SDM", "E", r), b.value("SDM", "F", r)})
+		}
+	}
+	b.table("Kompetensi SDM", "Pengembangan kompetensi pegawai", []string{"Tahun", "Program / pelatihan", "Penyelenggara / waktu", "Pendanaan", "Pegawai"}, []float64{12, 75, 50, 40, 45}, rows)
+}
+
+func (b *mrbReport) stakeholders() {
+	rows := [][]any{}
+	scope := ""
+	for r := 7; r <= 24; r++ {
+		if s := b.text("Kebutuhan Stakeholder", "A", r); s != "" {
+			scope = s
+		}
+		if scope == "Kelistrikan" || scope == "Suhu" {
+			continue
+		}
+		if b.text("Kebutuhan Stakeholder", "B", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{scope, b.value("Kebutuhan Stakeholder", "B", r), b.value("Kebutuhan Stakeholder", "C", r), b.value("Kebutuhan Stakeholder", "D", r)})
+	}
+	b.table("Kebutuhan Stakeholder", "Survei ARISE+ 2024 • kebutuhan terkait MRB", []string{"Lingkup", "Peralatan", "Rentang", "Status"}, []float64{25, 45, 45, 90}, rows)
+	rows = [][]any{}
+	for _, r := range []int{31, 32, 36, 40} {
+		col := "D"
+		if r == 31 {
+			col = "P"
+		}
+		rows = append(rows, []any{fmt.Sprintf("Baris %d", r), b.value("Kebutuhan Stakeholder", col, r), "Rincian kebutuhan hanya berbentuk gambar pada berkas acuan; belum tersedia sebagai tabel database."})
+	}
+	b.table("Kebutuhan Stakeholder", "Kebutuhan uji profisiensi 2024 • catatan yang tersedia", []string{"Rujukan sumber", "Status", "Kelengkapan"}, []float64{25, 90, 90}, rows)
+	rows = [][]any{}
+	person := ""
+	for r := 51; r <= 72; r++ {
+		if s := b.text("Kebutuhan Stakeholder", "A", r); s != "" {
+			if strings.HasPrefix(s, "(") {
+				person += " " + s
+			} else {
+				person = s
+			}
+		}
+		if b.text("Kebutuhan Stakeholder", "B", r) == "" {
+			if strings.HasPrefix(b.text("Kebutuhan Stakeholder", "A", r), "(") && len(rows) > 0 {
+				rows[len(rows)-1][0] = person
+			}
+			continue
+		}
+		rows = append(rows, []any{person, b.value("Kebutuhan Stakeholder", "B", r), b.value("Kebutuhan Stakeholder", "C", r), b.value("Kebutuhan Stakeholder", "D", r)})
+	}
+	b.table("Kebutuhan Stakeholder", "Forum konsultasi publik 2025 • masukan dan tindak lanjut", []string{"Peserta / instansi", "Saran / kebutuhan", "Respon", "Status"}, []float64{40, 90, 90, 65}, rows)
+}
+
+func (b *mrbReport) roadmap() {
+	rows, weights := [][]any{}, [][]any{}
+	totalOffsets := []int{}
+	lab, section, topic := "", "", ""
+	for r := 6; r <= 117; r++ {
+		if s := b.text("ROADMAP", "B", r); s != "" && s != "LAB" && !strings.HasPrefix(s, "*") {
+			lab = s
+		}
+		if s := b.text("ROADMAP", "C", r); s != "" {
+			topic = s
+			if strings.ToUpper(s) == s && s != "TOPIK" && s != "UP" && s != "CRM" && s != "ILC" {
+				section = s
+			}
+		}
+		for c := 4; c <= 8; c++ {
+			if text := b.text("ROADMAP", mrbColName(c), r); text != "" && text != "KEGIATAN PENGEMBANGAN" {
+				label := topic
+				if topic == "TOPIK" {
+					label = "Pengembangan kemampuan"
+				}
+				if label == "" {
+					label = section
+				}
+				if topic != "" && section != "" && topic != section {
+					label = section + " · " + label
+				}
+				rows = append(rows, []any{lab, 2021 + c, label, b.value("ROADMAP", mrbColName(c), r)})
+			}
+		}
+		if s := b.text("ROADMAP", "K", r); s != "" && s != "TOPIK" {
+			totalOffsets = append(totalOffsets, len(weights))
+			weights = append(weights, []any{lab, nil, "Total bobot", s})
+			for i, parameter := range []string{"SDM", "Peralatan", "Kebutuhan", "Dampak", "Regulasi", "SNI"} {
+				weights = append(weights, []any{lab, b.value("ROADMAP", mrbColName(12+i), r), parameter, s})
+			}
+		}
+	}
+	widths := []float64{28, 14, 40, 130}
+	b.table("ROADMAP", "Rencana MRB 2025–2029 • per lab, tahun dan bidang kegiatan", []string{"Laboratorium", "Tahun", "Bidang kegiatan", "Rencana / kebutuhan"}, widths, rows)
+	start, _ := b.table("ROADMAP", "Pembobotan topik pengembangan • rincian per parameter", []string{"Laboratorium", "Nilai", "Parameter", "Topik pengembangan"}, widths, weights)
+	for _, offset := range totalOffsets {
+		r := start + offset
+		b.formula("ROADMAP", fmt.Sprintf("C%d", r), fmt.Sprintf(`IF(COUNT(C%d:C%d)=0,"",SUM(C%d:C%d))`, r+1, r+6, r+1, r+6))
+		b.style("ROADMAP", r, 2, 5, "total")
+	}
+	rows = [][]any{}
+	for r := 120; r <= 125; r++ {
+		for c := 12; c <= 17; c++ {
+			if b.text("ROADMAP", mrbColName(c), r) != "" {
+				rows = append(rows, []any{b.value("ROADMAP", mrbColName(c), 119), b.value("ROADMAP", "K", r), "Skala pembobotan", b.value("ROADMAP", mrbColName(c), r)})
+			}
+		}
+	}
+	b.table("ROADMAP", "Keterangan skala pembobotan", []string{"Parameter", "Nilai", "Kelompok", "Keterangan"}, widths, rows)
+}
+
+func (b *mrbReport) activities() {
+	b.sourceTable("Pengembangan", "Pengembangan lingkup baru MRB", "Pengembangan", 6, 19, []string{"A", "B", "C", "D", "E", "F"}, []string{"No.", "Tahun", "Laboratorium", "Topik pengembangan", "PIC", "Status"}, []float64{8, 12, 28, 90, 35, 80}, "D")
+	rows := [][]any{}
+	section := ""
+	for r := 4; r <= 32; r++ {
+		if s := b.text("ILC", "A", r); s != "" && b.text("ILC", "B", r) == "" {
+			section = s
+		}
+		if b.text("ILC", "B", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{section, b.value("ILC", "B", r), b.description("ILC", r, []string{"C", "D", "E"}, []string{"ILC", "Artefak", "Merk / model / seri"}), b.description("ILC", r, []string{"F", "G"}, []string{"Status", "Waktu"}), b.description("ILC", r, []string{"H", "I"}, []string{"Pilot lab", "Tipe"}), b.description("ILC", r, []string{"J", "K", "L"}, []string{"Impor dari", "Ekspor ke", "Ekspedisi"}), b.description("ILC", r, []string{"M", "N"}, []string{"Anggaran", "Realisasi"})})
+	}
+	b.table("ILC", "Partisipasi, hasil dan rencana ILC MRB", []string{"Kelompok", "Lab", "ILC / artefak", "Status / waktu", "Pilot / tipe", "Pengiriman", "Biaya (Rp)"}, []float64{28, 20, 70, 75, 30, 45, 32}, rows)
+	rows = [][]any{}
+	year := ""
+	for r := 5; r <= 19; r++ {
+		if y := b.text("CMC Submission", "A", r); y == "2025" || y == "2026" {
+			year = y
+			continue
+		}
+		if b.text("CMC Submission", "B", r) == "" {
+			continue
+		}
+		v := []any{year}
+		for c := 1; c <= 6; c++ {
+			v = append(v, b.value("CMC Submission", mrbColName(c), r))
+		}
+		rows = append(rows, v)
+	}
+	b.table("CMC Submission", "Pengajuan CMC MRB • termasuk rencana yang belum memiliki judul", []string{"Tahun", "No.", "Lab", "CMC", "Tanggal submit", "Status", "CMC ID"}, []float64{12, 8, 20, 90, 25, 55, 40}, rows)
+	rows = [][]any{}
+	for _, r := range []int{5, 6, 7, 9} {
+		rows = append(rows, []any{b.value("CMC Submission", "I", r), b.value("CMC Submission", "J", r), b.value("CMC Submission", "K", r)})
+	}
+	start, end := b.table("CMC Submission", "CMC terdaftar • laboratorium MRB", []string{"Lab", "2025", "2026"}, []float64{28, 22, 22}, rows)
+	b.total("CMC Submission", "TOTAL MRB", start, end, 3, 4)
+	rows = [][]any{}
+	for r := 5; r <= 9; r++ {
+		for c := 4; c <= 10; c++ {
+			if b.text("Panduan SNSU", mrbColName(c), r) != "" {
+				rows = append(rows, []any{b.value("Panduan SNSU", "B", r), 2016 + c, b.value("Panduan SNSU", mrbColName(c), r)})
+			}
+		}
+	}
+	b.table("Panduan SNSU", "Daftar panduan dan rencana reviu", []string{"Lab", "Tahun", "Panduan / rencana"}, []float64{35, 18, 130}, rows)
+	b.sourceTable("Panduan SNSU", "Jumlah panduan diterbitkan menurut rekap", "Panduan SNSU", 5, 9, []string{"B", "C"}, []string{"Lab", "Jumlah panduan"}, []float64{35, 18}, "B")
+	b.sourceTable("Panduan SNSU", "Kebutuhan panduan • FKP 2025", "Panduan SNSU", 4, 18, []string{"M", "O", "N", "Q"}, []string{"Lingkup", "Jumlah", "Panduan", "Catatan kebutuhan"}, []float64{35, 18, 130, 55}, "N")
+	rows = [][]any{}
+	year = ""
+	for r := 6; r <= 29; r++ {
+		if y := b.text("Rekal", "A", r); strings.HasPrefix(y, "TA ") {
+			year = strings.TrimPrefix(y, "TA ")
+			continue
+		}
+		if b.text("Rekal", "C", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{year, b.value("Rekal", "B", r), b.description("Rekal", r, []string{"C", "D", "E", "F"}, []string{"Standar", "Merk / model / seri", "Spesifikasi", "Tujuan"}), b.description("Rekal", r, []string{"G", "H"}, []string{"Jadwal", "Status"}), b.description("Rekal", r, []string{"I", "N"}, []string{"NMI", "Ekspedisi"}), b.description("Rekal", r, []string{"J", "K"}, []string{"Mata uang / kurs", "Biaya sumber"}), b.value("Rekal", "L", r), b.value("Rekal", "M", r)})
+	}
+	start, end = b.table("Rekal", "Pelaksanaan rekalibrasi • status dan biaya sumber", []string{"Tahun", "Lab", "Peralatan / tujuan", "Jadwal / status", "NMI / ekspedisi", "Biaya / kurs sumber", "Biaya kalibrasi (Rp)", "Pengiriman (Rp)"}, []float64{12, 20, 80, 65, 30, 45, 25, 25}, rows)
+	b.money("Rekal", start, end, 8, 9)
+	rows = [][]any{}
+	lab := ""
+	for r := 7; r <= 63; r++ {
+		if s := b.text("Rekal", "Q", r); s != "" {
+			lab = s
+		}
+		if b.text("Rekal", "R", r) == "" {
+			continue
+		}
+		detail := b.description("Rekal", r, []string{"R", "S", "T", "U"}, []string{"Standar", "Spesifikasi", "Merk", "Nomor seri"})
+		period := b.description("Rekal", r, []string{"V", "W"}, []string{"Periode (tahun)", "NMI"})
+		available := false
+		for c := 24; c <= 31; c++ {
+			value := b.value("Rekal", mrbColName(c), r)
+			if textValue(value) != "" {
+				rows = append(rows, []any{1999 + c, lab, detail, period, value})
+				available = true
+			}
+		}
+		if !available {
+			rows = append(rows, []any{nil, lab, detail, period, nil})
+		}
+	}
+	b.table("Rekal", "Jadwal dan estimasi rekalibrasi 2023–2030 • per standar dan tahun terisi", []string{"Tahun", "Lab", "Standar / spesifikasi", "Periode / NMI", "Nilai / penanda sumber"}, []float64{12, 20, 80, 65, 30}, rows)
+	rows = [][]any{}
+	year = ""
+	for r := 6; r <= 41; r++ {
+		if y := b.text("Pemeliharaan SARPRAS", "B", r); y == "2025" || y == "2026" {
+			year = y
+			continue
+		}
+		if b.text("Pemeliharaan SARPRAS", "D", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{year, b.value("Pemeliharaan SARPRAS", "B", r), b.value("Pemeliharaan SARPRAS", "C", r), b.value("Pemeliharaan SARPRAS", "D", r), b.value("Pemeliharaan SARPRAS", "E", r), b.value("Pemeliharaan SARPRAS", "F", r), b.value("Pemeliharaan SARPRAS", "G", r)})
+	}
+	start, end = b.table("Pemeliharaan SARPRAS", "Pekerjaan pemeliharaan • status dan nilai pada catatan sumber", []string{"Tahun", "No.", "Lab / lokasi", "Pekerjaan", "Biaya / estimasi (Rp)", "Status", "Keterangan"}, []float64{12, 8, 32, 85, 25, 80, 55}, rows)
+	b.money("Pemeliharaan SARPRAS", start, end, 6)
+	rows = [][]any{}
+	year = ""
+	for r := 5; r <= 23; r++ {
+		if y := b.text("KTI", "A", r); y == "2025" || y == "2026" {
+			year = y
+			continue
+		}
+		if b.text("KTI", "C", r) == "" {
+			continue
+		}
+		rows = append(rows, []any{year, b.value("KTI", "A", r), b.value("KTI", "B", r), b.value("KTI", "C", r), b.value("KTI", "D", r), b.value("KTI", "E", r), b.value("KTI", "F", r)})
+	}
+	b.table("KTI", "Publikasi dan karya tulis ilmiah MRB", []string{"Tahun", "No.", "Lab", "Judul", "Jenis publikasi", "Penulis", "Status"}, []float64{12, 8, 28, 90, 65, 70, 60}, rows)
+}
+
+func (b *mrbReport) description(sheet string, row int, cols, labels []string) string {
+	parts := []string{}
+	for i, col := range cols {
+		if s := b.text(sheet, col, row); s != "" {
+			parts = append(parts, labels[i]+": "+s)
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func (b *mrbReport) risk() {
+	b.table("SPIP MR", "Konteks register risiko bersama SNSU", []string{"Keterangan", "Isi sumber"}, []float64{18, 65}, [][]any{{"Unit pemilik risiko", b.value("SPIP MR", "A", 6)}, {"Periode", b.value("SPIP MR", "A", 7)}, {"Dasar identifikasi", b.value("SPIP MR", "A", 8)}})
+	rows := [][]any{}
+	sasaran, indicator, activity := "", "", ""
+	for r := 14; r <= 170; r++ {
+		if s := b.text("SPIP MR", "B", r); s != "" {
+			sasaran = s
+		}
+		if s := b.text("SPIP MR", "C", r); s != "" {
+			indicator = s
+		}
+		if s := b.text("SPIP MR", "D", r); s != "" {
+			activity = s
+		}
+		if b.text("SPIP MR", "F", r) == "" {
+			continue
+		}
+		context := strings.Join([]string{"Sasaran: " + sasaran, "Indikator: " + indicator, "Kegiatan: " + activity}, "\n")
+		identify := b.description("SPIP MR", r, []string{"E", "F", "G", "H", "I"}, []string{"No. sumber", "Risiko", "Jenis", "Penyebab", "Kategori"})
+		control := b.description("SPIP MR", r, []string{"J", "K", "L", "M", "N", "U"}, []string{"Sasaran kendali", "Dampak", "Area dampak", "Sumber risiko", "Pengendalian", "Peluang peningkatan"})
+		assessment := b.description("SPIP MR", r, []string{"O", "P", "Q", "R", "S", "T", "V", "W"}, []string{"Kemungkinan (level)", "Penjelasan kemungkinan", "Dampak (level)", "Penjelasan dampak", "Besaran", "Level risiko", "Penanganan", "Prioritas"})
+		rows = append(rows, []any{fmt.Sprintf("SPIP-%d", r), context, identify, control, assessment})
+	}
+	b.table("SPIP MR", "Identifikasi, analisis dan evaluasi risiko • satu baris per risiko sumber", []string{"ID rujukan", "Sasaran / kegiatan", "Identifikasi risiko", "Dampak / pengendalian", "Analisis / evaluasi"}, []float64{15, 65, 80, 85, 60}, rows)
+}
+
+func (b *mrbReport) regulations() {
+	rows := [][]any{}
+	for i, r := range []int{4, 37, 110} {
+		if s := b.text("Regulasi", "B", r); s != "" {
+			rows = append(rows, []any{i + 1, s, "Judul tersedia di database; isi / cuplikan dokumen pada gambar belum tersedia sebagai teks database."})
+		}
+	}
+	b.table("Regulasi", "Daftar regulasi yang disebut pada sumber", []string{"No.", "Judul regulasi", "Kelengkapan isi"}, []float64{8, 110, 65}, rows)
+}
+
+func mrbScopedPlot(p mrbPlot) mrbPlot {
+	if p.ID != "cmc-profile" && p.ID != "cmc-count" {
+		return p
+	}
+	result := p
+	result.Title = strings.ReplaceAll(result.Title, "lintas laboratorium", "laboratorium MRB")
+	if p.ID == "cmc-count" {
+		result.Title = "Jumlah CMC laboratorium MRB · 2026"
+	}
+	result.Categories = nil
+	result.Series = make([]mrbSeries, len(p.Series))
+	for i, s := range p.Series {
+		result.Series[i] = s
+		result.Series[i].Values = nil
+	}
+	for c, category := range p.Categories {
+		if category != "MRQ" && category != "L" && category != "AUV" && category != "RI" {
+			continue
+		}
+		result.Categories = append(result.Categories, category)
+		for i, s := range p.Series {
+			result.Series[i].Values = append(result.Series[i].Values, s.Values[c])
+		}
+	}
+	return result
+}
+
+func (b *mrbReport) charts(data mrbPerformanceData) {
+	targets := map[string]string{"personnel": "SDM", "gender": "SDM", "education": "SDM", "positions": "SDM", "pnbp": "Rekap PNBP", "pnbp-monthly": "PNBP Per Lab", "certificates": "Sertifikat", "iku": "Renstra & IKU", "cmc-profile": "CMC Submission", "cmc-count": "CMC Submission", "development": "Pengembangan", "papers": "KTI", "guidelines": "Panduan SNSU", "recalibration": "Rekal", "ilc": "ILC", "training": "Kompetensi SDM", "sni": "Dukungan SNI", "maintenance": "Pemeliharaan SARPRAS", "maintenance-estimates": "Pemeliharaan SARPRAS"}
+	for _, plot := range data.Charts {
+		p := mrbScopedPlot(plot)
+		sheet := targets[p.ID]
+		if sheet == "" {
+			continue
+		}
+		headers := []string{"Kategori"}
+		widths := []float64{65}
+		for _, s := range p.Series {
+			headers = append(headers, s.Label)
+			widths = append(widths, 24)
+		}
+		if p.ID == "iku" {
+			headers = append(headers, "Indikator lengkap")
+			widths = append(widths, 100)
+		}
+		rows := [][]any{}
+		for c, cat := range p.Categories {
+			label := cat
+			if p.ID == "iku" {
+				label = fmt.Sprintf("IKU %d", c+1)
+			} else if p.ID == "positions" {
+				words, lines, line := strings.Fields(cat), []string{}, ""
+				for _, word := range words {
+					if line != "" && utf8.RuneCountInString(line+" "+word) > 26 {
+						lines = append(lines, line)
+						line = ""
+					}
+					line = strings.TrimSpace(line + " " + word)
+				}
+				label = strings.Join(append(lines, line), "\n")
+			}
+			v := []any{label}
+			for _, s := range p.Series {
+				var n any
+				if c < len(s.Values) && s.Values[c] != nil {
+					n = *s.Values[c]
+				}
+				v = append(v, n)
+			}
+			if p.ID == "iku" {
+				v = append(v, cat)
+			}
+			rows = append(rows, v)
+		}
+		if len(rows) == 0 {
+			continue
+		}
+		start, end := b.table("Data Grafik", "Data grafik • "+p.Title, headers, widths, rows)
+		if p.Type == "heatmap" {
+			continue
+		}
+		kind := excelize.Col
+		switch p.Type {
+		case "pie":
+			kind = excelize.Pie
+		case "line":
+			kind = excelize.Line
+		case "stacked-column":
+			kind = excelize.ColStacked
+		case "bullet", "dot":
+			kind = excelize.Bar
+		}
+		if p.ID == "positions" {
+			kind = excelize.Bar
+		}
+		series := []excelize.ChartSeries{}
+		for i, s := range p.Series {
+			col := mrbColName(i + 3)
+			series = append(series, excelize.ChartSeries{Name: fmt.Sprintf("'Data Grafik'!$%s$%d", col, start-1), Categories: fmt.Sprintf("'Data Grafik'!$B$%d:$B$%d", start, end), Values: fmt.Sprintf("'Data Grafik'!$%s$%d:$%s$%d", col, start, col, end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{s.Color}}})
+		}
+		anchor := b.next[sheet] + 1
+		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Arial", Size: 12, Bold: true}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Arial", Size: 10}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Arial", Size: 9}}}
+		b.chartsByID[p.ID] = chart
+		b.check(b.w.AddChart(sheet, fmt.Sprintf("B%d", anchor), &chart))
+		for r := anchor; r < anchor+19; r++ {
+			b.check(b.w.SetRowHeight(sheet, r, 20))
+		}
+		b.next[sheet] = anchor + 21
+	}
+}
+
+func (b *mrbReport) summary(data mrbPerformanceData) {
+	metrics := [][]any{}
+	for y := 2021; y <= 2026; y++ {
+		var target, amount any
+		if y >= 2022 {
+			target = b.value("Rekap PNBP", "C", y-2015)
+			amount = b.value("Rekap PNBP", "D", y-2015)
+		}
+		metrics = append(metrics, []any{y, target, amount, nil, nil})
+	}
+	start, end := b.table("Ringkasan", "Ringkasan tahunan • angka pelaporan MRB", []string{"Tahun", "Target PNBP (Rp)", "Capaian PNBP (Rp)", "Rekap sertifikat total", "Rekap sertifikat eksternal"}, []float64{30, 35, 30, 35, 30}, metrics)
+	for r := start; r <= end; r++ {
+		col := mrbColName(r - start + 3)
+		b.formula("Ringkasan", fmt.Sprintf("E%d", r), fmt.Sprintf(`IF(COUNT('Sertifikat'!%s12)=0,"",'Sertifikat'!%s12)`, col, col))
+		if r < end {
+			b.formula("Ringkasan", fmt.Sprintf("F%d", r), fmt.Sprintf(`IF(COUNT('Sertifikat'!%s21)=0,"",'Sertifikat'!%s21)`, col, col))
+		}
+	}
+	b.money("Ringkasan", start, end, 3, 4)
+	for i, id := range []string{"personnel", "gender", "education", "positions"} {
+		if chart, ok := b.chartsByID[id]; ok {
+			row := 16 + (i/2)*21
+			col := "B"
+			if i%2 == 1 {
+				col = "D"
+			}
+			chart.Dimension = excelize.ChartDimension{Width: 450, Height: 330}
+			b.check(b.w.AddChart("Ringkasan", fmt.Sprintf("%s%d", col, row), &chart))
+			for r := row; r < row+20; r++ {
+				b.check(b.w.SetRowHeight("Ringkasan", r, 20))
+			}
+		}
+	}
+	b.next["Ringkasan"] = 59
+	rows := [][]any{}
+	for _, sheet := range b.w.GetSheetList() {
+		if sheet == "Ringkasan" || sheet == "Catatan & Sumber" || sheet == "Sumber Sertifikat" || sheet == "Baris Rekap MRB" {
+			continue
+		}
+		rows = append(rows, []any{sheet, "Buka tabel dan rincian"})
+	}
+	start, _ = b.table("Ringkasan", "Isi workbook • klik nama sheet untuk membuka", []string{"Sheet laporan", "Isi"}, []float64{30, 35}, rows)
+	for i, row := range rows {
+		name := row[0].(string)
+		b.check(b.w.SetCellHyperLink("Ringkasan", fmt.Sprintf("B%d", start+i), "#'"+name+"'!B2", "Location"))
+	}
+	b.cell("Ringkasan", "B3", "Laporan MRB • data database • acuan susunan Bu Dyah • periode mengikuti masing-masing indikator")
+	_ = data
+}
+
+// Retain every available column on the individual MRB certificate records.
+// This appendix is deliberately a filterable data table rather than a print
+// summary with hundreds of tiny columns squeezed onto one page.
+func (b *mrbReport) certificateSources(items []reportCertificate) {
+	sheet := "Sumber Sertifikat"
+	keys := map[string]bool{}
+	for _, item := range items {
+		for k := range item.Fact {
+			keys["DB · "+k] = true
+		}
+		for k := range item.Source {
+			keys["Sumber · "+k] = true
+		}
+	}
+	columns := []string{}
+	for k := range keys {
+		columns = append(columns, k)
+	}
+	sort.Strings(columns)
+	if len(columns) == 0 {
+		b.table(sheet, "Sertifikat individual MRB", []string{"Status", "Keterangan"}, []float64{25, 110}, [][]any{{"Belum tersedia", "Tidak ada fakta sertifikat MRB pada pilihan sumber."}})
+		return
+	}
+	b.widths[sheet] = make([]float64, len(columns))
+	for i := range columns {
+		b.widths[sheet][i] = 24
+	}
+	stream, err := b.w.NewStreamWriter(sheet)
+	b.check(err)
+	if err != nil {
+		return
+	}
+	row := func(address string, values []any, style int, height float64) {
+		cells := make([]any, len(values))
+		for i, v := range values {
+			cells[i] = excelize.Cell{StyleID: style, Value: v}
+		}
+		b.check(stream.SetRow(address, cells, excelize.RowOpts{Height: height}))
+	}
+	row("B2", []any{"SUMBER SERTIFIKAT INDIVIDUAL MRB"}, b.styles["title"], 34)
+	row("B3", []any{"Seluruh kolom fakta dan asal baris dari database • khusus SNSU_MRB"}, b.styles["note"], 26)
+	headers := make([]any, len(columns))
+	for i, k := range columns {
+		headers[i] = k
+	}
+	row("B5", headers, b.styles["header"], 45)
+	for r, item := range items {
+		values := make([]any, len(columns))
+		for i, k := range columns {
+			if strings.HasPrefix(k, "DB · ") {
+				values[i] = item.Fact[strings.TrimPrefix(k, "DB · ")]
+			} else {
+				values[i] = item.Source[strings.TrimPrefix(k, "Sumber · ")]
+			}
+			switch values[i].(type) {
+			case nil, string, float64, int, bool:
+			default:
+				raw, _ := json.Marshal(values[i])
+				values[i] = string(raw)
+			}
+		}
+		style := "body"
+		if r%2 == 1 {
+			style = "stripe"
+		}
+		row(fmt.Sprintf("B%d", r+6), values, b.styles[style], 30)
+	}
+	b.check(stream.Flush())
+	b.next[sheet] = len(items) + 7
+	b.check(b.w.AutoFilter(sheet, fmt.Sprintf("B5:%s%d", mrbColName(len(columns)+1), len(items)+5), nil))
+}
+
+func mrbReportSourceCell(sheet, col string, row int) bool {
+	switch sheet {
+	case "Rekap PNBP":
+		return mrbCol(col) >= 2 && mrbCol(col) <= 6 || col == "L" || col == "M" || col == "N"
+	case "PNBP Per Lab":
+		return mrbCol(col) <= 8 || mrbCol(col) >= 16 && mrbCol(col) <= 22 && row >= 27 && row <= 32
+	case "Sertifikat":
+		return row <= 10
+	case "CMC Submission":
+		if mrbCol(col) >= 8 {
+			return (row == 5 || row == 6 || row == 7 || row == 9 || row == 36) && mrbCol(col) <= 12
+		}
+		return mrbCol(col) <= 6
+	case "Kebutuhan Stakeholder":
+		return row < 7 || row > 12
+	}
+	return true
+}
+
+func (b *mrbReport) recapSources() {
+	rows := [][]any{}
+	allowed := map[string]bool{}
+	for sheet := range b.next {
+		allowed[sheet] = true
+	}
+	allowed[mrbIKUSheet] = true
+	allowed["Rekap Rincian sertifikat "] = true
+	allowed["PIVOT"] = true
+	sheets := []string{}
+	for s := range b.source {
+		if allowed[s] {
+			sheets = append(sheets, s)
+		}
+	}
+	sort.Strings(sheets)
+	for _, s := range sheets {
+		for _, r := range mrbRows(b.source, s) {
+			source := b.source[s][r]
+			cols := []string{}
+			for c := range source.Cells {
+				if mrbReportSourceCell(s, c, r) {
+					cols = append(cols, c)
+				}
+			}
+			sort.Slice(cols, func(i, j int) bool { return mrbCol(cols[i]) < mrbCol(cols[j]) })
+			for _, c := range cols {
+				rows = append(rows, []any{s, r, c + strconv.Itoa(r), source.ID, textValue(source.Cells[c])})
+			}
+		}
+	}
+	b.table("Baris Rekap MRB", "Asal sel rekap • bagian MRB dan register bersama yang disertakan", []string{"Sheet sumber", "Baris", "Sel", "ID baris database", "Isi sel sumber"}, []float64{30, 10, 15, 42, 130}, rows)
+	if len(rows) > 0 {
+		b.check(b.w.AutoFilter("Baris Rekap MRB", fmt.Sprintf("B6:F%d", len(rows)+6), nil))
+	}
+}
+
+func (b *mrbReport) notes(count int) {
+	rows := [][]any{
+		{"Cakupan", "MRB; SPIP MR dan Regulasi tetap mencakup register bersama SNSU sesuai permintaan."},
+		{"Acuan susunan", "yang dari bu dyah.xlsx (sebelumnya REKAP CAPAIAN SNSU MRB_awal.xlsx). Acuan dipakai untuk topik dan tata letak; angka dibaca dari database."},
+		{"Sertifikat individual", fmt.Sprintf("%d fakta sertifikat MRB, seluruh kolom database dan asal baris tersedia pada Sumber Sertifikat.", count)},
+		{"PNBP", "PNBP pelaporan bukan tagihan indikatif SPARTA. Rekap 2026 mengikuti cutoff sumber per 6 Agustus; jangan dianggap tahun penuh."},
+		{"Sertifikat / Biologi", "Grafik M/L/AV/IR mengikuti SQL SPARTA menurut pengesahan; Biologi mengikuti rekap tambahan. Nomor sertifikat individual Biologi belum terverifikasi."},
+		{"SDM", "Jumlah pendidikan dihitung dari rincian (40), menggantikan total manual lama (42). Jabatan berjumlah 37 dengan cakupan berbeda. Tanggal snapshot belum tercatat."},
+		{"IKU", "Rata-rata gabungan indikator berbeda satuan tidak ditampilkan. Isian yang belum ada tetap kosong."},
+		{"ROADMAP", "Pembobotan dihitung dari komponen sumber. ROADMAP!K120 mengandung rumus tidak valid; nilai skala pada baris itu tetap kosong."},
+		{"Rekal", "Jadwal dan biaya rencana bukan realisasi pembayaran. Estimasi yang digabung pada beberapa standar di acuan tidak digandakan ke setiap standar."},
+		{"Gambar sumber", "Renstra, kebutuhan UP dan Regulasi mengandung gambar; hanya teks yang benar-benar tersimpan di database disertakan. Isi gambar belum dikonversi menjadi data."},
+		{"Nilai kosong", "Kosong berarti belum tersedia. Nol hanya ditampilkan jika tertulis / terhitung dari data sumber; tanda '-' tetap mengikuti catatan sumber."},
+	}
+	b.table("Catatan & Sumber", "Panduan pembacaan dan batas data", []string{"Bagian", "Catatan"}, []float64{32, 130}, rows)
+	rows = [][]any{}
+	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "List UP", "TAT", "Backlog rate", "SKM", "Cert accuracy", "Grand Design Pengadaan Alat", "PROSES BISNIS", "Cooperation"} {
+		rows = append(rows, []any{name, "Tabel rekap belum tersedia dalam sumber database MRB; tidak dibuat sebagai sheet kosong."})
+	}
+	b.table("Catatan & Sumber", "Topik acuan yang belum memiliki tabel data", []string{"Topik", "Status"}, []float64{32, 130}, rows)
+	rows = [][]any{}
+	keys := []string{}
+	for k := range b.missing {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		rows = append(rows, []any{k, b.missing[k]})
+	}
+	if len(rows) > 0 {
+		b.table("Catatan & Sumber", "Rumus sumber yang membutuhkan konfirmasi", []string{"Sel sumber", "Status"}, []float64{32, 130}, rows)
+	}
+}
+
+func (b *mrbReport) finish() {
+	for _, sheet := range b.w.GetSheetList() {
+		widths := b.widths[sheet]
+		if len(widths) == 0 {
+			continue
+		}
+		end := mrbColName(len(widths) + 1)
+		row := max(6, b.next[sheet])
+		b.check(b.w.SetColWidth(sheet, "A", "A", 3))
+		for i, width := range widths {
+			col := mrbColName(i + 2)
+			b.check(b.w.SetColWidth(sheet, col, col, width))
+		}
+		// Remove the template's unused title color to the right of this sheet's
+		// actual content. Every visible report still begins at B2.
+		if len(widths) < 15 {
+			b.check(b.w.SetCellStyle(sheet, mrbColName(len(widths)+2)+"2", "P3", 0))
+		}
+		b.check(b.w.MergeCell(sheet, "B2", end+"2"))
+		b.style(sheet, 2, 2, len(widths)+1, "title")
+		b.check(b.w.MergeCell(sheet, "B3", end+"3"))
+		b.style(sheet, 3, 2, len(widths)+1, "note")
+		b.check(b.w.SetRowHeight(sheet, 2, 35))
+		b.check(b.w.SetRowHeight(sheet, 3, 31))
+		grid := false
+		zoom := 85.0
+		b.check(b.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
+		b.check(b.w.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 1, YSplit: 6, TopLeftCell: "B7", ActivePane: "bottomRight"}))
+		orientation := "landscape"
+		size, width, height := 8, 1, 0
+		fit := true
+		b.check(b.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &width, FitToHeight: &height}))
+		b.check(b.w.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &fit}))
+		b.check(b.w.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("'%s'!$B$2:$%s$%d", sheet, end, row), Scope: sheet}))
+		b.check(b.w.SetHeaderFooter(sheet, &excelize.HeaderFooterOptions{OddHeader: "&LRekap Capaian SNSU MRB&REdisi database", OddFooter: "&L&A&RHalaman &P / &N"}))
+	}
+	b.w.SetActiveSheet(0)
+}
+
+func (b *mrbReport) cacheFormulas() (*excelize.File, error) {
+	evaluator := newReportEvaluator(b.values)
+	formulas := map[string]map[string]tableFormulaCache{}
+	for i, sheet := range b.w.GetSheetList() {
+		cells := map[string]tableFormulaCache{}
+		for cell, c := range b.values[sheet] {
+			if c.Formula == "" {
+				continue
+			}
+			v, err := evaluator.cell(sheet, cell)
+			if err != nil {
+				return nil, err
+			}
+			cells[cell] = tableFormulaCache{Value: v.str(), Numeric: v.kind == 'n'}
+		}
+		if len(cells) > 0 {
+			formulas[fmt.Sprintf("xl/worksheets/sheet%d.xml", i+1)] = cells
+		}
+	}
+	buffer, err := b.w.WriteToBuffer()
+	if err != nil {
+		return nil, err
+	}
+	z, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
+	if err != nil {
+		return nil, err
+	}
+	var output bytes.Buffer
+	writer := zip.NewWriter(&output)
+	for _, entry := range z.File {
+		reader, err := entry.Open()
+		if err != nil {
+			return nil, err
+		}
+		content, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil {
+			return nil, err
+		}
+		if cells, ok := formulas[entry.Name]; ok {
+			content, err = cacheTableFormulaXML(content, cells)
+			if err != nil {
+				return nil, err
+			}
+		}
+		part, err := writer.CreateHeader(&entry.FileHeader)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = part.Write(content); err != nil {
+			return nil, err
+		}
+	}
+	if err = writer.Close(); err != nil {
+		return nil, err
+	}
+	return excelize.OpenReader(bytes.NewReader(output.Bytes()))
+}

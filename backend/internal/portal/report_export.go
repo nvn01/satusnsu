@@ -471,6 +471,9 @@ func refreshReportChart(original []byte, evaluator *reportEvaluator) ([]byte, er
 	return result, first
 }
 func formattedReport(kind string, source mrbBook, data mrbPerformanceData, items []reportCertificate) (*excelize.File, error) {
+	if kind == "mrb" {
+		return standardMRBReport(source, data, items)
+	}
 	format, book, template, err := loadReportFormat(kind)
 	if err != nil {
 		return nil, err

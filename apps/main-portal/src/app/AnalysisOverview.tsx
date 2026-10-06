@@ -83,7 +83,7 @@ function OverviewChart({ page, option, lab, single }: { page: AnalysisPage; opti
     return () => controller.abort();
   }, [ready, queryString]);
   const chart = result.chart && option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { ...result.chart, type: "heatmap" } : result.chart;
-  const wide = single || !!chart && (["bullet", "dot", "map", "summary-table", "progress", "target", "heatmap"].includes(chart.type) || chart.type !== "bar" && chart.points.length > 6 || (chart.series?.length ?? 0) > 3);
+  const wide = single || page.slug === "pnbp" || !!chart && (["bullet", "dot", "map", "summary-table", "progress", "target", "heatmap"].includes(chart.type) || chart.type !== "bar" && chart.points.length > 6 || (chart.series?.length ?? 0) > 3);
   return <article ref={root} className={styles.overviewCard + (wide ? " " + styles.wideCard : "")} aria-label={option.title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{option.title}</Link></h3>
     {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => router.push(href)}><OverviewVisual chart={chart} wide={wide} /></DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}

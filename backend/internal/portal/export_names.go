@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"net/url"
 	"strings"
 	"time"
 )
@@ -52,6 +53,9 @@ func tableExportFilename(data *tableData, extension string, now time.Time) strin
 		title = data.Title
 	}
 	q := data.Query
+	if name := explorationExportTitle(q); name != "" {
+		title = name
+	}
 	context := []string{}
 	if year := q.Get("year"); len(year) == 4 && !strings.Contains(title, year) {
 		context = append(context, year)
@@ -71,6 +75,73 @@ func tableExportFilename(data *tableData, extension string, now time.Time) strin
 	}
 	context = append(context, scope)
 	return datedExportFilename(title, context, extension, now)
+}
+
+// Several exploration charts share their source-table title and group. Use the
+// displayed analysis meaning so count/amount and queue/request exports differ.
+func explorationExportTitle(q url.Values) string {
+	amount := q.Get("value") == "amount"
+	if q.Get("view") == "recap" {
+		switch q.Get("metric") {
+		case "frequency":
+			return "Rekap2 frekuensi layanan per pelanggan"
+		case "contribution":
+			if amount {
+				return "Rekap2 tagihan menurut kelompok pelanggan"
+			}
+			return "Rekap2 pelanggan menurut kontribusi tagihan"
+		case "price":
+			if amount {
+				return "Rekap2 nilai tagihan per rentang sertifikat"
+			}
+			return "Rekap2 sertifikat menurut rentang tagihan"
+		case "government":
+			if amount {
+				return "Rekap2 tagihan instansi pemerintah dan PTN"
+			}
+			return "Rekap2 layanan instansi pemerintah dan PTN"
+		case "customers":
+			return "Rekap2 pelanggan dengan tagihan terbesar"
+		}
+	}
+	if q.Get("view") == "services" {
+		switch q.Get("metric") {
+		case "requests":
+			switch q.Get("group") {
+			case "Jenis Layanan":
+				return "Portofolio layanan"
+			case "Status Analitik":
+				if q.Get("kind") == "kalibrasi" {
+					return "Status permohonan kalibrasi"
+				}
+				return "Status permohonan layanan"
+			case "Alat / Skema":
+				if q.Get("kind") == "uji_profisiensi" {
+					return "Bahan uji yang didaftarkan untuk UP"
+				}
+				return "Permohonan menurut alat dan skema"
+			case "Bidang":
+				return "Permohonan menurut laboratorium"
+			}
+		case "queue":
+			if q.Get("group") == "Kelompok Umur" {
+				return "Umur permohonan dalam antrean"
+			}
+			if q.Get("group") == "Bidang" {
+				return "Antrean kalibrasi per lab"
+			}
+		case "up":
+			return "Pendaftaran uji profisiensi 2017-2026"
+		case "materials":
+			if amount {
+				return "Subtotal pesanan bahan acuan"
+			}
+			return "Produk pada pesanan bahan acuan"
+		case "measurement":
+			return "Lama pengukuran per lab"
+		}
+	}
+	return ""
 }
 
 func recapSnapshotFilename(mode string) string {

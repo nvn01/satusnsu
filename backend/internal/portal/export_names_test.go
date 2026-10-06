@@ -43,3 +43,37 @@ func TestExportNamesSafeAndBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestExplorationExportsDistinguishSharedSourceAndCountAmount(t *testing.T) {
+	queries := []url.Values{
+		{"view": {"services"}, "metric": {"requests"}, "group": {"Jenis Layanan"}},
+		{"view": {"services"}, "metric": {"requests"}, "group": {"Bidang"}},
+		{"view": {"services"}, "metric": {"requests"}, "group": {"Status Analitik"}, "kind": {"kalibrasi"}},
+		{"view": {"services"}, "metric": {"queue"}, "group": {"Bidang"}},
+		{"view": {"services"}, "metric": {"queue"}, "group": {"Kelompok Umur"}},
+		{"view": {"services"}, "metric": {"up"}, "group": {"Tahun Sumber"}},
+		{"view": {"services"}, "metric": {"requests"}, "group": {"Alat / Skema"}, "kind": {"uji_profisiensi"}},
+		{"view": {"services"}, "metric": {"materials"}, "group": {"Produk BA"}},
+		{"view": {"services"}, "metric": {"materials"}, "group": {"Produk BA"}, "value": {"amount"}},
+		{"view": {"services"}, "metric": {"measurement"}, "group": {"Bidang"}},
+		{"view": {"recap"}, "metric": {"frequency"}, "group": {"Kelompok Pelanggan"}},
+		{"view": {"recap"}, "metric": {"contribution"}, "group": {"Kelompok Pelanggan"}},
+		{"view": {"recap"}, "metric": {"contribution"}, "group": {"Kelompok Pelanggan"}, "value": {"amount"}},
+		{"view": {"recap"}, "metric": {"price"}, "group": {"Rentang Tagihan"}},
+		{"view": {"recap"}, "metric": {"price"}, "group": {"Rentang Tagihan"}, "value": {"amount"}},
+		{"view": {"recap"}, "metric": {"government"}, "group": {"Instansi"}},
+		{"view": {"recap"}, "metric": {"government"}, "group": {"Instansi"}, "value": {"amount"}},
+		{"view": {"recap"}, "metric": {"customers"}, "group": {"Nama Pemilik"}, "value": {"amount"}},
+	}
+	seen := map[string]bool{}
+	for _, query := range queries {
+		query.Set("year", "2026")
+		query.Set("exportScope", "all")
+		data := &tableData{Title: "Tabel sumber yang sama", Chart: tableChart{Title: "Tabel sumber yang sama"}, Query: query}
+		name := tableExportFilename(data, "csv", time.Unix(0, 0))
+		if seen[name] || strings.Contains(name, "tabel-sumber-yang-sama") {
+			t.Fatalf("analysis naming collision: %s (%v)", name, query)
+		}
+		seen[name] = true
+	}
+}

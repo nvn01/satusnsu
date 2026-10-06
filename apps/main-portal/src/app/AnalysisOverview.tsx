@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Table2 } from "lucide-react";
@@ -13,6 +13,14 @@ import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const colors = ["056992", "4f86a6", "7da0b6", "a9becb", "dc5b41"];
+const compactQuery = "(max-width: 760px)";
+const compactSnapshot = () => window.matchMedia(compactQuery).matches;
+const serverCompactSnapshot = () => false;
+function subscribeCompact(onChange: () => void) {
+  const query = window.matchMedia(compactQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 const pkSources = [
   ["Jumlah layanan baru", "Topik tersedia; layanan operasional dan target belum dikonfirmasi.", "/scientific/new-development?chart=mrb-development"],
   ["Submit CMC", "Stok tersedia; data pengajuan dan target belum tersedia.", "/scientific/cmc?chart=mrb-cmc-count"],
@@ -22,6 +30,7 @@ const pkSources = [
 ];
 
 function OverviewVisual({ chart, wide }: { chart: Chart; wide: boolean }) {
+  const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverCompactSnapshot);
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
   if (chart.type === "bar" || chart.type === "column" && chart.points.length > 6 && (chart.series?.length ?? 1) === 1) {
     const max = Math.max(1, ...chart.points.map(point => point.value));
@@ -32,7 +41,7 @@ function OverviewVisual({ chart, wide }: { chart: Chart; wide: boolean }) {
     const circumference = 2 * Math.PI * 76;
     return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)}</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
   }
-  if (["line", "column", "grouped-column", "stacked-column", "heatmap"].includes(chart.type)) return <MrbVisual compact={!wide} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
+  if (["line", "column", "grouped-column", "stacked-column", "heatmap"].includes(chart.type)) return <MrbVisual compact={compact || !wide} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
   return <Diagram chart={chart} />;
 }
 

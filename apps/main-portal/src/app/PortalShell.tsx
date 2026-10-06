@@ -47,7 +47,8 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     const previousOverflow = document.body.style.overflow;
     const menuButton = menuButtonRef.current;
     document.body.style.overflow = "hidden";
-    sidebarRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const activeLink = sidebarRef.current?.querySelector<HTMLElement>("a[aria-current='page']");
+    (activeLink ?? sidebarRef.current?.querySelector<HTMLButtonElement>("button"))?.focus({ preventScroll: true });
     function handleNavigationKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();

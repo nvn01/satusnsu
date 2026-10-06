@@ -57,6 +57,53 @@ func TestRecapCustomerYearAndNames(t *testing.T) {
 	}
 }
 
+func TestRecapAllYearTableFacetsPreserveAnnualGrainAndReset(t *testing.T) {
+	items := []recapCertificate{
+		{ID: "old", Owner: "Unit A", Field: "massa", Year: 2020, Amount: recapPrice(99)},
+		{ID: "1", Owner: "Unit A", Field: "massa", Year: 2025, Amount: recapPrice(7), Agency: "Kemenperind"},
+		{ID: "2", Owner: "Unit A", Field: "massa", Year: 2025, Amount: recapPrice(9), Agency: "Kemenperind"},
+		{ID: "3", Owner: "Unit A", Field: "massa", Year: 2026, Amount: recapPrice(11), Agency: "Kemenperind"},
+		{ID: "other", Owner: "Unit B", Field: "panjang", Year: 2026, Amount: recapPrice(17)},
+	}
+	year, field, err := explorationFilter(url.Values{"year": {"0"}, "field": {"massa"}}, 2021, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected := selectRecap(items, year, field)
+	if len(selected) != 3 {
+		t.Fatalf("all-year source escaped year or laboratory scope: %v", selected)
+	}
+	for _, metric := range []string{"frequency", "contribution", "customers", "price", "government"} {
+		t.Run(metric, func(t *testing.T) {
+			build := func() *tableData {
+				data, err := buildRecapTable(selected, explorationSource{Mode: "july", Label: "Fixture"}, "All source years", field, metric, "amount")
+				if err != nil {
+					t.Fatal(err)
+				}
+				buildTableFilterOptions(data)
+				return data
+			}
+			data := build()
+			all := len(data.Records)
+			if metric == "frequency" || metric == "contribution" || metric == "customers" {
+				if all != 2 || data.Records[0].Cells[2] != float64(2) || data.Records[0].Cells[3] != float64(16) {
+					t.Fatalf("same owner in different years merged: %+v", data.Records)
+				}
+			}
+			if err := filterTableFacets(data, url.Values{"filters": {`{"Tahun":["2026"]}`}}); err != nil {
+				t.Fatal(err)
+			}
+			if len(data.Records) != 1 || tableFacetValue(data, data.Records[0], "Tahun") != "2026" {
+				t.Fatal("table year facet did not select the correct source year")
+			}
+			reset := build()
+			if err := filterTableFacets(reset, url.Values{}); err != nil || len(reset.Records) != all {
+				t.Fatal("clearing table filters did not restore the complete source", err)
+			}
+		})
+	}
+}
+
 func TestServiceDatesAndFilters(t *testing.T) {
 	p := explorationRequest{Kind: "kalibrasi", Registered: "2026-08-24", Started: "2026-09-03", Finished: "2026-09-03"}
 	label, age := requestAge(p, "2026-09-23")

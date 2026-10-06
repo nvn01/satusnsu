@@ -16,25 +16,15 @@ type Active = { plot: MrbPlot; filters?: string };
 const chartType = (plot: MrbPlot) => plot.type === "pie" ? "doughnut" : ["line", "grouped-column", "stacked-column", "bullet", "dot"].includes(plot.type) ? plot.type : "column";
 const sections = [
   { title: "Sumber daya manusia", layout: "people", ids: ["personnel", "gender", "education", "positions"] },
-  { title: "Keuangan & indikator kinerja", layout: "finance", ids: ["pnbp", "pnbp-monthly", "iku"] },
-  { title: "Kegiatan ilmiah", layout: "scientific", ids: ["cmc-profile", "ilc", "guidelines", "papers", "development"] },
-  { title: "Layanan & dukungan standar", layout: "services", ids: ["certificates", "recalibration", "sni"] },
-  { title: "Kapabilitas & fasilitas", layout: "capacity", ids: ["cmc-count", "training", "maintenance", "maintenance-estimates"] },
+  { title: "Keuangan & indikator kinerja", layout: "finance", ids: ["pnbp", "iku"] },
+  { title: "Kegiatan ilmiah", layout: "scientific", ids: ["cmc-count", "ilc", "guidelines", "development"] },
 ];
 
 function PlotCard({ plot, onOpen }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void }) {
-  const [year, setYear] = useState("");
-  const supportsYear = ["cmc-profile", "certificates", "pnbp", "pnbp-monthly", "papers", "iku"].includes(plot.id);
-  const view = supportsYear && year ? { ...plot, series: plot.series.filter(s => s.label === year) } : plot;
-  const years = plot.series.filter(s => /^20\d\d$/.test(s.label)).map(s => s.label);
-  // Certificate years are categories; CMC/monthly/IKU/papers years are series.
-  const categoriesByYear = plot.id === "certificates" || plot.id === "pnbp";
-  const selected = categoriesByYear && year ? { ...plot, categories: plot.categories.filter(c => c === year), series: plot.series.map(s => ({ ...s, values: s.values.filter((_, i) => plot.categories[i] === year) })) } : view;
-  const openData = () => onOpen(plot, categoriesByYear ? year || undefined : undefined, categoriesByYear ? undefined : year || undefined);
-  return <article className={`${styles.card} ${plot.type === "bullet" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
+  const openData = () => onOpen(plot);
+  return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
     <header><h3>{plot.title}</h3></header>
-    {supportsYear && <label className={styles.slicer}>Tahun<select aria-label={`Tahun grafik ${plot.title}`} value={year} onChange={event => setYear(event.target.value)}><option value="">Semua tahun</option>{(categoriesByYear ? plot.categories : years).map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
-    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact plot={selected} onPoint={openData} /></DashboardChartPreview>
+    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact plot={plot} onPoint={openData} /></DashboardChartPreview>
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }
@@ -69,7 +59,6 @@ export default function MrbPerformance() {
       <h2 id={`mrb-section-${group.layout}`} className={styles.sectionTitle}>{group.title}</h2>
       <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} />)}</div>
     </section>)}
-      {data.charts.some(plot => !sections.some(group => group.ids.includes(plot.id))) && <section className={styles.chartSection} aria-label="Capaian lainnya"><h2 className={styles.sectionTitle}>Capaian lainnya</h2><div className={styles.grid}>{data.charts.filter(plot => !sections.some(group => group.ids.includes(plot.id))).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} />)}</div></section>}
     </>}
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={active.plot.note} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
   </section>;

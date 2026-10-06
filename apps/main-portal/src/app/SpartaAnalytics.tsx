@@ -47,7 +47,7 @@ function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { item
   </button>)}</div>;
 }
 
-export default function SpartaAnalytics() {
+export default function SpartaAnalytics({ summary = false }: { summary?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState("");
@@ -88,7 +88,7 @@ export default function SpartaAnalytics() {
   if (!data) return <div className={styles.loadState}>Memuat ringkasan SPARTA…</div>;
   return <>
     <div className={styles.kpiTray}>
-      <div className={styles.kpiGrid}>
+      <div className={styles.kpiGrid} data-summary={summary}>
         <button type="button" className={styles.kpi} onClick={showAll}>
           <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -97,14 +97,14 @@ export default function SpartaAnalytics() {
           </svg>
           <div><span>Sertifikat disahkan</span><strong>{number(data.total)}</strong><small>Bidang MRB pada ekspor ↗</small></div>
         </button>
-        <button type="button" className={styles.kpi} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}>
+        {!summary && <button type="button" className={styles.kpi} onClick={() => open("division", "massa", "Sertifikat bidang Massa", "Sertifikat Massa pada ekspor 2026.")}>
           <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 3a3 3 0 0 0-3 3h6a3 3 0 0 0-3-3Z" />
             <path d="M6.5 6h11L20 20H4L6.5 6Z" />
             <path d="M9.5 13h5" />
           </svg>
           <div><span>Bidang Massa</span><strong>{number(data.divisions.find(item => item.name === "massa")?.count ?? 0)}</strong><small>Bagian dari {number(data.total)} sertifikat ↗</small></div>
-        </button>
+        </button>}
         <button type="button" className={styles.kpi} onClick={showAll}>
           <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="4" y="2" width="16" height="20" rx="2" />
@@ -113,7 +113,7 @@ export default function SpartaAnalytics() {
           </svg>
           <div><span>Kantor pelanggan</span><strong>{number(data.distinctCustomers)}</strong><small>Nama kantor berbeda pada ekspor ↗</small></div>
         </button>
-        <button type="button" className={styles.kpi} onClick={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")}>
+        {!summary && <button type="button" className={styles.kpi} onClick={() => open("target", "tepat", "Sertifikat sesuai target", "Tanggal pengesahan tidak melewati target selesai yang tercatat pada ekspor.")}>
           <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" />
             <line x1="16" y1="2" x2="16" y2="6" />
@@ -122,7 +122,7 @@ export default function SpartaAnalytics() {
             <path d="m9 16 2 2 4-4" />
           </svg>
           <div><span>Sesuai target selesai</span><strong>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat ↗</small></div>
-        </button>
+        </button>}
       </div>
     </div>
 
@@ -136,7 +136,7 @@ export default function SpartaAnalytics() {
       </Panel>
     </div>
 
-    <div className={styles.sectionHeading}><div><h2>Pelanggan & alat</h2></div></div>
+    {!summary && <><div className={styles.sectionHeading}><div><h2>Pelanggan & alat</h2></div></div>
     <div className={styles.twoGrid}>
       <Panel title="Alat pelanggan terbanyak" kicker={`${number(data.distinctInstruments)} JENIS NAMA ALAT`} onOpen={() => open("all", "", "Alat pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut nama alat.", "Alat Pelanggan")} note="Daftar menunjukkan 8 nama alat teratas.">
         <RankedBars items={data.topInstruments} total={data.total} color="#056992" onSelect={item => open("instrument", item.name, item.name, "Sertifikat untuk nama alat ini pada ekspor SPARTA.")} />
@@ -144,7 +144,7 @@ export default function SpartaAnalytics() {
       <Panel title="Kantor pelanggan terbanyak" kicker={`${number(data.distinctCustomers)} NAMA KANTOR`} onOpen={() => open("all", "", "Kantor pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut kantor pelanggan.", "Kantor Pelanggan")} note="Perbedaan ejaan kantor pada SPARTA belum digabungkan.">
         <RankedBars items={data.topCustomers} total={data.total} color="#4f86a6" onSelect={item => open("customer", item.name, item.name, "Sertifikat dari kantor pelanggan ini pada ekspor SPARTA.")} />
       </Panel>
-    </div>
+    </div></>}
 
     <div className={styles.sectionHeading}><div><h2>Proses kalibrasi</h2></div></div>
     <div className={styles.processGrid}>
@@ -166,7 +166,7 @@ export default function SpartaAnalytics() {
       </Panel>
     </div>
 
-    <div className={styles.twoGrid}>
+    {!summary && <><div className={styles.twoGrid}>
       <Panel title="Status pada sertifikat" kicker="STATUS DI SPARTA" onOpen={() => open("all", "", "Status pada sertifikat", "Seluruh sertifikat dikelompokkan menurut status sumber.", "Status SPARTA")} note="Status ini hanya untuk baris yang memiliki sertifikat disahkan.">
         <RankedBars items={data.statuses} total={data.total} color="#056992" onSelect={item => open("status", item.name, item.name, "Sertifikat dengan status ini pada snapshot SPARTA.")} />
       </Panel>
@@ -177,7 +177,7 @@ export default function SpartaAnalytics() {
       </Panel>
     </div>
     <ValidatedActivities />
-    <SpartaActivities />
+    <SpartaActivities /></>}
 
     {active && typeof document !== "undefined" ? createPortal(<div className={styles.detailOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={styles.detailTop}><div><small>RINCIAN GRAFIK · SPARTA 2026</small><h2 id="detail-title">{active.title}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>

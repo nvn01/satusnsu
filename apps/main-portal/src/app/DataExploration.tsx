@@ -29,7 +29,7 @@ function Chart({ title, points, currency = false, onOpen }: { title: string; not
   </article>;
 }
 
-export default function DataExploration({ kind }: { kind: "recap" | "services" }) {
+export default function DataExploration({ kind, summary = false }: { kind: "recap" | "services"; summary?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const [year, setYear] = useState(2026);
   const [field, setField] = useState("");
@@ -80,13 +80,13 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
     return <Chart key={`${metric}-${group}-${currency}`} title={title} note={note} points={points} currency={currency} onOpen={() => open(metric, group, title, note, undefined, currency, overrideYear, extraFilters)} />;
   }
   return <section className={styles.section} aria-label={kind === "recap" ? "Rekap2 pelanggan dan tagihan" : "Layanan lintas laboratorium"}>
-    <header className={styles.heading}><div><span>{kind === "recap" ? "REKAP2 · PELANGGAN EKSTERNAL" : "SPARTA · LAYANAN LINTAS LAB"}</span><h2>{kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan aktivitas laboratorium"}</h2></div>
+    <header className={styles.heading}><div><span>{kind === "recap" ? "REKAP2 · PELANGGAN EKSTERNAL" : "SPARTA · LAYANAN MRB · 2026"}</span><h2>{kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan antrean layanan"}</h2></div>
     </header>
-    <div className={styles.filters}>
+    {!summary && <div className={styles.filters}>
       <label>Tahun<select value={year} disabled={loading} onChange={event => { resetForFilter(); setYear(Number(event.target.value)); }}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
       <label>Laboratorium<select value={field} disabled={loading} onChange={event => { resetForFilter(); setField(event.target.value); }}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
       {kind === "recap" && <label>Snapshot<select value={snapshot} disabled={loading} onChange={event => { resetForFilter(); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · sumber asli Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
-    </div>
+    </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {loading && <p className={styles.empty} role="status">Memuat data sumber…</p>}
     {recap && <>
@@ -105,8 +105,11 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
       <article className={styles.panel}><header><h3>Perkembangan pelanggan 2021–2026</h3></header><div className={styles.tableScroll}><table><thead><tr><th>Tahun</th><th>Sertifikat E</th><th>Pelanggan</th><th>Berulang ≥2</th><th>Tagihan sertifikat</th></tr></thead><tbody>{recap.annual.map(a => <tr key={a.year}><th>{a.year}{a.year === 2026 ? " (sebagian tahun)" : ""}</th><td>{count(a.certificates)}</td><td>{count(a.customers)}</td><td>{count(a.repeatCustomers)} ({percent(a.repeatCustomers, a.customers)})</td><td>{money(a.amount)}</td></tr>)}</tbody></table></div></article>
     </>}
     {services && <>
-      <div className={styles.kpis}><article><span>Permohonan layanan</span><strong>{count(services.total)}</strong><small>ID sumber; baris dihapus dikecualikan</small></article><article><span>Tanggal daftar tersedia</span><strong>{count(services.dated)}</strong><small>{percent(services.dated, services.total)} dari permohonan terpilih</small></article><article><span>Parameter / skema terisi</span><strong>{count(services.parameters)}</strong><small>Teks pada permohonan, bukan jumlah parameter unik</small></article><article><span>Kalibrasi masih diproses</span><strong>{count(services.queueTotal)}</strong><small>Dalam cohort tahun daftar terpilih</small></article></div>
-      <div className={styles.grid}>
+      <div className={styles.kpis} data-summary={summary}><article><span>Permohonan layanan</span><strong>{count(services.total)}</strong><small>Permohonan MRB · {year}</small></article>{!summary && <><article><span>Tanggal daftar tersedia</span><strong>{count(services.dated)}</strong><small>{percent(services.dated, services.total)} dari permohonan terpilih</small></article><article><span>Parameter / skema terisi</span><strong>{count(services.parameters)}</strong><small>Teks pada permohonan, bukan jumlah parameter unik</small></article></>}<article><span>Kalibrasi masih diproses</span><strong>{count(services.queueTotal)}</strong><small>Permohonan tahun {year} pada snapshot</small></article></div>
+      {summary ? <div className={styles.grid}>
+        {chart("requests", "Bidang", "Permohonan menurut laboratorium", "Permohonan layanan MRB pada tahun 2026.", services.labs)}
+        {chart("queue", "Bidang", "Antrean kalibrasi per lab", "Permohonan kalibrasi tahun 2026 yang masih diproses pada snapshot.", services.queueLabs)}
+      </div> : <div className={styles.grid}>
         {chart("requests", "Jenis Layanan", "Portofolio layanan", "Satu ID permohonan per layanan. Pelatihan pada sumber hanya memiliki data tahun 2018.", services.kinds)}
         {chart("requests", "Bidang", "Permohonan menurut laboratorium", "Kalibrasi dan bahan acuan mengikuti tahun tanggal daftar; UP dan pelatihan mengikuti tahun sumber.", services.labs)}
         {chart("requests", "Status Analitik", "Status permohonan kalibrasi", "Status dari SPARTA; bersertifikat menurut SPARTA bisa berbeda dari sertifikat terpublikasi di dashboard.", services.statuses, false, undefined, { "Jenis Layanan": ["Kalibrasi"] })}
@@ -117,7 +120,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
         {chart("materials", "Produk BA", "Produk pada pesanan bahan acuan", "Jumlah baris rincian yang memiliki induk pesanan tervalidasi. Kuantitas barang tersedia di tabel; lima rincian tanpa induk tidak digabungkan.", services.materials)}
         {chart("materials", "Produk BA", "Subtotal pesanan bahan acuan", "Subtotal rincian pesanan bahan acuan, termasuk status yang terlihat di tabel; bukan penerimaan kas atau pesanan pasti selesai.", services.materials, true)}
         <article className={styles.panel}><header><h3>Lama pengukuran per lab</h3><button type="button" onClick={() => open("measurement", "Bidang", "Observasi lama pengukuran", "Pasangan tanggal mulai–selesai yang valid. Nilai adalah hari kalender, termasuk 0 hari; bukan SLA atau TAT menyeluruh.")}><Table2 size={15} aria-hidden="true" />Lihat observasi</button></header><div className={styles.tableScroll}><table><thead><tr><th>Laboratorium</th><th>Pasangan valid</th><th>Median hari</th></tr></thead><tbody>{services.measurement.map(m => <tr key={m.label}><th>{m.label}</th><td>{count(m.count)}</td><td>{count(m.median)}</td></tr>)}</tbody></table></div>{!services.measurement.length && <p className={styles.empty}>Belum ada pasangan tanggal valid dalam pilihan ini.</p>}</article>
-      </div>
+      </div>}
     </>}
     {active && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="exploration-detail-title" data-exploration-dialog><header className={styles.detailTop}><h2 id="exploration-detail-title">{active.title}</h2><button ref={closeRef} type="button" onClick={() => setActive(null)} aria-label="Tutup rincian analisis"><X aria-hidden="true" /></button></header><div className={styles.detailBody}><RecordTable source={active.source} description={active.description} initialGroup={active.group} /></div></div>, document.body)}
   </section>;

@@ -45,7 +45,7 @@ func addExplorationRow(data *tableData, id, sourceTable, sourceID, day string, c
 }
 func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	q := r.URL.Query()
-	year, field, err := explorationFilter(q, 2021, false)
+	year, field, err := explorationFilter(q, 2021, true)
 	if err != nil {
 		return nil, 400, err
 	}
@@ -60,11 +60,23 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	items = selectRecap(items, year, field)
 	metric := q.Get("metric")
 	title := fmt.Sprintf("Rekap2 · %s · %d · %s", explorationScopeName(r.Context(), field), year, source.Label)
-	data := newExplorationTable(title, "Tanggal pengesahan", []tableColumn{{"No. Sertifikat", "text"}, {"No. Order", "text"}, {"Nama Pemilik", "text"}, {"Bidang", "text"}, {"Instansi", "text"}, {"Kategori Instansi", "text"}, {"Tanggal Pengesahan", "date"}, {"Nilai Tagihan", "currency"}, {"Rentang Tagihan", "text"}}, []string{"Rentang Tagihan", "Bidang", "Instansi", "Kategori Instansi", "Nama Pemilik", "Bulan"})
+	if year == 0 {
+		title = fmt.Sprintf("Rekap2 · %s · semua tahun · %s", explorationScopeName(r.Context(), field), source.Label)
+	}
+	data, err := buildRecapTable(items, source, title, field, metric, q.Get("value"))
+	if err != nil {
+		return nil, 400, err
+	}
+	return data, 200, nil
+}
+
+func buildRecapTable(items []recapCertificate, source explorationSource, title, field, metric, value string) (*tableData, error) {
+	data := newExplorationTable(title, "Tanggal pengesahan", []tableColumn{{"No. Sertifikat", "text"}, {"No. Order", "text"}, {"Nama Pemilik", "text"}, {"Bidang", "text"}, {"Instansi", "text"}, {"Kategori Instansi", "text"}, {"Tanggal Pengesahan", "date"}, {"Nilai Tagihan", "currency"}, {"Rentang Tagihan", "text"}}, []string{"Rentang Tagihan", "Bidang", "Instansi", "Kategori Instansi", "Nama Pemilik", "Bulan", "Tahun"})
 	data.DateCol = 6
 	switch metric {
 	case "frequency", "contribution", "customers":
 		data = newExplorationTable(title, "Tahun sertifikat (agregat pelanggan)", []tableColumn{{"Nama Pemilik", "text"}, {"Tahun", "text"}, {"Jumlah Sertifikat", "number"}, {"Nilai Tagihan", "currency"}, {"Kelompok Pelanggan", "text"}}, []string{"Kelompok Pelanggan", "Nama Pemilik", "Tahun"})
+		data.GrainNote = "Satu baris adalah satu nama pelanggan dalam satu tahun. Nama yang sama pada tahun berbeda tetap menjadi baris terpisah."
 		sourceTable := "agregat fakta_sertifikat"
 		if source.Mode == "july" {
 			sourceTable = "agregat baris_impor · Olahan"
@@ -83,7 +95,7 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 			}
 			addExplorationRow(data, g.ID, sourceTable, g.ID, "", []any{g.Owner, strconv.Itoa(g.Year), float64(g.Count), g.Amount, label}, map[string]string{"Sertifikat pembentuk": strings.Join(g.Certificates, ", "), "Snapshot": source.Label})
 		}
-		if q.Get("value") == "amount" {
+		if value == "amount" {
 			data.AmountCol = 3
 		}
 	case "price", "government":
@@ -107,15 +119,15 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 			if agency == "" {
 				agency = "Instansi belum diisi"
 			}
-			addExplorationRow(data, "certificate:"+c.ID, sourceTable, c.ID, tableDay(c.Date), []any{c.Certificate, c.Order, c.Owner, explorationFieldNames[c.Field], agency, c.Category, tableDay(c.Date), amount, label}, map[string]string{"Snapshot": source.Label})
+			addExplorationRow(data, "certificate:"+c.ID, sourceTable, c.ID, tableDay(c.Date), []any{c.Certificate, c.Order, c.Owner, explorationFieldNames[c.Field], agency, c.Category, tableDay(c.Date), amount, label}, map[string]string{"Snapshot": source.Label, "Tahun": strconv.Itoa(c.Year)})
 		}
-		if q.Get("value") == "amount" {
+		if value == "amount" {
 			data.AmountCol = 7
 		}
 	default:
-		return nil, 400, errors.New("Metrik rekap tidak valid")
+		return nil, errors.New("Metrik rekap tidak valid")
 	}
-	return data, 200, nil
+	return data, nil
 }
 func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 	q := r.URL.Query()

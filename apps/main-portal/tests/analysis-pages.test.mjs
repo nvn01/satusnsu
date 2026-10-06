@@ -19,12 +19,12 @@ test("every existing named root chart has a dedicated MRB destination", async ()
   }
 });
 
-test("a root point opens general details while preserving its source cohort", () => {
+test("a root point opens general details with table filters available for every year", () => {
   const destination = new URL(dashboardDestination({ view: "recap", metric: "price", year: 2025, field: "panjang", snapshot: "latest", value: "amount", filters: '{"Bidang":["PR"]}', category: "Panjang", q: "client" }, "Rentang Tagihan"), "https://portal.test");
   assert.equal(destination.pathname, "/services/crm");
-  assert.deepEqual([...destination.searchParams.keys()].sort(), ["chart", "lab", "snapshot", "year"]);
+  assert.deepEqual([...destination.searchParams.keys()].sort(), ["chart", "lab", "snapshot"]);
   assert.equal(destination.searchParams.get("lab"), "panjang");
-  assert.equal(destination.searchParams.get("year"), "2025");
+  assert.equal(destination.searchParams.has("year"), false);
   assert.equal(destination.searchParams.get("snapshot"), "latest");
   const history = new URL(dashboardDestination({ view: "history", chartId: "history-year" }), "https://portal.test");
   assert.equal(history.pathname, "/services/certificate-issued");
@@ -50,16 +50,23 @@ test("exploration root cohorts include calibration-only status and UP charts", (
   }
 });
 
-test("overviews separate reporting and billing and retain every source exactly once", () => {
+test("PNBP overview contains MRB reports and laboratory overview contains distinct Massa billing", () => {
   const pnbp = analysisGroups(findAnalysisPage("financial", "pnbp"));
-  assert.equal(pnbp.length, 2);
+  assert.equal(pnbp.length, 1);
+  assert.equal(pnbp[0].charts.length, 2);
   assert.ok(pnbp[0].charts.every(chart => chart.source.view === "mrb"));
-  assert.ok(pnbp[1].charts.every(chart => chart.source.view === "mrq"));
+  const labPage = findAnalysisPage("services", "laboratories");
+  const billing = analysisGroups(labPage, "massa").find(group => group.label === "Tagihan layanan Massa");
+  assert.deepEqual(billing.charts.map(chart => chart.id), ["mrq-grand-total", "mrq-paid-customers"]);
+  assert.ok(!analysisGroups(labPage, "panjang").some(group => group.label === "Tagihan layanan Massa"));
+  assert.equal(new URL(dashboardDestination({ view: "mrq", chartId: "mrq-grand-total" }), "https://portal.test").pathname, "/services/laboratories");
+  // Legacy detail links stay valid even though redundant previews are hidden.
+  assert.ok(findAnalysisPage("financial", "pnbp").charts.some(chart => chart.id === "mrq-pnbp-scope"));
   const hr = analysisGroups(findAnalysisPage("qms", "human-resources"));
   assert.equal(hr[0].charts.length, 4);
   assert.deepEqual(hr[1].charts.map(chart => chart.source.metric), ["training"]);
   for (const page of analysisPages) {
-    assert.deepEqual(analysisGroups(page).flatMap(group => group.charts.map(chart => chart.id)).sort(), page.charts.map(chart => chart.id).sort());
+    assert.deepEqual(analysisGroups(page).flatMap(group => group.charts.map(chart => chart.id)).sort(), page.charts.filter(chart => chart.overview !== false).map(chart => chart.id).sort());
   }
 });
 
@@ -74,5 +81,17 @@ test("laboratory overview and detail retain cohort without adding point filters"
   const source = analysisSource(chart, "panjang");
   assert.equal(source.field, "panjang");
   assert.equal(source.directorate, "mrb");
-  assert.equal(source.year, "2026");
+  assert.equal(source.year, "0");
+});
+
+test("all dated detail sources default to every source year without a hidden year restriction", () => {
+  const seen = new Set();
+  for (const page of analysisPages) for (const chart of page.charts) {
+    if (!chart.years) continue;
+    const source = analysisSource(chart);
+    assert.equal(source.year, "0", chart.id);
+    assert.equal(source.filters, undefined, chart.id);
+    seen.add(source.view);
+  }
+  assert.deepEqual([...seen].sort(), ["history", "mrb", "recap", "services"]);
 });

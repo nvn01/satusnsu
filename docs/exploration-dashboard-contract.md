@@ -1,10 +1,25 @@
 # Cross-laboratory exploration and Rekap2
 
-The main portal displays SNSU, MRQ, service exploration and customer recap
-analyses together on one dashboard. All new APIs require an active main-portal grant. The lab-massa API
+The main dashboard presents a curated MRB summary: personnel, PNBP/IKU,
+scientific capability, certificate history, current-year certificate activity
+and service queues. Detailed analyses are grouped by sidebar menu; each chart
+opens its own data table. The Satu SNSU brand links back to the dashboard.
+All new APIs require an active main-portal grant. The lab-massa API
 does not register these cross-laboratory, table or export routes (404).
 A lab-massa session cannot authenticate the main
 portal (401). The portal exploration handler also enforces application scope.
+
+Detail tables open all available source years. Year selection uses the existing
+table facets (`Tahun` or `Tahun Sumber`), alongside dates, chart-point selection
+and other filters; no separate year dropdown or hidden URL-year restriction is
+applied. Reset restores the complete opened laboratory/snapshot source. Root
+chart clicks open general details without preselecting a point or year.
+
+The PNBP overview contains the MRB annual and monthly reports. Monthly figures
+sum all five MRB laboratories. The Massa-only MRQ billing source is under
+Laboratorium > Massa, with a sub-scope summary and customer ranking. Redundant
+previews are hidden while existing detail URLs remain valid. Billing is not
+presented as reconciled cash receipts.
 
 ## Certificate customer recap
 
@@ -29,6 +44,13 @@ Amounts are certificate billing, **not reconciled PNBP receipts**. Customer
 contribution bins require positive amounts. Per-certificate bins include zero
 and disclose missing values. No scientific measurement results, satisfaction
 scores or fiscal targets are inferred from these fields.
+
+`GET /api/table-view?view=recap&year=0` accepts all 2021–2026 source years.
+Customer aggregates retain one source name per year and laboratory scope; the
+same name in two years is two annual rows. Certificate-level recap tables also
+offer a `Tahun` facet from the certificate-number source year, including rows
+without dates. Applying or clearing that facet does not change the annual grain
+or snapshot, and does not synthesize dates for annual aggregates.
 
 `GET /api/analytics/certificate-recap/export?snapshot=...` exports the complete
 four-block `Rekap2` layout for all labs and 2021–2026, rather than silently

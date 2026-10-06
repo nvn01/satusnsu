@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -43,7 +44,7 @@ export default function ValidatedActivities() {
     const params = new URLSearchParams();
     if (field) params.set("field", field);
     if (through) params.set("through", through);
-    fetch(`/api/analytics/service-activity?${params}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+    apiFetch(`/api/analytics/service-activity?${params}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { if (!response.ok) throw new Error("unavailable"); setSummary(await response.json()); setSummaryError(""); })
       .catch(error => { if (error.name !== "AbortError") setSummaryError("Analisis aktivitas belum dapat dimuat."); });
     return () => controller.abort();

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -286,7 +287,8 @@ func (api *spartaAPI) recapExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="Rekap2-SNSU-%s-2021-2026.xlsx"`, source.Mode))
+	filename := datedExportFilename("Rekap2 pelanggan dan tagihan sertifikat 2021-2026", []string{recapSnapshotFilename(source.Mode), "lengkap"}, "xlsx", time.Now())
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Export-Rows", strconv.Itoa(len(items)))
 	w.Write(buffer.Bytes())

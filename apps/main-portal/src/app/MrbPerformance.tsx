@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -44,7 +45,7 @@ export default function MrbPerformance() {
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const exportRef = useRef<HTMLDetailsElement>(null);
-  useEffect(() => { const controller = new AbortController(); fetch("/api/analytics/mrb-performance", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
+  useEffect(() => { const controller = new AbortController(); apiFetch("/api/analytics/mrb-performance", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
   useEffect(() => {
     if (!active) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -56,7 +57,7 @@ export default function MrbPerformance() {
   async function download(workbook: "mrb" | "certificates" | "all") {
     if (exportRef.current) exportRef.current.open = false;
     setExporting(true);
-    try { const response = await fetch(`/api/analytics/mrb-performance/export?workbook=${workbook}`, { credentials: "same-origin", cache: "no-store" }); if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor gagal"); const url = URL.createObjectURL(await response.blob()), link = document.createElement("a"); link.href = url; link.download = workbook === "all" ? "Rekap-SNSU-Database.zip" : workbook === "mrb" ? "REKAP-CAPAIAN-SNSU-MRB-Database.xlsx" : "2020-2026-Analisis-Rekap-Sertifikat-Database.xlsx"; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor gagal"); } finally { setExporting(false); }
+    try { const response = await apiFetch(`/api/analytics/mrb-performance/export?workbook=${workbook}`, { credentials: "same-origin", cache: "no-store" }); if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor gagal"); const url = URL.createObjectURL(await response.blob()), link = document.createElement("a"); link.href = url; link.download = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satu-snsu-${workbook === "all" ? "rekap-lengkap.zip" : workbook === "mrb" ? "rekap-capaian-mrb.xlsx" : "analisis-rekap-sertifikat.xlsx"}`; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor gagal"); } finally { setExporting(false); }
   }
   return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
     <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2><details ref={exportRef} className={styles.exportMenu}><summary aria-disabled={!data || exporting} onClick={event => { if (!data || exporting) event.preventDefault(); }}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap capaian"}<ChevronDown size={14} aria-hidden="true" /></summary><div aria-label="Pilihan workbook rekap"><button type="button" disabled={!data || exporting} onClick={() => download("mrb")}>Rekap capaian SNSU MRB</button><button type="button" disabled={!data || exporting} onClick={() => download("certificates")}>Analisis rekap sertifikat</button><button type="button" disabled={!data || exporting} onClick={() => download("all")}>Unduh kedua Excel (.zip)</button></div></details></div>

@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -40,7 +41,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams({ year: String(year), field, ...(kind === "recap" ? { snapshot } : {}) });
-    fetch(`/api/analytics/${kind === "recap" ? "certificate-recap" : "services"}?${query}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+    apiFetch(`/api/analytics/${kind === "recap" ? "certificate-recap" : "services"}?${query}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Data belum tersedia"); if (kind === "recap") setRecap(body as Recap); else setServices(body as Services); })
       .catch(cause => { if (cause.name !== "AbortError") setError(cause.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -78,7 +79,7 @@ export default function DataExploration({ kind }: { kind: "recap" | "services" }
   async function exportRecap() {
     setExporting(true); setError("");
     try {
-      const response = await fetch(`/api/analytics/certificate-recap/export?snapshot=${snapshot}`, { credentials: "same-origin", cache: "no-store" });
+      const response = await apiFetch(`/api/analytics/certificate-recap/export?snapshot=${snapshot}`, { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil");
       const link = document.createElement("a"), url = URL.createObjectURL(await response.blob());
       link.href = url; link.download = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "Rekap2-SNSU.xlsx";

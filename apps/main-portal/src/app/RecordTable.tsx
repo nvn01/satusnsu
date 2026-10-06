@@ -11,6 +11,8 @@ import TableFilters, { type Facet, type NumericFilter, type FilterValues, type B
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 import MrbVisual from "./MrbVisual";
 import RecordDrawer, { type RecordRow } from "./RecordDrawer";
+import { apiFetch } from "../lib/portal-api";
+import ChartLabel, { chartLabelLines } from "./ChartLabel";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -124,28 +126,30 @@ function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (categ
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
-    const legendY = points.length * 50 + 30;
-    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + 35}`} role="img" aria-label={chart.title}>
-      {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 134} x2={190 + tick * 134} y1="0" y2={points.length * 50} stroke="#e3edf4" />)}
-      {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * 50 + 5})`}>
-        <text x="170" y="27" textAnchor="end" fontSize="15" fill="#173d52">{point.label}</text>
+    const rowHeight = Math.max(50, series.length * 17 + 14, ...points.map(p => chartLabelLines(p.label, 165, 15, 3).length * 18 + 14));
+    const legendY = points.length * rowHeight + 30;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + Math.ceil(series.length / 3) * 58}`} role="img" aria-label={chart.title}>
+      {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 134} x2={190 + tick * 134} y1="0" y2={points.length * rowHeight} stroke="#e3edf4" />)}
+      {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * rowHeight + 5})`}>
+        <ChartLabel label={point.label} maxWidth={165} x={170} y={rowHeight / 2} centerY maxLines={3} textAnchor="end" fontSize={15} fill="#173d52" />
         {series.map((item, seriesIndex) => <rect key={item.label} {...interactive(point, item.label)} x="190" y={seriesIndex * 17 + 3} width={item.values[index] / seriesMax * 670} height="13" rx="2" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>)}
-        <text x="950" y="27" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{series.map(item => value(item.values[index])).join(" / ")}</text>
+        <ChartLabel label={series.map(item => value(item.values[index])).join(" / ")} maxWidth={78} maxLines={series.length} x={950} y={rowHeight / 2} centerY textAnchor="end" fontSize={12} fill="#173d52" />
       </g>)}
-      {series.map((item, index) => <g key={item.label} transform={`translate(${190 + index * 320} ${legendY})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><text x="24" fontSize="15" fill="#173d52">{item.label}</text></g>)}
+      {series.map((item, index) => <g key={item.label} transform={`translate(${20 + index % 3 * 310} ${legendY + Math.floor(index / 3) * 58})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><ChartLabel label={item.label} maxWidth={275} x={24} y={0} fontSize={14} maxLines={3} fill="#173d52" /></g>)}
     </svg>;
   }
   if (chart.type === "stacked-column") {
     const series = chart.series ?? [];
     const width = 850 / points.length;
-    return <svg className={styles.diagramSvg} viewBox="0 0 960 410" role="img" aria-label={chart.title}>
+    const legendY = 310 + Math.max(...points.map(p => chartLabelLines(p.label, width - 10, 12).length)) * 18;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + Math.ceil(series.length / 4) * 60}`} role="img" aria-label={chart.title}>
       {[0, 1, 2, 3, 4].map(tick => <g key={tick}><line x1="70" x2="935" y1={270 - tick * 55} y2={270 - tick * 55} stroke="#e3edf4"/><text x="60" y={274 - tick * 55} textAnchor="end" fontSize="12" fill="#173d52">{count(max * tick / 4)}</text></g>)}
       {points.map((point, index) => <g key={point.label}>{series.map((item, seriesIndex) => {
         const below = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
         const height = item.values[index] / max * 220;
         return <rect key={item.label} {...interactive(point, item.label)} x={75 + index * width + width * .18} y={270 - (below + item.values[index]) / max * 220} width={width * .64} height={height} fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
-      })}<text x={75 + index * width + width / 2} y={260 - point.value / max * 220} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? count(point.value) : ""}</text><text x={75 + index * width + width / 2} y="296" textAnchor="middle" fontSize="12" fill="#173d52">{point.label}</text></g>)}
-      {series.map((item, index) => <g key={item.label} transform={`translate(${65 + index % 4 * 225} ${345 + Math.floor(index / 4) * 30})`}><circle cx="5" cy="-4" r="6" fill={`#${item.color}`} /><text x="20" fontSize="13" fill="#173d52">{item.label}</text></g>)}
+      })}<text x={75 + index * width + width / 2} y={260 - point.value / max * 220} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? count(point.value) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={75 + index * width + width / 2} y={296} fontSize={12} textAnchor="middle" fill="#173d52" /></g>)}
+      {series.map((item, index) => <g key={item.label} transform={`translate(${65 + index % 4 * 225} ${legendY + Math.floor(index / 4) * 60})`}><circle cx="5" cy="-4" r="6" fill={`#${item.color}`} /><ChartLabel label={item.label} maxWidth={190} x={20} y={0} maxLines={3} fill="#173d52" /></g>)}
     </svg>;
   }
   if (chart.type === "progress" || chart.type === "target") {
@@ -173,18 +177,19 @@ function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (categ
   </svg>;
   if (chart.type === "stacked-bar") {
     const series = chart.series ?? [];
-    const legendY = points.length * 42 + 45;
-    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + 45}`} role="img" aria-label={chart.title}>
-      {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 138} x2={190 + tick * 138} y1="0" y2={points.length * 42} stroke="#e3edf4" />)}
-      {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * 42 + 8})`}>
-        <text x="165" y="20" textAnchor="end" fontSize="15" fill="#173d52">{point.label}</text>
+    const rowHeight = Math.max(42, ...points.map(p => chartLabelLines(p.label, 160, 15, 3).length * 18 + 10));
+    const legendY = points.length * rowHeight + 45;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + Math.ceil(series.length / 3) * 58}`} role="img" aria-label={chart.title}>
+      {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 138} x2={190 + tick * 138} y1="0" y2={points.length * rowHeight} stroke="#e3edf4" />)}
+      {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * rowHeight + 8})`}>
+        <ChartLabel label={point.label} maxWidth={160} x={165} y={20} centerY maxLines={3} fontSize={15} textAnchor="end" fill="#173d52" />
         {series.map((item, seriesIndex) => {
           const offset = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
           return <rect key={item.label} {...interactive(point, item.label)} x={190 + offset / max * 690} y="0" width={item.values[index] / max * 690} height="27" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
         })}
         <text x="950" y="20" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text>
       </g>)}
-      {series.map((item, index) => <g key={item.label} transform={`translate(${35 + index * 300} ${legendY})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><text x="24" fontSize="15" fill="#173d52">{item.label}</text></g>)}
+      {series.map((item, index) => <g key={item.label} transform={`translate(${35 + index % 3 * 300} ${legendY + Math.floor(index / 3) * 58})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><ChartLabel label={item.label} maxWidth={260} x={24} y={0} maxLines={3} fontSize={14} fill="#173d52" /></g>)}
     </svg>;
   }
   if (chart.type === "summary-table") {
@@ -210,7 +215,8 @@ function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (categ
   }
   if (chart.type === "doughnut") {
     const total = points.reduce((sum, point) => sum + point.value, 0);
-    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(400, points.length * 32 + 105)}`} role="img" aria-label={chart.title}>
+    const rowHeight = Math.max(32, ...points.map(p => chartLabelLines(p.label, 330, 15, 2).length * 18 + 10));
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(400, points.length * rowHeight + 105)}`} role="img" aria-label={chart.title}>
       <g transform="translate(210 200) rotate(-90)">{points.map((point, index) => {
         const circumference = 2 * Math.PI * 100;
         const length = total ? point.value / total * circumference : 0;
@@ -224,15 +230,16 @@ function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?: (categ
         const color = pointColor(point, index).toLowerCase();
         return <text key={point.label} x={210 + Math.cos(angle) * 100} y={200 + Math.sin(angle) * 100} dy=".35em" textAnchor="middle" fontSize="15" fontWeight="600" fill={color === "#056992" || color === "#4f86a6" ? "#ffffff" : "#173d52"}>{count(point.value / total * 100)}%</text>;
       })}
-      {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(420 ${70 + index * 32})`}><rect width="12" height="12" rx="3" fill={pointColor(point, index)}/><text x="24" y="11" fontSize="15" fill="#173d52">{point.label.slice(0, 36)}</text><text x="525" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
-      <text x="420" y={100 + points.length * 32} fontSize="15" fontWeight="600" fill="#173d52">Total: {value(total)}</text>
+      {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(420 ${70 + index * rowHeight})`}><rect width="12" height="12" rx="3" fill={pointColor(point, index)}/><ChartLabel label={point.label} maxWidth={330} x={24} y={11} maxLines={2} fontSize={15} fill="#173d52" /><text x="525" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
+      <text x="420" y={100 + points.length * rowHeight} fontSize="15" fontWeight="600" fill="#173d52">Total: {value(total)}</text>
     </svg>;
   }
   if (chart.type === "column") {
     const width = 850 / points.length;
-    return <svg className={styles.diagramSvg} viewBox="0 0 960 350" role="img" aria-label={chart.title}>
+    const labelHeight = Math.max(...points.map(p => chartLabelLines(p.label, width - 10, 13).length)) * 18;
+    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${310 + labelHeight}`} role="img" aria-label={chart.title}>
       {[0, 1, 2, 3, 4].map(tick => <g key={tick}><line x1="70" x2="935" y1={270 - tick * 55} y2={270 - tick * 55} stroke="#e3edf4"/><text x="60" y={274 - tick * 55} textAnchor="end" fontSize="12" fill="#6c8292">{chart.currency ? `${count(max * tick / 4 / 1e6)} jt` : count(max * tick / 4)}</text></g>)}
-      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><text x={x + width / 2} y="296" textAnchor="middle" fontSize="13" fill="#173d52">{point.label}</text></g>; })}
+      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={x + width / 2} y={296} textAnchor="middle" fill="#173d52" /></g>; })}
     </svg>;
   }
   return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(170, points.length * 38 + 24)}`} role="img" aria-label={chart.title}>
@@ -309,7 +316,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
     lastRequestedSearch.current = requestedSearch;
     const timer = window.setTimeout(() => {
       setLoading(true); setError("");
-      fetch(`/api/table-view?${queryString}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+      apiFetch(`/api/table-view?${queryString}`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
         .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Tabel belum dapat dimuat."); return body as TableData; })
         .then(body => {
           if (controller.signal.aborted) return;
@@ -390,7 +397,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
       if (format === "png" || format === "xlsx" && data?.chart.type === "map") {
         // Render the exact export selection, including a full export while the
         // visible table has filters. The visible page is never the image source.
-        const previewResponse = await fetch(`/api/table-view?${exportQuery}`, request());
+        const previewResponse = await apiFetch(`/api/table-view?${exportQuery}`, request());
         const preview = await previewResponse.json();
         if (!previewResponse.ok) throw new Error(preview.error ?? "Diagram belum dapat dimuat.");
         flushSync(() => setCapture({ data: preview as TableData, scope }));
@@ -399,13 +406,13 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
         const image = await toBlob(captureRef.current, { backgroundColor: "#ffffff", pixelRatio: Math.max(2, 1800 / Math.max(captureRef.current.clientWidth, 1)), skipFonts: true });
         if (!image) throw new Error("Gambar diagram belum berhasil dibuat.");
         if (format === "png") {
-          downloadBlob(image, `diagram-satusnsu-${source.view}-${scope === "selected" ? "terpilih-" : ""}${new Date().toISOString().slice(0, 10)}.png`);
+          downloadBlob(image, previewResponse.headers.get("x-export-filename") ?? "satu-snsu-diagram.png");
           return;
         }
         payload.chartImage = await blobBase64(image);
       }
       exportQuery.set("format", format);
-      const response = await fetch(`/api/table-view/export?${exportQuery}`, request());
+      const response = await apiFetch(`/api/table-view/export?${exportQuery}`, request());
       if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor belum berhasil.");
       const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satusnsu.${format}`;
       downloadBlob(await response.blob(), filename);
@@ -448,7 +455,7 @@ export default function RecordTable({ source, initialGroup }: { source: Record<s
         {exportControl("all")}
       </div>
     </div>
-    <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`)).map(note => `${note} · `)}{data?.dateLabel ?? "Tanggal sumber"}: {rangeLabel(range)}{data?.undated ? ` · ${count(data.undated)} baris tanpa tanggal` : ""}</span></div>
+    {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min || "tanpa batas"} – ${limit.max || "tanpa batas"}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>

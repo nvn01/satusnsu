@@ -315,7 +315,7 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		}
 		files[selection] = buffer.Bytes()
 	}
-	names := map[string]string{"mrb": "REKAP-CAPAIAN-SNSU-MRB-Database.xlsx", "certificates": "2020-2026-Analisis-Rekap-Sertifikat-Database.xlsx"}
+	names := reportExportNames(time.Now())
 	w.Header().Set("X-Export-Rows", strconv.Itoa(len(items)))
 	if kind == "all" {
 		var output bytes.Buffer
@@ -336,7 +336,7 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", `attachment; filename="Rekap-SNSU-Database.zip"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="`+names["all"]+`"`)
 		w.Write(output.Bytes())
 		return
 	}

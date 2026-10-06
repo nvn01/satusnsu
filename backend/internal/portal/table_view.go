@@ -655,6 +655,9 @@ func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
+	if r.URL.Query().Get("exportScope") != "" {
+		w.Header().Set("X-Export-Filename", tableExportFilename(data, "png", time.Now()))
+	}
 	data.PageSize = recordPageSize(r)
 	data.Page, _ = strconv.Atoi(r.URL.Query().Get("page"))
 	if data.Page < 1 {

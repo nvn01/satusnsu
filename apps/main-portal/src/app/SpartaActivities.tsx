@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -24,7 +25,7 @@ export default function SpartaActivities() {
   const [error, setError] = useState("");
   const [active, setActive] = useState<{ activity: Activity; month: number } | null>(null);
   useEffect(() => {
-    fetch("/api/sparta/activities", { credentials: "same-origin", cache: "no-store" })
+    apiFetch("/api/sparta/activities", { credentials: "same-origin", cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error("unavailable"); const body = await response.json(); setActivities(body.activities); })
       .catch(() => setError("Riwayat proses belum dapat dimuat."));
   }, []);

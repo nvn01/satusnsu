@@ -26,10 +26,11 @@ type spartaAPI struct {
 }
 
 type signedInUser struct {
-	ID          string `json:"-"`
-	Username    string `json:"username"`
-	DisplayName string `json:"displayName"`
-	JobTitle    string `json:"jobTitle"`
+	ID               string    `json:"-"`
+	Username         string    `json:"username"`
+	DisplayName      string    `json:"displayName"`
+	JobTitle         string    `json:"jobTitle"`
+	SessionExpiresAt time.Time `json:"-"`
 }
 
 func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) {
@@ -157,7 +158,8 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
 	}
 	digest := sha256.Sum256([]byte(cookie.Value))
 	err = api.db.QueryRow(ctx, `
-        SELECT u.id::text,u.nama_pengguna,u.nama_tampilan,COALESCE(u.jabatan,'')
+        SELECT u.id::text,u.nama_pengguna,u.nama_tampilan,COALESCE(u.jabatan,''),
+          LEAST(s.kedaluwarsa_pada,COALESCE(g.berlaku_sampai,s.kedaluwarsa_pada))
         FROM sesi_pengguna s JOIN pengguna u ON u.id=s.pengguna_id
         JOIN aplikasi a ON a.id=s.aplikasi_id
         JOIN hak_akses g ON g.aplikasi_id=a.id AND g.pengguna_id=u.id
@@ -166,7 +168,7 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
           AND g.aktif=true AND g.berlaku_mulai<=now()
           AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) LIMIT 1`,
 		hex.EncodeToString(digest[:]), api.application).
-		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle)
+		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt)
 	return user, err
 }
 
@@ -177,7 +179,10 @@ func (api *spartaAPI) me(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
 		return
 	}
-	writeJSON(w, 200, user)
+	writeJSON(w, 200, struct {
+		signedInUser
+		SessionExpiresAt time.Time `json:"sessionExpiresAt"`
+	}{user, user.SessionExpiresAt})
 }
 
 func (api *spartaAPI) logout(w http.ResponseWriter, r *http.Request) {

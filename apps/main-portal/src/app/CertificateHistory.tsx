@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +16,7 @@ export default function CertificateHistory() {
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    fetch("/api/certificates/history", { cache: "no-store" })
+    apiFetch("/api/certificates/history", { cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error(); setYears((await response.json()).years); })
       .catch(() => setError("Riwayat sertifikat belum tersedia."));
   }, []);

@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -641,7 +642,7 @@ export default function MRQDashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/analytics/mrq-dashboard", { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+    apiFetch("/api/analytics/mrq-dashboard", { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("API tidak tersedia");
         return response.json() as Promise<MRQData>;

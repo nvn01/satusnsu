@@ -577,15 +577,10 @@ func (api *spartaAPI) tableExport(w http.ResponseWriter, r *http.Request) {
 		contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 	}
 	w.Header().Set("Content-Type", contentType)
-	suffix := ""
 	if scope := r.URL.Query().Get("exportScope"); scope != "" {
-		suffix = "-terpilih"
-		if scope == "all" {
-			suffix = "-semua"
-		}
 		w.Header().Set("X-Export-Scope", scope)
 	}
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="satusnsu-%s%s-%s.%s"`, r.URL.Query().Get("view"), suffix, time.Now().Format("20060102"), format))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, tableExportFilename(data, format, time.Now())))
 	w.Header().Set("X-Export-Rows", strconv.Itoa(data.Total))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(output)

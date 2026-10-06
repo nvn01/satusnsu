@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch } from "../lib/portal-api";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -51,7 +52,7 @@ export default function SpartaAnalytics() {
   const [active, setActive] = useState<Drilldown | null>(null);
 
   useEffect(() => {
-    fetch("/api/sparta/insights", { credentials: "same-origin", cache: "no-store" })
+    apiFetch("/api/sparta/insights", { credentials: "same-origin", cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error("Data belum tersedia."); setData(await response.json()); })
       .catch(() => setError("Data SPARTA belum dapat dimuat. Coba muat ulang halaman."));
   }, []);

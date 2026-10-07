@@ -226,7 +226,7 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 	}
 	data.Checks["functionalDetail"] = functional
 	push(positions)
-	cmc := mrbNewPlot("cmc-profile", "Profil CMC lintas laboratorium · 2025–2026", "line", "Seluruh SNSU, termasuk laboratorium TK. Garis menghubungkan kategori laboratorium, bukan urutan waktu. Sumber internal CMC Submission J5:K13; cache pivot 2026 dan tautan eksternal tidak digunakan.", "CMC")
+	cmc := mrbNewPlot("cmc-profile", "Profil CMC lintas laboratorium · 2025–2026", "grouped-column", "Seluruh SNSU, termasuk laboratorium TK. Jumlah CMC dibandingkan per kategori laboratorium dengan tahun dipisahkan per seri. Sumber internal CMC Submission J5:K13; cache pivot 2026 dan tautan eksternal tidak digunakan.", "CMC")
 	cmcBar := mrbNewPlot("cmc-count", "Jumlah CMC per laboratorium · 2026", "column", "Stok CMC yang dilaporkan, bukan jumlah pengajuan baru. Lingkup seluruh SNSU.", "CMC")
 	for r := 5; r <= 13; r++ {
 		row := book["CMC Submission"][r]

@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { apiFetch } from "../lib/portal-api";
 import { analysisPages, analysisPath, navigationGroups } from "../lib/analysis-pages";
 import NavigationFeedback from "./NavigationFeedback";
+import { useDismissibleDetails } from "../lib/use-dismissible-details";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
 const subscribeDate = () => () => undefined;
@@ -42,6 +43,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const sidebarOpen = isDesktop ? desktopSidebarOpen : mobileSidebarOpen;
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const accountRef = useDismissibleDetails();
   const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -153,7 +155,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       <div className="topbar">
         <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
         <div className="date-block"><strong>{today}</strong></div>
-        <div className="header-actions"><details className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+        <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
       </div>
       <header className="top-header"><div className="page-intro"><div><span className="page-kicker">SNSU MRB</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>
       <div className="dashboard-canvas">{children}</div>

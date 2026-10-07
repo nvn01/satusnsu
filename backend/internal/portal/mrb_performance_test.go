@@ -72,6 +72,30 @@ func TestMrbNegativeCompletionText(t *testing.T) {
 	}
 }
 
+func TestMrbCMCComparesSeparateLabsAndPreservesYearsAndMissingValues(t *testing.T) {
+	b := mrbBook{"CMC Submission": {
+		5: {Cells: map[string]any{"I": "MRQ", "J": 41.0, "K": 40.0}},
+		6: {Cells: map[string]any{"I": "L", "J": 8.0, "K": 8.0}},
+		7: {Cells: map[string]any{"I": "AUV", "J": 27.0, "K": 27.0}},
+		8: {Cells: map[string]any{"I": "RI", "K": 0.0}},
+		9: {Cells: map[string]any{"I": "EM", "J": 99.0, "K": 100.0}},
+	}}
+	d := scopeMrbPerformance(buildMrbPerformance(b, 5))
+	for _, p := range d.Charts {
+		if p.ID != "cmc-profile" {
+			continue
+		}
+		if p.Type != "grouped-column" || len(p.Categories) != 4 || len(p.Series) != 2 || p.Series[0].Label != "2025" || p.Series[1].Label != "2026" {
+			t.Fatalf("CMC lost its lab/year grain: %+v", p)
+		}
+		if *p.Series[0].Values[0] != 41 || *p.Series[1].Values[0] != 40 || p.Series[0].Values[3] != nil || *p.Series[1].Values[3] != 0 {
+			t.Fatal("CMC observations or missing period changed")
+		}
+		return
+	}
+	t.Fatal("CMC profile missing")
+}
+
 func TestMrbIKUSourcePreservesSheetWhitespace(t *testing.T) {
 	b := mrbBook{"Renstra & IKU ": {59: {ID: "iku", Sheet: "Renstra & IKU ", Row: 59, Cells: map[string]any{"C": "Added capability", "D": "5 CMC", "E": "6 CMC", "G": "3 CMC"}}}}
 	d := buildMrbPerformance(b, 1)

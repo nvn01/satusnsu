@@ -1047,7 +1047,7 @@ func (b *mrbReport) summary(data mrbPerformanceData) {
 		}
 	}
 	b.money("Ringkasan", start, end, 3, 4)
-	for i, id := range []string{"personnel", "gender", "education", "positions"} {
+	for i, id := range []string{"personnel", "gender", "education", "positions", "pnbp", "certificates"} {
 		if chart, ok := b.chartsByID[id]; ok {
 			row := 16 + (i/2)*21
 			col := "B"
@@ -1055,10 +1055,14 @@ func (b *mrbReport) summary(data mrbPerformanceData) {
 				col = "D"
 			}
 			chart.Dimension = excelize.ChartDimension{Width: 450, Height: 330}
+			if id == "pnbp" {
+				chart.Title.Paragraph = []excelize.RichTextRun{{Text: "Target dan capaian PNBP (Rp miliar)", Font: &excelize.Font{Family: "Calibri", Size: 12, Bold: true, Color: "000000"}}}
+				chart.YAxis.NumFmt = excelize.ChartNumFmt{CustomNumFmt: `"Rp "0.0,,," M"`}
+			}
 			b.chart("Ringkasan", fmt.Sprintf("%s%d", col, row), row, &chart)
 		}
 	}
-	b.next["Ringkasan"] = 59
+	b.next["Ringkasan"] = 80
 	rows := [][]any{}
 	for _, sheet := range b.w.GetSheetList() {
 		if sheet == "Ringkasan" || sheet == "Catatan & Sumber" || sheet == "Sumber Sertifikat" || sheet == "Baris Rekap MRB" {

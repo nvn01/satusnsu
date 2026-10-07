@@ -73,7 +73,7 @@ func scopeMrbPerformance(data mrbPerformanceData) mrbPerformanceData {
 	for i, plot := range data.Charts {
 		scoped := mrbScopedPlot(plot)
 		if plot.ID == "cmc-profile" || plot.ID == "cmc-count" {
-			scoped.Note = "Stok CMC laboratorium MRB yang dilaporkan, bukan jumlah pengajuan baru. Profil menghubungkan kategori laboratorium; tahun tetap dipisahkan per seri."
+			scoped.Note = "Stok CMC laboratorium MRB yang dilaporkan, bukan jumlah pengajuan baru. Laboratorium dibandingkan sebagai kategori terpisah, dengan tahun dipisahkan per seri."
 			scoped.Observations = nil
 			for _, observation := range plot.Observations {
 				for _, category := range scoped.Categories {

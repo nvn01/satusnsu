@@ -30,6 +30,8 @@
 .plotScroll { max-width: 100%; overflow: auto; }
 .plot { display: block; width: 100%; min-width: 440px; height: auto; }
 .preview .plot { min-width: 0; max-height: 220px; }
+.preview .plot[data-wide-preview="true"] { width: min(100%, 1100px); max-height: none; margin-inline: auto; }
+.card[data-chart="pnbp"] .preview .legend { font-size: 11px; gap: 8px 14px; margin-block: 4px 10px; }
 .svgPoint { cursor: pointer; outline: none; }
 .svgPoint:hover { opacity: .78; }
 .svgPoint:focus-visible { outline: 2px solid #119cd9; }

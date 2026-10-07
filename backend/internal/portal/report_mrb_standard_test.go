@@ -180,7 +180,7 @@ func TestStandardMRBReportScopeAndMissingPeriods(t *testing.T) {
 
 func TestMRBSummaryChartsKeepSeparateDrawingBounds(t *testing.T) {
 	data := mrbPerformanceData{}
-	for _, id := range []string{"personnel", "gender", "education", "positions"} {
+	for _, id := range []string{"personnel", "gender", "education", "positions", "pnbp", "certificates"} {
 		data.Charts = append(data.Charts, mrbPlot{ID: id, Title: id, Categories: []string{"Massa", "Panjang"}, Series: []mrbSeries{{Label: "Jumlah", Color: "056992", Values: []*float64{mrbPointer(5), mrbPointer(3)}}}})
 	}
 	w, err := standardMRBReport(mrbBook{}, data, nil)
@@ -222,7 +222,7 @@ func TestMRBSummaryChartsKeepSeparateDrawingBounds(t *testing.T) {
 		if err := xml.Unmarshal(content, &drawing); err != nil {
 			t.Fatal(err)
 		}
-		if len(drawing.Anchors) != 4 || drawing.Anchors[0].From.Row != 15 {
+		if len(drawing.Anchors) != 6 || drawing.Anchors[0].From.Row != 15 {
 			continue
 		}
 		for i, anchor := range drawing.Anchors {
@@ -235,7 +235,7 @@ func TestMRBSummaryChartsKeepSeparateDrawingBounds(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("missing four summary chart drawings")
+	t.Fatal("missing six summary chart drawings")
 }
 
 func TestMRBScopedPlotsDoNotMutateDashboard(t *testing.T) {

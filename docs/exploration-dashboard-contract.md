@@ -158,7 +158,7 @@ this change removes hidden source predicates from the SPARTA chart UI, not route
 
 `GET /api/analytics/mrb-performance/export?workbook=mrb|certificates|all`
 uses the existing exploration authorization. `mrb` contains 24 populated sheets
-in Bu Dyah's topic order, with 22 editable native charts and the full individual
+in Bu Dyah's topic order, with 24 editable native charts and the full individual
 MRB certificate appendix. Numeric summary tables use light green section bars,
 peach data cells and thin black borders; narrative registers use warm neutral
 fills and the same thin grid. `Rekap Rincian Sertifikat` separates each source
@@ -189,6 +189,12 @@ notes for unavailable inputs. Native chart/formula caches are calculated before
 download. Blank inputs stay blank. Unsupported/corrupt MRB formulas yield a
 blank output with a coordinate note and the original expression in source rows.
 
+`Ringkasan` contains six editable charts: the four SDM comparisons, reported
+PNBP target/achievement, and annual certificates by laboratory. These reuse the
+same database chart matrices as their topic sheets. The summary PNBP axis uses
+Rp billions while the underlying values retain their full rupiah precision.
+The worksheet directory follows the three chart rows without overlapping them.
+
 Known corrections: education totals use D5:G10 (40); the inappropriate average
 of unlike IKU quantities is omitted; customer empty-filter counts become zero;
 the >5,000,001 gap becomes >5,000,000; kimia criteria use the metkim source key.
@@ -207,8 +213,9 @@ Important reconciliation limits:
   The detail drives the plots. The functional-position detail totals 37 and has
   different coverage. No inferred employee roster or unassigned-person count.
 - CMC J5:K13 is the internal reporting source; external chart links and the empty
-  2026 pivot cache are excluded. The categorical line is explicitly not a time
-  trend. Stock is distinguished from new submissions and directorate scope.
+  2026 pivot cache are excluded. Grouped columns compare separate laboratories,
+  with 2025 and 2026 as series. CMC presentation choices omit lines joining lab
+  categories. Stock is distinguished from new submissions and directorate scope.
 - Native SQL certificate counts match the reported M/L/AV/IR series, including
   Panjang 2021 = 252. Published `fakta_sertifikat` retains its separate curated
   coverage (Panjang 2021 = 250); its existing charts are unchanged.
@@ -275,6 +282,11 @@ dashboard rendering shows ordered skeleton sections until the four existing
 source requests settle, including errors, then reveals the results together.
 Client navigation shows a pending indicator; uncached route rendering has a
 skeleton fallback. Table/point refreshes keep their existing in-place behavior.
+Account and Excel recap menus close on outside pointer interaction, focus moving
+outside, or Escape. Escape returns focus to the menu trigger. Desktop dashboard
+PNBP uses a wider plot proportion; mobile retains the compact chart. IKU heading
+ordinals are hidden in the display while original source labels and filters stay
+intact.
 
 The source catalogue is `apps/main-portal/src/lib/analysis-pages.ts`. Dedicated
 pages reuse `/api/table-view` and its exports with `directorate=mrb`. This is a

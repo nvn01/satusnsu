@@ -1,7 +1,7 @@
 "use client";
 import { apiFetch } from "../lib/portal-api";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Download, Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
@@ -12,6 +12,15 @@ import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./mrb-performance.module.css";
 import detailStyles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { useDismissibleDetails } from "../lib/use-dismissible-details";
+
+const widePreviewQuery = "(min-width: 1100px)";
+const widePreviewSnapshot = () => window.matchMedia(widePreviewQuery).matches;
+function subscribeWidePreview(onChange: () => void) {
+  const query = window.matchMedia(widePreviewQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
 type Data = { charts: MrbPlot[]; unavailable: string[]; source: { label: string; sourceRows: number; sheets: number; cutoff: string }; checks: { personnelDetail: number; educationManualSummary: number; functionalDetail: number } };
 type Active = { plot: MrbPlot; filters?: string };
@@ -22,24 +31,25 @@ const sections = [
   { title: "Kegiatan ilmiah", layout: "scientific", ids: ["cmc-count", "ilc", "guidelines", "development"] },
 ];
 
-function PlotCard({ plot, onOpen }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void }) {
+function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean }) {
   const openData = () => onOpen(plot);
   return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
     <header><h3>{plot.title}</h3></header>
-    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact plot={plot} onPoint={openData} /></DashboardChartPreview>
+    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }
 
 export default function MrbPerformance() {
   const shortcut = useAnalysisShortcut();
+  const widePreview = useSyncExternalStore(subscribeWidePreview, widePreviewSnapshot, () => false);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   useDashboardReady("mrb", !!data || !!error);
   const [exporting, setExporting] = useState(false);
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const exportRef = useRef<HTMLDetailsElement>(null);
+  const exportRef = useDismissibleDetails();
   useEffect(() => { const controller = new AbortController(); apiFetch("/api/analytics/mrb-performance?directorate=mrb", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
   useEffect(() => {
     if (!active) return;
@@ -59,7 +69,7 @@ export default function MrbPerformance() {
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
     {data && <>{sections.map(group => <DashboardSection key={group.layout} title={group.title}>
-      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} />)}</div>
+      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
     </DashboardSection>)}
     </>}
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={active.plot.note} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}

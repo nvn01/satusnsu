@@ -83,6 +83,15 @@ func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, erro
 	}
 	data.NativeChartType = source.Chart.Type
 	data.Presentations = chartPresentations(source.Chart)
+	if metric := r.URL.Query().Get("metric"); r.URL.Query().Get("view") == "mrb" && (metric == "cmc-profile" || metric == "cmc-count") {
+		options := make([]tablePresentation, 0, len(data.Presentations))
+		for _, option := range data.Presentations {
+			if option.Value != "line" {
+				options = append(options, option)
+			}
+		}
+		data.Presentations = options
+	}
 	if kind := r.URL.Query().Get("presentation"); kind != "" {
 		valid := false
 		for _, option := range data.Presentations {

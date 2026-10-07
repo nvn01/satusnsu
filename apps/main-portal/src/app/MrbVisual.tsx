@@ -7,7 +7,7 @@ import ChartLabel from "./ChartLabel";
 export type MrbPlot = { id: string; title: string; type: string; note: string; unit: string; sourceLabel?: string; grainNote?: string; categories: string[]; series: { label: string; color: string; values: (number | null)[] }[] };
 const number = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const amount = (value: number) => `Rp ${new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
-const shortLabels: Record<string, string> = { "Akustik dan Vibrasi": "Akustik / Vibrasi", "Direktur MRB": "Direktur", "Radiasi Pengion": "Radiasi", "Metrolog Ahli Pertama": "Metrolog Pertama", "Metrolog Ahli Madya": "Metrolog Madya", "Metrolog Ahli Muda": "Metrolog Muda", "Metrolog Ahli Utama": "Metrolog Utama", "Penelaah Ketetelusuran Standar Pengukuran": "Penelaah Standar", "JANUARI": "Jan", "FEBRUARI": "Feb", "MARET": "Mar", "APRIL": "Apr", "MEI": "Mei", "JUNI": "Jun", "JULI": "Jul", "AGUSTUS": "Agu", "SEPTEMBER": "Sep", "OKTOBER": "Okt", "NOVEMBER": "Nov", "DESEMBER": "Des" };
+const shortLabels: Record<string, string> = { "Akustik dan Vibrasi": "Akustik Vibrasi", "Direktur MRB": "Direktur", "Radiasi Pengion": "Radiasi", "Metrolog Ahli Pertama": "Metrolog Pertama", "Metrolog Ahli Madya": "Metrolog Madya", "Metrolog Ahli Muda": "Metrolog Muda", "Metrolog Ahli Utama": "Metrolog Utama", "Penelaah Ketetelusuran Standar Pengukuran": "Penelaah Standar", "JANUARI": "Jan", "FEBRUARI": "Feb", "MARET": "Mar", "APRIL": "Apr", "MEI": "Mei", "JUNI": "Jun", "JULI": "Jul", "AGUSTUS": "Agu", "SEPTEMBER": "Sep", "OKTOBER": "Okt", "NOVEMBER": "Nov", "DESEMBER": "Des" };
 const short = (label: string) => shortLabels[label] ?? label;
 const lines = (label: string, limit: number) => {
   const result: string[] = [];
@@ -19,7 +19,7 @@ const lines = (label: string, limit: number) => {
   return result.length > 3 ? [...result.slice(0, 2), `${result[2]}…`] : result;
 };
 
-export default function MrbVisual({ plot, onPoint, compact = false, selection }: { plot: MrbPlot; onPoint?: (category: string, series?: string) => void; compact?: boolean; selection?: { category: string; series?: string } | null }) {
+export default function MrbVisual({ plot, onPoint, compact = false, overview = false, selection }: { plot: MrbPlot; onPoint?: (category: string, series?: string) => void; compact?: boolean; overview?: boolean; selection?: { category: string; series?: string } | null }) {
   const format = (n: number) => plot.unit === "IDR" ? amount(n) : `${number(n)}${plot.unit === "% target" ? "%" : ""}`;
   const click = (category: string, series?: string) => () => onPoint?.(category, series);
   const key = (category: string, series?: string) => (event: ReactKeyboardEvent<SVGGElement>) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onPoint?.(category, series); } };
@@ -50,16 +50,20 @@ export default function MrbVisual({ plot, onPoint, compact = false, selection }:
   const series = plot.series;
   const stacked = plot.type === "stacked-column";
   const maxValue = stacked ? Math.max(1, ...plot.categories.map((_, i) => series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0))) : Math.max(1, ...series.flatMap(s => s.values.map(v => v ?? 0)));
-  const max = Math.ceil(maxValue / Math.pow(10, Math.floor(Math.log10(maxValue)))) * Math.pow(10, Math.floor(Math.log10(maxValue)));
-  const left = compact ? plot.unit === "IDR" ? 72 : 42 : 70;
-  const top = compact ? 25 : 30, height = compact ? 145 : 220, width = compact ? 402 - left : 610;
-  const axisSize = compact ? 13 : 11;
+  const integral = plot.unit !== "IDR" && plot.unit !== "% target" && series.every(s => s.values.every(value => value === null || Number.isInteger(value)));
+  const max = integral && maxValue <= 10 ? Math.ceil(maxValue / 4) * 4 : Math.ceil(maxValue / Math.pow(10, Math.floor(Math.log10(maxValue)))) * Math.pow(10, Math.floor(Math.log10(maxValue)));
+  const menu = overview && !compact;
+  const left = menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
+  // Keep a separate band for the unit and maximum-value labels. The plot's
+  // height stays bounded in menu cards instead of scaling with the full page.
+  const top = overview || compact ? 42 : 46, height = menu ? 165 : compact ? 128 : 204, width = menu ? 542 - left : compact ? 402 - left : 610;
+  const axisSize = overview || compact ? 13 : 11;
   const band = width / plot.categories.length;
   const x = (i: number) => left + band * (i + .5);
   const y = (v: number) => top + height - v / max * height;
-  return <><div className={styles.plotScroll}><svg viewBox={compact ? "0 0 420 232" : "0 0 720 345"} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize={axisSize} fill="#64748b">{plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={compact && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{format(max * t / 4)}</text></g>)}
-    {plot.categories.map((cat, i) => { const categoryLines = lines(cat, Math.max(7, Math.floor(band / 7))); const labelSize = Math.min(axisSize, (band - 5) * 1.7 / Math.max(...categoryLines.map(line => line.length))); return <g key={cat}>{compact ? <text x={x(i)} y={top + height + 21} fontSize={labelSize} textAnchor="middle" fill="#475569">{categoryLines.map((line, n) => <tspan key={n} x={x(i)} dy={n ? 14 : 0}>{line}</tspan>)}</text> : <ChartLabel label={cat} maxWidth={band - 10} x={x(i)} y={top + height + 21} fontSize={axisSize} lineHeight={14} fill="#475569" textAnchor="middle" />}<title>{cat}</title></g>; })}
+  return <><div className={styles.plotScroll}><svg viewBox={menu ? "0 0 560 276" : compact ? "0 0 420 232" : "0 0 720 345"} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize={axisSize} fill="#64748b">{plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={(compact || overview) && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{format(max * t / 4)}</text></g>)}
+    {plot.categories.map((cat, i) => { const categoryLines = lines(cat, Math.max(7, Math.floor(band / 7))); const labelSize = Math.min(axisSize, (band - 5) * 1.7 / Math.max(...categoryLines.map(line => line.length))); return <g key={cat}>{compact || overview ? <text x={x(i)} y={top + height + 21} fontSize={labelSize} textAnchor="middle" fill="#475569">{categoryLines.map((line, n) => <tspan key={n} x={x(i)} dy={n ? 14 : 0}>{line}</tspan>)}</text> : <ChartLabel label={cat} maxWidth={band - 10} x={x(i)} y={top + height + 21} fontSize={axisSize} lineHeight={14} fill="#475569" textAnchor="middle" />}<title>{cat}</title></g>; })}
     {series.map((s, si) => { if (plot.type === "line") { const path = s.values.map((v, i) => v === null ? "" : `${i === 0 || s.values[i - 1] === null ? "M" : "L"}${x(i)},${y(v)}`).join(" "); return <g key={s.label}><path d={path} data-selected={selection ? false : undefined} stroke={`#${s.color}`} strokeWidth="2.5" fill="none" />{s.values.map((v, i) => v === null ? null : <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><circle cx={x(i)} cy={y(v)} r="5" fill={`#${s.color}`} stroke="white" strokeWidth="1.5" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title></g>)}</g>; }
       return <g key={s.label}>{s.values.map((v, i) => { if (v === null) return null; const below = stacked ? series.slice(0, si).reduce((sum, previous) => sum + (previous.values[i] ?? 0), 0) : 0; const barWidth = stacked ? band * .58 : band * .68 / Math.max(1, series.length); const start = stacked ? x(i) - barWidth / 2 : left + band * i + band * .16 + si * barWidth; return <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><rect x={start} y={y(v + below)} width={Math.max(2, barWidth - (stacked ? 0 : 2))} height={v / max * height} fill={`#${s.color}`} rx="1" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{series.length === 1 && <text x={x(i)} y={y(v) - 7} textAnchor="middle" fontSize={axisSize} fill="#334155">{format(v)}</text>}</g>; })}</g>;
-    })}</svg></div>{(!compact || series.length > 1) && <ul className={styles.legend}>{series.map(s => <li key={s.label}><i style={{ background: `#${s.color}` }} />{s.label}</li>)}</ul>}</>;
+    })}</svg></div>{(!compact && !overview || series.length > 1) && <ul className={styles.legend}>{series.map(s => <li key={s.label}><i style={{ background: `#${s.color}` }} />{s.label}</li>)}</ul>}</>;
 }

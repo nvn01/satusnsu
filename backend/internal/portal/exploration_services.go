@@ -13,6 +13,8 @@ type explorationRequest struct {
 	ID, SourceID, SourceTable, Kind, Field, Directorate, Order, Registration, Customer, Instrument, Parameter, Status, AnalyticalStatus string
 	Registered, Started, Finished, Reported, Verified, CertificateDate                                                                  string
 	Year                                                                                                                                int
+	Address                                                                                                                             string
+	Insitu                                                                                                                              *bool
 }
 type servicePoint struct {
 	Label string `json:"label"`
@@ -59,7 +61,7 @@ func (api *spartaAPI) fetchServiceRequests(ctx context.Context) ([]explorationRe
         COALESCE(p.nama_pemilik,''),COALESCE(p.nama_alat,''),COALESCE(p.parameter,''),COALESCE(p.status_sumber,''),COALESCE(p.status_analitik,''),
         COALESCE(p.tanggal_daftar::text,''),COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
         COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(p.tanggal_pengesahan_sumber::text,''),
-        COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0)
+        COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0),COALESCE(p.alamat_pemilik,''),p.insitu
         FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id`, directorateScope(ctx))
 	if err != nil {
@@ -69,7 +71,7 @@ func (api *spartaAPI) fetchServiceRequests(ctx context.Context) ([]explorationRe
 	result := []explorationRequest{}
 	for rows.Next() {
 		var p explorationRequest
-		if err := rows.Scan(&p.ID, &p.SourceID, &p.SourceTable, &p.Kind, &p.Field, &p.Directorate, &p.Order, &p.Registration, &p.Customer, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.Registered, &p.Started, &p.Finished, &p.Reported, &p.Verified, &p.CertificateDate, &p.Year); err != nil {
+		if err := rows.Scan(&p.ID, &p.SourceID, &p.SourceTable, &p.Kind, &p.Field, &p.Directorate, &p.Order, &p.Registration, &p.Customer, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.Registered, &p.Started, &p.Finished, &p.Reported, &p.Verified, &p.CertificateDate, &p.Year, &p.Address, &p.Insitu); err != nil {
 			return nil, "", err
 		}
 		p.Field = sourceField(p.Field)

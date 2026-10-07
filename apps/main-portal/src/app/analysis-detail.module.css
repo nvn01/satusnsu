@@ -1,4 +1,4 @@
-.page{animation:detailEntry 160ms ease-out;color:#173d52}
+.page{animation:detailEntry 160ms ease-out;color:#173d52;container-type:inline-size}
 .back{display:inline-flex;align-items:center;gap:7px;margin-bottom:20px;color:#17618b;text-decoration:none;font-size:13px}
 .back:hover{text-decoration:underline}
 .controls{display:flex;flex-wrap:wrap;align-items:end;gap:14px;margin-bottom:20px;padding:18px 20px;background:#fff;border:1px solid #cbdfea;border-radius:10px}
@@ -12,34 +12,35 @@
 .dataNote{margin:0 0 20px;color:#557187;font-size:13px;line-height:1.6}
 .dataNote summary{cursor:pointer;width:fit-content;color:#17618b}
 .dataNote p{max-width:960px;margin:8px 0 0}
-.overviewGroup{margin-bottom:30px}
+.overviewGroup{margin-bottom:26px}
 .overviewGroup>h2{font-size:20px;line-height:1.4;margin:0 0 14px}
-.overviewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.overviewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
 .overviewCard{min-width:0;display:flex;flex-direction:column;border:1px solid #cbdfea;border-radius:10px;background:#fff;overflow:hidden}
-.overviewCard h3{margin:0;padding:19px 20px 10px;font-size:17px;line-height:1.5}
+.overviewCard h3{margin:0;padding:16px 18px 8px;font-size:16px;line-height:1.5}
 .overviewCard h3 a{color:#173d52;text-decoration:none}
 .overviewCard h3 a:hover{text-decoration:underline}
 .wideCard{grid-column:1/-1}
-.overviewVisual{flex:1;min-height:220px;padding:8px 20px 18px}
-.overviewVisual svg{display:block;width:100%;min-width:0;max-width:760px;height:auto;max-height:430px;margin:auto}
+.overviewVisual{flex:1;min-height:176px;padding:12px 18px 16px}
+.overviewVisual svg{display:block;width:100%;min-width:0;max-width:560px;height:auto;max-height:276px;margin:auto}
 .overviewVisual>div{max-height:none;overflow:visible}
 .overviewVisual:has([class*="dots"]){max-height:420px;overflow-y:auto;overscroll-behavior:contain}
 .overviewVisual button:disabled{opacity:1;cursor:inherit}
 .overviewVisual [class*="matrix"]{max-height:none}
 .overviewVisual [class*="matrix"] th,.overviewVisual [class*="matrix"] td{font-size:13px}
-.chartPlaceholder{flex:1;display:grid;place-items:center;min-height:220px;font-size:13px;color:#557187;margin:0;padding:20px}
+.chartPlaceholder{flex:1;display:grid;place-items:center;min-height:230px;font-size:13px;color:#557187;margin:0;padding:20px}
+.emptyPreview{min-height:170px;display:grid;place-items:center;margin:0;font-size:13px;line-height:1.6;color:#557187;text-align:center}
 .openDetail{display:flex;gap:8px;justify-content:center;align-items:center;padding:11px 15px;border-top:1px solid #e1ebf2;background:#f7fbfe;color:#17618b;text-decoration:none;font-size:13px}
 .openDetail:hover{background:#e8f4fc}
-.barList{display:grid;gap:12px}
+.barList{display:grid;gap:10px;padding-top:4px}
 .barList>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(50px,auto);gap:12px;align-items:center;font-size:12px;line-height:1.4}
 .barList>div>span{overflow-wrap:anywhere}
 .barList>div>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
 .barList i{display:block;height:100%;border-radius:3px}
 .barList strong{text-align:right;white-space:nowrap;font-weight:600}
-.progressPreview>p{margin:0 0 24px;font-size:14px;line-height:1.6}
+.progressPreview>p{margin:0 0 18px;font-size:13px;line-height:1.6}
 .progressPreview>p strong{font-size:25px;margin-right:5px}
 .progressPreview .barList>div>div{display:flex}
-.seriesLegend{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-wrap:wrap;gap:10px 20px;font-size:12px;line-height:1.5}
+.seriesLegend{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;line-height:1.5}
 .seriesLegend li{display:flex;align-items:center;gap:7px}
 .seriesLegend i{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
 .summaryPreview>p{font-size:13px;line-height:1.6;margin:0 0 18px}
@@ -49,7 +50,7 @@
 .summaryPreview th:first-child{text-align:left;font-weight:500}
 .summaryPreview thead{color:#557187;background:#f4f9fc}
 .donut{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1fr);gap:15px;align-items:center}
-.donut svg{max-width:250px;max-height:250px}
+.donut svg{max-width:200px;max-height:200px}
 .donut ul{margin:0;padding:0;list-style:none;display:grid;gap:11px}
 .donut li{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;line-height:1.4}
 .donut li i{width:9px;height:9px;border-radius:2px}
@@ -60,11 +61,19 @@
 .pending p{font-size:14px;line-height:1.6;margin:0;color:#557187}
 .labPicker{margin-bottom:24px}
 .labPicker>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.labPicker button{display:flex;gap:12px;align-items:center;padding:20px;background:#fff;border:1px solid #cbdfea;border-radius:9px;text-align:left;color:#173d52;cursor:pointer}
+.labPicker button{display:flex;gap:10px;align-items:center;padding:15px 16px;background:#fff;border:1px solid #cbdfea;border-radius:9px;text-align:left;color:#173d52;cursor:pointer}
 .labPicker button strong{flex:1;font-size:15px;line-height:1.5}
 .labPicker button svg{flex:0 0 auto;color:#17618b}
 .labPicker button[aria-pressed=true]{background:#deeffa;border-color:#168fdb}
 .labPicker button:hover{border-color:#168fdb}
+.labPicker button:focus-visible{outline:2px solid #168fdb;outline-offset:2px}
+.cohortLabel{margin:14px 0 0;font-size:13px;line-height:1.5;color:#557187}
+.sourceDetails{border:1px solid #cbdfea;border-radius:9px;padding:16px 18px;font-size:13px;line-height:1.6}
+.sourceDetails summary{cursor:pointer;color:#17618b;font-weight:600}
+.sourceDetails p{color:#557187}
+.sourceDetails>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px}
+.sourceDetails a{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#17618b;text-decoration:none;padding:6px 0}
+.sourceDetails a:hover{text-decoration:underline}
 .pkTable{margin:0 0 24px;padding:20px;background:#fff;border:1px solid #cbdfea;border-radius:10px;overflow-x:auto}
 .pkTable table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;line-height:1.55}
 .pkTable th,.pkTable td{padding:12px;border-bottom:1px solid #e0ebf2;vertical-align:top}
@@ -73,6 +82,7 @@
 .pkTable td:last-child{min-width:110px}
 .pkTable a{display:inline-flex;align-items:center;gap:6px;color:#17618b;text-decoration:none;white-space:nowrap}
 @keyframes detailEntry{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@container(min-width:1100px){.overviewGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.smallGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.labPicker>div{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{padding:14px;gap:12px}.controls label{flex:1 1 160px}.controls select{min-width:0;width:100%}.pkTable{padding:12px}.overviewGrid{grid-template-columns:1fr}.overviewVisual{padding:8px 12px 16px}.overviewGroup>h2{font-size:18px}.overviewCard h3{font-size:16px;padding:16px 14px 10px}.overviewVisual [class*="bullets"]{grid-template-columns:1fr}.overviewVisual [class*="plot"]{min-width:0}.overviewVisual svg{max-height:none}.detailHeading h2{font-size:19px}}
-@media(max-width:430px){.labPicker>div{grid-template-columns:1fr}.labPicker button{padding:15px}}
+@media(max-width:430px){.labPicker>div{grid-template-columns:1fr}.labPicker button{padding:15px}.sourceDetails>div{grid-template-columns:1fr}.donut{grid-template-columns:minmax(100px,1fr) minmax(0,1fr);gap:10px}.donut li{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.page{animation:none}}

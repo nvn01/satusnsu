@@ -9,6 +9,39 @@ import (
 
 func recapPrice(value float64) *float64 { return &value }
 
+func TestLaboratoryLocationsUseSharedRequestsAndKeepUnknownFlags(t *testing.T) {
+	onsite, offsite := true, false
+	items := []explorationRequest{
+		{ID: "m", Kind: "kalibrasi", Field: "massa", Year: 2026, Address: "Bandung, Jawa Barat", Insitu: &onsite},
+		{ID: "p", Kind: "kalibrasi", Field: "panjang", Year: 2025, Address: "Surabaya", Insitu: &offsite},
+		{ID: "b", Kind: "kalibrasi", Field: "biologi", Year: 2026},
+		{ID: "up", Kind: "uji_profisiensi", Field: "biologi", Year: 2026, Insitu: &onsite},
+	}
+	all := buildServiceLocationTable(selectServiceRequests(items, 0, "", ""), "MRB")
+	if len(all.Records) != 3 {
+		t.Fatalf("location grain includes non-calibration rows: %d", len(all.Records))
+	}
+	for i, want := range []struct{ province, flag string }{{"Jawa Barat", "Insitu"}, {"Jawa Timur", "Non-insitu"}, {"Belum terpetakan", "Belum diisi"}} {
+		row := all.Records[i]
+		if row.Groups["Provinsi"] != want.province || row.Groups["Penanda Insitu"] != want.flag {
+			t.Fatalf("location or unknown flag was invented: %+v", row.Groups)
+		}
+	}
+	for _, field := range []string{"massa", "panjang", "biologi"} {
+		lab := buildServiceLocationTable(selectServiceRequests(items, 0, field, ""), field)
+		if len(lab.Records) != 1 || lab.Records[0].Groups["Bidang"] != explorationLabName(field) {
+			t.Fatalf("cohort leaked into %s: %+v", field, lab.Records)
+		}
+	}
+	if rows := buildServiceLocationTable(selectServiceRequests(items, 2026, "panjang", ""), "Panjang").Records; len(rows) != 0 {
+		t.Fatal("year filter did not apply to shared location requests")
+	}
+	buildTableFilterOptions(all)
+	if err := filterTableFacets(all, url.Values{"filters": {`{"Penanda Insitu":["Belum diisi"]}`}}); err != nil || len(all.Records) != 1 || all.Records[0].ID != "request:b" {
+		t.Fatalf("unknown insitu filter lost source row: %v", err)
+	}
+}
+
 func TestRecapPartitionsCoverBoundaries(t *testing.T) {
 	for _, field := range []string{"", "massa"} {
 		for _, value := range []float64{1, 2, 3, 5, 6, 10, 11, 20, 21, 30, 31, 40, 41} {

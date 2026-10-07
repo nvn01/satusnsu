@@ -146,7 +146,7 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		}
 		return data, 200, nil
 	}
-	if metric != "requests" && metric != "queue" && metric != "measurement" && metric != "up" {
+	if metric != "requests" && metric != "queue" && metric != "measurement" && metric != "up" && metric != "locations" {
 		return nil, 400, errors.New("Metrik layanan tidak valid")
 	}
 	items, reference, err := api.fetchServiceRequests(r.Context())
@@ -163,6 +163,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		}
 	}
 	items = selectServiceRequests(items, year, field, kind)
+	if metric == "locations" {
+		return buildServiceLocationTable(items, "Lokasi permohonan kalibrasi · "+explorationScopeName(r.Context(), field)), 200, nil
+	}
 	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationScopeName(r.Context(), field), "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan", "Alat / Skema"})
 	data.DateCol = 10
 	for _, p := range items {
@@ -204,6 +207,37 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "Acuan umur": reference, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
 	}
 	return data, 200, nil
+}
+
+// Geography and onsite flags belong to requests across all laboratories. The
+// Massa-only MRQ sub-scope classification must not be applied to other labs.
+func buildServiceLocationTable(items []explorationRequest, title string) *tableData {
+	data := newExplorationTable(title, "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Bidang", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alamat pelanggan (sumber)", "text"}, {"Provinsi", "text"}, {"Penanda Insitu", "text"}, {"Tanggal Daftar", "date"}}, []string{"Provinsi", "Penanda Insitu", "Bidang", "Tahun Sumber", "Bulan"})
+	data.DateCol = 7
+	data.SourceLabel = "SQL SPARTA · permohonan kalibrasi"
+	data.GrainNote = "Satu baris adalah satu permohonan kalibrasi. Provinsi dipetakan dari alamat pelanggan; alamat yang belum dikenali tetap ditampilkan. Penanda insitu kosong tidak disamakan dengan non-insitu."
+	for _, p := range items {
+		if p.Kind != "kalibrasi" {
+			continue
+		}
+		province := mrqProvince(p.Address)
+		if province == "" {
+			province = "Belum terpetakan"
+		}
+		onsite := "Belum diisi"
+		if p.Insitu != nil {
+			onsite = "Non-insitu"
+			if *p.Insitu {
+				onsite = "Insitu"
+			}
+		}
+		year := "Tidak tercatat"
+		if p.Year != 0 {
+			year = strconv.Itoa(p.Year)
+		}
+		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, explorationLabName(p.Field), year, p.Customer, p.Address, province, onsite, p.Registered}, map[string]string{"ID Permohonan": p.ID, "Direktorat": p.Directorate})
+	}
+	return data
 }
 
 // The existing table filters, row selection and native exports apply to these
@@ -339,6 +373,9 @@ func configureExplorationChart(data *tableData, q url.Values) {
 	}
 	if metric == "requests" && group == "Alat / Skema" {
 		limit = 12
+	}
+	if metric == "locations" && group == "Provinsi" {
+		limit = 10
 	}
 	if limit > 0 && len(points) > limit {
 		points = points[:limit]

@@ -5,11 +5,69 @@ import (
 	"bytes"
 	"encoding/xml"
 	"io"
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
 )
+
+func TestMRBCertificateYearBlocksKeepNumbersMissingPeriodsAndPercentagePrecision(t *testing.T) {
+	source := mrbBook{"Rekap Rincian sertifikat ": {
+		4:  {Cells: map[string]any{"B": "M", "D": float64(39), "P": float64(647)}},
+		15: {Cells: map[string]any{"B": "M", "C": float64(600), "D": float64(52), "P": float64(690), "Q": float64(115)}},
+		16: {Cells: map[string]any{"B": "P", "C": float64(410), "P": float64(431), "Q": float64(105.121951219512)}},
+		25: {Cells: map[string]any{"B": "M", "C": float64(640), "D": float64(34), "K": float64(55), "P": float64(441), "R": float64(435), "S": float64(6), "T": float64(98.6394557823129)}},
+	}}
+	w, err := standardMRBReport(source, mrbPerformanceData{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	sheet := "Rekap Rincian Sertifikat"
+	for _, tc := range []struct{ cell, want string }{{"B5", "Sertifikat bulanan MRB • 2024"}, {"B24", "Sertifikat bulanan MRB • 2025"}, {"B43", "Sertifikat bulanan MRB • 2026"}, {"C7", "39"}, {"O26", "690"}, {"J45", "55"}, {"K45", ""}, {"K50", ""}, {"C54", "640"}, {"C57", "435"}, {"C58", "6"}} {
+		got, err := w.GetCellValue(sheet, tc.cell, excelize.Options{RawCellValue: true})
+		if err != nil || got != tc.want {
+			t.Fatalf("%s=%q want=%q err=%v", tc.cell, got, tc.want, err)
+		}
+	}
+	for _, tc := range []struct {
+		cell string
+		want float64
+	}{{"C37", 1.15}, {"D37", 1.05121951219512}, {"C59", .986394557823129}} {
+		got, err := w.GetCellValue(sheet, tc.cell, excelize.Options{RawCellValue: true})
+		value, parseErr := strconv.ParseFloat(got, 64)
+		if err != nil || parseErr != nil || math.Abs(value-tc.want) > 1e-12 {
+			t.Fatalf("percentage %s=%q want=%v", tc.cell, got, tc.want)
+		}
+		id, _ := w.GetCellStyle(sheet, tc.cell)
+		style, _ := w.GetStyle(id)
+		if style.CustomNumFmt == nil || *style.CustomNumFmt != "0.0%" || style.Alignment.WrapText {
+			t.Fatalf("percentage display can wrap or lose its meaning: %+v", style)
+		}
+	}
+	for _, row := range []int{7, 26, 45, 37, 59} {
+		height, _ := w.GetRowHeight(sheet, row)
+		if height > 21 {
+			t.Fatalf("numeric row %d inflated to %v", row, height)
+		}
+	}
+	for _, tc := range []struct{ sheet, cell, color string }{{sheet, "B5", "C6E0B4"}, {sheet, "C7", "FCE4D6"}, {"Sertifikat", "C7", "FCE4D6"}, {"ROADMAP", "E6", "EAE4D7"}} {
+		id, _ := w.GetCellStyle(tc.sheet, tc.cell)
+		style, _ := w.GetStyle(id)
+		if len(style.Fill.Color) == 0 || style.Fill.Color[0] != tc.color {
+			t.Fatalf("unexpected report palette on %s!%s: %+v", tc.sheet, tc.cell, style.Fill)
+		}
+		if tc.cell != "B5" {
+			for _, border := range style.Border {
+				if border.Style != 1 || border.Color != "000000" {
+					t.Fatalf("unexpected numeric/narrative grid: %+v", style.Border)
+				}
+			}
+		}
+	}
+}
 
 func TestStandardMRBReportScopeAndMissingPeriods(t *testing.T) {
 	source := mrbBook{

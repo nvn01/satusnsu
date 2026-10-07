@@ -16,10 +16,11 @@ applied. Reset restores the complete opened laboratory/snapshot source. Root
 chart clicks open general details without preselecting a point or year.
 
 The PNBP overview contains the MRB annual and monthly reports. Monthly figures
-sum all five MRB laboratories. The Massa-only MRQ billing source is under
-Laboratorium > Massa, with a sub-scope summary and customer ranking. Redundant
-previews are hidden while existing detail URLs remain valid. Billing is not
-presented as reconciled cash receipts.
+sum all five MRB laboratories. The laboratory overview starts with all five MRB
+labs and offers the same twelve shared indicators for each selected lab.
+Massa-only MRQ sub-scope/billing analyses remain under the combined view's
+additional-source links, with their fixed Massa cohort. Existing detail URLs
+remain valid. Billing is not presented as reconciled cash receipts.
 
 ## Certificate customer recap
 
@@ -156,11 +157,19 @@ Both old and new charts already share `/api/table-view` and its export endpoint;
 this change removes hidden source predicates from the SPARTA chart UI, not routes.
 
 `GET /api/analytics/mrb-performance/export?workbook=mrb|certificates|all`
-uses the existing exploration authorization. `mrb` preserves the 32 worksheet
-names/order, cell formats, widths, merges, page setup and native chart styles of
-`REKAP CAPAIAN SNSU MRB_awal.xlsx`. `certificates` preserves the eight sheets of
-`2020_sd_2026_Analisis_rekap_Sertifikat_Jul31_min.xlsx`. `all` downloads both in
-one ZIP. Formatting assets are scrubbed: no embedded source records, pictures,
+uses the existing exploration authorization. `mrb` contains 24 populated sheets
+in Bu Dyah's topic order, with 22 editable native charts and the full individual
+MRB certificate appendix. Numeric summary tables use light green section bars,
+peach data cells and thin black borders; narrative registers use warm neutral
+fills and the same thin grid. `Rekap Rincian Sertifikat` separates each source
+year's month grid from its target/timeliness summary. Source percentage points
+are exported as typed ratios with one decimal percentage display; missing
+periods stay blank. Numeric precision does not increase row height. No sheet
+uses freeze or split panes, and `Baris Rekap MRB` is omitted. Titles begin at B2.
+`certificates` contains the eight analysis sheets of
+`2020_sd_2026_Analisis_rekap_Sertifikat_Jul31_min.xlsx` plus its database source
+appendix. `all` downloads both in one ZIP. Formatting assets are scrubbed: no
+embedded source records, pictures,
 pivot results, external workbook links or cached numbers. There is no import or
 source workbook read at request time.
 
@@ -221,9 +230,11 @@ diagrams and four KPI cards; detailed analyses remain in the sidebar menus.
 Repeated customer, instrument, geographic and billing presentations are omitted
 from the root rather than repeating the same insight in multiple sections.
 Sidebar menus open an overview with related diagram cards grouped by data
-source. SDM and training are separate groups. PNBP contains two full-width MRB
-report charts; the two distinct Massa billing previews are in Laboratory >
-Massa, linked from PNBP. The old billing chart detail routes remain available.
+source. SDM and training are separate groups. Menu cards use two or three
+columns with bounded plot sizes; single charts do not automatically span the
+page. Dense matrices, maps and indicator bullets retain the width they need.
+PNBP contains the two MRB report charts and a direct link to the existing
+Massa billing detail. The old billing chart detail routes remain available.
 A card or its `Lihat data` action opens
 that diagram's detail route (`?chart=<id>`), with source controls and forming
 rows. Point selection happens only in detail, preserves the full comparison
@@ -236,9 +247,17 @@ add a hidden restriction. Year selection uses the existing table's `Tahun` or
 separate year selector above the diagrams. Reset clears that year facet too.
 The filter toolbar has a 22 px gap before the table on desktop and mobile.
 The Satu SNSU logo links to the root dashboard and closes the mobile drawer.
-Laboratory
-entry starts with five MRB laboratory boxes and then shows the selected lab's
-grouped diagrams. The shared portal frame stays mounted during menu navigation
+Laboratory entry opens the combined MRB diagrams immediately. Its six scope
+buttons select all labs or one of the five laboratories, preserving scope in
+the URL and each diagram's detail. Every individual lab uses the same source
+and indicator catalogue; unavailable records have an explicit empty state.
+The combined view adds the inter-lab request comparison. Shared request
+locations (`view=services&metric=locations`) expose province mapping and insitu
+flags, using the existing MRB/lab/year authorization and selection. Province
+mapping uses source addresses; unknown addresses remain unassigned, and a null
+insitu flag remains unknown. Only calibration requests enter this table.
+Massa-specific MRQ sub-scope classification is kept out of shared indicators.
+The shared portal frame stays mounted during menu navigation
 to retain sidebar scroll position and expanded groups.
 
 The brand is fixed above the scrollable navigation list. Menu groups start

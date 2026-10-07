@@ -50,15 +50,16 @@ test("exploration root cohorts include calibration-only status and UP charts", (
   }
 });
 
-test("PNBP overview contains MRB reports and laboratory overview contains distinct Massa billing", () => {
+test("PNBP keeps official reports and legacy Massa billing links remain scoped", () => {
   const pnbp = analysisGroups(findAnalysisPage("financial", "pnbp"));
   assert.equal(pnbp.length, 1);
   assert.equal(pnbp[0].charts.length, 2);
   assert.ok(pnbp[0].charts.every(chart => chart.source.view === "mrb"));
   const labPage = findAnalysisPage("services", "laboratories");
-  const billing = analysisGroups(labPage, "massa").find(group => group.label === "Tagihan layanan Massa");
-  assert.deepEqual(billing.charts.map(chart => chart.id), ["mrq-grand-total", "mrq-paid-customers"]);
-  assert.ok(!analysisGroups(labPage, "panjang").some(group => group.label === "Tagihan layanan Massa"));
+  assert.ok(analysisGroups(labPage).flatMap(group => group.charts).every(chart => chart.source.view !== "mrq"));
+  const billing = labPage.charts.find(chart => chart.id === "mrq-grand-total");
+  assert.equal(billing.overview, false);
+  assert.equal(new URL(analysisDetailPath(labPage, billing, "panjang"), "https://portal.test").searchParams.get("lab"), "massa");
   assert.equal(new URL(dashboardDestination({ view: "mrq", chartId: "mrq-grand-total" }), "https://portal.test").pathname, "/services/laboratories");
   // Legacy detail links stay valid even though redundant previews are hidden.
   assert.ok(findAnalysisPage("financial", "pnbp").charts.some(chart => chart.id === "mrq-pnbp-scope"));
@@ -68,6 +69,27 @@ test("PNBP overview contains MRB reports and laboratory overview contains distin
   for (const page of analysisPages) {
     assert.deepEqual(analysisGroups(page).flatMap(group => group.charts.map(chart => chart.id)).sort(), page.charts.filter(chart => chart.overview !== false).map(chart => chart.id).sort());
   }
+});
+
+test("every laboratory has the same shared indicators and combined view compares MRB labs", () => {
+  const page = findAnalysisPage("services", "laboratories");
+  const expected = analysisGroups(page, "massa").flatMap(group => group.charts.map(chart => chart.id));
+  assert.ok(expected.length >= 10);
+  for (const lab of mrbLaboratories) {
+    const charts = analysisGroups(page, lab.field).flatMap(group => group.charts);
+    assert.deepEqual(charts.map(chart => chart.id), expected, lab.field);
+    for (const chart of charts) {
+      const source = analysisSource(chart, lab.field);
+      assert.equal(source.field, lab.field, chart.id);
+      assert.equal(source.directorate, "mrb");
+      assert.equal(chart.fixedLab, undefined);
+    }
+  }
+  const combined = analysisGroups(page).flatMap(group => group.charts);
+  assert.equal(combined.length, expected.length + 1);
+  assert.ok(combined.some(chart => chart.combinedOnly && chart.group === "Bidang"));
+  assert.ok(combined.filter(chart => chart.source.metric === "locations").some(chart => chart.group === "Penanda Insitu"));
+  assert.ok(combined.every(chart => analysisSource(chart).field === undefined));
 });
 
 test("laboratory overview and detail retain cohort without adding point filters", () => {

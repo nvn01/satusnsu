@@ -1,0 +1,25 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import DashboardSkeleton from "./DashboardSkeleton";
+import styles from "./dashboard-loading.module.css";
+
+type Source = "mrb" | "history" | "certificates" | "services";
+const DashboardReadiness = createContext<((source: Source) => void) | null>(null);
+
+export function useDashboardReady(source: Source, ready: boolean) {
+  const markReady = useContext(DashboardReadiness);
+  useEffect(() => { if (ready) markReady?.(source); }, [markReady, ready, source]);
+}
+
+export default function DashboardContent({ children }: { children: ReactNode }) {
+  const [sources, setSources] = useState<Source[]>([]);
+  const markReady = useCallback((source: Source) => setSources(previous => previous.includes(source) ? previous : [...previous, source]), []);
+  const loading = sources.length < 4;
+  return <DashboardReadiness.Provider value={markReady}>
+    <div className={styles.root} aria-busy={loading} data-dashboard-loading={loading}>
+      {loading && <DashboardSkeleton />}
+      <div className={loading ? styles.pending : undefined} aria-hidden={loading || undefined} inert={loading}>{children}</div>
+    </div>
+  </DashboardReadiness.Provider>;
+}

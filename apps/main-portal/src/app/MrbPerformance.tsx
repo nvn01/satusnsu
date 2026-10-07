@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Download, Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
+import DashboardSection from "./DashboardSection";
+import { useDashboardReady } from "./DashboardContent";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./mrb-performance.module.css";
 import detailStyles from "./data-exploration.module.css";
@@ -33,6 +35,7 @@ export default function MrbPerformance() {
   const shortcut = useAnalysisShortcut();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  useDashboardReady("mrb", !!data || !!error);
   const [exporting, setExporting] = useState(false);
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -55,10 +58,9 @@ export default function MrbPerformance() {
     <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2><details ref={exportRef} className={styles.exportMenu}><summary aria-disabled={!data || exporting} onClick={event => { if (!data || exporting) event.preventDefault(); }}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap capaian"}<ChevronDown size={14} aria-hidden="true" /></summary><div aria-label="Pilihan workbook rekap"><button type="button" disabled={!data || exporting} onClick={() => download("mrb")}>Rekap Capaian SNSU MRB</button></div></details></div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
-    {data && <>{sections.map(group => <section className={styles.chartSection} key={group.layout} aria-labelledby={`mrb-section-${group.layout}`}>
-      <h2 id={`mrb-section-${group.layout}`} className={styles.sectionTitle}>{group.title}</h2>
+    {data && <>{sections.map(group => <DashboardSection key={group.layout} title={group.title}>
       <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} />)}</div>
-    </section>)}
+    </DashboardSection>)}
     </>}
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={active.plot.note} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
   </section>;

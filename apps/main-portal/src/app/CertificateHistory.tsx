@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
+import DashboardSection from "./DashboardSection";
+import { useDashboardReady } from "./DashboardContent";
 import styles from "./certificate-history.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
@@ -17,6 +19,7 @@ export default function CertificateHistory() {
   const [years, setYears] = useState<Year[] | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState("");
+  useDashboardReady("history", !!years || !!error);
   useEffect(() => {
     apiFetch("/api/certificates/history?directorate=mrb", { cache: "no-store" })
       .then(async response => { if (!response.ok) throw new Error(); setYears((await response.json()).years); })
@@ -37,8 +40,9 @@ export default function CertificateHistory() {
   const internal = years.reduce((sum, item) => sum + item.internal, 0);
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
   function open() { if (!shortcut({ view: "history", chartId: "history-year", year: 0 })) setIsOpen(true); }
-  return <section className={styles.section}>
-    <div className={styles.heading}><div><span>RIWAYAT SERTIFIKAT</span><h2>Perkembangan 2020–2026</h2></div><strong>{format(total)}<small> sertifikat</small></strong></div>
+  return <DashboardSection title="Riwayat sertifikat">
+    <div className={styles.section}>
+    <div className={styles.heading}><h3>Perkembangan 2020–2026</h3><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
       <DashboardChartPreview className={styles.chart} label="Sertifikat menurut tahun" onOpen={open}>
         {years.map(item => (
@@ -54,9 +58,10 @@ export default function CertificateHistory() {
         <p><span>Antarlaboratorium</span><strong style={{ background: relationShades[2] }}>{format(interlab)}</strong></p>
       </div>
     </div>
+    </div>
     {isOpen && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Sertifikat menurut tahun">
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Sertifikat menurut tahun</h2></div><button type="button" onClick={() => setIsOpen(false)} aria-label="Tutup">×</button></header>
       <div className={styles.dialogBody}><RecordTable source={{ view: "history", chartId: "history-year", year: 0 }} description="Baris sertifikat tervalidasi yang membentuk riwayat seluruh tahun." badge="Seluruh tahun" initialGroup="Tahun" /></div>
     </div>, document.body)}
-  </section>;
+  </DashboardSection>;
 }

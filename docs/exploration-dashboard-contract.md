@@ -241,6 +241,18 @@ entry starts with five MRB laboratory boxes and then shows the selected lab's
 grouped diagrams. The shared portal frame stays mounted during menu navigation
 to retain sidebar scroll position and expanded groups.
 
+The brand is fixed above the scrollable navigation list. Menu groups start
+collapsed, with the current route's group open; explicit toggles and navigation
+scroll stay in the mounted shell. Dropdown height/chevrons animate, and submenu
+selection uses a filled row and left accent without circular markers. The thin
+scrollbar is visible while hovering, focusing or scrolling the menu.
+
+Root sections use one centered blue tab and bordered section style. Initial
+dashboard rendering shows ordered skeleton sections until the four existing
+source requests settle, including errors, then reveals the results together.
+Client navigation shows a pending indicator; uncached route rendering has a
+skeleton fallback. Table/point refreshes keep their existing in-place behavior.
+
 The source catalogue is `apps/main-portal/src/lib/analysis-pages.ts`. Dedicated
 pages reuse `/api/table-view` and its exports with `directorate=mrb`. This is a
 reporting cohort and does not replace the authenticated application's lab grant.
@@ -253,6 +265,9 @@ belong to MRB; ambiguous and unassigned events are excluded from MRB reporting.
 and distinguish missing values from zero. Choices are derived before additional
 point/search/date/row selections, retaining laboratory/directorate source limits.
 Changing shape does not change forming rows, metrics or export scope.
+The shape control uses an icon list with a selected checkmark, keyboard arrows,
+Home/End, Escape and outside-click dismissal. It shares a responsive row with
+filter insight cards rather than reserving a separate full-width row.
 
 The five requested PK indicators remain distinct from the six imported Renstra
 indicators. Official submission/new-service/SLA/PK targets still need owner

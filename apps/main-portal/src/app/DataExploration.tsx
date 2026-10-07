@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
+import DashboardSection from "./DashboardSection";
+import { useDashboardReady } from "./DashboardContent";
 import styles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { mrbLaboratories } from "../lib/analysis-pages";
@@ -37,6 +39,7 @@ export default function DataExploration({ kind, summary = false }: { kind: "reca
   const [recap, setRecap] = useState<Recap | null>(null);
   const [services, setServices] = useState<Services | null>(null);
   const [loading, setLoading] = useState(true);
+  useDashboardReady("services", !loading);
   const [error, setError] = useState("");
   const [active, setActive] = useState<Drill | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -79,9 +82,9 @@ export default function DataExploration({ kind, summary = false }: { kind: "reca
   function chart(metric: string, group: string, title: string, note: string, points: Point[], currency = false, overrideYear?: number, extraFilters?: Record<string, string[]>) {
     return <Chart key={`${metric}-${group}-${currency}`} title={title} note={note} points={points} currency={currency} onOpen={() => open(metric, group, title, note, undefined, currency, overrideYear, extraFilters)} />;
   }
-  return <section className={styles.section} aria-label={kind === "recap" ? "Rekap2 pelanggan dan tagihan" : "Layanan lintas laboratorium"}>
-    <header className={styles.heading}><div><span>{kind === "recap" ? "REKAP2 · PELANGGAN EKSTERNAL" : "SPARTA · LAYANAN MRB · 2026"}</span><h2>{kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan antrean layanan"}</h2></div>
-    </header>
+  return <DashboardSection title={kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan antrean layanan"}>
+    <div className={styles.section} aria-label={kind === "recap" ? "Rekap2 pelanggan dan tagihan" : "Layanan lintas laboratorium"}>
+    <p className={styles.sectionMeta}>{kind === "recap" ? "Rekap2 · Pelanggan eksternal" : "SPARTA · Layanan MRB · 2026"}</p>
     {!summary && <div className={styles.filters}>
       <label>Tahun<select value={year} disabled={loading} onChange={event => { resetForFilter(); setYear(Number(event.target.value)); }}>{kind === "services" && <option value={0}>Semua tahun sumber</option>}{Array.from({ length: kind === "recap" ? 6 : 10 }, (_, i) => 2026 - i).map(y => <option key={y} value={y}>{y}</option>)}</select></label>
       <label>Laboratorium<select value={field} disabled={loading} onChange={event => { resetForFilter(); setField(event.target.value); }}>{fields.map(([code, name]) => <option value={code} key={code}>{name}</option>)}</select></label>
@@ -122,6 +125,7 @@ export default function DataExploration({ kind, summary = false }: { kind: "reca
         <article className={styles.panel}><header><h3>Lama pengukuran per lab</h3><button type="button" onClick={() => open("measurement", "Bidang", "Observasi lama pengukuran", "Pasangan tanggal mulai–selesai yang valid. Nilai adalah hari kalender, termasuk 0 hari; bukan SLA atau TAT menyeluruh.")}><Table2 size={15} aria-hidden="true" />Lihat observasi</button></header><div className={styles.tableScroll}><table><thead><tr><th>Laboratorium</th><th>Pasangan valid</th><th>Median hari</th></tr></thead><tbody>{services.measurement.map(m => <tr key={m.label}><th>{m.label}</th><td>{count(m.count)}</td><td>{count(m.median)}</td></tr>)}</tbody></table></div>{!services.measurement.length && <p className={styles.empty}>Belum ada pasangan tanggal valid dalam pilihan ini.</p>}</article>
       </div>}
     </>}
+    </div>
     {active && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="exploration-detail-title" data-exploration-dialog><header className={styles.detailTop}><h2 id="exploration-detail-title">{active.title}</h2><button ref={closeRef} type="button" onClick={() => setActive(null)} aria-label="Tutup rincian analisis"><X aria-hidden="true" /></button></header><div className={styles.detailBody}><RecordTable source={active.source} description={active.description} initialGroup={active.group} /></div></div>, document.body)}
-  </section>;
+  </DashboardSection>;
 }

@@ -7,6 +7,7 @@ import { ArrowRight, Building2, Table2 } from "lucide-react";
 import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisGroups, analysisSource, mrbLaboratories } from "../lib/analysis-pages";
 import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
+import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
 import MrbVisual from "./MrbVisual";
 import styles from "./analysis-detail.module.css";
@@ -86,7 +87,7 @@ function OverviewChart({ page, option, lab, single }: { page: AnalysisPage; opti
   const wide = single || page.slug === "pnbp" || !!chart && (["bullet", "dot", "map", "summary-table", "progress", "target", "heatmap"].includes(chart.type) || chart.type !== "bar" && chart.points.length > 6 || (chart.series?.length ?? 0) > 3);
   return <article ref={root} className={styles.overviewCard + (wide ? " " + styles.wideCard : "")} aria-label={option.title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{option.title}</Link></h3>
-    {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => router.push(href)}><OverviewVisual chart={chart} wide={wide} /></DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}><OverviewVisual chart={chart} wide={wide} /></DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
     <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + option.title}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, Menu } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { apiFetch } from "../lib/portal-api";
 import { analysisPages, analysisPath, navigationGroups } from "../lib/analysis-pages";
+import NavigationFeedback from "./NavigationFeedback";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial";
 const subscribeDate = () => () => undefined;
@@ -32,7 +33,9 @@ function Icon({ name }: { name: IconName }) {
 
 export default function PortalShell({ children, title = "Dashboard Kinerja SNSU MRB", subtitle = "Rekap capaian, layanan, dan kegiatan laboratorium.", section }: { children: React.ReactNode; title?: string; subtitle?: string; section?: string }) {
   const pathname = usePathname();
-  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
+  const [navScrolling, setNavScrolling] = useState(false);
+  const scrollTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const isDesktop = useSyncExternalStore(subscribeNavigationViewport, desktopNavigationSnapshot, serverNavigationSnapshot);
@@ -42,6 +45,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  useEffect(() => () => clearTimeout(scrollTimeout.current), []);
   useEffect(() => {
     if (isDesktop || !mobileSidebarOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -54,7 +58,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
         event.preventDefault();
         setMobileSidebarOpen(false);
       } else if (event.key === "Tab") {
-        const controls = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? []).filter(node => node.getClientRects().length > 0);
+        const controls = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? []).filter(node => !node.closest("[inert]") && node.getClientRects().length > 0);
         const first = controls?.[0];
         const last = controls?.[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) {
@@ -132,11 +136,15 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   return <div className={`app-shell${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
-      <nav className="main-nav" aria-label="Navigasi utama"><p className="nav-label">Menu utama · MRB</p>
+      <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · MRB</p>
         <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link>
         {navigationGroups.map(group => {
-          const expanded = !collapsedGroups.includes(group.section);
-          return <div className="nav-group" key={group.section}><button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setCollapsedGroups(previous => expanded ? [...previous, group.section] : previous.filter(item => item !== group.section))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown size={16} aria-hidden="true" style={{ transform: expanded ? undefined : "rotate(-90deg)" }} /></button><div className="nav-children" id={"nav-" + group.section} hidden={!expanded}>{analysisPages.filter(page => page.section === group.section).map(page => <Link href={analysisPath(page)} key={page.slug} className={pathname === analysisPath(page) ? "active" : undefined} aria-current={pathname === analysisPath(page) ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div>;
+          const override = groupOverrides[group.section];
+          const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;
+          return <div className="nav-group" key={group.section}>
+            <button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setGroupOverrides(previous => ({ ...previous, [group.section]: { open: !expanded, path: pathname } }))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown className="nav-chevron" size={16} aria-hidden="true" /></button>
+            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={analysisPath(page)} key={page.slug} className={pathname === analysisPath(page) ? "active" : undefined} aria-current={pathname === analysisPath(page) ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
+          </div>;
         })}
       </nav>
     </aside>
@@ -149,6 +157,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       </div>
       <header className="top-header"><div className="page-intro"><div><span className="page-kicker">SNSU MRB</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>
       <div className="dashboard-canvas">{children}</div>
+      <Suspense fallback={null}><NavigationFeedback /></Suspense>
     </main>
   </div>;
 }

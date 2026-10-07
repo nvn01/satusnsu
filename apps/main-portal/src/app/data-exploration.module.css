@@ -3,7 +3,8 @@
 @media(max-width:1200px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.heading{flex-wrap:wrap}}
 @media(max-width:760px){.grid{grid-template-columns:1fr}.heading h2{font-size:21px}.filters label{min-width:0;flex:1 1 180px}.barRow{grid-template-columns:minmax(85px,1.2fr) minmax(45px,1fr) 80px}.panel{padding:16px}.detailTop h2{font-size:17px}.tabs button{padding:9px 10px;font-size:11px}}
 @media(max-width:420px){.kpis{gap:9px}.kpis article{padding:14px}.kpis strong{font-size:25px}.kpis .money{font-size:21px}.barRow{gap:7px;grid-template-columns:minmax(90px,1.2fr) minmax(25px,1fr) 72px}.export{width:100%}.panel h3{font-size:15px}}
-.section { container-type: inline-size; margin-top: 24px; }
+.section { container-type: inline-size; margin-top: 0; }
+.sectionMeta { margin: 0 0 12px; text-align: center; color: #557187; font-size: 11px; }
 .heading { align-items: center; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 14px; border: 1px solid #bdd8e9; border-radius: 8px; background: #dceefa; }
 .heading > div { flex: 1; min-width: 0; text-align: center; }
 .heading h2 { font-size: 17px; margin: 4px 0; color: #17618b; }

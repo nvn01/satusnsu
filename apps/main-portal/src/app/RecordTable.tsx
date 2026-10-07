@@ -11,6 +11,7 @@ import TableFilters, { type Facet, type NumericFilter, type FilterValues, type B
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 import MrbVisual from "./MrbVisual";
 import RecordDrawer, { type RecordRow } from "./RecordDrawer";
+import ChartShapeSelect from "./ChartShapeSelect";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
 
@@ -436,16 +437,17 @@ export default function RecordTable({ source, initialGroup, explorable = false }
     </div>;
   }
   return <div className={styles.tableView}>
-    {explorable && (data?.presentations?.length ?? 0) > 1 && <label className={styles.presentation}>Bentuk grafik<select aria-label="Bentuk grafik" value={presentation} disabled={disabled} onChange={event => {
-      const next = event.target.value;
+    <div className={styles.chartToolbar}>
+    {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);
       if (chartSelection) setChartContext(previous => ({ ...(previous ?? data!.chart), type: next || data!.nativeChartType || data!.chart.type }));
       changed(false, chartSelection);
-    }}><option value="">Sesuai grafik</option>{data?.presentations?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+    }} />}
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
       const MetricIcon = metric.unit === "IDR" ? Coins : /petugas|pelanggan|pemilik/i.test(metric.label) ? Users : /tanggal/i.test(metric.label) ? CalendarCheck : /order/i.test(metric.label) ? ListOrdered : FileCheck;
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : `${count(metric.value)}${metric.unit ? ` ${metric.unit}` : ""}`}</strong></article>;
     })}</div>
+    </div>
     {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
       <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
       <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>

@@ -1,0 +1,12 @@
+.root { position: relative; display: grid; gap: 8px; flex: 0 0 auto; max-width: 100%; }
+.label { color: #557187; font-size: 12px; }
+.trigger { display: flex; align-items: center; gap: 10px; min-width: 220px; max-width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #bdd7e7; border-radius: 8px; background: #fff; color: #173d52; font: inherit; font-size: 13px; cursor: pointer; }
+.trigger span { flex: 1; text-align: left; }
+.trigger svg { flex: none; }
+.trigger:hover:not(:disabled), .trigger[aria-expanded="true"] { border-color: #168bd2; background: #f5faff; }
+.menu { position: absolute; top: calc(100% + 7px); left: 0; z-index: 12; width: 270px; max-width: calc(100vw - 64px); max-height: min(420px, 60vh); overflow: auto; padding: 5px; background: #fff; border: 1px solid #cbdfea; border-radius: 10px; box-shadow: 0 8px 24px #173d5224; }
+.menu button { display: grid; grid-template-columns: 22px 1fr 17px; gap: 12px; align-items: center; width: 100%; min-height: 44px; padding: 10px; color: #334f61; text-align: left; font: inherit; font-size: 13px; border: 0; border-radius: 6px; background: #fff; cursor: pointer; }
+.menu button[aria-selected="true"] { background: #dceefa; color: #096b9d; font-weight: 700; }
+.menu button:hover, .menu button:focus-visible { background: #edf6fc; outline: 2px solid #168bd2; outline-offset: -2px; }
+.menu .defaultOption { margin-bottom: 5px; border-bottom: 1px solid #e0eaf0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+@media (max-width: 600px) { .root, .trigger { width: 100%; } }

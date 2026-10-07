@@ -283,7 +283,9 @@ source requests settle, including errors, then reveals the results together.
 Client navigation shows a pending indicator; uncached route rendering has a
 skeleton fallback. Table/point refreshes keep their existing in-place behavior.
 Account and Excel recap menus close on outside pointer interaction, focus moving
-outside, or Escape. Escape returns focus to the menu trigger. Desktop dashboard
+outside, or Escape. Escape returns focus to the menu trigger. On narrow panels,
+the Excel trigger sits below the heading and its popover aligns to the left,
+bounded by the panel width. Desktop dashboard
 PNBP uses a wider plot proportion; mobile retains the compact chart. IKU heading
 ordinals are hidden in the display while original source labels and filters stay
 intact.

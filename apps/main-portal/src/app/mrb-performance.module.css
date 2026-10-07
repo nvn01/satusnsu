@@ -93,8 +93,9 @@
   .grid[data-layout="scientific"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (max-width: 540px) {
-  .heading { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+  .heading { flex-direction: column; align-items: flex-start; gap: 10px; }
   .heading h2 { font-size: 19px; }
+  .exportMenu > div { left: 0; right: auto; width: min(240px, 100cqw); }
   .chartSection { padding: 10px; }
   .grid { grid-template-columns: 1fr; }
   .wide { grid-column: auto; }

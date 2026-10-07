@@ -23,6 +23,7 @@
 .kpis small { font-size: 9px; }
 .insight { padding: 7px 12px; margin-bottom: 12px; font-size: 11px; border: 1px solid #d5e6f1; text-align: center; }
 .grid { gap: 10px; margin-bottom: 10px; }
+.grid[data-summary="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .panel { padding: 12px 14px; border-radius: 10px; }
 .panel header { align-items: center; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .panel h3 { width: 100%; font-size: 16px; text-align: center; line-height: 1.4; }
@@ -34,4 +35,4 @@
 .tableScroll { max-height: 260px; }
 .tableScroll th, .tableScroll td { padding: 8px; }
 @container (min-width: 1050px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 560px) { .grid { grid-template-columns: 1fr; } .heading { padding: 9px 10px; gap: 9px; } .heading h2 { font-size: 16px; } }
+@container (max-width: 560px) { .grid, .grid[data-summary="true"] { grid-template-columns: 1fr; } .heading { padding: 9px 10px; gap: 9px; } .heading h2 { font-size: 16px; } }

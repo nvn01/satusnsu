@@ -109,7 +109,7 @@ export default function DataExploration({ kind, summary = false }: { kind: "reca
     </>}
     {services && <>
       <div className={styles.kpis} data-summary={summary}><article><span>Permohonan layanan</span><strong>{count(services.total)}</strong><small>Permohonan MRB · {year}</small></article>{!summary && <><article><span>Tanggal daftar tersedia</span><strong>{count(services.dated)}</strong><small>{percent(services.dated, services.total)} dari permohonan terpilih</small></article><article><span>Parameter / skema terisi</span><strong>{count(services.parameters)}</strong><small>Teks pada permohonan, bukan jumlah parameter unik</small></article></>}<article><span>Kalibrasi masih diproses</span><strong>{count(services.queueTotal)}</strong><small>Permohonan tahun {year} pada snapshot</small></article></div>
-      {summary ? <div className={styles.grid}>
+      {summary ? <div className={styles.grid} data-summary="true">
         {chart("requests", "Bidang", "Permohonan menurut laboratorium", "Permohonan layanan MRB pada tahun 2026.", services.labs)}
         {chart("queue", "Bidang", "Antrean kalibrasi per lab", "Permohonan kalibrasi tahun 2026 yang masih diproses pada snapshot.", services.queueLabs)}
       </div> : <div className={styles.grid}>

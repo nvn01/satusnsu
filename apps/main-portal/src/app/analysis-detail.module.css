@@ -33,7 +33,7 @@
 .openDetail:hover{background:#e8f4fc}
 .barList{display:grid;gap:10px;padding-top:4px}
 .barList>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(50px,auto);gap:12px;align-items:center;font-size:12px;line-height:1.4}
-.barList>div>span{overflow-wrap:anywhere}
+.barList>div>span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .barList>div>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
 .barList i{display:block;height:100%;border-radius:3px}
 .barList strong{text-align:right;white-space:nowrap;font-weight:600}

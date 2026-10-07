@@ -26,7 +26,7 @@ func TestMRBCertificateYearBlocksKeepNumbersMissingPeriodsAndPercentagePrecision
 	}
 	defer w.Close()
 	sheet := "Rekap Rincian Sertifikat"
-	for _, tc := range []struct{ cell, want string }{{"B5", "Sertifikat bulanan MRB • 2024"}, {"B24", "Sertifikat bulanan MRB • 2025"}, {"B43", "Sertifikat bulanan MRB • 2026"}, {"C7", "39"}, {"O26", "690"}, {"J45", "55"}, {"K45", ""}, {"K50", ""}, {"C54", "640"}, {"C57", "435"}, {"C58", "6"}} {
+	for _, tc := range []struct{ cell, want string }{{"B5", "Sertifikat bulanan MRB • 2024"}, {"B14", "Target dan ketepatan waktu 2024 belum diisi pada sumber."}, {"B17", "Sertifikat bulanan MRB • 2025"}, {"B35", "Sertifikat bulanan MRB • 2026"}, {"C7", "39"}, {"O19", "690"}, {"J37", "55"}, {"K37", ""}, {"K42", ""}, {"C46", "640"}, {"I46", "435"}, {"K46", "6"}} {
 		got, err := w.GetCellValue(sheet, tc.cell, excelize.Options{RawCellValue: true})
 		if err != nil || got != tc.want {
 			t.Fatalf("%s=%q want=%q err=%v", tc.cell, got, tc.want, err)
@@ -35,7 +35,7 @@ func TestMRBCertificateYearBlocksKeepNumbersMissingPeriodsAndPercentagePrecision
 	for _, tc := range []struct {
 		cell string
 		want float64
-	}{{"C37", 1.15}, {"D37", 1.05121951219512}, {"C59", .986394557823129}} {
+	}{{"G28", 1.15}, {"G29", 1.05121951219512}, {"M46", .986394557823129}} {
 		got, err := w.GetCellValue(sheet, tc.cell, excelize.Options{RawCellValue: true})
 		value, parseErr := strconv.ParseFloat(got, 64)
 		if err != nil || parseErr != nil || math.Abs(value-tc.want) > 1e-12 {
@@ -47,7 +47,7 @@ func TestMRBCertificateYearBlocksKeepNumbersMissingPeriodsAndPercentagePrecision
 			t.Fatalf("percentage display can wrap or lose its meaning: %+v", style)
 		}
 	}
-	for _, row := range []int{7, 26, 45, 37, 59} {
+	for _, row := range []int{7, 19, 37, 28, 46} {
 		height, _ := w.GetRowHeight(sheet, row)
 		if height > 21 {
 			t.Fatalf("numeric row %d inflated to %v", row, height)
@@ -65,6 +65,53 @@ func TestMRBCertificateYearBlocksKeepNumbersMissingPeriodsAndPercentagePrecision
 					t.Fatalf("unexpected numeric/narrative grid: %+v", style.Border)
 				}
 			}
+		}
+	}
+	merges, err := w.GetMergeCells(sheet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"B26:O26", "C28:D28", "E28:F28", "G28:H28", "M46:O46"} {
+		found := false
+		for _, merge := range merges {
+			if merge.GetStartAxis()+":"+merge.GetEndAxis() == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("indicator grid does not span the month grid: missing %s", want)
+		}
+	}
+}
+
+func TestMRBNumberFormatsSeparateCountsDecimalsYearsAndOrdinals(t *testing.T) {
+	w := excelize.NewFile()
+	defer w.Close()
+	b := &mrbReport{w: w, values: map[string]map[string]*reportCell{}, next: map[string]int{}, widths: map[string][]float64{}, styles: map[string]int{}}
+	b.makeStyles()
+	for _, sheet := range []string{"Dukungan SNI", "Rekap Rincian Sertifikat"} {
+		if _, err := w.NewSheet(sheet); err != nil {
+			t.Fatal(err)
+		}
+		b.table(sheet, "Format angka", []string{"Laboratorium", "Jumlah", "Nilai desimal", "No.", "Tahun penetapan", "Tahun"}, []float64{18, 15, 15, 8, 16, 10}, [][]any{{"M", float64(385), float64(3.5), float64(1), float64(2025), 2026}, {"P", 1234, float64(.45), 2, float64(2024), float64(2023)}})
+		if b.err != nil {
+			t.Fatal(b.err)
+		}
+		for _, tc := range []struct{ cell, format string }{{"C7", "#,##0"}, {"C8", "#,##0"}, {"D7", "#,##0.00"}, {"D8", "#,##0.00"}, {"E7", "0"}, {"E8", "0"}, {"F7", "0"}, {"G7", "0"}, {"G8", "0"}} {
+			id, err := w.GetCellStyle(sheet, tc.cell)
+			if err != nil {
+				t.Fatal(err)
+			}
+			style, err := w.GetStyle(id)
+			// Excelize's value formatter hides the trailing decimal separator;
+			// inspect the actual Excel format rather than trusting that formatter.
+			if err != nil || style.CustomNumFmt == nil || *style.CustomNumFmt != tc.format {
+				t.Fatalf("%s!%s format=%v want=%q err=%v", sheet, tc.cell, style.CustomNumFmt, tc.format, err)
+			}
+		}
+		value, err := w.GetCellValue(sheet, "D8", excelize.Options{RawCellValue: true})
+		if err != nil || value != "0.45" {
+			t.Fatalf("fractional value changed: %q err=%v", value, err)
 		}
 	}
 }
@@ -254,4 +301,22 @@ func TestMRBPlanningPreservesUnfilledSchedulesAndComponentScores(t *testing.T) {
 		}
 	}
 	t.Fatal("missing roadmap component total")
+}
+
+func TestMRBDecimalComponentTotalsKeepFractionalDisplay(t *testing.T) {
+	source := mrbBook{"ROADMAP": {6: {Cells: map[string]any{"B": "MASSA", "K": "Topik", "L": float64(2.5), "P": float64(4.25)}}}}
+	w, err := standardMRBReport(source, mrbPerformanceData{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	value, err := w.GetCellValue("ROADMAP", "C11", excelize.Options{RawCellValue: true})
+	if err != nil || value != "6.75" {
+		t.Fatalf("component total changed: %q err=%v", value, err)
+	}
+	id, _ := w.GetCellStyle("ROADMAP", "C11")
+	style, _ := w.GetStyle(id)
+	if style.CustomNumFmt == nil || *style.CustomNumFmt != "#,##0.00" {
+		t.Fatalf("fractional component total can be rounded to an integer: %+v", style)
+	}
 }

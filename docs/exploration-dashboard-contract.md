@@ -162,9 +162,13 @@ in Bu Dyah's topic order, with 22 editable native charts and the full individual
 MRB certificate appendix. Numeric summary tables use light green section bars,
 peach data cells and thin black borders; narrative registers use warm neutral
 fills and the same thin grid. `Rekap Rincian Sertifikat` separates each source
-year's month grid from its target/timeliness summary. Source percentage points
-are exported as typed ratios with one decimal percentage display; missing
-periods stay blank. Numeric precision does not increase row height. No sheet
+year's month grid from a full-width target/timeliness table with the same lab
+rows. Entirely unfilled target/timeliness blocks use one source-coverage note.
+Integer counts use `#,##0`, years and ordinals use `0`, and fractional values
+use `#,##0.00`; optional decimal places must not leave trailing separators in
+Excel. Source percentage points are exported as typed ratios with one decimal
+percentage display; missing periods stay blank. Numeric precision does not
+increase row height. No sheet
 uses freeze or split panes, and `Baris Rekap MRB` is omitted. Titles begin at B2.
 `certificates` contains the eight analysis sheets of
 `2020_sd_2026_Analisis_rekap_Sertifikat_Jul31_min.xlsx` plus its database source

@@ -81,7 +81,7 @@ func mrbRows(source mrbBook, sheet string) []int {
 	return rows
 }
 func (b *mrbReport) style(sheet string, row, first, last int, name string) {
-	if sheet == "Rekap PNBP" && (name == "body" || name == "number" || name == "money" || name == "percent") {
+	if sheet == "Rekap PNBP" && (name == "body" || name == "number" || name == "decimal" || name == "money" || name == "percent") {
 		if value := b.values[sheet][fmt.Sprintf("B%d", row)]; value != nil {
 			if year, ok := value.Value.(float64); ok && year >= 2027 {
 				name += "-future"
@@ -124,6 +124,30 @@ func (b *mrbReport) row(sheet string, row int, values []any, style string, width
 	}
 	b.check(b.w.SetRowHeight(sheet, row, min(409, height)))
 }
+
+func mrbNumberStyle(header string, value any) string {
+	var number float64
+	switch n := value.(type) {
+	case float64:
+		number = n
+	case int:
+		number = float64(n)
+	default:
+		return ""
+	}
+	header = strings.ToLower(strings.TrimSpace(header))
+	if strings.Contains(header, "tahun") {
+		return "year"
+	}
+	if strings.TrimSuffix(header, ".") == "no" {
+		return "ordinal"
+	}
+	if number != math.Trunc(number) {
+		return "decimal"
+	}
+	return "number"
+}
+
 func (b *mrbReport) table(sheet, title string, headers []string, widths []float64, rows [][]any) (int, int) {
 	widths = append([]float64(nil), widths...)
 	for i, width := range widths {
@@ -170,17 +194,13 @@ func (b *mrbReport) table(sheet, title string, headers []string, widths []float6
 	}
 	for i, data := range rows {
 		b.row(sheet, r+2+i, data, "body", widths)
-		for c, value := range data {
-			if _, ok := value.(float64); ok {
-				name := "number"
-				if headers[c] == "Tahun" {
-					name = "year"
-				}
-				b.style(sheet, r+2+i, c+2, c+2, name)
-			}
-		}
 		if b.styleID(sheet, "body") == b.styles["monthly-body"] {
 			b.style(sheet, r+2+i, 2, 2, "label")
+		}
+		for c, value := range data {
+			if name := mrbNumberStyle(headers[c], value); name != "" {
+				b.style(sheet, r+2+i, c+2, c+2, name)
+			}
 		}
 	}
 	b.next[sheet] = r + len(rows) + 4
@@ -314,8 +334,11 @@ func (b *mrbReport) makeStyles() {
 		{"header", "EAE4D7", "000000", "000000", "center", 11, true, ""},
 		{"body", "FCFAF6", "000000", "000000", "", 11, false, ""},
 		{"center", "FCFAF6", "000000", "000000", "center", 11, false, ""},
-		{"total", "EAE4D7", "000000", "000000", "", 11, true, "#,##0.##"},
-		{"number", "FCFAF6", "000000", "000000", "right", 11, false, "#,##0.##"},
+		{"total", "EAE4D7", "000000", "000000", "", 11, true, "#,##0"},
+		{"decimal-total", "EAE4D7", "000000", "000000", "", 11, true, "#,##0.00"},
+		{"number", "FCFAF6", "000000", "000000", "right", 11, false, "#,##0"},
+		{"decimal", "FCFAF6", "000000", "000000", "right", 11, false, "#,##0.00"},
+		{"ordinal", "FCFAF6", "000000", "000000", "center", 11, false, "0"},
 		{"year", "FCFAF6", "000000", "000000", "right", 11, false, "0"},
 		{"money", "FCFAF6", "000000", "000000", "right", 11, false, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
 		{"money-total", "EAE4D7", "000000", "000000", "right", 11, true, `"Rp" #,##0;[Red]("Rp" #,##0);"Rp" 0`},
@@ -326,9 +349,12 @@ func (b *mrbReport) makeStyles() {
 		{"monthly-body", "FCE4D6", "000000", "000000", "", 11, false, ""},
 		{"monthly-label", "FFFFFF", "000000", "000000", "left", 11, false, ""},
 		{"monthly-total", "FCE4D6", "000000", "000000", "", 11, true, "#,##0"},
-		{"monthly-number", "FCE4D6", "000000", "000000", "right", 11, false, "#,##0.##"},
+		{"monthly-number", "FCE4D6", "000000", "000000", "right", 11, false, "#,##0"},
+		{"monthly-decimal", "FCE4D6", "000000", "000000", "right", 11, false, "#,##0.00"},
+		{"monthly-ordinal", "FCE4D6", "000000", "000000", "center", 11, false, "0"},
 		{"monthly-year", "FFFFFF", "000000", "000000", "right", 11, false, "0"},
-		{"monthly-number-future", "FFFFFF", "000000", "000000", "right", 11, false, "#,##0.##"},
+		{"monthly-number-future", "FFFFFF", "000000", "000000", "right", 11, false, "#,##0"},
+		{"monthly-decimal-future", "FFFFFF", "000000", "000000", "right", 11, false, "#,##0.00"},
 		{"monthly-body-future", "FFFFFF", "000000", "000000", "", 11, false, ""},
 		{"monthly-percent", "FCE4D6", "000000", "000000", "right", 11, false, "0.0%"},
 		{"monthly-percent-future", "FFFFFF", "000000", "000000", "right", 11, false, "0.0%"},
@@ -444,10 +470,8 @@ func (b *mrbReport) certificates(data mrbPerformanceData) {
 	const source = "Rekap Rincian sertifikat "
 	for _, block := range []struct{ year, start int }{{2024, 4}, {2025, 15}, {2026, 25}} {
 		rows := [][]any{}
-		labs := []string{}
 		for r := block.start; r < block.start+5; r++ {
 			lab := b.text(source, "B", r)
-			labs = append(labs, lab)
 			v := []any{lab}
 			for c := 4; c <= 15; c++ {
 				v = append(v, b.value(source, mrbColName(c), r))
@@ -463,28 +487,79 @@ func (b *mrbReport) certificates(data mrbPerformanceData) {
 		widths = append(widths, 11)
 		start, end := b.table(sheet, fmt.Sprintf("Sertifikat bulanan MRB • %d", block.year), headers, widths, rows)
 		b.total(sheet, "TOTAL MRB", start, end, 3, 15)
-		// Put the six performance indicators below the month grid. Sharing the
-		// narrow month columns keeps the sheet compact without losing precision.
-		rows = [][]any{}
-		for _, metric := range []struct{ label, col string }{{"Target", "C"}, {"Capaian", "P"}, {"% capaian", "Q"}, {"Tepat waktu", "R"}, {"Terlambat", "S"}, {"% tepat waktu", "T"}} {
-			v := []any{metric.label}
-			for r := block.start; r < block.start+5; r++ {
-				x := b.value(source, metric.col, r)
-				if metric.col == "Q" || metric.col == "T" {
-					// Source stores percentage points (115 means 115%), not ratios.
-					if n, ok := x.(float64); ok {
-						x = n / 100
-					}
-				}
-				v = append(v, x)
-			}
-			rows = append(rows, v)
-		}
-		headers = append([]string{"Indikator"}, labs...)
-		start, _ = b.table(sheet, fmt.Sprintf("Target dan ketepatan waktu • %d", block.year), headers, []float64{18, 7.5, 7.5, 7.5, 7.5, 7.5}, rows)
-		b.style(sheet, start+2, 3, 7, "percent")
-		b.style(sheet, start+5, 3, 7, "percent")
+		b.certificateIndicators(source, block.year, block.start)
 	}
+}
+
+func (b *mrbReport) certificateIndicators(source string, year, first int) {
+	const sheet = "Rekap Rincian Sertifikat"
+	r := b.next[sheet]
+	hasIndicators := false
+	for row := first; row < first+5; row++ {
+		for _, col := range []string{"C", "Q", "R", "S", "T"} {
+			if b.value(source, col, row) != nil {
+				hasIndicators = true
+			}
+		}
+	}
+	if !hasIndicators {
+		// Capaian is already in the month table; an empty indicator grid adds
+		// no data. Keep the source limitation visible in a single aligned row.
+		b.cell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("Target dan ketepatan waktu %d belum diisi pada sumber.", year))
+		b.check(b.w.MergeCell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("O%d", r)))
+		b.style(sheet, r, 2, 15, "note")
+		b.check(b.w.SetRowHeight(sheet, r, 22))
+		b.next[sheet] = r + 3
+		return
+	}
+	b.cell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("Target dan ketepatan waktu • %d", year))
+	b.check(b.w.MergeCell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("O%d", r)))
+	b.style(sheet, r, 2, 15, "section")
+	b.check(b.w.SetRowHeight(sheet, r, 23))
+	// Use the same lab rows and full width as the month grid. Each indicator
+	// spans adjacent narrow month columns instead of changing their widths.
+	columns := []struct {
+		label, source string
+		first, last   int
+	}{
+		{"Laboratorium", "B", 2, 2},
+		{"Target", "C", 3, 4},
+		{"Capaian", "P", 5, 6},
+		{"% capaian", "Q", 7, 8},
+		{"Tepat waktu", "R", 9, 10},
+		{"Terlambat", "S", 11, 12},
+		{"% tepat waktu", "T", 13, 15},
+	}
+	for row := r + 1; row <= r+6; row++ {
+		for _, col := range columns {
+			cell := fmt.Sprintf("%s%d", mrbColName(col.first), row)
+			end := fmt.Sprintf("%s%d", mrbColName(col.last), row)
+			var value any = col.label
+			style := "header"
+			if row > r+1 {
+				value = b.value(source, col.source, first+row-r-2)
+				style = "number"
+				if col.source == "B" {
+					style = "label"
+				} else if col.source == "Q" || col.source == "T" {
+					// Source stores percentage points (115 means 115%), not ratios.
+					if n, ok := value.(float64); ok {
+						value = n / 100
+					}
+					style = "percent"
+				}
+			} else if col.source == "B" {
+				style = "label-header"
+			}
+			b.cell(sheet, cell, value)
+			if col.first != col.last {
+				b.check(b.w.MergeCell(sheet, cell, end))
+			}
+			b.style(sheet, row, col.first, col.last, style)
+		}
+		b.check(b.w.SetRowHeight(sheet, row, 21))
+	}
+	b.next[sheet] = r + 9
 }
 
 func (b *mrbReport) planning() {
@@ -1151,6 +1226,17 @@ func (b *mrbReport) cacheFormulas() (*excelize.File, error) {
 			v, err := evaluator.cell(sheet, cell)
 			if err != nil {
 				return nil, err
+			}
+			if v.kind == 'n' && v.number != math.Trunc(v.number) {
+				id, err := b.w.GetCellStyle(sheet, cell)
+				if err != nil {
+					return nil, err
+				}
+				if id == b.styles["total"] {
+					if err = b.w.SetCellStyle(sheet, cell, cell, b.styles["decimal-total"]); err != nil {
+						return nil, err
+					}
+				}
 			}
 			cells[cell] = tableFormulaCache{Value: v.str(), Numeric: v.kind == 'n'}
 		}

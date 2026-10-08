@@ -260,7 +260,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 503, errors.New("Data terlalu besar untuk ekspor lengkap; persempit filter grafik")
 	}
 	data := normalizeTable(view, query, source)
-	if hasContract && contract.Group == "Tahun" {
+	if hasContract && contract.Group == "Tahun" && view != "history" {
 		data.Groups = append(data.Groups, "Tahun")
 		for i := range data.Records {
 			if data.Records[i].Date != "" {
@@ -489,14 +489,20 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			month, _ := strconv.Atoi(row.Date[5:7])
 			row.Groups["Triwulan"] = fmt.Sprintf("TW %d", (month-1)/3+1)
 		}
+		if view == "history" {
+			row.Groups["Tahun"] = "Tanpa tanggal"
+			if row.Date != "" {
+				row.Groups["Tahun"] = row.Date[:4]
+			}
+		}
 		data.Records = append(data.Records, row)
 	}
 	data.Groups = []string{primaryGroup}
-	for _, group := range []string{"Bulan", "Triwulan", "Bidang", "Sublingkup", "Jenis Pelanggan", "Kantor Pelanggan", "Pelanggan", "Nama Pemilik", "Alat Pelanggan", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia", "Status", "Status SPARTA", "Provinsi", "Rentang durasi", "Target selesai"} {
+	for _, group := range []string{"Bulan", "Triwulan", "Tahun", "Direktorat", "Bidang", "Sublingkup", "Jenis Pelanggan", "Kantor Pelanggan", "Pelanggan", "Nama Pemilik", "Alat Pelanggan", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia", "Status", "Status SPARTA", "Provinsi", "Rentang durasi", "Target selesai"} {
 		if group == primaryGroup {
 			continue
 		}
-		available := group == "Bulan" || group == "Triwulan" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
+		available := group == "Bulan" || group == "Triwulan" || view == "history" && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
 		for _, column := range data.Columns {
 			if column.Label == group {
 				available = true

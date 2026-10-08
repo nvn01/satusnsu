@@ -1,0 +1,43 @@
+import { analysisPages, mrbLaboratories, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
+
+export type PortalProfile = "mrb" | "tk" | "deputy";
+export type Directorate = "" | "mrb" | "tk";
+export const tkLaboratories = [
+  { field: "pr", label: "Fotometri dan Radiometri" },
+  { field: "kelistrikan", label: "Kelistrikan" },
+  { field: "waktu&frekuensi", label: "Waktu dan Frekuensi" },
+  { field: "suhu", label: "Suhu" },
+  { field: "metkim", label: "Kimia" },
+];
+export const scopeLabel = (scope: Directorate) => scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : "SNSU · MRB dan TK";
+export const profileLabel = (profile: PortalProfile) => profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
+export function laboratoriesFor(scope: Directorate) {
+  return scope === "mrb" ? mrbLaboratories : scope === "tk" ? tkLaboratories : [...mrbLaboratories, ...tkLaboratories];
+}
+const service = (metric: string, group: string, title: string, extra: Record<string, string | number> = {}): AnalysisOption => ({ id: ["executive", metric, group, extra.value ?? "count", extra.kind ?? ""].join("-"), title, source: { view: "services", metric, year: 2026, ...extra }, group, labs: true, years: true });
+const history = (group: string, title: string): AnalysisOption => ({ id: "executive-history-" + group, title, source: { view: "history", year: 0 }, group, labs: true, years: true });
+const recap = (metric: string, group: string, title: string, amount = false): AnalysisOption => ({ id: ["executive-recap", metric, group, amount].join("-"), title, source: { view: "recap", metric, year: 2026, snapshot: "july", value: amount ? "amount" : "count" }, group, labs: true, years: true });
+const sharedLaboratoryCharts = analysisPages.find(page => page.labEntry)!.charts.filter(chart => !["mrb", "mrq"].includes(String(chart.source.view)) && chart.overview !== false);
+const sharedCertificateCharts = analysisPages.find(page => page.slug === "turnaround-time")!.charts.filter(chart => chart.source.view !== "mrb");
+const executivePages: AnalysisPage[] = [
+  { section: "overview", slug: "directorates", label: "Perbandingan direktorat", charts: [history("Direktorat", "Sertifikat menurut direktorat"), history("Tahun", "Sertifikat menurut tahun"), service("requests", "Direktorat", "Permohonan menurut direktorat"), service("requests", "Jenis Layanan", "Jenis permohonan SNSU")], note: "Sertifikat dihitung menurut tanggal pengesahan; permohonan menurut tanggal daftar atau tahun sumber. Ini dua kohort berbeda. Baris tanpa direktorat tetap terlihat pada cakupan seluruh SNSU." },
+  { section: "services", slug: "certificates", label: "Sertifikat & penyelesaian", charts: [history("Tahun", "Riwayat sertifikat"), history("Bidang", "Sertifikat menurut laboratorium"), history("Jenis Pelanggan", "Jenis pelanggan sertifikat"), ...sharedCertificateCharts], note: "Riwayat memakai publikasi sertifikat; rincian durasi dan target mengikuti tanggal yang tersedia pada SPARTA. 2026 masih periode berjalan, dan target sumber belum menjadi target resmi PK." },
+  { section: "services", slug: "laboratories", label: "Laboratorium", charts: sharedLaboratoryCharts, labEntry: true, note: "Setiap laboratorium memakai indikator dan definisi yang sama. Sumber yang kosong ditampilkan apa adanya. Kelompok data publikasi dan snapshot Juli dipisahkan." },
+  { section: "services", slug: "operations", label: "Permohonan & antrean", charts: [service("requests", "Jenis Layanan", "Jenis permohonan"), service("requests", "Bidang", "Permohonan per laboratorium"), service("requests", "Status Analitik", "Status permohonan"), service("queue", "Bidang", "Antrean kalibrasi per laboratorium"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean memakai status diproses pada snapshot dan acuan tanggal terakhir yang teramati, bukan backlog real-time atau backlog rate resmi." },
+  { section: "services", slug: "proficiency-materials", label: "Uji profisiensi & bahan acuan", charts: [service("up", "Tahun Sumber", "Pendaftaran uji profisiensi", { year: 0 }), service("requests", "Alat / Skema", "Bahan uji yang didaftarkan untuk UP", { kind: "uji_profisiensi" }), service("materials", "Produk BA", "Produk pada pesanan bahan acuan"), service("materials", "Produk BA", "Subtotal pesanan bahan acuan", { value: "amount" })], note: "Pendaftaran UP bukan peserta unik atau hasil uji. Produk bahan acuan hanya memakai rincian yang relasinya tervalidasi; data belum terhubung tidak diasumsikan nol." },
+  { section: "customers", slug: "portfolio", label: "Pelanggan & instansi", charts: [recap("frequency", "Kelompok Pelanggan", "Frekuensi layanan pelanggan"), recap("government", "Instansi", "Layanan instansi pemerintah dan PTN"), service("locations", "Provinsi", "Provinsi pelanggan · 10 terbesar")], note: "Rekap pelanggan memakai eksternal (E), tahun nomor sertifikat, dan snapshot yang dipilih. Nama unit kerja tidak disatukan tanpa bukti." },
+  { section: "customers", slug: "contribution", label: "Kontribusi tagihan", charts: [recap("contribution", "Kelompok Pelanggan", "Kelompok kontribusi pelanggan"), recap("contribution", "Kelompok Pelanggan", "Tagihan menurut kelompok pelanggan", true), recap("price", "Rentang Tagihan", "Tagihan menurut rentang sertifikat", true), recap("customers", "Nama Pemilik", "Pelanggan dengan tagihan terbesar", true)], note: "Nilai ini adalah tagihan sertifikat pada sumber, bukan penerimaan PNBP yang telah direkonsiliasi." },
+  { section: "reports", slug: "coverage", label: "Rekap & cakupan data", charts: [], note: "Format laporan mengikuti template Pak Kris. Rekap5/6 tidak tersedia pada berkas sumber; tambahan data diberi nama jelas dan tidak menebak isi lembar yang hilang." },
+];
+export function pagesForProfile(profile: PortalProfile, scope: Directorate = profile === "tk" ? "tk" : profile === "mrb" ? "mrb" : ""): AnalysisPage[] {
+  if (profile === "mrb") return analysisPages;
+  return executivePages.filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, charts: page.charts.map(chart => ({ ...chart, source: { ...chart.source, directorate: scope } })) }));
+}
+export function navigationForProfile(profile: PortalProfile) {
+  return profile === "mrb" ? navigationGroups : [
+    ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
+    { label: "Layanan", section: "services", icon: "service" as const },
+    { label: "Pelanggan", section: "customers", icon: "cooperation" as const },
+    { label: "Pelaporan", section: "reports", icon: "qms" as const },
+  ];
+}

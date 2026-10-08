@@ -285,15 +285,17 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "Data sertifikat belum dapat dimuat"})
 		return
 	}
-	book, _, err := api.fetchMrbBook(r.Context())
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
-		return
-	}
-	data, err := api.fetchMrbPerformance(r.Context())
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
-		return
+	var book mrbBook
+	var data mrbPerformanceData
+	if kind != "certificates" {
+		book, _, err = api.fetchMrbBook(r.Context())
+		if err == nil {
+			data, err = api.fetchMrbPerformance(r.Context())
+		}
+		if err != nil {
+			writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
+			return
+		}
 	}
 	kinds := []string{kind}
 	if kind == "all" {

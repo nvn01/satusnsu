@@ -110,7 +110,11 @@ func (api *spartaAPI) fetchRecap(ctx context.Context, mode string) ([]recapCerti
             FROM baris_impor r JOIN batch_impor b ON b.id=r.batch_impor_id
             CROSS JOIN LATERAL (SELECT r.data_mentah d) x
             WHERE b.checksum_berkas=$1 AND r.lembar_sumber='Olahan' AND d->>'Jenis Pelanggan'='E'
-            AND ($2::text='' OR lower(d->>'Bidang SNSU') IN ('massa','panjang','akustik','radiasipengion','biologi'))
+            AND ($2::text='' OR CASE lower(d->>'Bidang SNSU')
+              WHEN 'massa' THEN 'SNSU_MRB' WHEN 'panjang' THEN 'SNSU_MRB' WHEN 'akustik' THEN 'SNSU_MRB'
+              WHEN 'radiasipengion' THEN 'SNSU_MRB' WHEN 'biologi' THEN 'SNSU_MRB'
+              WHEN 'pr' THEN 'SNSU_TK' WHEN 'kelistrikan' THEN 'SNSU_TK' WHEN 'waktu&frekuensi' THEN 'SNSU_TK'
+              WHEN 'suhu' THEN 'SNSU_TK' WHEN 'metkim' THEN 'SNSU_TK' END=$2)
             ORDER BY r.id`
 		args = []any{recapJulyChecksum, directorateScope(ctx)}
 	case "latest":

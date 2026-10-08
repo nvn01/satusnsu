@@ -293,7 +293,8 @@ intact.
 The source catalogue is `apps/main-portal/src/lib/analysis-pages.ts`. Dedicated
 pages reuse `/api/table-view` and its exports with `directorate=mrb`. This is a
 reporting cohort and does not replace the authenticated application's lab grant.
-Omitting the parameter preserves existing deputy/TK endpoint contracts. The
+Omitting the parameter now selects the authenticated director's own cohort;
+only the deputy defaults to combined SNSU. The
 cohort also applies to facets, full exports and source statistics. Raw workbook
 events require a matched request/detail source ID or an order whose requests all
 belong to MRB; ambiguous and unassigned events are excluded from MRB reporting.
@@ -320,4 +321,53 @@ part of this navigation release.
 Excel exports have no frozen or split panes. The MRB workbook omits the raw
 `Baris Rekap MRB` cell appendix, retains individual certificate records, and
 uses narrower month/laboratory columns with wrapped narrative descriptions.
+
+## Executive profiles
+
+The main portal authenticates each request against its active application grant
+and returns `role`/`profile` with the account. `snsu_deputy` reads combined SNSU
+or narrows to MRB/TK; `snsu_mrb_director` and legacy `director_viewer` default to
+MRB; `snsu_tk_director`/`snsu_tk_viewer` default to TK. Query parameters can
+narrow this access but cannot widen it. Invalid cohorts/labs return 400 and
+cross-directorate requests return 403. The same policy applies to source JSON,
+forming rows, facets, POST table state and full exports. TK does not read the
+MRB supplemental workbook or Massa-only MRQ sources. Laboratory application
+grants remain separate from a main-portal grant.
+
+The deputy's menu focuses on directorate comparison, certificates and completion,
+laboratories, requests and snapshot queues, UP/reference materials, customers,
+indicative billing and reporting coverage. TK uses the available service/customer
+menu without deputy comparison or MRB-only HR, IKU, budget, CMC or research
+topics. No missing TK workbook values are copied from MRB or populated with
+synthetic values. The profile catalogue is `executive-pages.ts`. Authentication
+gates the shell and content before mounting profile-specific source requests.
+
+`GET /api/analytics/executive?year=2026&directorate=` combines one snapshot of
+published certificates and imported requests in a single response. Certificate
+counts use authorization dates. Unique external customers use trimmed,
+case-insensitive owner names and are deduplicated across directorates. Billing
+is source certificate billing, not reconciled PNBP. Requests use registration
+year, falling back to source year; queues mean source `diproses` for that year,
+not real-time backlog. The observed certificate date and request reference date
+are displayed separately. Unmapped certificates are visible only in the combined
+view and remain separate from the two known directorates. All chart panels
+appear together after the summary resolves; later months remain unavailable.
+
+`GET /api/analytics/executive/export` preserves the supplied certificate report's
+Olahan, Rekap1–4, Rekap7, Catatan and LK KAN layout, formulas and six native
+charts. The numbered gaps are not reconstructed. Ringkasan adds two editable
+charts with authorization-year/month counts, and Alur Layanan aggregates
+requests. Sumber Database and Sumber Permohonan retain the scoped forming IDs
+and records. LK KAN remains explicitly unavailable because its reference rows
+were not imported. The twelve-sheet export applies the green/peach numeric and
+warm-neutral narrative theme, thin black borders, integer/year-specific formats,
+typed formula caches, blank unavailable periods and no frozen/split panes.
+
+Migration `202610080001_executive_portal_roles` creates the two executive
+application grants and assigns the existing named MRB/TK viewers appropriate
+cohorts. New local accounts begin without a password hash. The backend's
+`provision-portal-user` CLI accepts credentials through standard input, verifies
+the expected account and role, and sets a salted Argon2id hash only when none
+exists. It never prints passwords/hashes and refuses to overwrite an established
+credential. Account provisioning does not add access to laboratory applications.
 

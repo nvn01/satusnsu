@@ -203,6 +203,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return api.loadComparisonTable(r)
 	}
 	view := query.Get("view")
+	if directorateScope(r.Context()) == "SNSU_TK" && (view == "mrb" || view == "mrq") {
+		return nil, 403, errors.New("Sumber MRB tidak tersedia untuk cakupan TK")
+	}
 	if view == "mrb" {
 		if hasContract {
 			return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
-import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisGroups, analysisPath, analysisSource, mrbLaboratories } from "../lib/analysis-pages";
+import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisGroups, analysisPath, analysisSource } from "../lib/analysis-pages";
+import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
 import { startPortalNavigation } from "./NavigationFeedback";
@@ -94,21 +95,26 @@ function OverviewChart({ page, option, lab }: { page: AnalysisPage; option: Anal
 
 export default function AnalysisOverview({ page, initialLab }: { page: AnalysisPage; initialLab: string }) {
   const router = useRouter();
+  const scope = (page.charts[0]?.source.directorate ?? "mrb") as Directorate;
+  const mrbLaboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(mrbLaboratories.some(item => item.field === initialLab) ? initialLab : "");
   const groups = analysisGroups(page, page.labEntry ? lab : "");
   const chooseLab = (field: string) => {
     setLab(field);
-    router.replace(analysisPath(page) + (field ? "?" + new URLSearchParams({ lab: field }) : ""), { scroll: false });
+    const query = new URLSearchParams();
+    if (field) query.set("lab", field);
+    if (page.charts[0]?.source.directorate !== undefined) query.set("directorate", scope);
+    router.replace(analysisPath(page) + (query.size ? "?" + query : ""), { scroll: false });
   };
-  return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · MRB"}>
+  return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
-      {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium MRB</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan lima laboratorium MRB"}</p></div>}
+      {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>
         {page.note && <details className={styles.dataNote}><summary>Catatan data</summary><p>{page.note}</p></details>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
         {groups.map(group => <section className={styles.overviewGroup} key={group.label} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab} page={page} option={option} lab={page.labEntry ? lab : ""} />)}</div></section>)}
-        {page.labEntry && !lab && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
+        {page.labEntry && !lab && page.charts.some(chart => chart.source.view === "mrq") && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>
     </>}
   </section>;

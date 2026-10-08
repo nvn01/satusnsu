@@ -14,7 +14,7 @@ func TestDirectorateReportingScopeDoesNotGrantApplicationAccess(t *testing.T) {
 	}{
 		{"", "", 200}, {"?directorate=mrb", "SNSU_MRB", 200},
 		{"?directorate=mrb&field=biologi", "SNSU_MRB", 200},
-		{"?directorate=mrb&field=pr", "", 400}, {"?directorate=tk", "", 400},
+		{"?directorate=mrb&field=pr", "", 400}, {"?directorate=tk", "SNSU_TK", 200},
 	} {
 		w := httptest.NewRecorder()
 		called := false

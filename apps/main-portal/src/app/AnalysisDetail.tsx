@@ -3,21 +3,27 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { type AnalysisPage, analysisPath, analysisSource, mrbLaboratories } from "../lib/analysis-pages";
+import { type AnalysisPage, analysisPath, analysisSource } from "../lib/analysis-pages";
+import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
 
 export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; initial: { chart: string; lab: string; year: string; snapshot: string } }) {
   const chart = page.charts.find(item => item.id === initial.chart)!;
+  const scope = (chart.source.directorate ?? "mrb") as Directorate;
+  const mrbLaboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(chart.fixedLab ?? (mrbLaboratories.some(item => item.field === initial.lab) ? initial.lab : ""));
   const [snapshot, setSnapshot] = useState(initial.snapshot);
-  const source = analysisSource(chart, lab, "0", snapshot);
-  const overview = analysisPath(page) + (page.labEntry && lab ? "?" + new URLSearchParams({ lab }) : "");
+  const source = analysisSource(chart, lab, chart.source.directorate !== undefined && /^202[0-6]$/.test(initial.year) ? initial.year : "0", snapshot);
+  const overviewQuery = new URLSearchParams();
+  if (page.labEntry && lab) overviewQuery.set("lab", lab);
+  if (chart.source.directorate !== undefined) overviewQuery.set("directorate", scope);
+  const overview = analysisPath(page) + (overviewQuery.size ? "?" + overviewQuery : "");
   const controls = chart.labs || chart.fixedLab || chart.source.view === "recap";
-  return <section className={styles.page} aria-label={chart.title + " · MRB"}>
+  return <section className={styles.page} aria-label={chart.title + " · " + scopeLabel(scope)}>
     <div className={styles.detailHeading}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><h2>{chart.title}</h2></div>
     {controls && <div className={styles.controls}>
-      {chart.labs && !chart.fixedLab && <label>Laboratorium<select aria-label="Laboratorium MRB" value={lab} onChange={event => setLab(event.target.value)}><option value="">Semua laboratorium MRB</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
+      {chart.labs && !chart.fixedLab && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => setLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => setSnapshot(event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>}

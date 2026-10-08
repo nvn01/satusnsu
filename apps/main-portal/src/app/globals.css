@@ -294,3 +294,5 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
   .nav-disclosure, .nav-chevron { transition: none; }
   .navigation-feedback svg { animation: none; }
 }
+.account-loading{padding:25px;background:#fff;border-radius:20px;min-height:480px;color:#557187}
+.account-skeleton{margin-top:25px;height:340px;border-radius:12px;background:#edf5fa}

@@ -1,15 +1,23 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { findAnalysisPage, navigationGroups } from "../lib/analysis-pages";
+import { pagesForProfile, navigationForProfile, profileLabel } from "../lib/executive-pages";
 import PortalShell from "./PortalShell";
+import PortalAccount, { usePortalAccount } from "./PortalAccount";
 
 // The shared layout keeps navigation mounted while only its page content changes.
 export default function PortalFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/login") return children;
+  return <PortalAccount><AccountFrame>{children}</AccountFrame></PortalAccount>;
+}
+function AccountFrame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user, error } = usePortalAccount();
   const [, section, slug] = pathname.split("/");
-  const page = findAnalysisPage(section, slug);
-  const group = navigationGroups.find(item => item.section === page?.section);
-  return <PortalShell title={page?.label} subtitle={page ? `${group?.label ?? "Analisis"} · SNSU MRB` : undefined} section={page?.section}>{children}</PortalShell>;
+  const page = user && pagesForProfile(user.profile).find(item => item.section === section && item.slug === slug);
+  const group = user && navigationForProfile(user.profile).find(item => item.section === page?.section);
+  const label = user ? profileLabel(user.profile) : "SNSU";
+  const title = page?.label ?? (user?.profile === "mrb" ? "Dashboard Kinerja SNSU MRB" : user?.profile === "tk" ? "Dashboard SNSU TK" : user?.profile === "deputy" ? "Dashboard Deputi SNSU" : "Dashboard SNSU");
+  return <PortalShell title={title} subtitle={page ? `${group?.label ?? "Analisis"} · ${label}` : user?.profile === "mrb" ? undefined : "Ringkasan layanan, sertifikat, dan pelanggan."} section={page?.section}>{user ? children : <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>}</PortalShell>;
 }

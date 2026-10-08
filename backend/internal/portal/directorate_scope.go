@@ -8,8 +8,8 @@ import (
 
 type directorateScopeKey struct{}
 
-// Directorate is a reporting cohort, independent of the application grant.
-// Omitted scope keeps the existing deputy/TK API contracts available.
+// Internal cohort validation only. Public routes use api.scoped, which also
+// derives and enforces the current user's authorized directorate.
 func withDirectorateScope(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		code := ""
@@ -17,12 +17,14 @@ func withDirectorateScope(next http.HandlerFunc) http.HandlerFunc {
 		case "":
 		case "mrb":
 			code = "SNSU_MRB"
+		case "tk":
+			code = "SNSU_TK"
 		default:
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Cakupan direktorat tidak valid"})
 			return
 		}
-		if field := r.URL.Query().Get("field"); code != "" && field != "" && field != "massa" && field != "panjang" && field != "akustik" && field != "radiasipengion" && field != "biologi" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Laboratorium di luar cakupan MRB"})
+		if field := r.URL.Query().Get("field"); code != "" && field != "" && fieldDirectorate(field) != code {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Laboratorium di luar cakupan direktorat"})
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), directorateScopeKey{}, code)))
@@ -64,6 +66,9 @@ func directorateScope(ctx context.Context) string {
 func explorationScopeName(ctx context.Context, field string) string {
 	if field == "" && directorateScope(ctx) == "SNSU_MRB" {
 		return "SNSU MRB"
+	}
+	if field == "" && directorateScope(ctx) == "SNSU_TK" {
+		return "SNSU TK"
 	}
 	return explorationFieldNames[field]
 }

@@ -46,10 +46,12 @@ func (api *spartaAPI) registrationSummary(w http.ResponseWriter, r *http.Request
 		       COALESCE(p.bidang_sumber, 'tidak-terpetakan'),
 		       COALESCE(p.status_analitik, 'unknown'), count(*)::int
 		FROM permohonan_layanan p
+		LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		  AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
 		  AND ($3='' OR p.bidang_sumber=$3)
-		GROUP BY 1,2,3 ORDER BY 1,2,3`, start, end, field)
+		  AND ($4='' OR l.kode_direktorat::text=$4)
+		GROUP BY 1,2,3 ORDER BY 1,2,3`, start, end, field, directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Data permohonan belum tersedia"})
 		return
@@ -112,15 +114,16 @@ func (api *spartaAPI) registrationRecords(w http.ResponseWriter, r *http.Request
 		return
 	}
 	start, end := fmt.Sprintf("%04d-01-01", year), fmt.Sprintf("%04d-01-01", year+1)
-	filter := ` FROM permohonan_layanan p
+	filter := ` FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		  AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
 		  AND ($3='' OR p.bidang_sumber=$3)
 		  AND ($4='' OR p.nomor_pesanan ILIKE '%'||$4||'%' OR p.nomor_registrasi ILIKE '%'||$4||'%'
 		       OR COALESCE(p.nama_pemilik,'') ILIKE '%'||$4||'%'
 		       OR COALESCE(p.nama_alat,'') ILIKE '%'||$4||'%')`
+	filter += ` AND ($5='' OR l.kode_direktorat::text=$5)`
 	var total int
-	if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int`+filter, start, end, field, search).Scan(&total); err != nil {
+	if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int`+filter, start, end, field, search, directorateScope(r.Context())).Scan(&total); err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return
 	}
@@ -128,8 +131,8 @@ func (api *spartaAPI) registrationRecords(w http.ResponseWriter, r *http.Request
 		COALESCE(p.bidang_sumber,''), COALESCE(p.nama_pemilik,''), COALESCE(p.nama_alat,''),
 		COALESCE(p.status_sumber,''), COALESCE(p.status_analitik,''), p.tanggal_daftar::text,
 		COALESCE(p.nomor_sertifikat_sumber,''), COALESCE(p.tanggal_pengesahan_sumber::text,'')`+filter+`
-		ORDER BY p.tanggal_daftar DESC, p.id_sumber DESC LIMIT 25 OFFSET $5`,
-		start, end, field, search, (page-1)*25)
+		ORDER BY p.tanggal_daftar DESC, p.id_sumber DESC LIMIT 25 OFFSET $6`,
+		start, end, field, search, directorateScope(r.Context()), (page-1)*25)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return

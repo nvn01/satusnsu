@@ -43,7 +43,8 @@ type reportCertificate struct {
 func (api *spartaAPI) fetchReportCertificates(ctx context.Context) ([]reportCertificate, error) {
 	rows, err := api.db.Query(ctx, `SELECT jsonb_build_object('fact',to_jsonb(f),'source',r.data_mentah)
 		FROM fakta_sertifikat f JOIN baris_impor r ON r.id=f.baris_impor_id
-		ORDER BY f.nomor_sertifikat`)
+		WHERE ($1='' OR f.kode_direktorat::text=$1)
+		ORDER BY f.nomor_sertifikat`, directorateScope(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +170,11 @@ func populateReportCertificates(book map[string]map[string]*reportCell, items []
 			// Correct the known Rekap2 boundary gap and source spelling for metkim.
 			c.Formula = strings.ReplaceAll(c.Formula, ">5000001", ">5000000")
 			c.Formula = strings.ReplaceAll(c.Formula, `"kimia"`, `"metkim"`)
+			// A directorate-scoped report retains the original comparison blocks.
+			// Ratios for an empty cohort have no denominator and stay blank.
+			if strings.Contains(c.Formula, "/") && !strings.HasPrefix(c.Formula, "IFERROR(") {
+				c.Formula = `IFERROR(` + c.Formula + `,"")`
+			}
 			// FILTER's old empty-string fallback counted an absent customer as one.
 			// An empty filter now yields zero, both in the cache and on Excel recalculation.
 			if strings.Contains(c.Formula, "FILTER(") {

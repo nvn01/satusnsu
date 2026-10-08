@@ -30,6 +30,8 @@ type signedInUser struct {
 	Username         string    `json:"username"`
 	DisplayName      string    `json:"displayName"`
 	JobTitle         string    `json:"jobTitle"`
+	Role             string    `json:"role"`
+	Profile          string    `json:"profile"`
 	SessionExpiresAt time.Time `json:"-"`
 }
 
@@ -43,28 +45,30 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)
-	mux.HandleFunc("GET /api/sparta/summary", api.summary)
-	mux.HandleFunc("GET /api/sparta/insights", withDirectorateScope(api.insights))
-	mux.HandleFunc("GET /api/sparta/insight-records", withDirectorateScope(api.insightRecords))
-	mux.HandleFunc("GET /api/sparta/activities", withDirectorateScope(api.activities))
-	mux.HandleFunc("GET /api/certificates/history", withDirectorateScope(api.certificateHistory))
-	mux.HandleFunc("GET /api/certificates/records", withDirectorateScope(api.certificateRecords))
-	mux.HandleFunc("GET /api/sparta/activity-records", withDirectorateScope(api.activityRecords))
-	mux.HandleFunc("GET /api/analytics/service-activity", withDirectorateScope(api.validatedActivities))
-	mux.HandleFunc("GET /api/analytics/service-activity/records", withDirectorateScope(api.validatedActivityRecords))
-	mux.HandleFunc("GET /api/analytics/registrations", api.registrationSummary)
-	mux.HandleFunc("GET /api/analytics/registrations/records", api.registrationRecords)
-	mux.HandleFunc("GET /api/analytics/mrq-dashboard", api.mrqDashboard)
-	mux.HandleFunc("GET /api/analytics/mrq-dashboard/records", api.mrqDashboardRecords)
-	mux.HandleFunc("GET /api/analytics/certificate-recap", withDirectorateScope(api.certificateRecap))
-	mux.HandleFunc("GET /api/analytics/certificate-recap/export", api.recapExport)
-	mux.HandleFunc("GET /api/analytics/services", withDirectorateScope(api.serviceExploration))
-	mux.HandleFunc("GET /api/analytics/mrb-performance", withDirectorateScope(api.mrbPerformance))
-	mux.HandleFunc("GET /api/analytics/mrb-performance/export", api.mrbExport)
-	mux.HandleFunc("GET /api/table-view", withDirectorateScope(api.tableView))
-	mux.HandleFunc("POST /api/table-view", withDirectorateScope(api.tableView))
-	mux.HandleFunc("GET /api/table-view/export", withDirectorateScope(api.tableExport))
-	mux.HandleFunc("POST /api/table-view/export", withDirectorateScope(api.tableExport))
+	mux.HandleFunc("GET /api/sparta/summary", api.scoped(api.summary))
+	mux.HandleFunc("GET /api/sparta/insights", api.scoped(api.insights))
+	mux.HandleFunc("GET /api/sparta/insight-records", api.scoped(api.insightRecords))
+	mux.HandleFunc("GET /api/sparta/activities", api.scoped(api.activities))
+	mux.HandleFunc("GET /api/certificates/history", api.scoped(api.certificateHistory))
+	mux.HandleFunc("GET /api/certificates/records", api.scoped(api.certificateRecords))
+	mux.HandleFunc("GET /api/sparta/activity-records", api.scoped(api.activityRecords))
+	mux.HandleFunc("GET /api/analytics/service-activity", api.scoped(api.validatedActivities))
+	mux.HandleFunc("GET /api/analytics/service-activity/records", api.scoped(api.validatedActivityRecords))
+	mux.HandleFunc("GET /api/analytics/registrations", api.scoped(api.registrationSummary))
+	mux.HandleFunc("GET /api/analytics/registrations/records", api.scoped(api.registrationRecords))
+	mux.HandleFunc("GET /api/analytics/mrq-dashboard", api.scoped(api.mrqDashboard))
+	mux.HandleFunc("GET /api/analytics/mrq-dashboard/records", api.scoped(api.mrqDashboardRecords))
+	mux.HandleFunc("GET /api/analytics/certificate-recap", api.scoped(api.certificateRecap))
+	mux.HandleFunc("GET /api/analytics/certificate-recap/export", api.scoped(api.recapExport))
+	mux.HandleFunc("GET /api/analytics/services", api.scoped(api.serviceExploration))
+	mux.HandleFunc("GET /api/analytics/mrb-performance", api.scoped(api.mrbPerformance))
+	mux.HandleFunc("GET /api/analytics/mrb-performance/export", api.scoped(api.mrbExport))
+	mux.HandleFunc("GET /api/analytics/executive", api.scoped(api.executiveSummary))
+	mux.HandleFunc("GET /api/analytics/executive/export", api.scoped(api.executiveExport))
+	mux.HandleFunc("GET /api/table-view", api.scoped(api.tableView))
+	mux.HandleFunc("POST /api/table-view", api.scoped(api.tableView))
+	mux.HandleFunc("GET /api/table-view/export", api.scoped(api.tableExport))
+	mux.HandleFunc("POST /api/table-view/export", api.scoped(api.tableExport))
 }
 
 func verifyArgon2ID(encoded, password string) bool {
@@ -106,13 +110,16 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
 	var lockedUntil *time.Time
 	err := api.db.QueryRow(r.Context(), `
         SELECT u.id::text, u.nama_pengguna, u.nama_tampilan, COALESCE(u.jabatan, ''),
-               COALESCE(u.hash_kata_sandi, ''), u.status_akun::text, u.terkunci_sampai, a.id::text
+               COALESCE(u.hash_kata_sandi, ''), u.status_akun::text, u.terkunci_sampai, a.id::text, p.kode
         FROM pengguna u JOIN hak_akses g ON g.pengguna_id=u.id
         JOIN aplikasi a ON a.id=g.aplikasi_id
+        JOIN peran p ON p.id=g.peran_id
         WHERE u.nama_pengguna=$1 AND a.kode=$2 AND a.aktif=true AND g.aktif=true
           AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
+        ORDER BY CASE p.kode WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
+          WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 ELSE 9 END,p.kode
         LIMIT 1`, strings.TrimSpace(input.Username), api.application).
-		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &hash, &status, &lockedUntil, &applicationID)
+		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &hash, &status, &lockedUntil, &applicationID, &user.Role)
 	if err != nil || status != "ACTIVE" || (lockedUntil != nil && lockedUntil.After(time.Now())) || !verifyArgon2ID(hash, input.Password) {
 		if err == nil && status == "ACTIVE" && (lockedUntil == nil || lockedUntil.Before(time.Now())) {
 			_, _ = api.db.Exec(r.Context(), `UPDATE pengguna SET jumlah_gagal_masuk=jumlah_gagal_masuk+1,
@@ -146,11 +153,15 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: api.cookieName, Value: value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, Expires: expires})
+	user.Profile = portalProfile(user.Role)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, user)
 }
 
 func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedInUser, error) {
+	if user, ok := ctx.Value(portalUserKey{}).(signedInUser); ok {
+		return user, nil
+	}
 	var user signedInUser
 	cookie, err := r.Cookie(api.cookieName)
 	if err != nil || len(cookie.Value) != 43 {
@@ -159,16 +170,20 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
 	digest := sha256.Sum256([]byte(cookie.Value))
 	err = api.db.QueryRow(ctx, `
         SELECT u.id::text,u.nama_pengguna,u.nama_tampilan,COALESCE(u.jabatan,''),
-          LEAST(s.kedaluwarsa_pada,COALESCE(g.berlaku_sampai,s.kedaluwarsa_pada))
+          LEAST(s.kedaluwarsa_pada,COALESCE(g.berlaku_sampai,s.kedaluwarsa_pada)),p.kode
         FROM sesi_pengguna s JOIN pengguna u ON u.id=s.pengguna_id
         JOIN aplikasi a ON a.id=s.aplikasi_id
         JOIN hak_akses g ON g.aplikasi_id=a.id AND g.pengguna_id=u.id
+        JOIN peran p ON p.id=g.peran_id
         WHERE s.hash_token=$1 AND s.dicabut_pada IS NULL AND s.kedaluwarsa_pada>now()
           AND a.kode=$2 AND a.aktif=true AND u.status_akun='ACTIVE'
           AND g.aktif=true AND g.berlaku_mulai<=now()
-          AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) LIMIT 1`,
+          AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
+        ORDER BY CASE p.kode WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
+          WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 ELSE 9 END,p.kode LIMIT 1`,
 		hex.EncodeToString(digest[:]), api.application).
-		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt)
+		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt, &user.Role)
+	user.Profile = portalProfile(user.Role)
 	return user, err
 }
 
@@ -225,8 +240,8 @@ func (api *spartaAPI) summary(w http.ResponseWriter, r *http.Request) {
         SELECT EXTRACT(MONTH FROM tanggal_pengesahan)::int, count(*)::int
         FROM fakta_sertifikat
         WHERE tanggal_pengesahan>=DATE '2026-01-01' AND tanggal_pengesahan<=$1::date
-          AND ($2='' OR bidang_pengukuran=$2)
-        GROUP BY 1 ORDER BY 1`, through, division)
+          AND ($2='' OR bidang_pengukuran=$2) AND ($3='' OR kode_direktorat::text=$3)
+		GROUP BY 1 ORDER BY 1`, through, division, directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 		return

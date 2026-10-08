@@ -6,7 +6,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { apiFetch } from "../lib/portal-api";
-import { analysisPages, analysisPath, navigationGroups } from "../lib/analysis-pages";
+import { analysisPath } from "../lib/analysis-pages";
+import { navigationForProfile, pagesForProfile, profileLabel } from "../lib/executive-pages";
+import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
 
@@ -44,7 +46,11 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const accountRef = useDismissibleDetails();
-  const [user, setUser] = useState<{ displayName: string; jobTitle: string } | null>(null);
+  const { user } = usePortalAccount();
+  const profile = user?.profile;
+  const navigationGroups = profile ? navigationForProfile(profile) : [];
+  const analysisPages = profile ? pagesForProfile(profile) : [];
+  const label = profile ? profileLabel(profile) : "SNSU";
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   useEffect(() => () => clearTimeout(scrollTimeout.current), []);
@@ -79,42 +85,6 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       menuButton?.focus();
     };
   }, [isDesktop, mobileSidebarOpen]);
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: number | undefined;
-    let checking = false;
-    async function checkSession() {
-      if (checking || controller.signal.aborted) return;
-      checking = true;
-      window.clearTimeout(timer);
-      try {
-        const response = await apiFetch("/api/auth/me", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
-        if (!response.ok) throw new Error("Akun belum dapat diperiksa");
-        const account = await response.json();
-        if (controller.signal.aborted) return;
-        setUser(account);
-        const expires = Date.parse(account.sessionExpiresAt);
-        const serverTime = Date.parse(response.headers.get("date") ?? "") || Date.now();
-        timer = window.setTimeout(checkSession, Number.isFinite(expires) ? Math.min(2_147_483_647, Math.max(1000, expires - serverTime + 1000)) : 60_000);
-      } catch (cause) {
-        if (!controller.signal.aborted && !(cause instanceof DOMException && cause.name === "AbortError")) timer = window.setTimeout(checkSession, 30_000);
-      } finally {
-        checking = false;
-      }
-    }
-    const checkWhenVisible = () => { if (document.visibilityState === "visible") void checkSession(); };
-    void checkSession();
-    window.addEventListener("focus", checkWhenVisible);
-    window.addEventListener("online", checkWhenVisible);
-    document.addEventListener("visibilitychange", checkWhenVisible);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", checkWhenVisible);
-      window.removeEventListener("online", checkWhenVisible);
-      document.removeEventListener("visibilitychange", checkWhenVisible);
-    };
-  }, []);
   const initials = user?.displayName.split(" ").map((part) => part[0]).slice(0, 2).join("") ?? "··";
   async function signOut() {
     if (signingOut) return;
@@ -138,7 +108,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   return <div className={`app-shell${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
-      <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · MRB</p>
+      <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
         <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link>
         {navigationGroups.map(group => {
           const override = groupOverrides[group.section];
@@ -157,7 +127,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
         <div className="date-block"><strong>{today}</strong></div>
         <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{user?.jobTitle ?? ""}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
       </div>
-      <header className="top-header"><div className="page-intro"><div><span className="page-kicker">SNSU MRB</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>
+      <header className="top-header"><div className="page-intro"><div><span className="page-kicker">{label}</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>
       <div className="dashboard-canvas">{children}</div>
       <Suspense fallback={null}><NavigationFeedback /></Suspense>
     </main>

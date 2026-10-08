@@ -95,13 +95,14 @@ export const analysisPath = (page: AnalysisPage) => "/" + page.section + "/" + p
 export const findAnalysisPage = (section: string, slug: string) => analysisPages.find(page => page.section === section && page.slug === slug);
 
 export function analysisSource(chart: AnalysisOption, lab = "", year = "0", snapshot = String(chart.source.snapshot ?? "july")) {
-  return { ...chart.source, directorate: "mrb", ...(chart.labs && lab ? { field: lab } : {}), ...(chart.years ? { year } : {}), ...(chart.source.view === "recap" ? { snapshot } : {}) };
+  return { directorate: "mrb", ...chart.source, ...(chart.labs && lab ? { field: lab } : {}), ...(chart.years ? { year } : {}), ...(chart.source.view === "recap" ? { snapshot } : {}) };
 }
 
 export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "") {
   const query = new URLSearchParams({ chart: chart.id });
+  if (chart.source.directorate !== undefined) query.set("directorate", String(chart.source.directorate));
   const field = chart.fixedLab ?? lab;
-  if (mrbLaboratories.some(item => item.field === field)) query.set("lab", field);
+  if (field && (mrbLaboratories.some(item => item.field === field) || ["pr", "kelistrikan", "waktu&frekuensi", "suhu", "metkim"].includes(field))) query.set("lab", field);
   return analysisPath(page) + "?" + query;
 }
 

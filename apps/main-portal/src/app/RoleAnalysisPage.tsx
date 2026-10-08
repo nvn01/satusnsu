@@ -1,0 +1,31 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { pagesForProfile, scopeLabel, type Directorate } from "../lib/executive-pages";
+import { usePortalAccount } from "./PortalAccount";
+import AnalysisDetail from "./AnalysisDetail";
+import AnalysisOverview from "./AnalysisOverview";
+import ExecutiveDashboard from "./ExecutiveDashboard";
+import styles from "./analysis-detail.module.css";
+
+export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string } }) {
+  const { user } = usePortalAccount();
+  const router = useRouter();
+  if (!user) return null;
+  const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" ? "mrb" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
+  const page = pagesForProfile(user.profile, scope).find(item => item.section === section && item.slug === slug);
+  if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
+  if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
+  const key = JSON.stringify([section, slug, initial, user.profile]);
+  return <>
+    {user.profile === "deputy" && <div className={styles.controls}><label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => {
+      const query = new URLSearchParams();
+      query.set("directorate", event.target.value);
+      if (initial.chart) query.set("chart", initial.chart);
+      if (initial.year) query.set("year", initial.year);
+      query.set("snapshot", initial.snapshot);
+      router.replace(`/${section}/${slug}?${query}`, { scroll: false });
+    }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
+    {page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} />}
+  </>;
+}

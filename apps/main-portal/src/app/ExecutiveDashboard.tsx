@@ -18,7 +18,7 @@ const money = (value: number) => "Rp " + value.toLocaleString("id-ID", { maximum
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 function PlotCard({ plot, href, note }: { plot: MrbPlot; href: string; note?: string }) {
-  return <article className={styles.chart}><h3>{plot.title}</h3><div className={styles.visual}><MrbVisual plot={plot} overview widePreview /></div>{note && <p className={styles.chartNote}>{note}</p>}<Link href={href} className={styles.detail}>Lihat data<ArrowRight size={15} aria-hidden="true" /></Link></article>;
+  return <article className={styles.chart}><h3>{plot.title}</h3><div className={styles.visual}><MrbVisual plot={plot} overview /></div>{note && <p className={styles.chartNote}>{note}</p>}<Link href={href} className={styles.detail}>Lihat data<ArrowRight size={15} aria-hidden="true" /></Link></article>;
 }
 export default function ExecutiveDashboard({ profile, initialScope, coverage = false }: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
   const [scope, setScope] = useState<Directorate>(profile === "tk" ? "tk" : initialScope ?? "");

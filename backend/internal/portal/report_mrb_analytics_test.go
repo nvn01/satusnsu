@@ -23,7 +23,7 @@ func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t 
 		t.Fatal(err)
 	}
 	defer w.Close()
-	for _, sheet := range []string{"Tracking Tenggat", "Rincian Tenggat", "Cakupan Menu", "Sertifikat", "Rekap Rincian Sertifikat"} {
+	for _, sheet := range []string{"Tracking Tenggat", "Rincian Tenggat", "Sertifikat", "Rekap Rincian Sertifikat"} {
 		if i, _ := w.GetSheetIndex(sheet); i < 0 {
 			t.Fatal("missing sheet " + sheet)
 		}
@@ -37,12 +37,8 @@ func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t 
 			t.Fatalf("%s!%s=%q want %q err=%v", tc.sheet, tc.cell, got, tc.want, err)
 		}
 	}
-	rows, err := w.GetRows("Cakupan Menu")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 34 {
-		t.Fatalf("coverage inventory lost menus: %d", len(rows))
+	if i, _ := w.GetSheetIndex("Cakupan Menu"); i >= 0 {
+		t.Fatal("removed coverage sheet remains")
 	}
 	buffer, err := w.WriteToBuffer()
 	if err != nil {
@@ -53,6 +49,12 @@ func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t 
 		t.Fatal(err)
 	}
 	defer reopened.Close()
+	if width, _ := reopened.GetColWidth("Rincian Tenggat", "J"); width < 60 {
+		t.Fatal("source column width was lost during streaming")
+	}
+	if merges, _ := reopened.GetMergeCells("Rincian Tenggat"); len(merges) < 3 {
+		t.Fatal("streamed title/section merges were lost")
+	}
 	if value, _ := reopened.GetCellValue("Rincian Tenggat", "B8"); value != "ORDER2" {
 		t.Fatal("streamed source appendix did not survive export")
 	}
@@ -64,5 +66,66 @@ func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t 
 	}
 	if height, _ := reopened.GetRowHeight("Tracking Tenggat", 10); height <= 42 {
 		t.Fatal("tracking grain note is clipped by a fixed row height")
+	}
+}
+
+func TestMRBSourceAppendicesPersistReadableColumnsAndSeparateActivitySections(t *testing.T) {
+	makeData := func(view, order, parameter string) *tableData {
+		data := newExplorationTable("Kegiatan", "Tanggal", []tableColumn{{"No. Order", "text"}, {"Parameter", "text"}, {"Nama Pelaksana", "text"}, {"Tanggal laporan", "date"}}, []string{"Nama Pelaksana"})
+		addExplorationRow(data, order, "source", order, "2026-09-18", []any{order, parameter, "Nama Pelaksana Lengkap", "2026-09-18"}, nil)
+		data.Query = url.Values{"view": {view}}
+		data.Chart = buildTableChart(data, "Nama Pelaksana")
+		return data
+	}
+	long := strings.Repeat("Parameter pengukuran lengkap. ", 30)
+	items := []mrbAnalyticsTable{
+		{Spec: mrbAnalyticsSpec{Sheet: "Layanan SPARTA", Title: "Permohonan layanan", Appendix: "Sumber Layanan"}, Data: makeData("services", "ORDER-LAYANAN", long)},
+		{Spec: mrbAnalyticsSpec{Sheet: "Aktivitas Layanan", Title: "Kegiatan terkait sertifikat 2026", Appendix: "Sumber Aktivitas"}, Data: makeData("validated", "ORDER-VALIDATED", "Kegiatan bertanggal")},
+		{Spec: mrbAnalyticsSpec{Sheet: "Aktivitas Layanan", Title: "Riwayat ekspor sumber", Appendix: "Sumber Aktivitas"}, Data: makeData("activities", "ORDER-HISTORY", "Riwayat sumber")},
+	}
+	w, err := standardMRBReport(mrbBook{}, mrbPerformanceData{}, nil, items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	buffer, err := w.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := excelize.OpenReader(buffer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if index, _ := reopened.GetSheetIndex("Sumber Riwayat Aktivitas"); index >= 0 {
+		t.Fatal("activity history must share Sumber Aktivitas without a duplicate sheet")
+	}
+	for _, tc := range []struct{ sheet, cell, want string }{
+		{"Sumber Layanan", "C7", long},
+		{"Sumber Aktivitas", "B8", "ORDER-VALIDATED"},
+		{"Sumber Aktivitas", "B14", "ORDER-HISTORY"},
+	} {
+		if value, _ := reopened.GetCellValue(tc.sheet, tc.cell); value != tc.want {
+			t.Fatalf("source value changed at %s!%s: %q", tc.sheet, tc.cell, value)
+		}
+	}
+	for _, sheet := range []string{"Sumber Layanan", "Sumber Aktivitas"} {
+		if width, _ := reopened.GetColWidth(sheet, "C"); width < 60 {
+			t.Fatal("streamed parameter width missing: " + sheet)
+		}
+	}
+	styleID, _ := reopened.GetCellStyle("Sumber Layanan", "C7")
+	style, _ := reopened.GetStyle(styleID)
+	if style.Alignment == nil || style.Alignment.WrapText {
+		t.Fatal("service source text must stay on one line while retaining its full value")
+	}
+	if height, _ := reopened.GetRowHeight("Sumber Layanan", 7); height != 22 {
+		t.Fatal("long source text must not expand the service row")
+	}
+	if note, _ := reopened.GetCellValue("Sumber Aktivitas", "B6"); !strings.Contains(note, "sertifikat terbit 2026") {
+		t.Fatal("validated activity section lost its coverage note")
+	}
+	if note, _ := reopened.GetCellValue("Sumber Aktivitas", "B12"); !strings.Contains(note, "tidak dijumlahkan") {
+		t.Fatal("raw history section must explain that its count is separate")
 	}
 }

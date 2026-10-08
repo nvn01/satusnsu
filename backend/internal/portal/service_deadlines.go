@@ -93,7 +93,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 	}, []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target", "Bulan"})
 	data.DateCol = 3
 	data.SourceLabel = "SQL SPARTA · aktivitas_layanan terkait permohonan"
-	data.GrainNote = "Satu baris adalah satu kejadian perubahan target pada satu permohonan alat. Order dapat mencakup beberapa alat dan perubahan. Selisih positif berarti target dimundurkan. Pengesahan memakai sertifikat database terakhir yang terhubung; belum ada sertifikat terhubung tidak berarti pasti belum terbit di SPARTA. Alasan mengikuti teks sumber; hubungan waktu bukan bukti sebab keterlambatan."
+	data.GrainNote = "Satu baris menunjukkan satu kali perubahan target pada satu alat. Satu order bisa berisi beberapa alat, dan target tiap alat bisa berubah beberapa kali. Selisih hari positif berarti target menjadi lebih lambat. Tanggal pengesahan memakai sertifikat terakhir yang terhubung di aplikasi; sertifikat yang belum terhubung belum dapat dibandingkan. Alasan mengikuti isian petugas. Perubahan tanggal saja belum menjelaskan penyebab keterlambatan."
 	for _, item := range items {
 		difference, direction := targetDifference(item.OldTarget, item.NewTarget)
 		reason := strings.TrimSpace(item.Reason)

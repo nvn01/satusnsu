@@ -74,7 +74,7 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 	}
 	for _, kind := range []string{"pelaksana", "penyelia", "billing", "revisi"} {
 		add("Aktivitas Layanan", activityKinds[kind].Label+" · terkait sertifikat 2026", "view=validated&quarter=0&kind="+kind+"&chartId=validated-quarters", "Sumber Aktivitas")
-		add("Aktivitas Layanan", activityKinds[kind].Label+" · riwayat ekspor sumber", "view=activities&month=0&kind="+kind+"&chartId=activity-months", "Sumber Riwayat Aktivitas")
+		add("Aktivitas Layanan", activityKinds[kind].Label+" · riwayat ekspor sumber", "view=activities&month=0&kind="+kind+"&chartId=activity-months", "Sumber Aktivitas")
 	}
 	add("Aktivitas Layanan", "Revisi sertifikat menurut laboratorium", "view=validated&quarter=0&kind=revisi&group=Bidang&chartType=bar", "")
 	for _, group := range []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target"} {
@@ -85,6 +85,13 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 		add("Tracking Tenggat", "Perubahan tenggat selesai · "+group, "view=deadlines&year=0&kind=target_selesai&group="+url.QueryEscape(group), appendix)
 	}
 	add("Tracking Tenggat", "Perubahan target terima alat", "view=deadlines&year=0&kind=target_terima_alat&group=Bidang", "Rincian Target Terima")
+	for _, group := range []string{"Bidang", "Sublingkup / laboratorium", "Lama Keterlambatan"} {
+		appendix := ""
+		if group == "Bidang" {
+			appendix = "Rincian Tenggat"
+		}
+		add("Tracking Tenggat", "Alat terlambat · "+group, "view=delays&year=0&group="+url.QueryEscape(group), appendix)
+	}
 	return result
 }
 
@@ -117,7 +124,7 @@ func (api *spartaAPI) fetchMRBAnalytics(r *http.Request) ([]mrbAnalyticsTable, e
 			data.Query = query
 		} else {
 			data, _, err = api.loadTable(request)
-			if err == nil && (query.Get("view") == "services" || query.Get("view") == "recap" || query.Get("view") == "deadlines") {
+			if err == nil && (query.Get("view") == "services" || query.Get("view") == "recap" || query.Get("view") == "deadlines" || query.Get("view") == "delays") {
 				cohorts[key] = data
 			}
 		}
@@ -137,7 +144,7 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 			b.check(err)
 		}
 		b.cell(sheet, "B2", strings.ToUpper(sheet)+" · MRB")
-		b.cell(sheet, "B3", "SPARTA • periode dan grain mengikuti tiap tabel • kosong bukan nol")
+		b.cell(sheet, "B3", "Data SPARTA • periode dan cara hitung dijelaskan pada setiap tabel • isian kosong berarti data belum tersedia")
 	}
 	for _, item := range tables {
 		ensure(item.Spec.Sheet)
@@ -192,7 +199,7 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 			rows = append(rows, values)
 		}
 		if len(rows) == 0 {
-			rows = append(rows, []any{"Belum ada catatan pada kohort ini", nil})
+			rows = append(rows, []any{"Belum ada catatan untuk bagian ini", nil})
 		}
 		start, end := b.table(item.Spec.Sheet, item.Spec.Title, headers, widths, rows)
 		if data.Chart.Currency {
@@ -200,9 +207,9 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 				b.money(item.Spec.Sheet, start, end, col)
 			}
 		}
-		note := fmt.Sprintf("%d baris pembentuk • %s", len(data.Records), data.GrainNote)
-		if note == fmt.Sprintf("%d baris pembentuk • ", len(data.Records)) {
-			note = fmt.Sprintf("%d baris pembentuk pada sumber; periode dan grain mengikuti judul tabel.", len(data.Records))
+		note := fmt.Sprintf("%d catatan yang dihitung. %s", len(data.Records), data.GrainNote)
+		if data.GrainNote == "" {
+			note = fmt.Sprintf("%d catatan yang dihitung. Periode dan kelompok data mengikuti judul tabel.", len(data.Records))
 		}
 		b.reportNote(item.Spec.Sheet, note)
 		if len(data.Chart.Points) > 0 {
@@ -218,46 +225,102 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 	}
 	sort.Strings(keys)
 	for _, sheet := range keys {
-		ensure(sheet)
+		_, err := b.w.NewSheet(sheet)
+		b.check(err)
 		b.analyticsSource(sheet, appendices[sheet])
 	}
-	b.coverageMenu()
 }
 
 func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
+	type sourceSection struct {
+		item mrbAnalyticsTable
+		cols []tableColumn
+		rows [][]any
+	}
+	sections := []sourceSection{}
+	widths := []float64{}
+	lastRow := 5
+	for _, item := range items {
+		cols, rows := tableExportRows(item.Data)
+		sections = append(sections, sourceSection{item, cols, rows})
+		for len(widths) < len(cols) {
+			widths = append(widths, 0)
+		}
+		for i, col := range cols {
+			widths[i] = max(widths[i], mrbSourceColumnWidth(col))
+		}
+		lastRow += len(rows) + 5
+	}
+	b.widths[sheet] = widths
+	end := mrbColName(len(widths) + 1)
+	grid, zoom := true, 90.0
+	b.check(b.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
+	orientation, size, fitWidth, fitHeight := "landscape", 8, 1, 0
+	b.check(b.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &fitWidth, FitToHeight: &fitHeight}))
+	b.check(b.w.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("'%s'!$B$2:$%s$%d", sheet, end, lastRow), Scope: sheet}))
+	b.check(b.w.SetHeaderFooter(sheet, &excelize.HeaderFooterOptions{OddHeader: "&LRekap Capaian SNSU MRB&REdisi database", OddFooter: "&L&A&RHalaman &P / &N"}))
 	stream, err := b.w.NewStreamWriter(sheet)
 	b.check(err)
 	if err != nil {
 		return
 	}
+	// Stream widths and merges must be written before the first row; formatting
+	// the normal worksheet after Flush does not update the stream XML.
+	b.check(stream.SetColWidth(1, 1, 3))
+	for i, width := range widths {
+		b.check(stream.SetColWidth(i+2, i+2, width))
+	}
+	b.check(stream.MergeCell("B2", end+"2"))
+	b.check(stream.MergeCell("B3", end+"3"))
+	if b.streamed == nil {
+		b.streamed = map[string]bool{}
+	}
+	b.streamed[sheet] = true
+	nowrap := sheet == "Sumber Layanan"
+	if nowrap && b.styles["source-nowrap"] == 0 {
+		style, styleErr := b.w.GetStyle(b.styles["body"])
+		b.check(styleErr)
+		if styleErr != nil {
+			return
+		}
+		style.Alignment.WrapText = false
+		style.Alignment.Vertical = "center"
+		id, styleErr := b.w.NewStyle(style)
+		b.check(styleErr)
+		b.styles["source-nowrap"] = id
+	}
 	write := func(row int, values []any, height float64) {
 		b.check(stream.SetRow(fmt.Sprintf("B%d", row), values, excelize.RowOpts{Height: height}))
 	}
 	write(2, []any{excelize.Cell{StyleID: b.styles["title"], Value: strings.ToUpper(sheet) + " · MRB"}}, 23)
-	write(3, []any{excelize.Cell{StyleID: b.styles["note"], Value: "Baris pembentuk dan identitas sumber • periode mengikuti setiap bagian • kosong bukan nol"}}, 26)
+	write(3, []any{excelize.Cell{StyleID: b.styles["note"], Value: "Rincian data untuk grafik. Setiap bagian memiliki periode dan cara hitung sendiri. Isian kosong berarti datanya belum tersedia."}}, 26)
 	r := 5
-	for _, item := range items {
-		cols, rows := tableExportRows(item.Data)
-		widths := b.widths[sheet]
-		for len(widths) < len(cols) {
-			widths = append(widths, 24)
-		}
-		for i, col := range cols {
-			if col.Label == "Alasan" || col.Label == "Alamat pelanggan (sumber)" {
-				widths[i] = 60
+	for _, section := range sections {
+		item, cols, rows := section.item, section.cols, section.rows
+		sectionEnd := mrbColName(len(cols) + 1)
+		b.check(stream.MergeCell(fmt.Sprintf("B%d", r), fmt.Sprintf("%s%d", sectionEnd, r)))
+		write(r, []any{excelize.Cell{StyleID: b.styles["section"], Value: item.Spec.Title}}, 25)
+		if sheet == "Sumber Aktivitas" {
+			b.check(stream.MergeCell(fmt.Sprintf("B%d", r+1), fmt.Sprintf("%s%d", sectionEnd, r+1)))
+			note := "Riwayat ekspor SPARTA; tidak dijumlahkan dengan bagian kegiatan yang terhubung ke sertifikat."
+			if item.Data.Query.Get("view") == "validated" {
+				note = "Kegiatan bertanggal yang terhubung ke sertifikat terbit 2026; satu sertifikat dapat memiliki beberapa kegiatan."
 			}
+			write(r+1, []any{excelize.Cell{StyleID: b.styles["note"], Value: note}}, 25)
+			r++
 		}
-		b.widths[sheet] = widths
-		write(r, []any{excelize.Cell{StyleID: b.styles["section"], Value: item.Spec.Title}}, 23)
 		headers := []any{}
 		for _, col := range cols {
 			headers = append(headers, excelize.Cell{StyleID: b.styles["header"], Value: col.Label})
 		}
-		write(r+1, headers, 42)
+		write(r+1, headers, 44)
 		for i, values := range rows {
 			cells := []any{}
 			for c, v := range values {
 				style := b.styles["body"]
+				if nowrap {
+					style = b.styles["source-nowrap"]
+				}
 				if format := mrbNumberStyle(cols[c].Label, v); format != "" {
 					style = b.styles[format]
 				}
@@ -266,14 +329,41 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 				}
 				cells = append(cells, excelize.Cell{StyleID: style, Value: v})
 			}
-			write(r+2+i, cells, max(42, mrbRowHeight(values, widths)))
+			height := max(28, mrbRowHeight(values, widths))
+			if nowrap {
+				height = 22
+			}
+			write(r+2+i, cells, height)
 		}
 		r += len(rows) + 4
 	}
 	b.check(stream.Flush())
 	b.next[sheet] = r
-	if len(items) == 1 && len(items[0].Data.Records) > 0 {
-		b.check(b.w.AutoFilter(sheet, fmt.Sprintf("B6:%s%d", mrbColName(len(b.widths[sheet])+1), len(items[0].Data.Records)+6), nil))
+}
+
+func mrbSourceColumnWidth(col tableColumn) float64 {
+	label := strings.ToLower(col.Label)
+	switch {
+	case label == "alasan" || strings.Contains(label, "alamat") || label == "parameter":
+		return 65
+	case strings.Contains(label, "nama") || strings.Contains(label, "pelanggan") || strings.Contains(label, "pemilik") || strings.Contains(label, "petugas"):
+		return 38
+	case strings.Contains(label, "alat") || strings.Contains(label, "layanan katalog"):
+		return 36
+	case strings.Contains(label, "id permohonan") || strings.Contains(label, "id aktivitas"):
+		return 39
+	case col.Type == "date":
+		return 16
+	case col.Type == "number" || col.Type == "currency":
+		return 20
+	case strings.Contains(label, "tahun"):
+		return 12
+	case label == "no. order":
+		return 20
+	case strings.Contains(label, "sertifikat"):
+		return 30
+	default:
+		return 26
 	}
 }
 
@@ -322,43 +412,4 @@ func (b *mrbReport) analyticsChart(sheet, title string, data tableChart, start, 
 	}
 	b.chart(sheet, fmt.Sprintf("B%d", r), r, &chart)
 	b.next[sheet] = r + 22
-}
-
-func (b *mrbReport) coverageMenu() {
-	sheet := "Cakupan Menu"
-	_, err := b.w.NewSheet(sheet)
-	b.check(err)
-	b.cell(sheet, "B2", "CAKUPAN MENU DAN REKAP MRB")
-	rows := [][]any{
-		{"Scientific · CMC", "CMC Submission", "Stok dan profil per tahun; bukan pengajuan baru."},
-		{"Scientific · Key Comparison", "ILC", "Catatan partisipasi dan status sumber."},
-		{"Scientific · Peer Review", "Belum tersedia", "Tidak dibuat angka perkiraan."},
-		{"Scientific · New Development", "Pengembangan", "Topik dan status rencana; bukan layanan pasti operasional."},
-		{"Scientific · Recalibration", "Rekal", "Jadwal dan status sumber."},
-		{"Scientific · SNSU Guideline", "Panduan SNSU", "Stok dan rencana review; bukan daftar seluruh berkas."},
-		{"Scientific · Scientific Paper", "KTI", "Judul, penulis, tahun dan status."},
-		{"Scientific · Dukungan SNI", "Dukungan SNI", "Rincian dukungan per lab."},
-		{"QMS · Compliance", "Belum tersedia", "Belum ada hasil penilaian."},
-		{"QMS · Human Resources", "SDM; Kompetensi SDM", "Snapshot sumber; cakupan rincian berbeda."},
-		{"Services · Laboratorium", "Layanan SPARTA; Sertifikat SPARTA; Pelanggan SPARTA", "Per lab dapat difilter pada lampiran sumber. Olahan MRQ khusus Massa tetap tersedia melalui ekspor rincian pada halaman Laboratorium Massa."},
-		{"Services · Certificate Issued", "Sertifikat; Rekap Rincian Sertifikat; Sertifikat SPARTA; Sumber Sertifikat", "Rekap pelaporan dan sertifikat database memiliki cutoff serta grain berbeda."},
-		{"Services · Turnaround Time", "Sertifikat SPARTA; Tracking Tenggat; Rincian Tenggat", "Durasi dan pengesahan vs target snapshot; target lama–baru serta alasan perubahan. Bukan SLA resmi."},
-		{"Services · Backlog Rate", "Layanan SPARTA; Sumber Layanan", "Jumlah dan umur antrean; denominator backlog rate resmi belum ada."},
-		{"Services · Satisfaction Score", "Sertifikat SPARTA", "Tanggal survei tersedia; skor kepuasan belum tersedia."},
-		{"Services · Certificate Accuracy", "Aktivitas Layanan; Sumber Aktivitas; Sumber Riwayat Aktivitas", "Revisi per lab dan triwulan; bukan persentase akurasi resmi."},
-		{"Services · CRM", "Belum tersedia untuk MRB", "Certified Reference Material. Konfirmasi mentor: MRB/Biologi belum menjalankan CRM; layanan yang ada di TK/Kimia."},
-		{"Services · Pelanggan & instansi", "Pelanggan SPARTA; Sumber Pelanggan; Sumber Lokasi", "Frekuensi, kontribusi tagihan, instansi dan provinsi. Peta adalah jumlah permohonan, bukan pelanggan unik."},
-		{"Services · PT", "Layanan SPARTA; Sumber Layanan", "Pendaftaran dan bahan uji/skema; bukan jumlah peserta unik atau hasil uji."},
-		{"Services · Operasional layanan", "Layanan SPARTA; Aktivitas Layanan; Sumber Layanan", "Permohonan dan aktivitas umum MRB. Rincian sublingkup Massa berada pada halaman lab."},
-		{"Cooperation · Int'l Representation", "Belum tersedia", "Data perwakilan belum tersedia."},
-		{"Cooperation · National Cooperation", "Cooperation", "Sumber baru menyebut Pusarpedal; rincian kegiatan belum tersedia."},
-		{"Cooperation · Int'l Cooperation", "Cooperation", "Sumber baru menyebut UNIDO dan IAEA; rincian kegiatan belum tersedia."},
-		{"Financial · Perjanjian Kinerja & IKU", "Renstra & IKU", "Target dan realisasi sumber; isian kosong tetap kosong."},
-		{"Financial · Budget", "Rekap PNBP", "Anggaran bersumber PNBP; bukan keseluruhan anggaran direktorat."},
-		{"Financial · PNBP", "Rekap PNBP; PNBP Per Lab", "Angka pelaporan; tagihan indikatif SPARTA tidak dianggap kas PNBP."},
-		{"Financial · Grant", "Belum tersedia", "Data hibah belum tersedia."},
-		{"Financial · Maintenance", "Pemeliharaan SARPRAS", "Status dan estimasi biaya; bukan realisasi pembayaran."},
-	}
-	b.table(sheet, "Pemetaan menu ke tabel laporan", []string{"Menu", "Sheet / status", "Cakupan dan batas data"}, []float64{38, 64, 80}, rows)
-	b.cell(sheet, "B3", "Acuan Bu Dyah dipertahankan; tabel SPARTA melengkapi analisis menu. Ekspor rincian MRQ Massa tersedia terpisah di halaman lab.")
 }

@@ -83,6 +83,9 @@
 .scale { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; color: #64748b; }
 .empty { color: #64748b; padding: 24px 0; text-align: center; font-size: 12px; }
 .error { padding: 14px; border: 1px solid #f0c1b2; border-radius: 8px; background: #fff3ee; color: #9c3827; font-size: 13px; }
+.dataNote { margin: 4px 16px 10px; color: #526b7b; font-size: 11px; line-height: 1.6; }
+.dataNote summary { width: fit-content; color: #076b93; cursor: pointer; }
+.dataNote p { margin: 7px 0 0; }
 @container (min-width: 850px) {
   .grid[data-layout="services"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

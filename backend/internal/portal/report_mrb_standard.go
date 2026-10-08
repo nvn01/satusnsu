@@ -24,6 +24,7 @@ type mrbReport struct {
 	values     map[string]map[string]*reportCell
 	next       map[string]int
 	widths     map[string][]float64
+	streamed   map[string]bool
 	err        error
 	styles     map[string]int
 	missing    map[string]string
@@ -1167,9 +1168,9 @@ func (b *mrbReport) notes(count int) {
 		{"Rekal", "Jadwal dan biaya rencana bukan realisasi pembayaran. Estimasi yang digabung pada beberapa standar di acuan tidak digandakan ke setiap standar."},
 		{"Gambar sumber", "Renstra, kebutuhan UP dan Regulasi mengandung gambar; hanya teks yang benar-benar tersimpan di database disertakan. Isi gambar belum dikonversi menjadi data."},
 		{"Nilai kosong", "Kosong berarti belum tersedia. Nol hanya ditampilkan jika tertulis / terhitung dari data sumber; tanda '-' tetap mengikuti catatan sumber."},
-		{"Analisis menu SPARTA", "Layanan, sertifikat, pelanggan, aktivitas dan tracking tenggat ditambahkan pada sheet tersendiri beserta baris pembentuk. Cakupan Menu memetakan seluruh menu; ekspor khusus MRQ Massa tersedia pada halaman lab."},
+		{"Analisis menu SPARTA", "Sheet tambahan berisi layanan, sertifikat, pelanggan, aktivitas dan perubahan tenggat. Rincian aktivitas bertanggal dan riwayat ekspor sumber berada pada bagian terpisah dalam Sumber Aktivitas. Ekspor khusus MRQ Massa tersedia pada halaman lab."},
 		{"CRM MRB", "Certified Reference Material. Konfirmasi mentor: MRB, termasuk Biologi, belum menjalankan CRM; layanan yang ada di TK/Kimia. Data MRB tetap kosong."},
-		{"Perubahan tenggat", "Riwayat mencakup permohonan dengan dan tanpa sertifikat terhubung; target lama–baru, alasan dan selisih hari dipertahankan. Order, permohonan alat, dan kejadian perubahan memiliki grain berbeda."},
+		{"Perubahan tenggat", "Rincian menunjukkan tanggal target sebelum dan sesudah diubah, alasan petugas dan selisih harinya. Satu order bisa berisi beberapa alat, dan target setiap alat bisa berubah beberapa kali. Bagian alat terlambat menghitung alat yang sertifikatnya melewati target selesai terakhir; jumlahnya berbeda dari jumlah perubahan target."},
 	}
 	b.table("Catatan & Sumber", "Panduan pembacaan dan batas data", []string{"Bagian", "Catatan"}, []float64{32, 130}, rows)
 	rows = [][]any{}
@@ -1193,6 +1194,9 @@ func (b *mrbReport) notes(count int) {
 
 func (b *mrbReport) finish() {
 	for _, sheet := range b.w.GetSheetList() {
+		if b.streamed[sheet] {
+			continue
+		}
 		widths := b.widths[sheet]
 		if len(widths) == 0 {
 			continue

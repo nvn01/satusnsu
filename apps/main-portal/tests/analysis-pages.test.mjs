@@ -138,5 +138,5 @@ test("all dated detail sources default to every source year without a hidden yea
     assert.equal(source.filters, undefined, chart.id);
     seen.add(source.view);
   }
-  assert.deepEqual([...seen].sort(), ["deadlines", "history", "mrb", "recap", "services"]);
+  assert.deepEqual([...seen].sort(), ["deadlines", "delays", "history", "mrb", "recap", "services"]);
 });

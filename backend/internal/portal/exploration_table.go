@@ -256,6 +256,8 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	var err error
 	if q.Get("view") == "deadlines" {
 		data, status, err = api.deadlineTable(r)
+	} else if q.Get("view") == "delays" {
+		data, status, err = api.delayedServiceTable(r)
 	} else if q.Get("view") == "recap" {
 		data, status, err = api.recapTable(r)
 	} else {
@@ -299,6 +301,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		data.Metrics = append(data.Metrics, deadlineMetrics(data)...)
 		data.Metrics[0].Label = "Kejadian perubahan target"
 	}
+	if q.Get("view") == "delays" {
+		data.Metrics[0].Label = "Permohonan alat terlambat"
+	}
 	if q.Get("view") == "recap" {
 		data.Metrics[0].Label = "Sertifikat tercakup"
 		if metric := q.Get("metric"); metric == "frequency" || metric == "contribution" || metric == "customers" {
@@ -314,7 +319,7 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 func configureExplorationChart(data *tableData, q url.Values) {
 	// Target-change reasons can be hundreds of distinct source texts. Keep the
 	// generic top-12 plus remainder presentation and retain all forming rows.
-	if q.Get("view") == "deadlines" {
+	if q.Get("view") == "deadlines" || q.Get("view") == "delays" {
 		return
 	}
 	// Preserve the dashboard's tier order, empty bins and ranking limits. Data

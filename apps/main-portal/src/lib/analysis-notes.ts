@@ -1,0 +1,110 @@
+import type { AnalysisOption, AnalysisPage } from "./analysis-pages";
+
+export const pageDataNotes: Record<string, string> = {
+  cmc: "CMC menjelaskan kemampuan kalibrasi dan pengukuran laboratorium. Grafik menunjukkan jumlah CMC yang dilaporkan tiap lab dan tahun, bukan jumlah pengajuan CMC baru.",
+  "key-comparison": "Grafik menunjukkan keikutsertaan laboratorium dalam perbandingan hasil pengukuran dengan laboratorium lain. Status mengikuti laporan kegiatan; pengukuran yang selesai belum tentu sudah memiliki hasil akhir yang diterbitkan.",
+  "new-development": "Grafik merangkum topik pengembangan kemampuan laboratorium dan kemajuan pekerjaannya. Topik yang tercatat selesai belum tentu sudah menjadi layanan baru yang dapat dipesan pelanggan.",
+  recalibration: "Grafik merangkum kegiatan kalibrasi ulang alat standar milik laboratorium. Tahap pengiriman, penerimaan alat dan pekerjaan yang selesai ditampilkan sesuai catatan laporan.",
+  "snsu-guideline": "Grafik menunjukkan jumlah panduan SNSU yang sudah diterbitkan oleh tiap lab. Rencana meninjau atau memperbarui panduan tidak dihitung sebagai panduan baru.",
+  "scientific-paper": "Grafik merangkum karya ilmiah yang dicatat tiap lab dan tahun. Daftar ini mencakup karya yang sudah terbit, dipresentasikan, atau belum memiliki status. Judul dan penulis dapat dibuka melalui Lihat data.",
+  sni: "Grafik merangkum SNI yang penyusunannya melibatkan laboratorium, berdasarkan tahun penetapan yang tercatat. Rencana dukungan yang belum memiliki tahun penetapan tetap tersedia dalam laporan, tetapi tidak masuk hitungan grafik ini.",
+  "human-resources": "Grafik menunjukkan jumlah personel, gender, pendidikan, jabatan fungsional dan program pengembangan kompetensi pada laporan MRB. Ini adalah rekap jumlah; daftar nama pegawai dan tanggal pembaruan SDM belum tersedia.",
+  laboratories: "Halaman ini merangkum permohonan, sertifikat, waktu layanan, pelanggan dan tagihan untuk lab yang dipilih. Tiap grafik menjelaskan periode dan cara hitungnya melalui Catatan data. Isian yang belum tersedia tetap kosong.",
+  "certificate-issued": "Halaman ini menunjukkan jumlah sertifikat menurut laporan MRB dan data sertifikat yang sudah masuk ke aplikasi. Keduanya ditampilkan terpisah karena periode pembaruan dan rincian datanya berbeda.",
+  "turnaround-time": "Halaman ini menunjukkan lama penyelesaian layanan, alat yang sertifikatnya terlambat, dan riwayat perubahan target selesai. Bagian keterlambatan menghitung alat; bagian perubahan target menghitung berapa kali tanggalnya diubah. Target lama dan baru tetap dapat diperiksa melalui Lihat data.",
+  "backlog-rate": "Grafik menunjukkan permohonan kalibrasi yang masih berstatus diproses dan berapa lama permohonan itu sudah menunggu pada data terakhir. Ini jumlah antrean yang tersimpan, belum persentase backlog resmi atau antrean langsung dari SPARTA saat ini.",
+  "satisfaction-score": "Grafik menunjukkan berapa sertifikat yang memiliki tanggal pengisian survei. Nilai jawaban survei belum tersedia, sehingga grafik ini belum menunjukkan tingkat kepuasan pelanggan.",
+  "certificate-accuracy": "Grafik menunjukkan catatan revisi sertifikat. Kegiatan bertanggal yang terhubung ke sertifikat 2026 dipisahkan dari riwayat ekspor SPARTA, sehingga keduanya tidak dijumlahkan. Revisi tidak selalu berarti ada kesalahan sertifikat; alasannya dapat diperiksa pada rincian.",
+  customers: "Halaman ini merangkum lokasi pelanggan, frekuensi layanan dan nilai tagihannya. Peta menghitung permohonan, bukan pelanggan unik. Nilai tagihan menunjukkan jumlah yang ditagihkan, bukan penerimaan PNBP yang sudah dikonfirmasi.",
+  pt: "Grafik menunjukkan pendaftaran uji profisiensi (UP) dan bahan uji atau skema yang dipilih. Satu peserta dapat mendaftar beberapa kali, sehingga jumlah pendaftaran tidak sama dengan jumlah peserta unik. Hasil uji belum tersedia di sini.",
+  operations: "Grafik merangkum permohonan layanan MRB beserta statusnya, serta kegiatan pelaksana, penyelia dan penagihan. Kegiatan yang terhubung ke sertifikat dan riwayat ekspor sumber ditampilkan terpisah karena mencakup catatan yang berbeda.",
+  performance: "Grafik membandingkan capaian setiap indikator dengan targetnya sendiri. Garis 100% berarti target tercapai. Nilai yang belum diisi tetap kosong. Penyesuaian dengan lima indikator Perjanjian Kinerja yang diminta mentor masih perlu dikonfirmasi.",
+  budget: "Grafik membandingkan pagu anggaran yang bersumber dari PNBP dengan penggunaannya. Angka ini mengikuti rekap MRB dan belum mencakup seluruh sumber anggaran direktorat.",
+  pnbp: "Grafik menunjukkan target dan capaian PNBP yang dilaporkan MRB, termasuk rincian bulanan seluruh lab. Capaian 2026 baru tersedia sampai 6 Agustus. Nilai tagihan SPARTA ditampilkan terpisah dan tidak dianggap sebagai penerimaan PNBP.",
+  maintenance: "Grafik merangkum pekerjaan pemeliharaan sarana dan prasarana beserta status dan perkiraan biayanya. Status pekerjaan selesai tidak selalu berarti sudah dibayar; perkiraan biaya juga belum menjadi realisasi pengeluaran.",
+};
+
+const mrbNotes: Record<string, string> = {
+  personnel: "Menunjukkan jumlah personel pada setiap tim dalam laporan SDM. Angka ini adalah rekap jumlah orang, bukan daftar nama pegawai. Tanggal pembaruan laporan belum tercatat.",
+  gender: "Membandingkan jumlah personel laki-laki dan perempuan pada setiap tim, sesuai rincian laporan SDM.",
+  education: "Menunjukkan jumlah personel menurut pendidikan terakhir. Hitungan dijumlahkan dari rincian setiap tim; total manual pada laporan berbeda dan tidak dipakai pada grafik.",
+  positions: "Menunjukkan jumlah personel pada tiap jabatan fungsional yang tercatat. Rincian jabatan belum mencakup jumlah orang yang sama dengan rekap seluruh personel.",
+  training: "Menunjukkan jumlah program pengembangan kompetensi yang dicatat tiap tahun. Yang dihitung adalah program, bukan peserta atau pegawai unik.",
+  "cmc-profile": "Membandingkan jumlah CMC yang dilaporkan setiap laboratorium pada 2025 dan 2026. Setiap lab berdiri sendiri. CMC adalah kemampuan kalibrasi dan pengukuran, bukan jumlah pesanan pelanggan.",
+  "cmc-count": "Menunjukkan jumlah CMC yang dilaporkan tiap lab untuk 2026. Ini jumlah kemampuan yang sudah tercatat, bukan jumlah pengajuan baru.",
+  ilc: "Menunjukkan jumlah kegiatan perbandingan hasil pengukuran yang diikuti laboratorium. Nama kegiatan dan statusnya tersedia pada rincian; status pengukuran selesai belum berarti hasil akhirnya sudah diterbitkan.",
+  development: "Menghitung topik pengembangan kemampuan laboratorium dan mengelompokkannya menurut status pekerjaan yang tertulis. Status selesai belum membuktikan layanan baru sudah tersedia bagi pelanggan.",
+  recalibration: "Menghitung catatan alat pada kegiatan kalibrasi ulang 2025–2026. Tahap alat dikirim, diterima dan selesai dibedakan sesuai laporan; daftar rencana beberapa tahun tidak dihitung ulang.",
+  guidelines: "Menunjukkan jumlah panduan SNSU yang sudah diterbitkan tiap lab. Rencana peninjauan panduan pada 2026 tidak menambah hitungan panduan terbit.",
+  papers: "Menghitung judul karya ilmiah yang dicatat tiap lab dan tahun. Tidak semua judul sudah terbit; status publikasi, presentasi dan isian yang masih kosong dapat dilihat pada rincian.",
+  sni: "Menghitung daftar SNI yang penyusunannya melibatkan laboratorium Biologi, menurut tahun penetapan. Daftar potensi dukungan tanpa tahun tidak ikut dihitung.",
+  certificates: "Membandingkan jumlah sertifikat dalam laporan MRB untuk 2021–2025. Rincian Biologi masih berupa rekap tahunan, sehingga tidak semua angkanya memiliki nomor sertifikat individual di aplikasi.",
+  pnbp: "Membandingkan target dengan capaian PNBP yang dilaporkan MRB pada 2022–2026. Capaian 2026 baru sampai 6 Agustus; belum dapat dibandingkan sebagai hasil satu tahun penuh.",
+  "pnbp-monthly": "Membandingkan capaian PNBP MRB pada bulan yang sama di 2025 dan 2026. Bulan yang belum dilaporkan tetap kosong. Capaian 2026 baru sampai 6 Agustus.",
+  iku: "Membandingkan capaian tiap indikator dengan targetnya. Garis 100% berarti tepat mencapai target; angka di atasnya berarti target terlampaui. Capaian 2026 yang belum diisi tetap kosong.",
+  budget: "Membandingkan pagu dan penggunaan anggaran yang bersumber dari PNBP. Angka mengikuti laporan MRB, belum seluruh sumber anggaran direktorat.",
+  maintenance: "Menghitung kegiatan pemeliharaan pada 2025–2026 menurut status pekerjaannya. Status selesai mengikuti laporan pekerjaan dan belum membuktikan pembayaran sudah dilakukan.",
+  "maintenance-estimates": "Membandingkan perkiraan biaya setiap pekerjaan pemeliharaan pada 2026. Nama lengkap pekerjaan tersedia pada rincian. Nilai yang belum diisi dibiarkan kosong; ini belum realisasi pembayaran.",
+};
+
+const spartaNotes: Record<string, string> = {
+  "sparta-months": "Menghitung sertifikat yang disahkan pada setiap bulan di 2026, sesuai data yang sudah masuk ke aplikasi. Bulan setelah pembaruan terakhir belum menggambarkan hasil satu tahun penuh.",
+  "sparta-divisions": "Menghitung sertifikat yang disahkan pada 2026 menurut laboratorium. Satu order yang berisi beberapa sertifikat dapat dihitung lebih dari sekali.",
+  "sparta-instruments": "Menunjukkan jenis alat pelanggan yang paling banyak memiliki sertifikat pada data 2026. Hitungan berdasarkan sertifikat, bukan jumlah pelanggan atau order unik.",
+  "sparta-status": "Mengelompokkan sertifikat 2026 menurut status layanan yang tertulis pada data SPARTA. Status ini mengikuti data yang sudah diimpor, bukan pembaruan langsung saat ini.",
+  "sparta-duration": "Menunjukkan berapa hari dari tanggal pendaftaran sampai sertifikat disahkan pada data 2026. Waktu ini mencakup seluruh proses layanan, bukan hanya waktu pengukuran di laboratorium.",
+  "sparta-target": "Membandingkan tanggal pengesahan sertifikat 2026 dengan target selesai yang tercatat pada ekspor sertifikat. Target yang belum diisi tidak ikut perhitungan tepat waktu. Target ini belum merupakan ukuran layanan resmi dalam Perjanjian Kinerja.",
+  "sparta-survey": "Menghitung sertifikat yang sudah dan belum memiliki tanggal pengisian survei pada data 2026. Tanggal survei tidak menunjukkan nilai kepuasan pelanggan.",
+  "sparta-customers": "Menunjukkan kantor pelanggan dengan jumlah sertifikat terbanyak pada data 2026. Nama kantor mengikuti penulisan sumber; nama yang berbeda belum tentu pelanggan yang berbeda.",
+};
+
+export function sourceDataNote(source: Record<string, string | number>, group = ""): string {
+  const view = String(source.view), metric = String(source.metric ?? ""), id = String(source.chartId ?? "");
+  if (view === "mrb") return mrbNotes[metric] ?? "Grafik merangkum catatan dalam laporan MRB. Rincian menunjukkan data yang ikut dihitung; isian kosong berarti data belum tersedia.";
+  if (view === "sparta") return spartaNotes[id] ?? "Grafik merangkum sertifikat 2026 yang sudah masuk ke aplikasi. Rincian sertifikat tersedia melalui Lihat data.";
+  if (view === "history") return "Menghitung sertifikat yang sudah masuk ke database aplikasi, berdasarkan tanggal pengesahannya. Periode mengikuti pilihan tahun. Tahun yang masih berjalan belum dapat dibandingkan sebagai satu tahun penuh.";
+  if (view === "delays") return "Hanya alat yang sertifikat terakhirnya disahkan setelah target selesai terakhir di SPARTA yang dihitung. Satu baris mewakili satu alat; satu order dapat berisi beberapa alat. Sublingkup Massa berasal dari katalog layanan yang sudah dipetakan. Lab yang belum memiliki rincian tetap ditampilkan sebagai Belum dirinci. Keterlambatan terhadap target sebelum diubah dapat diperiksa pada bagian riwayat perubahan tenggat.";
+  if (view === "deadlines") {
+    const notes: Record<string, string> = {
+      Bidang: "Menunjukkan berapa kali target selesai diubah pada setiap lab. Satu alat dapat mengalami beberapa perubahan, sehingga jumlah perubahan tidak sama dengan jumlah alat atau order.",
+      Alasan: "Mengelompokkan perubahan target berdasarkan alasan yang ditulis petugas di SPARTA. Alasan kosong ditandai Belum diisi. Grafik menampilkan 12 alasan terbanyak dan menggabungkan sisanya; seluruh alasan tetap tersedia pada Lihat data.",
+      "Arah Perubahan": "Menunjukkan berapa perubahan yang membuat target selesai menjadi lebih lambat, lebih awal atau tetap. Perubahan tanpa pasangan tanggal lengkap ditampilkan terpisah.",
+      "Status Sertifikat": "Menunjukkan perubahan target pada alat yang sudah atau belum memiliki sertifikat terhubung di aplikasi. Satu alat yang targetnya diubah beberapa kali tetap menghasilkan beberapa catatan perubahan.",
+      "Ketepatan Target": "Membandingkan tanggal pengesahan sertifikat dengan target sebelum dan sesudah diubah. Alat yang melewati target lama tetap terlihat meskipun memenuhi target baru. Hitungan adalah catatan perubahan, bukan sertifikat unik; perubahan tanggal saja belum menjelaskan penyebab keterlambatan.",
+    };
+    return notes[group] ?? "Menunjukkan riwayat perubahan target pada alat, termasuk yang belum memiliki sertifikat terhubung. Rincian berisi tanggal sebelum dan sesudah diubah serta alasan petugas. Satu order bisa berisi beberapa alat dan perubahan.";
+  }
+  if (view === "validated" || view === "activities") {
+    const kind = String(source.kind), subject = ({ pelaksana: "kegiatan pelaksana kalibrasi", penyelia: "kegiatan penyeliaan", revisi: "revisi sertifikat", billing: "catatan penagihan" } as Record<string, string>)[kind] ?? "kegiatan layanan";
+    return view === "validated"
+      ? `Menghitung ${subject} yang memiliki tanggal dan terhubung ke sertifikat terbit 2026. Satu sertifikat dapat memiliki beberapa kegiatan. Bagian riwayat ekspor sumber mencakup catatan yang berbeda dan tidak dijumlahkan dengan grafik ini.`
+      : `Menghitung ${subject} pada riwayat ekspor SPARTA yang dapat dikaitkan ke MRB. Grafik bulanan menggabungkan bulan kalender pada tahun-tahun yang tersedia. Catatan tanpa tanggal tetap ada di rincian. Hitungan ini terpisah dari kegiatan yang terhubung ke sertifikat 2026.`;
+  }
+  if (view === "services") {
+    if (metric === "locations") return group === "Penanda Insitu"
+      ? "Menghitung permohonan kalibrasi menurut penanda pekerjaan di lokasi pelanggan (insitu). Penanda yang belum diisi ditampilkan terpisah, bukan dianggap pekerjaan di laboratorium."
+      : "Menghitung permohonan kalibrasi berdasarkan provinsi pada alamat pelanggan. Ini jumlah permohonan, bukan pelanggan unik. Alamat yang belum dikenali tetap tersedia melalui Lihat data.";
+    if (metric === "queue") return "Menghitung permohonan kalibrasi yang masih berstatus diproses pada data tersimpan. Lama menunggu dihitung sejak pendaftaran sampai tanggal kegiatan terakhir yang tersedia pada sumber, bukan sampai hari ini.";
+    if (metric === "measurement") return "Menghitung catatan alat yang memiliki tanggal mulai dan selesai pengukuran yang dapat digunakan. Selisih kedua tanggal menunjukkan lama pengukuran, bukan lama seluruh proses penerbitan sertifikat.";
+    if (metric === "up") return "Menghitung pendaftaran uji profisiensi menurut tahun pendaftaran yang tercatat. Satu peserta dapat mendaftar beberapa kali; grafik ini belum menunjukkan peserta unik atau hasil uji.";
+    if (metric === "materials") return "Menunjukkan produk dan nilai pada rincian pesanan bahan acuan yang sudah terhubung dengan datanya. Pesanan tanpa rincian terhubung tidak dianggap bernilai nol.";
+    return "Menghitung permohonan alat atau layanan yang terdaftar di SPARTA, menurut kelompok pada grafik. Satu order dapat berisi beberapa permohonan. Tahun mengikuti tanggal pendaftaran atau tahun yang dicatat pada sumber.";
+  }
+  if (view === "recap") {
+    const amount = source.value === "amount";
+    const subjects: Record<string, string> = {
+      frequency: "Mengelompokkan nama pelanggan menurut banyaknya sertifikat dalam satu tahun. Nama yang sama pada tahun berbeda dihitung pada kelompok tahunnya masing-masing.",
+      contribution: amount ? "Menjumlahkan nilai tagihan pada setiap kelompok kontribusi pelanggan. Kelompok ditentukan dari total tagihan pelanggan dalam satu tahun." : "Menghitung pelanggan dalam setiap kelompok nilai tagihan tahunan. Nama yang sama pada tahun berbeda menjadi catatan terpisah.",
+      price: amount ? "Menjumlahkan nilai tagihan sertifikat pada setiap rentang harga." : "Menghitung sertifikat pada setiap rentang nilai tagihan.",
+      government: amount ? "Menjumlahkan tagihan layanan untuk instansi pemerintah dan perguruan tinggi negeri yang tercatat." : "Menghitung sertifikat untuk instansi pemerintah dan perguruan tinggi negeri yang tercatat.",
+      customers: "Menampilkan pelanggan dengan nilai tagihan terbesar, berdasarkan nama pemilik pada sumber.",
+    };
+    return (subjects[metric] ?? "Merangkum pelanggan dan tagihan sertifikat.") + " Data memakai sertifikat pelanggan eksternal pada versi data yang dipilih. Nilai tagihan belum berarti uangnya sudah diterima sebagai PNBP.";
+  }
+  if (view === "mrq") return "Menunjukkan rincian layanan khusus Laboratorium Massa, sesuai jenis dan periode grafik. Sublingkup berasal dari katalog layanan yang sudah dipetakan. Rincian tagihan bertanggal bayar mengikuti catatan sumber dan belum menjadi laporan penerimaan PNBP resmi.";
+  return "Grafik menunjukkan data yang sudah tersedia di aplikasi. Lihat data membuka rincian yang ikut dihitung; isian kosong berarti datanya belum tersedia.";
+}
+
+export function chartDataNote(page: AnalysisPage, chart: AnalysisOption): string {
+  return sourceDataNote(chart.source, chart.group) || page.note || "";
+}

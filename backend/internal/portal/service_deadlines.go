@@ -112,6 +112,8 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 		comparison := "Target pembanding belum lengkap"
 		if item.Authorized == "" {
 			comparison = "Belum ada sertifikat terhubung"
+		} else if tableDay(item.Day) == "" {
+			comparison = "Tanggal perubahan belum lengkap"
 		} else if item.Day > item.Authorized {
 			comparison = "Perubahan setelah pengesahan"
 		} else if vsOld != nil && vsNew != nil {

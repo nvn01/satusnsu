@@ -312,6 +312,11 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 }
 
 func configureExplorationChart(data *tableData, q url.Values) {
+	// Target-change reasons can be hundreds of distinct source texts. Keep the
+	// generic top-12 plus remainder presentation and retain all forming rows.
+	if q.Get("view") == "deadlines" {
+		return
+	}
 	// Preserve the dashboard's tier order, empty bins and ranking limits. Data
 	// keeps the complete cohort even when the diagram shows only a top list.
 	values := map[string]float64{}

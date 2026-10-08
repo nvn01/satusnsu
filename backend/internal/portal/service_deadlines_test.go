@@ -1,12 +1,14 @@
 package portal
 
 import (
+	"fmt"
+	"net/url"
 	"testing"
 )
 
 func TestDeadlineTrackingPreservesEventsMissingTargetsAndUnpublishedRequests(t *testing.T) {
 	data := buildDeadlineTable([]deadlineEvent{
-		{ID: "1", RequestID: "a", Order: "O1", Field: "massa", OldTarget: "2026-01-01", NewTarget: "2026-01-11", Reason: "Menunggu data pelanggan", Authorized: "2026-01-08"},
+		{ID: "1", RequestID: "a", Order: "O1", Field: "massa", Day: "2026-01-02", OldTarget: "2026-01-01", NewTarget: "2026-01-11", Reason: "Menunggu data pelanggan", Authorized: "2026-01-08"},
 		{ID: "2", RequestID: "a", Order: "O1", Field: "massa", OldTarget: "2026-01-11", NewTarget: "2026-01-21"},
 		{ID: "3", RequestID: "b", Order: "O1", Field: "massa", OldTarget: "2026-01-11", NewTarget: "2026-01-10"},
 		{ID: "4", RequestID: "c", Order: "O1", Field: "panjang", NewTarget: "2026-01-11"},
@@ -30,6 +32,23 @@ func TestDeadlineTrackingPreservesEventsMissingTargetsAndUnpublishedRequests(t *
 	metrics := deadlineMetrics(data)
 	if metrics[0].Value != 3 || metrics[1].Value != 2 || metrics[2].Value != 2 {
 		t.Fatalf("request/order/event grains conflated: %+v", metrics)
+	}
+}
+
+func TestDeadlineReasonChartsRetainAllEventsWithBoundedCategories(t *testing.T) {
+	items := []deadlineEvent{}
+	for i := 0; i < 30; i++ {
+		items = append(items, deadlineEvent{ID: fmt.Sprint(i), Reason: fmt.Sprint("Alasan sumber ", i)})
+	}
+	data := buildDeadlineTable(items, "target_selesai")
+	data.Chart = buildTableChart(data, "Alasan")
+	configureExplorationChart(data, url.Values{"view": {"deadlines"}})
+	if len(data.Chart.Points) != 13 || !data.Chart.Points[12].Remainder || data.Chart.Points[12].Value != 18 || len(data.Records) != 30 {
+		t.Fatal("reason chart lost events or became unbounded")
+	}
+	missing := buildDeadlineTable([]deadlineEvent{{Authorized: "2026-01-08", OldTarget: "2026-01-01", NewTarget: "2026-01-11"}}, "target_selesai")
+	if missing.Records[0].Groups["Ketepatan Target"] != "Tanggal perubahan belum lengkap" {
+		t.Fatal("undated change implies timing of authorization")
 	}
 }
 

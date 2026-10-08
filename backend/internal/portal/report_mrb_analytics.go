@@ -312,6 +312,14 @@ func (b *mrbReport) analyticsChart(sheet, title string, data tableChart, start, 
 	}
 	r := b.next[sheet]
 	chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: title, Font: &excelize.Font{Family: "Calibri", Size: 12, Bold: true, Color: "000000"}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, Dimension: excelize.ChartDimension{Width: 760, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}}
+	if count == 1 && kind != excelize.Doughnut {
+		chart.Legend.Position = "none"
+	}
+	if kind == excelize.Bar && len(data.Points) > 8 {
+		chart.Dimension.Height = 480
+		chart.XAxis.Font.Size = 9
+		chart.YAxis.TickLabelSkip = 1
+	}
 	b.chart(sheet, fmt.Sprintf("B%d", r), r, &chart)
 	b.next[sheet] = r + 22
 }

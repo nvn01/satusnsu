@@ -265,8 +265,9 @@ func (api *spartaAPI) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	divisions := map[string]int{}
 	if division == "" {
-		byDivision, err := api.db.Query(r.Context(), `SELECT bidang_pengukuran,count(*)::int FROM fakta_sertifikat
-            WHERE tanggal_pengesahan>=DATE '2026-01-01' AND tanggal_pengesahan<=$1::date GROUP BY 1 ORDER BY 1`, through)
+		byDivision, err := api.db.Query(r.Context(), `SELECT COALESCE(bidang_pengukuran,''),count(*)::int FROM fakta_sertifikat
+            WHERE tanggal_pengesahan>=DATE '2026-01-01' AND tanggal_pengesahan<=$1::date
+              AND ($2='' OR kode_direktorat::text=$2) GROUP BY 1 ORDER BY 1`, through, directorateScope(r.Context()))
 		if err != nil {
 			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 			return

@@ -155,8 +155,22 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 			}
 		}
 		rows := [][]any{}
+		longLabels := false
+		for _, point := range data.Chart.Points {
+			if len([]rune(point.Label)) > 42 {
+				longLabels = true
+			}
+		}
+		if longLabels {
+			headers = append(headers, "Kategori lengkap (teks sumber)")
+			widths = append(widths, 80)
+		}
 		for i, point := range data.Chart.Points {
-			values := []any{point.Label}
+			label := point.Label
+			if runes := []rune(label); len(runes) > 42 {
+				label = string(runes[:41]) + "…"
+			}
+			values := []any{label}
 			if len(series) == 0 {
 				var v any = point.Value
 				if point.Missing {
@@ -172,6 +186,9 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 					values = append(values, v)
 				}
 			}
+			if longLabels {
+				values = append(values, point.Label)
+			}
 			rows = append(rows, values)
 		}
 		if len(rows) == 0 {
@@ -179,7 +196,7 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 		}
 		start, end := b.table(item.Spec.Sheet, item.Spec.Title, headers, widths, rows)
 		if data.Chart.Currency {
-			for col := 3; col < len(headers)+2; col++ {
+			for col := 3; col < 3+max(1, len(series)); col++ {
 				b.money(item.Spec.Sheet, start, end, col)
 			}
 		}

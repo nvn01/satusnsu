@@ -93,7 +93,7 @@ func (b *mrbReport) style(sheet string, row, first, last int, name string) {
 func (b *mrbReport) styleID(sheet, name string) int {
 	prefix := ""
 	switch sheet {
-	case "Ringkasan", "SDM", "Rekap PNBP", "PNBP Per Lab", "Sertifikat", "Rekap Rincian Sertifikat", "Data Grafik":
+	case "Ringkasan", "SDM", "Rekap PNBP", "PNBP Per Lab", "Sertifikat", "Rekap Rincian Sertifikat", "Data Grafik", "Layanan SPARTA", "Sertifikat SPARTA", "Pelanggan SPARTA", "Aktivitas Layanan":
 		prefix = "monthly-"
 	}
 	if id, ok := b.styles[prefix+name]; ok {

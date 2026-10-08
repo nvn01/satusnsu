@@ -287,10 +287,14 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 	}
 	var book mrbBook
 	var data mrbPerformanceData
+	var analytics []mrbAnalyticsTable
 	if kind != "certificates" {
 		book, _, err = api.fetchMrbBook(r.Context())
 		if err == nil {
 			data, err = api.fetchMrbPerformance(r.Context())
+		}
+		if err == nil {
+			analytics, err = api.fetchMRBAnalytics(r)
 		}
 		if err != nil {
 			writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
@@ -303,7 +307,13 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 	}
 	files := map[string][]byte{}
 	for _, selection := range kinds {
-		file, err := formattedReport(selection, book, data, items)
+		var file *excelize.File
+		var err error
+		if selection == "mrb" {
+			file, err = standardMRBReport(book, data, items, analytics)
+		} else {
+			file, err = formattedReport(selection, book, data, items)
+		}
 		if err != nil {
 			log.Printf("report export %s: %v", selection, err)
 			writeJSON(w, 503, map[string]string{"error": "Ekspor rekap belum tersedia"})

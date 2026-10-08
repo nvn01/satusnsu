@@ -18,9 +18,46 @@ chart clicks open general details without preselecting a point or year.
 The PNBP overview contains the MRB annual and monthly reports. Monthly figures
 sum all five MRB laboratories. The laboratory overview starts with all five MRB
 labs and offers the same twelve shared indicators for each selected lab.
-Massa-only MRQ sub-scope/billing analyses remain under the combined view's
-additional-source links, with their fixed Massa cohort. Existing detail URLs
-remain valid. Billing is not presented as reconciled cash receipts.
+Massa-only MRQ analyses are available under the Massa laboratory's additional
+source links, with their fixed Massa cohort. General certificate, operations,
+customer and PNBP menus contain no dedicated Massa section. Dashboard shortcuts
+to MRQ details resolve to Laboratorium / Massa. Billing is not presented as
+reconciled cash receipts.
+
+## MRB mentor corrections (2026-10-08)
+
+CRM means Certified Reference Material. Mentor confirmation states MRB,
+including Biologi, has not started CRM; its menu remains unavailable. Customer
+analytics belong to Pelanggan & instansi. The main dashboard province map counts
+2026 calibration requests across MRB, not unique customers. Unknown addresses
+remain in the forming table, never plotted as a province or included in a top-10
+limit on the map. The map joins the dashboard readiness barrier.
+
+`/api/table-view?view=deadlines&kind=target_selesai&year=0` reads linked canonical
+target-change events, including requests without published certificates. It
+preserves old/new dates, signed day differences, original reasons, request IDs
+and source event identity. Certificates are aggregated before joining to avoid
+event multiplication. Filters use event year/date and laboratory. Each row is
+one event; affected requests and distinct orders per lab are separate metrics.
+Missing dates/reasons remain explicit. Comparisons to the last linked published
+certificate do not establish cause or the official SLA; changes after that
+authorization are separately classified. Target-receipt history is a separate
+kind, with no certificate lateness comparison inferred from arrival targets.
+
+Certificate Accuracy offers a lab breakdown of dated revision activity linked
+to 2026 certificates. Raw workbook revision history remains a separate MRB
+cohort and is hidden when a specific lab is selected; neither is an official
+accuracy percentage.
+
+The Bu Dyah recap retains its original report sheets and adds Layanan SPARTA,
+Sertifikat SPARTA, Pelanggan SPARTA, Aktivitas Layanan, Tracking Tenggat, forming
+source appendices and a 28-menu Cakupan Menu inventory. These use the same table
+adapters as the menu details. July customer rows remain separate from September
+published facts. General request/history/deadline sections cover all source
+years; SPARTA certificate and validated activity sections retain their 2026
+cohort. MRQ-specific Massa charts still have their individual table exports on
+the lab page and are identified as separately exported in the inventory.
+Deputy report formatting and executive menu content are outside this change.
 
 ## Certificate customer recap
 

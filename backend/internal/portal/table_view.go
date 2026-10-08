@@ -138,6 +138,7 @@ var tableDivisionNames = map[string]string{
 	"massa": "Massa", "panjang": "Panjang", "suhu": "Suhu",
 	"akustik": "Akustik dan Vibrasi", "waktu&frekuensi": "Waktu dan Frekuensi",
 	"kelistrikan": "Kelistrikan", "radiasipengion": "Radiasi Pengion", "pr": "PR", "metkim": "Metkim",
+	"biologi": "Biologi",
 }
 
 func tableDay(value string) string {
@@ -212,7 +213,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		}
 		return api.loadMrbTable(r)
 	}
-	if view == "recap" || view == "services" {
+	if view == "recap" || view == "services" || view == "deadlines" {
 		if hasContract {
 			return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")
 		}

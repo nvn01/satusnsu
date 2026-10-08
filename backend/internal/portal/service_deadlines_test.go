@@ -1,0 +1,53 @@
+package portal
+
+import (
+	"testing"
+)
+
+func TestDeadlineTrackingPreservesEventsMissingTargetsAndUnpublishedRequests(t *testing.T) {
+	data := buildDeadlineTable([]deadlineEvent{
+		{ID: "1", RequestID: "a", Order: "O1", Field: "massa", OldTarget: "2026-01-01", NewTarget: "2026-01-11", Reason: "Menunggu data pelanggan", Authorized: "2026-01-08"},
+		{ID: "2", RequestID: "a", Order: "O1", Field: "massa", OldTarget: "2026-01-11", NewTarget: "2026-01-21"},
+		{ID: "3", RequestID: "b", Order: "O1", Field: "massa", OldTarget: "2026-01-11", NewTarget: "2026-01-10"},
+		{ID: "4", RequestID: "c", Order: "O1", Field: "panjang", NewTarget: "2026-01-11"},
+	}, "target_selesai")
+	if len(data.Records) != 4 {
+		t.Fatal("events were lost or multiplied")
+	}
+	first := data.Records[0]
+	if first.Cells[6] != float64(10) || first.Cells[13] != float64(7) || first.Cells[14] != float64(-3) {
+		t.Fatalf("wrong comparisons: %+v", first.Cells)
+	}
+	if first.Groups["Ketepatan Target"] != "Melewati target lama, sesuai target baru" {
+		t.Fatalf("original deadline hidden by revision: %+v", first.Groups)
+	}
+	if data.Records[3].Cells[6] != nil || data.Records[3].Groups["Arah Perubahan"] != "Tanggal target belum lengkap" {
+		t.Fatal("missing target became zero")
+	}
+	if data.Records[1].Groups["Status Sertifikat"] != "Belum ada sertifikat terhubung" || data.Records[1].Groups["Alasan"] != "Alasan belum diisi" {
+		t.Fatal("unfinished requests or blank reasons were misrepresented")
+	}
+	metrics := deadlineMetrics(data)
+	if metrics[0].Value != 3 || metrics[1].Value != 2 || metrics[2].Value != 2 {
+		t.Fatalf("request/order/event grains conflated: %+v", metrics)
+	}
+}
+
+func TestProvinceMapKeepsAllMappedProvincesAndUnknownRows(t *testing.T) {
+	items := []explorationRequest{{ID: "unknown", Kind: "kalibrasi", Field: "massa", Address: "alamat tidak dikenali"}}
+	for i, address := range []string{"Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Jambi", "Sumatera Selatan", "Bengkulu", "Lampung", "Banten", "Jawa Barat", "Jawa Tengah", "Jawa Timur", "Bali"} {
+		items = append(items, explorationRequest{ID: address, Kind: "kalibrasi", Field: "panjang", Address: address, Year: 2026 + i%2})
+	}
+	data := buildServiceLocationTable(items, "Peta")
+	data.Chart = buildTableChart(data, "Provinsi")
+	data.Chart.Type = "map"
+	configureExplorationChart(data, map[string][]string{"view": {"services"}, "metric": {"locations"}})
+	if len(data.Chart.Points) != 13 || len(data.Records) != 14 {
+		t.Fatalf("map truncated provinces or lost unknown address: %d / %d", len(data.Chart.Points), len(data.Records))
+	}
+	for _, point := range data.Chart.Points {
+		if point.Label == "Belum terpetakan" {
+			t.Fatal("unknown address plotted as a province")
+		}
+	}
+}

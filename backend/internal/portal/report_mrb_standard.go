@@ -254,7 +254,7 @@ func (b *mrbReport) sourceTable(sheet, title, source string, first, last int, co
 	b.table(sheet, title, headers, widths, rows)
 }
 
-func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCertificate) (*excelize.File, error) {
+func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCertificate, analytics ...[]mrbAnalyticsTable) (*excelize.File, error) {
 	_, book, _, err := loadReportFormat("mrb")
 	if err != nil {
 		return nil, err
@@ -291,6 +291,9 @@ func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCe
 	b.regulations()
 	b.cooperation()
 	b.charts(data)
+	if len(analytics) > 0 {
+		b.analyticsExtras(analytics[0])
+	}
 	b.summary(data)
 	filtered := []reportCertificate{}
 	for _, item := range items {
@@ -1160,10 +1163,13 @@ func (b *mrbReport) notes(count int) {
 		{"Rekal", "Jadwal dan biaya rencana bukan realisasi pembayaran. Estimasi yang digabung pada beberapa standar di acuan tidak digandakan ke setiap standar."},
 		{"Gambar sumber", "Renstra, kebutuhan UP dan Regulasi mengandung gambar; hanya teks yang benar-benar tersimpan di database disertakan. Isi gambar belum dikonversi menjadi data."},
 		{"Nilai kosong", "Kosong berarti belum tersedia. Nol hanya ditampilkan jika tertulis / terhitung dari data sumber; tanda '-' tetap mengikuti catatan sumber."},
+		{"Analisis menu SPARTA", "Layanan, sertifikat, pelanggan, aktivitas dan tracking tenggat ditambahkan pada sheet tersendiri beserta baris pembentuk. Cakupan Menu memetakan seluruh menu; ekspor khusus MRQ Massa tersedia pada halaman lab."},
+		{"CRM MRB", "Certified Reference Material. Konfirmasi mentor: MRB, termasuk Biologi, belum menjalankan CRM; layanan yang ada di TK/Kimia. Data MRB tetap kosong."},
+		{"Perubahan tenggat", "Riwayat mencakup permohonan dengan dan tanpa sertifikat terhubung; target lama–baru, alasan dan selisih hari dipertahankan. Order, permohonan alat, dan kejadian perubahan memiliki grain berbeda."},
 	}
 	b.table("Catatan & Sumber", "Panduan pembacaan dan batas data", []string{"Bagian", "Catatan"}, []float64{32, 130}, rows)
 	rows = [][]any{}
-	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "List UP", "TAT", "Backlog rate", "SKM", "Cert accuracy", "Grand Design Pengadaan Alat", "PROSES BISNIS"} {
+	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "Definisi dan target SLA resmi", "Denominator backlog rate resmi", "Skor kepuasan pelanggan", "Persentase akurasi sertifikat resmi", "CRM MRB", "Grand Design Pengadaan Alat", "PROSES BISNIS"} {
 		rows = append(rows, []any{name, "Tabel rekap belum tersedia dalam sumber database MRB; tidak dibuat sebagai sheet kosong."})
 	}
 	b.table("Catatan & Sumber", "Topik acuan yang belum memiliki tabel data", []string{"Topik", "Status"}, []float64{32, 130}, rows)

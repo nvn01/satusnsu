@@ -16,7 +16,7 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
   const [snapshot, setSnapshot] = useState(initial.snapshot);
   const source = analysisSource(chart, lab, chart.source.directorate !== undefined && /^202[0-6]$/.test(initial.year) ? initial.year : "0", snapshot);
   const overviewQuery = new URLSearchParams();
-  if (page.labEntry && lab) overviewQuery.set("lab", lab);
+  if ((page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);
   if (chart.source.directorate !== undefined) overviewQuery.set("directorate", scope);
   const overview = analysisPath(page) + (overviewQuery.size ? "?" + overviewQuery : "");
   const controls = chart.labs || chart.fixedLab || chart.source.view === "recap";

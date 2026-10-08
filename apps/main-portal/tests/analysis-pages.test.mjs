@@ -21,7 +21,7 @@ test("every existing named root chart has a dedicated MRB destination", async ()
 
 test("a root point opens general details with table filters available for every year", () => {
   const destination = new URL(dashboardDestination({ view: "recap", metric: "price", year: 2025, field: "panjang", snapshot: "latest", value: "amount", filters: '{"Bidang":["PR"]}', category: "Panjang", q: "client" }, "Rentang Tagihan"), "https://portal.test");
-  assert.equal(destination.pathname, "/services/crm");
+  assert.equal(destination.pathname, "/services/customers");
   assert.deepEqual([...destination.searchParams.keys()].sort(), ["chart", "lab", "snapshot"]);
   assert.equal(destination.searchParams.get("lab"), "panjang");
   assert.equal(destination.searchParams.has("year"), false);
@@ -61,14 +61,37 @@ test("PNBP keeps official reports and legacy Massa billing links remain scoped",
   assert.equal(billing.overview, false);
   assert.equal(new URL(analysisDetailPath(labPage, billing, "panjang"), "https://portal.test").searchParams.get("lab"), "massa");
   assert.equal(new URL(dashboardDestination({ view: "mrq", chartId: "mrq-grand-total" }), "https://portal.test").pathname, "/services/laboratories");
-  // Legacy detail links stay valid even though redundant previews are hidden.
-  assert.ok(findAnalysisPage("financial", "pnbp").charts.some(chart => chart.id === "mrq-pnbp-scope"));
+  assert.ok(!findAnalysisPage("financial", "pnbp").charts.some(chart => chart.source.view === "mrq"));
   const hr = analysisGroups(findAnalysisPage("qms", "human-resources"));
   assert.equal(hr[0].charts.length, 4);
   assert.deepEqual(hr[1].charts.map(chart => chart.source.metric), ["training"]);
   for (const page of analysisPages) {
     assert.deepEqual(analysisGroups(page).flatMap(group => group.charts.map(chart => chart.id)).sort(), page.charts.filter(chart => chart.overview !== false).map(chart => chart.id).sort());
   }
+});
+
+test("MRB CRM remains empty and Massa-only details belong exclusively to its laboratory", () => {
+  const crm = findAnalysisPage("services", "crm");
+  assert.equal(crm.charts.length, 0);
+  assert.match(crm.pending, /Certified Reference Material/);
+  for (const page of analysisPages.filter(page => !page.labEntry)) {
+    assert.ok(page.charts.every(chart => chart.source.view !== "mrq" && !chart.fixedLab), page.slug);
+  }
+  for (const id of ["mrq-certificates", "mrq-executor", "mrq-order-customers"]) {
+    assert.match(dashboardDestination({ view: "mrq", chartId: id }), /^\/services\/laboratories\?/);
+  }
+});
+
+test("deadline tracking and revisions can be scoped per laboratory without hiding unfinished orders", () => {
+  const tat = findAnalysisPage("services", "turnaround-time");
+  assert.equal(tat.labFilter, true);
+  const deadline = tat.charts.find(chart => chart.source.view === "deadlines");
+  assert.equal(analysisSource(deadline, "panjang").field, "panjang");
+  assert.equal(deadline.source.kind, "target_selesai");
+  const accuracy = findAnalysisPage("services", "certificate-accuracy");
+  const labCharts = analysisGroups(accuracy, "biologi").flatMap(group => group.charts);
+  assert.ok(labCharts.some(chart => chart.group === "Bidang"));
+  assert.ok(labCharts.every(chart => chart.labs && chart.source.view === "validated"));
 });
 
 test("every laboratory has the same shared indicators and combined view compares MRB labs", () => {
@@ -115,5 +138,5 @@ test("all dated detail sources default to every source year without a hidden yea
     assert.equal(source.filters, undefined, chart.id);
     seen.add(source.view);
   }
-  assert.deepEqual([...seen].sort(), ["history", "mrb", "recap", "services"]);
+  assert.deepEqual([...seen].sort(), ["deadlines", "history", "mrb", "recap", "services"]);
 });

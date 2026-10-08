@@ -204,7 +204,7 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		if instrument == "" {
 			instrument = "Tidak tercatat"
 		}
-		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "Acuan umur": reference, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
+		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "Acuan umur": reference, "Alamat pelanggan (sumber)": p.Address, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
 	}
 	return data, 200, nil
 }
@@ -254,7 +254,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	var data *tableData
 	var status int
 	var err error
-	if q.Get("view") == "recap" {
+	if q.Get("view") == "deadlines" {
+		data, status, err = api.deadlineTable(r)
+	} else if q.Get("view") == "recap" {
 		data, status, err = api.recapTable(r)
 	} else {
 		data, status, err = api.serviceTable(r)
@@ -293,6 +295,10 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	}
 	configureExplorationChart(data, q)
 	data.Metrics = tableMetrics(data)
+	if q.Get("view") == "deadlines" {
+		data.Metrics = append(data.Metrics, deadlineMetrics(data)...)
+		data.Metrics[0].Label = "Kejadian perubahan target"
+	}
 	if q.Get("view") == "recap" {
 		data.Metrics[0].Label = "Sertifikat tercakup"
 		if metric := q.Get("metric"); metric == "frequency" || metric == "contribution" || metric == "customers" {
@@ -311,6 +317,9 @@ func configureExplorationChart(data *tableData, q url.Values) {
 	values := map[string]float64{}
 	for _, row := range data.Records {
 		label := row.Groups[data.Chart.Group]
+		if data.Chart.Type == "map" && label == "Belum terpetakan" {
+			continue
+		}
 		if strings.TrimSpace(label) == "" {
 			label = "Tidak tercatat"
 		}
@@ -374,7 +383,7 @@ func configureExplorationChart(data *tableData, q url.Values) {
 	if metric == "requests" && group == "Alat / Skema" {
 		limit = 12
 	}
-	if metric == "locations" && group == "Provinsi" {
+	if metric == "locations" && group == "Provinsi" && data.Chart.Type != "map" {
 		limit = 10
 	}
 	if limit > 0 && len(points) > limit {

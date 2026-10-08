@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import DashboardSkeleton from "./DashboardSkeleton";
 import styles from "./dashboard-loading.module.css";
 
-type Source = "mrb" | "history" | "certificates" | "services";
+type Source = "mrb" | "history" | "certificates" | "services" | "locations";
 const DashboardReadiness = createContext<((source: Source) => void) | null>(null);
 
 export function useDashboardReady(source: Source, ready: boolean) {
@@ -15,7 +15,7 @@ export function useDashboardReady(source: Source, ready: boolean) {
 export default function DashboardContent({ children }: { children: ReactNode }) {
   const [sources, setSources] = useState<Source[]>([]);
   const markReady = useCallback((source: Source) => setSources(previous => previous.includes(source) ? previous : [...previous, source]), []);
-  const loading = sources.length < 4;
+  const loading = sources.length < 5;
   return <DashboardReadiness.Provider value={markReady}>
     <div className={styles.root} aria-busy={loading} data-dashboard-loading={loading}>
       {loading && <DashboardSkeleton />}

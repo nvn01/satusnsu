@@ -106,6 +106,10 @@ func (b *mrbReport) row(sheet string, row int, values []any, style string, width
 		b.cell(sheet, fmt.Sprintf("%s%d", mrbColName(i+2), row), v)
 	}
 	b.style(sheet, row, 2, len(values)+1, style)
+	b.check(b.w.SetRowHeight(sheet, row, mrbRowHeight(values, widths)))
+}
+
+func mrbRowHeight(values []any, widths []float64) float64 {
 	height := 21.0
 	for i, v := range values {
 		if i >= len(widths) {
@@ -122,7 +126,7 @@ func (b *mrbReport) row(sheet string, row int, values []any, style string, width
 		}
 		height = max(height, float64(lines)*15+5)
 	}
-	b.check(b.w.SetRowHeight(sheet, row, min(409, height)))
+	return min(409, height)
 }
 
 func mrbNumberStyle(header string, value any) string {

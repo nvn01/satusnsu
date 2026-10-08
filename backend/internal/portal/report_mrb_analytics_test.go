@@ -2,14 +2,16 @@ package portal
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
 )
 
 func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t *testing.T) {
+	reason := strings.Repeat("Menunggu data pelanggan. ", 18)
 	data := buildDeadlineTable([]deadlineEvent{
-		{ID: "event1", SourceTable: "target_changes", SourceID: "101", RequestID: "request1", Order: "ORDER1", Field: "massa", Day: "2026-01-02", OldTarget: "2026-01-03", NewTarget: "2026-01-13", Reason: "Menunggu data"},
+		{ID: "event1", SourceTable: "target_changes", SourceID: "101", RequestID: "request1", Order: "ORDER1", Field: "massa", Day: "2026-01-02", OldTarget: "2026-01-03", NewTarget: "2026-01-13", Reason: reason},
 		{ID: "event2", SourceTable: "target_changes", SourceID: "102", RequestID: "request2", Order: "ORDER2", Field: "panjang", Day: "2026-01-04", NewTarget: "2026-01-14"},
 	}, "target_selesai")
 	data.Chart = buildTableChart(data, "Bidang")
@@ -53,5 +55,14 @@ func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t 
 	defer reopened.Close()
 	if value, _ := reopened.GetCellValue("Rincian Tenggat", "B8"); value != "ORDER2" {
 		t.Fatal("streamed source appendix did not survive export")
+	}
+	if value, _ := reopened.GetCellValue("Rincian Tenggat", "J7"); value != strings.TrimSpace(reason) {
+		t.Fatal("long source reason was lost")
+	}
+	if height, _ := reopened.GetRowHeight("Rincian Tenggat", 7); height <= 42 {
+		t.Fatal("long source reason is clipped by a fixed row height")
+	}
+	if height, _ := reopened.GetRowHeight("Tracking Tenggat", 10); height <= 42 {
+		t.Fatal("tracking grain note is clipped by a fixed row height")
 	}
 }

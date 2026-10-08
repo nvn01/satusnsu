@@ -137,7 +137,7 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 			b.check(err)
 		}
 		b.cell(sheet, "B2", strings.ToUpper(sheet)+" · MRB")
-		b.cell(sheet, "B3", "SPARTA • cohort mengikuti setiap tabel • seluruh tahun sumber kecuali sertifikat dan aktivitas tervalidasi 2026 • bukan data langsung")
+		b.cell(sheet, "B3", "SPARTA • periode dan grain mengikuti tiap tabel • kosong bukan nol")
 	}
 	for _, item := range tables {
 		ensure(item.Spec.Sheet)
@@ -266,7 +266,7 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 				}
 				cells = append(cells, excelize.Cell{StyleID: style, Value: v})
 			}
-			write(r+2+i, cells, 42)
+			write(r+2+i, cells, max(42, mrbRowHeight(values, widths)))
 		}
 		r += len(rows) + 4
 	}
@@ -283,7 +283,11 @@ func (b *mrbReport) reportNote(sheet, note string) {
 	b.cell(sheet, fmt.Sprintf("B%d", r), note)
 	b.check(b.w.MergeCell(sheet, fmt.Sprintf("B%d", r), fmt.Sprintf("%s%d", end, r)))
 	b.style(sheet, r, 2, len(b.widths[sheet])+1, "note")
-	b.check(b.w.SetRowHeight(sheet, r, 42))
+	width := 0.0
+	for _, value := range b.widths[sheet] {
+		width += value
+	}
+	b.check(b.w.SetRowHeight(sheet, r, mrbRowHeight([]any{note}, []float64{width})))
 }
 
 func (b *mrbReport) analyticsChart(sheet, title string, data tableChart, start, end int) {

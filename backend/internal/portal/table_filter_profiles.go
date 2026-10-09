@@ -89,8 +89,10 @@ func configureTableFilters(data *tableData, q url.Values) {
 		}
 		for _, column := range data.Columns {
 			if column.Label == "No. Order" {
+				if _, exists := row.Groups["Jenis Order"]; !exists {
+					row.Details = append(row.Details, mrqField{Label: "Jenis Order", Value: tableOrderKind(order)})
+				}
 				row.Groups["Jenis Order"] = tableOrderKind(order)
-				row.Details = append(row.Details, mrqField{Label: "Jenis Order", Value: tableOrderKind(order)})
 				break
 			}
 		}

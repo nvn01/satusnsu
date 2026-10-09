@@ -23,6 +23,18 @@ func TestDeadlineFiltersAndInsightsDistinguishOrdersFromEvents(t *testing.T) {
 	}, "target_selesai")
 	q := url.Values{"view": {"deadlines"}, "group": {"Alasan"}}
 	configureTableFilters(data, q)
+	configureTableFilters(data, q) // Combined cohorts reuse already classified rows.
+	for _, row := range data.Records {
+		n := 0
+		for _, field := range row.Details {
+			if field.Label == "Jenis Order" {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Fatalf("duplicated derived order label: %+v", row.Details)
+		}
+	}
 	buildTableFilterOptions(data)
 	if len(data.Facets) != 4 || data.Facets[0].Label != "Jenis Order" || data.Facets[1].Label != "Arah Perubahan" || len(data.NumericFilters) != 1 || data.NumericFilters[0].Label != "Selisih Target (hari)" {
 		t.Fatalf("wrong filter priorities: %+v %+v", data.Facets, data.NumericFilters)

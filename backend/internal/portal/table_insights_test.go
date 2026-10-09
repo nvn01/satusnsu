@@ -127,3 +127,22 @@ func TestReportingInsightsKeepYearsAndTargetSeriesSeparate(t *testing.T) {
 		t.Fatalf("targets, achievements or years were added together: %+v", values)
 	}
 }
+
+func TestReportingFiltersDoNotRepeatLaboratoryAndYearAliases(t *testing.T) {
+	data := newExplorationTable("report", "", []tableColumn{{"Kategori", "text"}, {"Seri", "text"}, {"Tahun Sumber", "text"}, {"Laboratorium", "text"}, {"Nilai", "number"}}, []string{"Kategori", "Seri", "Tahun Sumber", "Laboratorium"})
+	for i, row := range [][]any{{"M", "2025", "2025", "Massa", 40.0}, {"M", "2026", "2026", "Massa", 39.0}} {
+		addExplorationRow(data, string(rune('a'+i)), "source", "1", "", row, nil)
+	}
+	q := url.Values{"view": {"mrb"}, "metric": {"cmc-profile"}, "group": {"Kategori"}}
+	configureTableFilters(data, q)
+	buildTableFilterOptions(data)
+	if containsTableLabel(data.FacetLabels, "Laboratorium") || containsTableLabel(data.FacetLabels, "Tahun Sumber") || tableFacetTitle(q, "Seri") != "Tahun" {
+		t.Fatalf("duplicate laboratory/year controls: %+v", data.Facets)
+	}
+	data = normalizeTable("sparta", url.Values{}, tableSourceResponse{})
+	q = url.Values{"view": {"sparta"}, "chartId": {"sparta-target"}}
+	configureTableFilters(data, q)
+	if !containsTableLabel(data.FacetLabels, "Kepatuhan target") || containsTableLabel(data.FacetLabels, "Target selesai") {
+		t.Fatalf("duplicate target compliance aliases: %+v", data.FacetLabels)
+	}
+}

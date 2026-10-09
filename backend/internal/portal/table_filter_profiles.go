@@ -78,6 +78,18 @@ func configureTableFilters(data *tableData, q url.Values) {
 		}
 	case "mrb":
 		labels = []string{"Laboratorium", "Tahun Sumber", "Kategori", "Seri", "Status / Keterangan"}
+		switch metric {
+		case "personnel", "gender", "cmc-profile", "cmc-count", "guidelines", "papers":
+			// These categories already represent the laboratory or team.
+			if q.Get("group") == "Laboratorium" {
+				labels = withoutTableLabel(labels, "Kategori")
+			} else {
+				labels = withoutTableLabel(labels, "Laboratorium")
+			}
+		}
+		if q.Get("group") != "Tahun Sumber" && (sameTableValues(data, "Kategori", "Tahun Sumber") || sameTableValues(data, "Seri", "Tahun Sumber")) {
+			labels = withoutTableLabel(labels, "Tahun Sumber")
+		}
 	default:
 		return
 	}
@@ -125,12 +137,35 @@ func tableFacetTitle(q url.Values, label string) string {
 		return ""
 	}
 	if label == "Kategori" {
-		return map[string]string{"personnel": "Tim", "gender": "Tim", "education": "Pendidikan terakhir", "positions": "Jabatan fungsional", "training": "Program kompetensi", "ilc": "Jenis perbandingan", "guidelines": "Laboratorium pada grafik", "papers": "Laboratorium pada grafik", "sni": "Tahun penetapan", "iku": "Indikator", "maintenance-estimates": "Pekerjaan pemeliharaan"}[q.Get("metric")]
+		return map[string]string{"personnel": "Tim", "gender": "Tim", "education": "Pendidikan terakhir", "positions": "Jabatan fungsional", "training": "Program kompetensi", "ilc": "Jenis perbandingan", "guidelines": "Laboratorium", "papers": "Laboratorium", "cmc-profile": "Laboratorium", "cmc-count": "Laboratorium", "certificates": "Tahun", "development": "Tahun", "recalibration": "Tahun", "maintenance": "Tahun", "pnbp": "Tahun", "budget": "Tahun", "pnbp-monthly": "Bulan", "sni": "Tahun penetapan", "iku": "Indikator", "maintenance-estimates": "Pekerjaan pemeliharaan"}[q.Get("metric")]
 	}
 	if label == "Seri" {
-		return map[string]string{"gender": "Gender", "development": "Status pengembangan", "recalibration": "Tahap rekalibrasi", "maintenance": "Status pemeliharaan", "pnbp": "Target / capaian", "budget": "Pagu / penggunaan"}[q.Get("metric")]
+		return map[string]string{"gender": "Gender", "development": "Status pengembangan", "recalibration": "Tahap rekalibrasi", "maintenance": "Status pemeliharaan", "pnbp": "Target / capaian", "budget": "Pagu / penggunaan", "cmc-profile": "Tahun", "pnbp-monthly": "Tahun", "papers": "Tahun", "certificates": "Laboratorium"}[q.Get("metric")]
 	}
 	return ""
+}
+
+func withoutTableLabel(labels []string, remove string) []string {
+	result := []string{}
+	for _, label := range labels {
+		if label != remove {
+			result = append(result, label)
+		}
+	}
+	return result
+}
+
+func sameTableValues(data *tableData, first, second string) bool {
+	if len(data.Records) == 0 {
+		return false
+	}
+	for _, row := range data.Records {
+		a, b := tableFacetValue(data, row, first), tableFacetValue(data, row, second)
+		if a == "" || a != b {
+			return false
+		}
+	}
+	return true
 }
 
 func containsTableLabel(labels []string, label string) bool {

@@ -17,4 +17,3 @@
 .side p { padding: 8px 0; }
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 820px) { .section { padding: 14px; } .heading { flex-direction: row; flex-wrap: wrap; gap: 12px; } .heading > strong { margin-left: auto; } .layout { gap: 20px; } }
-.finding{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #e2e8f0}.finding>strong{font-size:11px;color:#056992}.finding p{display:block;margin:7px 0 0;padding:0;border:0;color:#557187;font-size:12px;line-height:1.6}

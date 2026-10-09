@@ -11,8 +11,6 @@ import { useDashboardReady } from "./DashboardContent";
 import styles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { mrbLaboratories } from "../lib/analysis-pages";
-import { chartInsight } from "../lib/chart-insight";
-import ChartInsight, { InsightHeading } from "./ChartInsight";
 
 type Source = { mode?: string; label: string; cutoff: string; sourceRows: number; unclassified: number; notes: string[] };
 type Point = { label: string; count: number; amount?: number };
@@ -28,9 +26,8 @@ const percent = (n: number, d: number) => d ? `${count(n / d * 100)}%` : "–";
 
 function Chart({ title, points, currency = false, onOpen }: { title: string; points: Point[]; currency?: boolean; onOpen: () => void }) {
   const max = Math.max(1, ...points.map(p => currency ? p.amount ?? 0 : p.count));
-  const insight = chartInsight({ title, type: "bar", currency, valueLabel: /permohonan|antrean/i.test(title) ? "permohonan" : "catatan", points: points.map(point => ({ label: point.label, value: currency ? point.amount ?? 0 : point.count })) });
-  return <article className={styles.panel}><header><InsightHeading title={title} insight={insight} /><button type="button" onClick={onOpen}><Table2 size={15} aria-hidden="true" />Lihat data</button></header>
-    <ChartInsight insight={insight}><DashboardChartPreview label={title} onOpen={onOpen}>{points.length ? <div className={styles.bars}>{points.map(p => { const value = currency ? p.amount ?? 0 : p.count; return <button type="button" className={styles.barRow} key={p.label} onClick={onOpen} title={`${p.label}: ${currency ? money(value) : count(value)}`}><span className={styles.barLabel}>{p.label}</span><span className={styles.track}><i style={{ width: `${value / max * 100}%`, background: currency ? "#dc5b41" : "#056992" }} /></span><strong>{currency ? compactMoney(value) : count(value)}</strong></button>; })}</div> : <p className={styles.empty}>Tidak ada catatan dalam pilihan ini.</p>}</DashboardChartPreview></ChartInsight>
+  return <article className={styles.panel}><header><h3>{title}</h3><button type="button" onClick={onOpen}><Table2 size={15} aria-hidden="true" />Lihat data</button></header>
+    <DashboardChartPreview label={title} onOpen={onOpen}>{points.length ? <div className={styles.bars}>{points.map(p => { const value = currency ? p.amount ?? 0 : p.count; return <button type="button" className={styles.barRow} key={p.label} onClick={onOpen} title={`${p.label}: ${currency ? money(value) : count(value)}`}><span className={styles.barLabel}>{p.label}</span><span className={styles.track}><i style={{ width: `${value / max * 100}%`, background: currency ? "#dc5b41" : "#056992" }} /></span><strong>{currency ? compactMoney(value) : count(value)}</strong></button>; })}</div> : <p className={styles.empty}>Tidak ada catatan dalam pilihan ini.</p>}</DashboardChartPreview>
   </article>;
 }
 

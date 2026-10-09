@@ -15,15 +15,16 @@
 .exportMenu summary:focus-visible, .exportMenu button:focus-visible { outline: 2px solid #119cd9; outline-offset: 2px; }
 .chartSection { padding: 12px; margin-top: 18px; background: #edf6fc; border: 1px solid #d5e6f1; border-radius: 14px; }
 .sectionTitle { width: fit-content; min-width: min(260px, 100%); max-width: 100%; margin: -24px auto 12px; padding: 7px 22px; border: 1px solid #bdd8e9; border-radius: 7px; background: #dceefa; color: #17618b; text-align: center; font-size: 13px; font-weight: 700; }
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.card { display: flex; flex-direction: column; min-width: 0; padding: 18px 18px 0; border: 1px solid #d5e2eb; border-radius: 9px; background: #fff; overflow: hidden; container-type: inline-size; }
-.card header { display: grid; align-items: center; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; min-width: 0; padding: 14px 14px 0; border: 1px solid #d5e2eb; border-radius: 9px; background: #fff; overflow: hidden; }
+.card header { display: grid; align-items: center; min-height: 36px; margin-bottom: 7px; }
+.card h3 { margin: 0; text-align: center; font-size: 15px; font-weight: 650; line-height: 1.4; }
 .wide { grid-column: 1 / -1; }
 .slicer { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; color: #64748b; font-size: 10px; }
 .slicer select { max-width: 100%; min-width: 0; height: 26px; padding: 0 22px 0 7px; background: #fff; border: 1px solid #cbdfea; border-radius: 5px; color: #173d52; font: inherit; font-size: 10px; }
 .preview { flex: 1; min-height: 172px; }
-.cardActions { display: flex; justify-content: center; margin: 16px -18px 0; border-top: 1px solid #edf2f6; background: #f8fbfd; }
-.cardActions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 38px; border: 0; background: transparent; color: #17618b; font: inherit; font-size: 12px; cursor: pointer; }
+.cardActions { display: flex; justify-content: center; margin: 8px -14px 0; border-top: 1px solid #edf2f6; background: #f8fbfd; }
+.cardActions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 36px; border: 0; background: transparent; color: #17618b; font: inherit; font-size: 11px; cursor: pointer; }
 .cardActions button:hover { background: #e6f3fc; }
 .card button:focus-visible, .slicer select:focus-visible { outline: 2px solid #119cd9; outline-offset: -2px; }
 .plotScroll { max-width: 100%; overflow: auto; }
@@ -37,7 +38,7 @@
 .legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 0; margin: 2px 0 8px; list-style: none; color: #475569; font-size: 11px; }
 .legend li { display: flex; align-items: center; gap: 5px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
-.preview .legend { gap: 5px 9px; font-size: 11px; margin: 0 0 5px; }
+.preview .legend { gap: 5px 9px; font-size: 10px; margin: 0 0 5px; }
 .preview .legend i { width: 7px; height: 7px; }
 .pieLayout { display: grid; grid-template-columns: minmax(180px, 1fr) 1fr; align-items: center; gap: 20px; min-height: 280px; }
 .pieLayout svg { display: block; width: 100%; max-width: 290px; margin: auto; }
@@ -46,9 +47,9 @@
 .pieLayout li i { width: 9px; height: 9px; border-radius: 2px; }
 .pieLayout li strong { font-weight: 650; white-space: nowrap; }
 .preview .pieLayout { grid-template-columns: 1fr; gap: 4px; min-height: 0; }
-.preview .pieLayout svg { max-width: 188px; }
+.preview .pieLayout svg { max-width: 154px; }
 .preview .pieLayout ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; }
-.preview .pieLayout li button { grid-template-columns: 7px 1fr auto; gap: 5px; font-size: 11px; padding: 3px 0; }
+.preview .pieLayout li button { grid-template-columns: 7px 1fr auto; gap: 5px; font-size: 9px; padding: 3px 0; }
 .preview .pieLayout li i { width: 7px; height: 7px; }
 .bullets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .bullets > div { min-width: 0; padding: 14px 16px; border: 1px solid #e1ebf2; border-radius: 8px; background: #fbfdff; }
@@ -87,6 +88,12 @@
 .dataNote p { margin: 7px 0 0; }
 @container (min-width: 850px) {
   .grid[data-layout="services"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 1050px) {
+  .grid[data-layout="people"], .grid[data-layout="capacity"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 1150px) {
+  .grid[data-layout="scientific"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (max-width: 540px) {
   .heading { flex-direction: column; align-items: flex-start; gap: 10px; }

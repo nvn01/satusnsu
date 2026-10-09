@@ -13,4 +13,3 @@
 @media(max-width:760px){.page{padding:20px 15px;border-radius:15px}.heading{display:grid;gap:15px}.heading h2{font-size:20px}.export{justify-self:start}.export>div{left:0;right:auto}.controls p{width:100%;margin-left:0}.grid{grid-template-columns:1fr}.section{padding:31px 10px 10px}.section>h2{min-width:0;font-size:14px}.visual{padding:6px 10px 0}.metrics{gap:10px}.metric{padding:13px;gap:8px}.metric svg{width:20px}.metric strong{font-size:25px}}
 @media(max-width:400px){.metrics{grid-template-columns:1fr}.controls label{width:100%}}
 @keyframes shimmer{to{background-position:-150% 0}}@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
-.chart{container-type:inline-size}.chartHeading{padding:18px 18px 0}.chartHeading h3{padding:0;text-align:left}.chartBody{display:flex;flex:1;min-width:0;padding:16px 18px 18px}.chartBody .visual{padding:0}.chart .detail{margin-top:0}

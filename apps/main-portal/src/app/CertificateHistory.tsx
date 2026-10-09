@@ -9,8 +9,6 @@ import DashboardSection from "./DashboardSection";
 import { useDashboardReady } from "./DashboardContent";
 import styles from "./certificate-history.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
-import { chartInsight } from "../lib/chart-insight";
-import { InsightHeading } from "./ChartInsight";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
 const format = (value: number) => value.toLocaleString("id-ID");
@@ -41,11 +39,10 @@ export default function CertificateHistory() {
   const external = years.reduce((sum, item) => sum + item.external, 0);
   const internal = years.reduce((sum, item) => sum + item.internal, 0);
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
-  const insight = chartInsight({ title: "Sertifikat menurut tahun", group: "Tahun", type: "column", valueLabel: "sertifikat", points: years.map(item => ({ label: String(item.year), value: item.total })) });
   function open() { if (!shortcut({ view: "history", chartId: "history-year", year: 0 })) setIsOpen(true); }
   return <DashboardSection title="Riwayat sertifikat">
     <div className={styles.section}>
-    <div className={styles.heading}><InsightHeading title="Perkembangan 2020–2026" insight={insight} /><strong>{format(total)}<small> sertifikat</small></strong></div>
+    <div className={styles.heading}><h3>Perkembangan 2020–2026</h3><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
       <DashboardChartPreview className={styles.chart} label="Sertifikat menurut tahun" onOpen={open}>
         {years.map(item => (
@@ -55,7 +52,6 @@ export default function CertificateHistory() {
         ))}
       </DashboardChartPreview>
       <div className={styles.side}>
-        {insight && <div className={styles.finding}><strong>Inti temuan</strong><p>{insight.detail}</p><p>Tahun 2026 masih berjalan. Bandingkan periode yang setara sebelum menilai perubahan tahunan.</p></div>}
         <div className={styles.sideHeader}><span>Jenis pelanggan</span><span>Jumlah</span></div>
         <p><span>Eksternal</span><strong style={{ background: relationShades[0] }}>{format(external)}</strong></p>
         <p><span>Internal laboratorium</span><strong style={{ background: relationShades[1] }}>{format(internal)}</strong></p>

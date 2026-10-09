@@ -11,8 +11,6 @@ import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 import ValidatedActivities from "./ValidatedActivities";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
-import { chartInsight, type ChartInsight as Insight } from "../lib/chart-insight";
-import ChartInsight, { InsightHeading } from "./ChartInsight";
 
 type Item = { name: string; count: number };
 type TargetDivision = { name: string; total: number; known: number; onTime: number };
@@ -34,14 +32,13 @@ const displayDivision = (value: string) => divisionNames[value] ?? value;
 const number = (value: number) => value.toLocaleString("id-ID");
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value)) : "–";
 
-function Panel({ title, onOpen, children, className = "", insight }: {
+function Panel({ title, kicker, onOpen, children, className = "" }: {
   title: string; kicker: string; chartId: string; note?: string; onOpen: () => void;
-  children: React.ReactNode; className?: string; insight?: Insight;
+  children: React.ReactNode; className?: string;
 }) {
   return <article className={`${styles.panel} ${className}`}>
-    <header className={styles.panelHeader}><InsightHeading title={title} insight={insight} /></header>
-    <ChartInsight insight={insight}><DashboardChartPreview label={title} onOpen={onOpen}>{children}</DashboardChartPreview></ChartInsight>
-    <button type="button" className={styles.panelAction} onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button>
+    <header className={styles.panelHeader}><div><span>{kicker}</span><h3>{title}</h3></div><button type="button" onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button></header>
+    <DashboardChartPreview label={title} onOpen={onOpen}>{children}</DashboardChartPreview>
   </article>;
 }
 
@@ -92,11 +89,6 @@ export default function SpartaAnalytics({ summary = false }: { summary?: boolean
 
   if (error) return <div role="alert" className={styles.loadState}>{error}</div>;
   if (!data) return <div className={styles.loadState}>Memuat ringkasan SPARTA…</div>;
-  const distribution = (title: string, items: Item[], group?: string) => chartInsight({ title, group, type: "bar", valueLabel: "sertifikat", points: items.map(item => ({ label: displayDivision(item.name), value: item.count })) });
-  const monthlyInsight = distribution("Sertifikat per bulan", data.monthly.map((count, i) => ({ name: months[i], count })), "Bulan");
-  const divisionInsight = distribution("Sertifikat menurut bidang", data.divisions);
-  const durationInsight: Insight = { headline: `Median waktu daftar sampai pengesahan ${number(data.medianDays)} hari`, detail: `Dihitung dari sertifikat yang memiliki pasangan tanggal valid pada ekspor.`, action: "Tinjau kelompok durasi terlama untuk menentukan order yang perlu ditelusuri." };
-  const targetInsight: Insight | undefined = data.targetKnown ? { headline: `${onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}% sertifikat memenuhi target pada ekspor`, detail: `${number(data.onTime)} dari ${number(data.targetKnown)} sertifikat dengan target terisi. ${number(data.late)} melewati target.`, action: "Tinjau sertifikat yang terlambat dan riwayat perubahan tenggatnya." } : undefined;
   return <>
     <div className={styles.kpiTray}>
       <div className={styles.kpiGrid} data-summary={summary}>
@@ -140,10 +132,10 @@ export default function SpartaAnalytics({ summary = false }: { summary?: boolean
     <DashboardSection title="Volume layanan">
     <p className={styles.sectionMeta}>Sertifikat · {sourceDate}</p>
     <div className={styles.heroGrid}>
-      <Panel title="Sertifikat per bulan" chartId="sparta-months" kicker="TREN 2026" insight={monthlyInsight} onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
+      <Panel title="Sertifikat per bulan" chartId="sparta-months" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
         <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><span className={styles.monthTrack}>{count ? <strong style={{ bottom: `calc(${count / maxMonth * 100}% + 3px)` }}>{number(count)}</strong> : null}<i style={{ height: `${count / maxMonth * 100}%` }} /></span><small>{months[index]}</small></button>)}</div>
       </Panel>
-      <Panel title="Menurut bidang MRB" chartId="sparta-divisions" kicker="SEBARAN BIDANG" insight={divisionInsight} onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
+      <Panel title="Menurut bidang MRB" chartId="sparta-divisions" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
         <RankedBars items={data.divisions} total={data.total} color="#dc5b41" label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />
       </Panel>
     </div>
@@ -161,11 +153,11 @@ export default function SpartaAnalytics({ summary = false }: { summary?: boolean
 
     <DashboardSection title="Proses kalibrasi">
     <div className={styles.processGrid}>
-      <Panel title="Durasi penyelesaian" chartId="sparta-duration" kicker="DARI PENDAFTARAN" insight={durationInsight} onOpen={() => open("all", "", "Durasi penyelesaian", "Rentang dari tanggal daftar hingga pengesahan sertifikat.", "Rentang durasi")} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
+      <Panel title="Durasi penyelesaian" chartId="sparta-duration" kicker="DARI PENDAFTARAN" onOpen={() => open("all", "", "Durasi penyelesaian", "Rentang dari tanggal daftar hingga pengesahan sertifikat.", "Rentang durasi")} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
         <div className={styles.median}><strong>{number(data.medianDays)}</strong><span>hari median</span></div>
-        <RankedBars items={data.durationBuckets} total={data.total} color="#056992" onSelect={item => open("duration", item.name, `Durasi ${item.name}`, "Rentang waktu dari pendaftaran hingga pengesahan sertifikat.")} />
+        <RankedBars items={data.durationBuckets} total={data.total} color="#e09132" onSelect={item => open("duration", item.name, `Durasi ${item.name}`, "Rentang waktu dari pendaftaran hingga pengesahan sertifikat.")} />
       </Panel>
-      <Panel title="Target selesai pada ekspor" chartId="sparta-target" kicker="TEPAT WAKTU" insight={targetInsight} onOpen={() => open("all", "", "Target selesai pada ekspor", "Perbandingan pengesahan dengan target selesai pada snapshot.", "Target selesai")} note="Target dapat berubah di SPARTA; perbandingan memakai target yang ada pada snapshot ini.">
+      <Panel title="Target selesai pada ekspor" chartId="sparta-target" kicker="TEPAT WAKTU" onOpen={() => open("all", "", "Target selesai pada ekspor", "Perbandingan pengesahan dengan target selesai pada snapshot.", "Target selesai")} note="Target dapat berubah di SPARTA; perbandingan memakai target yang ada pada snapshot ini.">
         <div className={styles.targetSplit}>
           <button type="button" onClick={() => open("target", "tepat", "Sesuai target selesai", "Tanggal pengesahan tidak melewati target selesai pada ekspor.")}><span>Sesuai target</span><strong>{number(data.onTime)}</strong></button>
           <button type="button" onClick={() => open("target", "lewat", "Melewati target selesai", "Tanggal pengesahan melewati target selesai pada ekspor.")}><span>Melewati target</span><strong>{number(data.late)}</strong></button>

@@ -14,9 +14,6 @@ import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
-import { chartInsight } from "../lib/chart-insight";
-import ChartInsight, { InsightHeading } from "./ChartInsight";
-import { sourceDataNote } from "../lib/analysis-notes";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -134,7 +131,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
     return <div className={styles.horizontalBars} role="group" aria-label={chart.title}>
       {points.map((point, index) => <div className={styles.barGroup} key={point.label}><strong>{point.label}</strong>{series.map(item => {
-        const missing = point.missing || item.missing?.[index];
+        const missing = item.missing?.[index] || !Number.isFinite(item.values[index]);
         return <HorizontalBar key={item.label} label={item.label} category={point.label} series={item.label} value={missing ? "–" : value(item.values[index])} width={missing ? 0 : item.values[index] / seriesMax * 100} color={`#${item.color}`} onPoint={!point.remainder && !missing ? onPoint : undefined} selection={selection} />;
       })}</div>)}
     </div>;
@@ -434,7 +431,6 @@ export default function RecordTable({ source, initialGroup, explorable = false }
   const selectedRow = data?.records.find(row => row.id === expanded);
   const contextChart = chartContext ?? data?.chart;
   const visibleChart = contextChart && !presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { ...contextChart, type: "heatmap" } : contextChart;
-  const insight = visibleChart && !loading ? chartInsight(visibleChart, sourceDataNote(source)) : undefined;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
@@ -454,8 +450,8 @@ export default function RecordTable({ source, initialGroup, explorable = false }
     })}</div>
     </div>
     {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
-      <header><InsightHeading title={visibleChart.title} insight={insight} id={chartTitleId} />{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
-      <ChartInsight insight={insight} wide><div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div></ChartInsight>
+      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
+      <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>
     </section>}
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder={source.view === "mrb" ? "Kategori, laboratorium, judul, status, sumber…" : "Sertifikat, order, bidang, kantor, alat, petugas…"} onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>

@@ -11,7 +11,7 @@ import DashboardChartPreview from "./DashboardChartPreview";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
 import MrbVisual from "./MrbVisual";
-import AnalysisPeriod, { type AnalysisPeriodData } from "./AnalysisPeriod";
+import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
@@ -85,14 +85,14 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
   }, [ready, queryString]);
-  const chart = result.chart && option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { ...result.chart, type: "heatmap" } : result.chart;
+  const title = analysisPeriodTitle(option.title, result.period, String(analysisSource(option, lab, year).year ?? "0"));
+  const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const wide = reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
-  return <article ref={root} data-chart={option.id} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "")} aria-label={option.title} aria-busy={!chart && !result.error}>
-    <h3><Link href={href}>{option.title}</Link></h3>
-    <AnalysisPeriod period={result.period} unit={chart?.valueLabel} />
-    {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
-    <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + option.title}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>
+  return <article ref={root} data-chart={option.id} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
+    <h3><Link href={href}>{title}</Link></h3>
+    {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + title}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }
 
@@ -121,7 +121,6 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "0" }
         {(page.labFilter || dated) && <div className={styles.controls}>
           {page.labFilter && <label>Laboratorium<select aria-label="Laboratorium MRB" value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · MRB</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
           {dated && <label>Periode analisis<select aria-label="Periode analisis" value={year} onChange={event => choosePeriod(event.target.value)}><option value="0">Seluruh tahun yang tersedia</option><option value="2026">Rekap 2026 · periode berjalan</option>{year !== "0" && year !== "2026" && <option value={year}>Rekap {year}</option>}</select></label>}
-          {dated && <p className={styles.periodHelp}>Pilihan tahun berlaku pada data tahunan. Stok, kegiatan terkait sertifikat 2026, dan ekspor tetap mengikuti periode sumber yang tertulis pada grafik.</p>}
         </div>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}

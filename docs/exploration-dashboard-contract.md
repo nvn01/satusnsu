@@ -455,6 +455,11 @@ cohorts retain their explicit source periods. Pending data is not filled with
 estimated current-year values. `tableData.period` reports basis and recorded
 date range before row filters; it does not assert complete live YTD coverage.
 Chart units identify counts of tools, events, responses or certificates.
+In the portal, display the source year or range as a short chart-title suffix
+(for example, `Sertifikat yang dilaporkan MRB · 2021–2025`). Do not add a period,
+date-basis or coverage paragraph under the title or beside the period picker.
+Overview, detail and PNG titles use the same period metadata; detail data-note
+disclosures remain available.
 
 `view=deadlines&direction=postponed` includes only complete old/new target pairs
 where the new target is later. One row remains one event, unlike `view=delays`

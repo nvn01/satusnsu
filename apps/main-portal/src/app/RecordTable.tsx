@@ -15,7 +15,7 @@ import ChartShapeSelect from "./ChartShapeSelect";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
 import { sourceDataNote } from "../lib/analysis-notes";
-import AnalysisPeriod, { type AnalysisPeriodData } from "./AnalysisPeriod";
+import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -262,7 +262,8 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 function ExportDiagram({ data, note, caption, chartRef }: { data: TableData; note: string; caption: string; chartRef: RefObject<HTMLDivElement | null> }) {
-  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{data.chart.title}</h3><p>{note}</p><AnalysisPeriod period={data.period} unit={data.chart.valueLabel}/></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
+  const chart = { ...data.chart, title: analysisPeriodTitle(data.chart.title, data.period) };
+  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{chart.title}</h3><p>{note}</p></header><Diagram chart={chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
 }
 
 function blobBase64(blob: Blob): Promise<string> {
@@ -274,7 +275,7 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, initialGroup, explorable = false }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; explorable?: boolean }) {
+export default function RecordTable({ source, initialGroup, explorable = false, onPeriodChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void }) {
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<FilterValues>(() => typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {});
@@ -330,6 +331,7 @@ export default function RecordTable({ source, initialGroup, explorable = false }
         .then(body => {
           if (controller.signal.aborted) return;
           setData(body);
+          onPeriodChange?.(body.period);
           // Replace comparison context only when the new query has settled.
           if (!hasChartSelection) setChartContext(null);
         })
@@ -337,7 +339,7 @@ export default function RecordTable({ source, initialGroup, explorable = false }
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, debounceSearch ? 250 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [queryString, hasChartSelection]);
+  }, [queryString, hasChartSelection, onPeriodChange]);
   useEffect(() => {
     if (!exportOpen) return;
     const node = (exportOpen === "all" ? allExportRef : selectedExportRef).current;
@@ -433,7 +435,7 @@ export default function RecordTable({ source, initialGroup, explorable = false }
   const currentPage = data?.page ?? page;
   const selectedRow = data?.records.find(row => row.id === expanded);
   const contextChart = chartContext ?? data?.chart;
-  const visibleChart = contextChart && !presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { ...contextChart, type: "heatmap" } : contextChart;
+  const visibleChart = contextChart ? { ...contextChart, title: analysisPeriodTitle(contextChart.title, data?.period, String(source.year ?? "0")), ...(!presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
@@ -441,7 +443,6 @@ export default function RecordTable({ source, initialGroup, explorable = false }
     </div>;
   }
   return <div className={styles.tableView}>
-    <AnalysisPeriod period={data?.period} unit={data?.chart.valueLabel} />
     <details className={styles.sourceNote}><summary>Catatan data</summary><p>{sourceDataNote(source, group)}</p></details>
     <div className={styles.chartToolbar}>
     {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {

@@ -46,6 +46,7 @@ func (api *spartaAPI) loadComparisonTable(r *http.Request) (*tableData, int, err
 	}
 	sort.SliceStable(data.Records, func(i, j int) bool { return data.Records[i].Date > data.Records[j].Date })
 	data.SourceTotal = len(data.Records)
+	configureTableFilters(data, r.URL.Query())
 	buildTableFilterOptions(data)
 	if err := filterTableCategory(data, r.URL.Query().Get("category")); err != nil {
 		return nil, 400, err

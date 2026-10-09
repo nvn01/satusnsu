@@ -140,3 +140,9 @@ test("all dated detail sources default to every source year without a hidden yea
   }
   assert.deepEqual([...seen].sort(), ["deadlines", "delays", "history", "mrb", "recap", "services"]);
 });
+
+test("TAT omits removed comparisons and inferred sub-scopes", () => {
+  const page = analysisPages.find(page => page.slug === "turnaround-time");
+  assert.equal(page.charts.length, 8);
+  assert.ok(!page.charts.some(chart => ["delays-Sublingkup / laboratorium", "deadlines-Status Sertifikat", "deadlines-Ketepatan Target"].includes(chart.id)));
+});

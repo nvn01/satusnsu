@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { type AnalysisPage, analysisPath, analysisSource } from "../lib/analysis-pages";
-import { chartDataNote } from "../lib/analysis-notes";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
@@ -28,7 +27,6 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => setSnapshot(event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>}
-    <details className={styles.dataNote}><summary>Catatan data</summary><p>{chartDataNote(page, chart)}</p></details>
     <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} description={chart.title} explorable />
   </section>;
 }

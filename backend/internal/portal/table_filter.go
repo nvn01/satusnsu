@@ -17,8 +17,9 @@ type tableFacetOption struct {
 }
 
 type tableFacet struct {
-	Label   string             `json:"label"`
-	Options []tableFacetOption `json:"options"`
+	Label        string             `json:"label"`
+	DisplayLabel string             `json:"displayLabel,omitempty"`
+	Options      []tableFacetOption `json:"options"`
 }
 
 type tableNumericFilter struct {
@@ -71,6 +72,9 @@ func buildSpartaChartFacets(data *tableData) {
 		label  string
 		values []string
 	}{{"Bulan", months}, {"Rentang durasi", []string{"0–30 hari", "31–60 hari", "61–90 hari", "91–180 hari", ">180 hari"}}} {
+		if data.FacetLabels != nil && !containsTableLabel(data.FacetLabels, spec.label) {
+			continue
+		}
 		counts := map[string]int{}
 		for _, row := range data.Records {
 			counts[row.Groups[spec.label]]++
@@ -99,6 +103,9 @@ func buildTableFilterOptions(data *tableData) {
 			available[column.Label] = true
 		}
 		if column.Type != "number" && column.Type != "currency" {
+			continue
+		}
+		if data.NumericLabels != nil && !containsTableLabel(data.NumericLabels, column.Label) {
 			continue
 		}
 		i := len(data.NumericFilters)
@@ -171,7 +178,7 @@ func buildTableFilterOptions(data *tableData) {
 			options = append(options, tableFacetOption{Value: value, Count: count})
 		}
 		sort.Slice(options, func(i, j int) bool { return options[i].Value < options[j].Value })
-		data.Facets = append(data.Facets, tableFacet{Label: label, Options: options})
+		data.Facets = append(data.Facets, tableFacet{Label: label, DisplayLabel: tableFacetTitle(data.Query, label), Options: options})
 	}
 }
 
@@ -183,7 +190,7 @@ func filterTableFacets(data *tableData, query url.Values) error {
 	bounds := map[string]tableBounds{}
 	if raw := query.Get("filters"); raw != "" {
 		var fields map[string][]json.RawMessage
-		if json.Unmarshal([]byte(raw), &fields) != nil || fields == nil || len(fields) > len(tableFacetLabels) {
+		if json.Unmarshal([]byte(raw), &fields) != nil || fields == nil || len(fields) > len(data.Facets) {
 			return errors.New("Pilihan filter tidak valid")
 		}
 		for label, values := range fields {
@@ -226,13 +233,19 @@ func filterTableFacets(data *tableData, query url.Values) error {
 	}
 	numeric := map[string]int{}
 	for label, bound := range bounds {
+		allowedNumber := false
+		for _, filter := range data.NumericFilters {
+			if filter.Label == label {
+				allowedNumber = true
+			}
+		}
 		column := -1
 		for i, candidate := range data.Columns {
 			if candidate.Label == label && (candidate.Type == "currency" || candidate.Type == "number") {
 				column = i
 			}
 		}
-		if column < 0 || bound.Min == nil && bound.Max == nil || bound.Min != nil && (math.IsNaN(*bound.Min) || math.IsInf(*bound.Min, 0)) || bound.Max != nil && (math.IsNaN(*bound.Max) || math.IsInf(*bound.Max, 0)) || bound.Min != nil && bound.Max != nil && *bound.Min > *bound.Max {
+		if !allowedNumber || column < 0 || bound.Min == nil && bound.Max == nil || bound.Min != nil && (math.IsNaN(*bound.Min) || math.IsInf(*bound.Min, 0)) || bound.Max != nil && (math.IsNaN(*bound.Max) || math.IsInf(*bound.Max, 0)) || bound.Min != nil && bound.Max != nil && *bound.Min > *bound.Max {
 			return errors.New("Batas nilai tidak valid")
 		}
 		numeric[label] = column

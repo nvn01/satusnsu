@@ -267,6 +267,7 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		return nil, status, err
 	}
 	data.SourceTotal = len(data.Records)
+	configureTableFilters(data, q)
 	buildTableFilterOptions(data)
 	if q.Get("category") != "" {
 		return nil, 400, errors.New("Gunakan filter kolom untuk analisis ini")
@@ -296,22 +297,7 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		return nil, 400, err
 	}
 	configureExplorationChart(data, q)
-	data.Metrics = tableMetrics(data)
-	if q.Get("view") == "deadlines" {
-		data.Metrics = append(data.Metrics, deadlineMetrics(data)...)
-		data.Metrics[0].Label = "Kejadian perubahan target"
-	}
-	if q.Get("view") == "delays" {
-		data.Metrics[0].Label = "Permohonan alat terlambat"
-	}
-	if q.Get("view") == "recap" {
-		data.Metrics[0].Label = "Sertifikat tercakup"
-		if metric := q.Get("metric"); metric == "frequency" || metric == "contribution" || metric == "customers" {
-			data.Metrics[0].Label = "Pelanggan dalam tahun terpilih"
-		}
-	} else if q.Get("metric") == "materials" {
-		data.Metrics[0].Label = "Rincian pesanan bahan acuan"
-	}
+	data.Metrics = tableInsightMetrics(data, q)
 	data.Query = q
 	return data, 200, nil
 }

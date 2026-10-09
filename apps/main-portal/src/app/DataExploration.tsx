@@ -11,8 +11,6 @@ import { useDashboardReady } from "./DashboardContent";
 import styles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { mrbLaboratories } from "../lib/analysis-pages";
-import { sourceDataNote } from "../lib/analysis-notes";
-import ChartDataNote from "./ChartDataNote";
 
 type Source = { mode?: string; label: string; cutoff: string; sourceRows: number; unclassified: number; notes: string[] };
 type Point = { label: string; count: number; amount?: number };
@@ -26,11 +24,10 @@ const money = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const compactMoney = (n: number) => `Rp${new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(n)}`;
 const percent = (n: number, d: number) => d ? `${count(n / d * 100)}%` : "–";
 
-function Chart({ title, note, points, currency = false, onOpen }: { title: string; note: string; points: Point[]; currency?: boolean; onOpen: () => void }) {
+function Chart({ title, points, currency = false, onOpen }: { title: string; points: Point[]; currency?: boolean; onOpen: () => void }) {
   const max = Math.max(1, ...points.map(p => currency ? p.amount ?? 0 : p.count));
   return <article className={styles.panel}><header><h3>{title}</h3><button type="button" onClick={onOpen}><Table2 size={15} aria-hidden="true" />Lihat data</button></header>
     <DashboardChartPreview label={title} onOpen={onOpen}>{points.length ? <div className={styles.bars}>{points.map(p => { const value = currency ? p.amount ?? 0 : p.count; return <button type="button" className={styles.barRow} key={p.label} onClick={onOpen} title={`${p.label}: ${currency ? money(value) : count(value)}`}><span className={styles.barLabel}>{p.label}</span><span className={styles.track}><i style={{ width: `${value / max * 100}%`, background: currency ? "#dc5b41" : "#056992" }} /></span><strong>{currency ? compactMoney(value) : count(value)}</strong></button>; })}</div> : <p className={styles.empty}>Tidak ada catatan dalam pilihan ini.</p>}</DashboardChartPreview>
-    <ChartDataNote note={note} />
   </article>;
 }
 
@@ -83,7 +80,7 @@ export default function DataExploration({ kind, summary = false }: { kind: "reca
     setActive({ title, description, group, source: { view: kind, metric, year: overrideYear ?? year, field, value: currency ? "amount" : "count", ...(kind === "recap" ? { snapshot } : {}), ...(serviceKind ? { kind: serviceKind } : {}), ...(Object.keys(filters).length ? { filters: JSON.stringify(filters) } : {}) } });
   }
   function chart(metric: string, group: string, title: string, note: string, points: Point[], currency = false, overrideYear?: number, extraFilters?: Record<string, string[]>) {
-    return <Chart key={`${metric}-${group}-${currency}`} title={title} note={sourceDataNote({ view: kind, metric, value: currency ? "amount" : "count" }, group)} points={points} currency={currency} onOpen={() => open(metric, group, title, note, undefined, currency, overrideYear, extraFilters)} />;
+    return <Chart key={`${metric}-${group}-${currency}`} title={title} points={points} currency={currency} onOpen={() => open(metric, group, title, note, undefined, currency, overrideYear, extraFilters)} />;
   }
   return <DashboardSection title={kind === "recap" ? "Pelanggan dan tagihan sertifikat" : "Permohonan dan antrean layanan"}>
     <div className={styles.section} aria-label={kind === "recap" ? "Rekap2 pelanggan dan tagihan" : "Layanan lintas laboratorium"}>

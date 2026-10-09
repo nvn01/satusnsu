@@ -29,10 +29,6 @@ func TestDeadlineTrackingPreservesEventsMissingTargetsAndUnpublishedRequests(t *
 	if data.Records[1].Groups["Status Sertifikat"] != "Belum ada sertifikat terhubung" || data.Records[1].Groups["Alasan"] != "Alasan belum diisi" {
 		t.Fatal("unfinished requests or blank reasons were misrepresented")
 	}
-	metrics := deadlineMetrics(data)
-	if metrics[0].Value != 3 || metrics[1].Value != 2 || metrics[2].Value != 2 {
-		t.Fatalf("request/order/event grains conflated: %+v", metrics)
-	}
 }
 
 func TestDeadlineReasonChartsRetainAllEventsWithBoundedCategories(t *testing.T) {

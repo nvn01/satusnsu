@@ -110,6 +110,7 @@ type tableData struct {
 	Facets          []tableFacet         `json:"facets"`
 	NumericFilters  []tableNumericFilter `json:"numericFilters"`
 	FacetLabels     []string             `json:"-"`
+	NumericLabels   []string             `json:"-"`
 }
 
 type tableSourceResponse struct {
@@ -279,6 +280,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		normalizeDashboardChartPeriod(data, contract)
 	}
 	data.SourceTotal = len(data.Records)
+	configureTableFilters(data, query)
 	buildTableFilterOptions(data)
 	if view == "sparta" {
 		buildSpartaChartFacets(data)
@@ -315,7 +317,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	} else if err := configureTableChart(data, query); err != nil {
 		return nil, 400, err
 	}
-	data.Metrics = tableMetrics(data)
+	data.Metrics = tableInsightMetrics(data, query)
 	data.Query = query
 	return data, http.StatusOK, nil
 }

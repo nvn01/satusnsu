@@ -11,8 +11,6 @@ import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 import ValidatedActivities from "./ValidatedActivities";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
-import { sourceDataNote } from "../lib/analysis-notes";
-import ChartDataNote from "./ChartDataNote";
 
 type Item = { name: string; count: number };
 type TargetDivision = { name: string; total: number; known: number; onTime: number };
@@ -34,14 +32,13 @@ const displayDivision = (value: string) => divisionNames[value] ?? value;
 const number = (value: number) => value.toLocaleString("id-ID");
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value)) : "–";
 
-function Panel({ title, kicker, chartId, onOpen, children, className = "" }: {
+function Panel({ title, kicker, onOpen, children, className = "" }: {
   title: string; kicker: string; chartId: string; note?: string; onOpen: () => void;
   children: React.ReactNode; className?: string;
 }) {
   return <article className={`${styles.panel} ${className}`}>
     <header className={styles.panelHeader}><div><span>{kicker}</span><h3>{title}</h3></div><button type="button" onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button></header>
     <DashboardChartPreview label={title} onOpen={onOpen}>{children}</DashboardChartPreview>
-    <ChartDataNote note={sourceDataNote({ view: "sparta", chartId })} />
   </article>;
 }
 

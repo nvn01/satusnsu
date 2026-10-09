@@ -3,7 +3,6 @@ package portal
 import (
 	"errors"
 	"net/http"
-	"strings"
 )
 
 type lateServiceRequest struct {
@@ -53,27 +52,15 @@ func (api *spartaAPI) delayedServiceTable(r *http.Request) (*tableData, int, err
 	return buildDelayedServiceTable(items), 200, nil
 }
 
-func lateServiceScope(item lateServiceRequest) string {
-	lab := explorationLabName(item.Field)
-	// The existing validated catalogue mapping covers Massa. Do not infer a
-	// sub-scope from a free-text instrument name or apply Massa rules to other labs.
-	if item.Field == "massa" && strings.TrimSpace(item.Catalogue) != "" {
-		if scope := mrqScope(item.Catalogue); scope != "Lainnya" {
-			return lab + " · " + scope
-		}
-	}
-	return lab + " · Belum dirinci"
-}
-
 func buildDelayedServiceTable(items []lateServiceRequest) *tableData {
 	data := newExplorationTable("Alat dengan sertifikat melewati target selesai", "Tanggal pengesahan terakhir", []tableColumn{
-		{"No. Order", "text"}, {"Bidang", "text"}, {"Sublingkup / laboratorium", "text"},
+		{"No. Order", "text"}, {"Bidang", "text"},
 		{"Alat", "text"}, {"Pelanggan", "text"}, {"Target Selesai", "date"}, {"Tanggal Pengesahan Terakhir", "date"},
 		{"Keterlambatan (hari)", "number"}, {"Lama Keterlambatan", "text"}, {"No. Sertifikat", "text"}, {"Layanan Katalog", "text"},
-	}, []string{"Bidang", "Sublingkup / laboratorium", "Lama Keterlambatan", "Bulan"})
-	data.DateCol = 6
+	}, []string{"Bidang", "Lama Keterlambatan", "Bulan"})
+	data.DateCol = 5
 	data.SourceLabel = "SPARTA · permohonan kalibrasi dan sertifikat terhubung"
-	data.GrainNote = "Satu baris adalah satu alat yang sertifikat terakhirnya disahkan setelah target selesai terakhir yang tersimpan di SPARTA. Satu order bisa berisi beberapa alat. Massa dirinci memakai katalog layanan yang sudah dipetakan; lab lain tetap ditampilkan walaupun sublingkupnya belum tersedia. Perubahan target sebelumnya dapat dilihat pada Tracking perubahan tenggat order."
+	data.GrainNote = "Satu baris adalah satu alat yang sertifikat terakhirnya disahkan setelah target selesai terakhir yang tersimpan di SPARTA. Satu order bisa berisi beberapa alat. Pengelompokan memakai laboratorium; sublingkup belum tersedia sebagai data yang terhubung ke permohonan. Perubahan target sebelumnya dapat dilihat pada Tracking perubahan tenggat order."
 	for _, item := range items {
 		difference, _ := targetDifference(item.Target, item.Authorized)
 		if difference == nil || difference.(float64) <= 0 {
@@ -90,7 +77,7 @@ func buildDelayedServiceTable(items []lateServiceRequest) *tableData {
 			bucket = "31–90 hari"
 		}
 		addExplorationRow(data, "delayed-request:"+item.ID, item.SourceTable, item.SourceID, item.Authorized, []any{
-			item.Order, explorationLabName(item.Field), lateServiceScope(item), item.Instrument, item.Customer,
+			item.Order, explorationLabName(item.Field), item.Instrument, item.Customer,
 			item.Target, item.Authorized, days, bucket, item.Certificates, item.Catalogue,
 		}, map[string]string{"ID Permohonan": item.ID})
 	}

@@ -9,8 +9,6 @@ import DashboardSection from "./DashboardSection";
 import { useDashboardReady } from "./DashboardContent";
 import styles from "./certificate-history.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
-import { sourceDataNote } from "../lib/analysis-notes";
-import ChartDataNote from "./ChartDataNote";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
 const format = (value: number) => value.toLocaleString("id-ID");
@@ -60,7 +58,6 @@ export default function CertificateHistory() {
         <p><span>Antarlaboratorium</span><strong style={{ background: relationShades[2] }}>{format(interlab)}</strong></p>
       </div>
     </div>
-    <ChartDataNote note={sourceDataNote({ view: "history" })} />
     </div>
     {isOpen && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Sertifikat menurut tahun">
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Sertifikat menurut tahun</h2></div><button type="button" onClick={() => setIsOpen(false)} aria-label="Tutup">×</button></header>

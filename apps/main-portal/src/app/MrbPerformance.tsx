@@ -37,7 +37,6 @@ function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot:
   return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
     <header><h3>{plot.title}</h3></header>
     <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
-    <details className={styles.dataNote}><summary>Catatan data</summary><p>{sourceDataNote({ view: "mrb", metric: plot.id })}</p></details>
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }

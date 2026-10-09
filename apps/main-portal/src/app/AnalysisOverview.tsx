@@ -7,7 +7,6 @@ import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
 import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisGroups, analysisPath, analysisSource } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { apiFetch } from "../lib/portal-api";
-import { chartDataNote } from "../lib/analysis-notes";
 import DashboardChartPreview from "./DashboardChartPreview";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
@@ -91,7 +90,6 @@ function OverviewChart({ page, option, lab }: { page: AnalysisPage; option: Anal
   return <article ref={root} data-chart={option.id} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "")} aria-label={option.title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{option.title}</Link></h3>
     {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
-    <details className={styles.cardNote}><summary>Catatan data</summary><p>{chartDataNote(page, option)}</p></details>
     <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + option.title}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }
@@ -115,7 +113,6 @@ export default function AnalysisOverview({ page, initialLab }: { page: AnalysisP
       {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>
         {page.labFilter && <div className={styles.controls}><label>Laboratorium<select aria-label="Laboratorium MRB" value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · MRB</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label></div>}
-        {page.note && <details className={styles.dataNote}><summary>Catatan data</summary><p>{page.note}</p></details>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
         {groups.map(group => <section className={styles.overviewGroup} key={group.label} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab} page={page} option={option} lab={scoped ? lab : ""} />)}</div></section>)}

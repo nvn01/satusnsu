@@ -4,18 +4,19 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Filter, Search, X } from "lucide-react";
 import styles from "./record-table.module.css";
 
-export type Facet = { label: string; options: { value: string; count: number }[] };
+export type Facet = { label: string; displayLabel?: string; options: { value: string; count: number }[] };
 export type NumericFilter = { label: string; type: string; min: number; max: number };
 export type FilterValues = Record<string, string[]>;
 export type BoundsValues = Record<string, { min: string; max: string }>;
 
 function FacetChoices({ facet, selected, onChange }: { facet: Facet; selected: string[]; onChange: (values: string[]) => void }) {
+  const label = facet.displayLabel ?? facet.label;
   const [search, setSearch] = useState("");
   const visible = facet.options.filter(option => (option.value || "Belum diisi").toLocaleLowerCase("id").includes(search.trim().toLocaleLowerCase("id")));
   return <fieldset className={styles.filterSection}>
-    <legend>{facet.label}</legend>
+    <legend>{label}</legend>
     <div className={styles.filterSectionHint}><span>Pilih beberapa{selected.length ? ` · ${selected.length} dipilih` : ""}</span>{selected.length > 0 && <button type="button" onClick={() => onChange([])}>Hapus</button>}</div>
-    {facet.options.length > 10 && <label className={styles.optionSearch}><Search size={15} aria-hidden="true" /><input type="search" value={search} aria-label={`Cari pilihan ${facet.label.toLowerCase()}`} placeholder={`Cari ${facet.label.toLowerCase()}…`} onChange={event => setSearch(event.target.value)} /></label>}
+    {facet.options.length > 10 && <label className={styles.optionSearch}><Search size={15} aria-hidden="true" /><input type="search" value={search} aria-label={`Cari pilihan ${label.toLowerCase()}`} placeholder={`Cari ${label.toLowerCase()}…`} onChange={event => setSearch(event.target.value)} /></label>}
     <div className={styles.filterChoices}>
       {visible.map(option => <label key={option.value} className={styles.filterChoice} data-checked={selected.includes(option.value)}>
         <input type="checkbox" checked={selected.includes(option.value)} disabled={selected.length >= 100 && !selected.includes(option.value)} onChange={() => onChange(selected.includes(option.value) ? selected.filter(value => value !== option.value) : [...selected, option.value])} />

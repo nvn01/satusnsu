@@ -2,7 +2,6 @@ package portal
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -131,19 +130,4 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 		}, map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind})
 	}
 	return data
-}
-
-func deadlineMetrics(data *tableData) []tableMetric {
-	requests, orders := map[string]bool{}, map[string]bool{}
-	postponed := 0
-	for _, row := range data.Records {
-		requests[row.Groups["ID Permohonan"]] = true
-		if order := row.Groups["No. Order"]; order != "" {
-			orders[fmt.Sprint(row.Groups["Bidang"], "|", order)] = true
-		}
-		if row.Groups["Arah Perubahan"] == "Dimundurkan" {
-			postponed++
-		}
-	}
-	return []tableMetric{{Label: "Permohonan alat terdampak", Value: float64(len(requests))}, {Label: "Order berbeda per lab", Value: float64(len(orders))}, {Label: "Kejadian target dimundurkan", Value: float64(postponed)}}
 }

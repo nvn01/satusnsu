@@ -77,7 +77,7 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 		add("Aktivitas Layanan", activityKinds[kind].Label+" · riwayat ekspor sumber", "view=activities&month=0&kind="+kind+"&chartId=activity-months", "Sumber Aktivitas")
 	}
 	add("Aktivitas Layanan", "Revisi sertifikat menurut laboratorium", "view=validated&quarter=0&kind=revisi&group=Bidang&chartType=bar", "")
-	for _, group := range []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target"} {
+	for _, group := range []string{"Bidang", "Alasan", "Arah Perubahan"} {
 		appendix := ""
 		if group == "Bidang" {
 			appendix = "Rincian Tenggat"
@@ -85,7 +85,7 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 		add("Tracking Tenggat", "Perubahan tenggat selesai · "+group, "view=deadlines&year=0&kind=target_selesai&group="+url.QueryEscape(group), appendix)
 	}
 	add("Tracking Tenggat", "Perubahan target terima alat", "view=deadlines&year=0&kind=target_terima_alat&group=Bidang", "Rincian Target Terima")
-	for _, group := range []string{"Bidang", "Sublingkup / laboratorium", "Lama Keterlambatan"} {
+	for _, group := range []string{"Bidang", "Lama Keterlambatan"} {
 		appendix := ""
 		if group == "Bidang" {
 			appendix = "Rincian Tenggat"

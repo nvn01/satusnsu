@@ -531,7 +531,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, day, []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
 	}
 	data.SourceTotal = len(data.Records)
-	data.FacetLabels = []string{"Kategori", "Seri", "Tahun Sumber", "Laboratorium", "Status / Keterangan"}
+	configureTableFilters(data, q)
 	buildTableFilterOptions(data)
 	if q.Get("category") != "" {
 		return nil, 400, errors.New("Gunakan filter kolom untuk rekap MRB")
@@ -601,13 +601,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			}
 		}
 	}
-	observed := 0
-	for _, row := range data.Records {
-		if row.Cells[4] != nil {
-			observed++
-		}
-	}
-	data.Metrics = mrbObservationMetrics(data.Records, plot.Unit, observed)
+	data.Metrics = mrbInsightMetrics(data, plot)
 	data.Query = q
 	return data, 200, nil
 }

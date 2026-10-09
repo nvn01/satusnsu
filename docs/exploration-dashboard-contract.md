@@ -408,3 +408,34 @@ the expected account and role, and sets a salted Argon2id hash only when none
 exists. It never prints passwords/hashes and refuses to overwrite an established
 credential. Account provisioning does not add access to laboratory applications.
 
+## Imported survey answers
+
+`view=survey&metric=responses` reads the latest applied SPARTA
+`tb_umpanbalik` import. A response is assigned to a laboratory only when its
+complete `attr_noorder` value contains a registration number plus an E-/I-order
+number, and that pair matches exactly one active calibration request globally.
+The registration number is `nomor_registrasi` / source `attr_urut`, not the
+request primary ID. Ambiguous pairs, duplicated survey IDs and unlinked surveys
+are excluded before applying the authorized directorate and laboratory scope.
+Each row is one response, with original P1–P19 codes available in its details
+and export. Respondents are not deduplicated into unique customers.
+
+`metric=answers` has one row per response and P1–P9 question, matching the
+provided survey recap. Empty and unexpected values remain explicit. Filters
+cover question, recorded value, external/internal order, lab and survey year;
+date filters use the survey date. Counts distinguish responses, unique orders
+and individual answers. P10–P19 remain in the response export and are not
+combined with the nine-question analysis.
+
+The imported question registry has ten descriptions, no form-version key,
+and no value-to-answer dictionary. Its ordering differs from the current
+public SPARTA SKM presentation. Consequently these analyses retain P-codes and
+raw values rather than asserting satisfaction labels, named current survey
+aspects or an official MRB IKM. `tb_survey_responden.kepuasan_layanan` contains
+explicit satisfaction labels but no reliable lab/order/directorate relation;
+its SNSU-wide answers must not be presented as MRB responses. The existing
+certificate-export survey-date indicator retains its separate 2026 cohort.
+
+MRB recap exports add Survei SPARTA and Sumber Survei using these same scoped
+table adapters. Personal contact fields and free-text feedback are not selected.
+

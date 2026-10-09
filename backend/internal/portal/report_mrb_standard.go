@@ -1171,10 +1171,11 @@ func (b *mrbReport) notes(count int) {
 		{"Analisis menu SPARTA", "Sheet tambahan berisi layanan, sertifikat, pelanggan, aktivitas dan perubahan tenggat. Rincian aktivitas bertanggal dan riwayat ekspor sumber berada pada bagian terpisah dalam Sumber Aktivitas. Ekspor khusus MRQ Massa tersedia pada halaman lab."},
 		{"CRM MRB", "Certified Reference Material. Konfirmasi mentor: MRB, termasuk Biologi, belum menjalankan CRM; layanan yang ada di TK/Kimia. Data MRB tetap kosong."},
 		{"Perubahan tenggat", "Rincian menunjukkan tanggal target sebelum dan sesudah diubah, alasan petugas dan selisih harinya. Satu order bisa berisi beberapa alat, dan target setiap alat bisa berubah beberapa kali. Bagian alat terlambat menghitung alat yang sertifikatnya melewati target selesai terakhir; jumlahnya berbeda dari jumlah perubahan target."},
+		{"Survei SPARTA", "Isian survei dicocokkan lewat nomor registrasi dan nomor order. Sebaran jawaban memakai P1–P9 seperti rekap survei; Sumber Survei memuat P1–P19 sesuai database. Kode dan angka dipertahankan karena definisi formulir belum terversi. Nilai jawaban belum diterjemahkan menjadi puas/tidak puas atau dihitung sebagai IKM resmi MRB."},
 	}
 	b.table("Catatan & Sumber", "Panduan pembacaan dan batas data", []string{"Bagian", "Catatan"}, []float64{32, 130}, rows)
 	rows = [][]any{}
-	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "Definisi dan target SLA resmi", "Denominator backlog rate resmi", "Skor kepuasan pelanggan", "Persentase akurasi sertifikat resmi", "CRM MRB", "Grand Design Pengadaan Alat", "PROSES BISNIS"} {
+	for _, name := range []string{"QMS compliance", "Financial (gambar keuangan)", "Peer Review", "Definisi dan target SLA resmi", "Denominator backlog rate resmi", "IKM resmi MRB / label kategori kepuasan", "Persentase akurasi sertifikat resmi", "CRM MRB", "Grand Design Pengadaan Alat", "PROSES BISNIS"} {
 		rows = append(rows, []any{name, "Tabel rekap belum tersedia dalam sumber database MRB; tidak dibuat sebagai sheet kosong."})
 	}
 	b.table("Catatan & Sumber", "Topik acuan yang belum memiliki tabel data", []string{"Topik", "Status"}, []float64{32, 130}, rows)

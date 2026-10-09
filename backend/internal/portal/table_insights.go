@@ -71,6 +71,17 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 		metrics = append(metrics, tableMetric{Label: "Nilai tagihan", Value: sum, Unit: "IDR"})
 	}
 	switch view {
+	case "survey":
+		add("Isian survei", float64(insightDistinct(data, "ID Survei")))
+		addOrders(true)
+		if metric == "answers" {
+			add("Jawaban P1–P9", float64(len(data.Records)))
+			add("Jawaban nilai 1–2", rows("Nilai Jawaban", "1")+rows("Nilai Jawaban", "2"))
+			add("Jawaban nilai 3–4", rows("Nilai Jawaban", "3")+rows("Nilai Jawaban", "4"))
+			if n := float64(len(data.Records)) - rows("Nilai Jawaban", "1") - rows("Nilai Jawaban", "2") - rows("Nilai Jawaban", "3") - rows("Nilai Jawaban", "4"); n > 0 {
+				add("Jawaban lain / belum diisi", n)
+			}
+		}
 	case "deadlines":
 		add("Perubahan tenggat", float64(len(data.Records)))
 		addOrders(true)

@@ -1,0 +1,218 @@
+package portal
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+type surveyRequest struct {
+	Registration, Order, Field, Directorate string
+}
+
+type surveyResponse struct {
+	ID, SourceID, OrderRef, Registration, Order, Field, Directorate, Date, Year string
+	Answers                                                                     [19]string
+}
+
+// attr_noorder contains attr_urut (the registration number), not the request's
+// primary id. Require the complete registration/order pair and one matching
+// request globally before applying the user's directorate scope.
+var surveyOrderPattern = regexp.MustCompile(`^\s*([0-9]+)\s+([EI]-[0-9]{2}-[0-9]{2}-[0-9]+)\s*$`)
+
+func linkSurveyResponses(raw []surveyResponse, requests []surveyRequest, scope string) []surveyResponse {
+	pairs := map[string]surveyRequest{}
+	counts := map[string]int{}
+	for _, p := range requests {
+		key := strings.TrimSpace(p.Registration) + "\x00" + strings.TrimSpace(p.Order)
+		counts[key]++
+		pairs[key] = p
+	}
+	ids := map[string]int{}
+	for _, item := range raw {
+		ids[item.SourceID]++
+	}
+	result := []surveyResponse{}
+	for _, item := range raw {
+		if item.SourceID == "" || ids[item.SourceID] != 1 {
+			continue
+		}
+		match := surveyOrderPattern.FindStringSubmatch(item.OrderRef)
+		if match == nil {
+			continue
+		}
+		key := match[1] + "\x00" + match[2]
+		p, exists := pairs[key]
+		if !exists || counts[key] != 1 || p.Directorate == "" || scope != "" && p.Directorate != scope {
+			continue
+		}
+		item.Registration, item.Order = match[1], match[2]
+		item.Field, item.Directorate = p.Field, p.Directorate
+		result = append(result, item)
+	}
+	return result
+}
+
+func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
+	year, field, err := explorationFilter(r.URL.Query(), 2021, true)
+	if err != nil {
+		return nil, 400, err
+	}
+	metric := r.URL.Query().Get("metric")
+	if metric != "responses" && metric != "answers" {
+		return nil, 400, errors.New("Metrik survei tidak valid")
+	}
+	rows, err := api.db.Query(r.Context(), `
+		SELECT COALESCE(p.nomor_registrasi,''),COALESCE(p.nomor_pesanan,''),
+		       COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,'')
+		FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+		WHERE p.sumber='SPARTA' AND p.tabel_sumber='tb_pendaftarankalibrasi' AND NOT p.dihapus_di_sumber`)
+	if err != nil {
+		return nil, 503, errors.New("Sumber permohonan survei belum dapat dimuat")
+	}
+	requests := []surveyRequest{}
+	for rows.Next() {
+		var p surveyRequest
+		if err = rows.Scan(&p.Registration, &p.Order, &p.Field, &p.Directorate); err != nil {
+			rows.Close()
+			return nil, 503, errors.New("Sumber permohonan survei belum dapat dibaca")
+		}
+		p.Field = sourceField(p.Field)
+		requests = append(requests, p)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, 503, errors.New("Sumber permohonan survei belum dapat dibaca")
+	}
+	// Read the latest complete imported table. Contacts and free-text customer
+	// comments are not selected, sent to the browser or placed in these exports.
+	rows, err = api.db.Query(r.Context(), `
+		WITH latest AS (
+		 SELECT c.batch_impor_id FROM cakupan_impor c JOIN batch_impor b ON b.id=c.batch_impor_id
+		 WHERE c.tabel_sumber='tb_umpanbalik' AND b.sistem_sumber='SPARTA' AND b.status='APPLIED'
+		 ORDER BY b.diterapkan_pada DESC NULLS LAST,b.id DESC LIMIT 1
+		)
+		SELECT r.id::text,COALESCE(d->>'id_umpanbalik',''),COALESCE(d->>'attr_noorder',''),
+		       COALESCE(d->>'attr_tanggal_ikm',''),COALESCE(d->>'attr_tahun',''),
+		       (SELECT jsonb_object_agg(k.key,k.value) FROM jsonb_each(d) k WHERE k.key ~ '^p([1-9]|1[0-9])$')
+		FROM baris_impor r JOIN latest b ON b.batch_impor_id=r.batch_impor_id
+		CROSS JOIN LATERAL (SELECT r.data_mentah d) x
+		WHERE r.lembar_sumber='tb_umpanbalik' ORDER BY r.nomor_baris_sumber,r.id`)
+	if err != nil {
+		return nil, 503, errors.New("Jawaban survei belum dapat dimuat")
+	}
+	defer rows.Close()
+	raw := []surveyResponse{}
+	for rows.Next() {
+		var item surveyResponse
+		var answers []byte
+		if err = rows.Scan(&item.ID, &item.SourceID, &item.OrderRef, &item.Date, &item.Year, &answers); err != nil {
+			return nil, 503, errors.New("Jawaban survei belum dapat dibaca")
+		}
+		values := map[string]*string{}
+		if err = json.Unmarshal(answers, &values); err != nil {
+			return nil, 503, errors.New("Format jawaban survei belum dapat dibaca")
+		}
+		for i := range item.Answers {
+			if value := values["p"+strconv.Itoa(i+1)]; value != nil {
+				item.Answers[i] = strings.TrimSpace(*value)
+			}
+		}
+		item.Date = tableDay(item.Date)
+		raw = append(raw, item)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, 503, errors.New("Jawaban survei belum dapat dibaca")
+	}
+	items := linkSurveyResponses(raw, requests, directorateScope(r.Context()))
+	selected := []surveyResponse{}
+	for _, item := range items {
+		if (year == 0 || item.Year == strconv.Itoa(year)) && (field == "" || item.Field == field) {
+			selected = append(selected, item)
+		}
+	}
+	return buildSurveyTable(selected, metric, explorationScopeName(r.Context(), field)), 200, nil
+}
+
+func buildSurveyTable(items []surveyResponse, metric, scope string) *tableData {
+	columns := []tableColumn{{"No. Order", "text"}, {"No. Registrasi", "text"}, {"Bidang", "text"}, {"Tanggal Survei", "date"}, {"Tahun Survei", "text"}}
+	groups := []string{"Bidang", "Jenis Order", "Tahun Survei", "Bulan"}
+	title := "Isian survei SPARTA · " + scope
+	if metric == "answers" {
+		columns = append(columns, tableColumn{"Pertanyaan", "text"}, tableColumn{"Nilai Jawaban", "text"})
+		groups = append([]string{"Nilai Jawaban", "Pertanyaan"}, groups...)
+		title = "Jawaban survei P1–P9 · " + scope
+	} else {
+		for i := 1; i <= 19; i++ {
+			columns = append(columns, tableColumn{"P" + strconv.Itoa(i), "text"})
+		}
+	}
+	data := newExplorationTable(title, "Tanggal pengisian survei", columns, groups)
+	data.SourceLabel = "SQL SPARTA · tb_umpanbalik"
+	data.DateCol = 3
+	data.GrainNote = "Isian survei dicocokkan dengan nomor registrasi dan nomor order yang sama pada satu permohonan. Jumlah isian bukan pelanggan unik."
+	if metric == "answers" {
+		data.GrainNote += " Satu baris adalah satu jawaban P1–P9 dari satu isian. Angka mengikuti database, tanpa label puas/tidak puas atau perhitungan IKM resmi."
+	}
+	for _, item := range items {
+		base := []any{item.Order, item.Registration, explorationLabName(item.Field), item.Date, item.Year}
+		extra := map[string]string{"ID Survei": item.SourceID, "Direktorat": item.Directorate}
+		if metric == "answers" {
+			for i, answer := range item.Answers[:9] {
+				value := answer
+				if value == "" {
+					value = "Belum diisi"
+				}
+				question := "P" + strconv.Itoa(i+1)
+				cells := append(append([]any{}, base...), question, value)
+				addExplorationRow(data, "survey:"+item.ID+":"+question, "tb_umpanbalik", item.SourceID, item.Date, cells, extra)
+			}
+		} else {
+			cells := append([]any{}, base...)
+			for _, value := range item.Answers {
+				cells = append(cells, value)
+			}
+			addExplorationRow(data, "survey:"+item.ID, "tb_umpanbalik", item.SourceID, item.Date, cells, extra)
+		}
+	}
+	return data
+}
+
+func configureSurveyChart(data *tableData, metric string) {
+	if metric == "responses" {
+		data.Chart.ValueLabel = "Jumlah isian survei"
+		return
+	}
+	data.Chart.ValueLabel = "Jumlah jawaban P1–P9"
+	if data.Chart.Group == "Nilai Jawaban" {
+		order := map[string]int{"1": 1, "2": 2, "3": 3, "4": 4, "Belum diisi": 6}
+		sortSurveyPoints(data.Chart.Points, order)
+	} else if data.Chart.Group == "Pertanyaan" {
+		order := map[string]int{}
+		for i := 1; i <= 9; i++ {
+			order["P"+strconv.Itoa(i)] = i
+		}
+		sortSurveyPoints(data.Chart.Points, order)
+	}
+}
+
+func sortSurveyPoints(points []tablePoint, order map[string]int) {
+	sort.SliceStable(points, func(i, j int) bool {
+		a, b := order[points[i].Label], order[points[j].Label]
+		if a == 0 {
+			a = 5
+		}
+		if b == 0 {
+			b = 5
+		}
+		if a == b {
+			return points[i].Label < points[j].Label
+		}
+		return a < b
+	})
+}

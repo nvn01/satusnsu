@@ -260,6 +260,8 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		data, status, err = api.delayedServiceTable(r)
 	} else if q.Get("view") == "recap" {
 		data, status, err = api.recapTable(r)
+	} else if q.Get("view") == "survey" {
+		data, status, err = api.surveyTable(r)
 	} else {
 		data, status, err = api.serviceTable(r)
 	}
@@ -303,6 +305,10 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 }
 
 func configureExplorationChart(data *tableData, q url.Values) {
+	if q.Get("view") == "survey" {
+		configureSurveyChart(data, q.Get("metric"))
+		return
+	}
 	// Target-change reasons can be hundreds of distinct source texts. Keep the
 	// generic top-12 plus remainder presentation and retain all forming rows.
 	if q.Get("view") == "deadlines" || q.Get("view") == "delays" {

@@ -214,7 +214,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		}
 		return api.loadMrbTable(r)
 	}
-	if view == "recap" || view == "services" || view == "deadlines" || view == "delays" {
+	if view == "recap" || view == "services" || view == "deadlines" || view == "delays" || view == "survey" {
 		if hasContract {
 			return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")
 		}

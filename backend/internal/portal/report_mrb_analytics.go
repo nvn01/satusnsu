@@ -56,6 +56,8 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 		add("Sertifikat SPARTA", item.title, "view=sparta&dimension=all&chartId="+item.id, appendix)
 	}
 	add("Sertifikat SPARTA", "Riwayat sertifikat database · seluruh tahun", "view=history&year=0&chartId=history-year", "")
+	add("Survei SPARTA", "Isian survei menurut laboratorium · seluruh tahun", "view=survey&metric=responses&year=0&group=Bidang", "Sumber Survei")
+	add("Survei SPARTA", "Sebaran nilai jawaban P1–P9 · seluruh tahun", "view=survey&metric=answers&year=0&group=Nilai+Jawaban", "")
 	for _, item := range []struct{ metric, group, title, value string }{
 		{"frequency", "Kelompok Pelanggan", "Frekuensi layanan per pelanggan", "count"},
 		{"contribution", "Kelompok Pelanggan", "Pelanggan menurut kontribusi tagihan", "count"},

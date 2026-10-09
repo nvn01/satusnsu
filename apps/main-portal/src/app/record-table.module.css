@@ -21,9 +21,10 @@
 .chartPoint{cursor:pointer;outline:none}
 .chartPoint:hover{filter:brightness(1.12)}
 .chartPoint:focus-visible{outline:2px solid #168bd2;outline-offset:3px}
-.tableView,.chartContent{animation:detailReveal 180ms ease-out both}
+/* Release the entrance transform so fixed filter panels stay anchored to the viewport. */
+.tableView,.chartContent{animation:detailReveal 180ms ease-out}
 .tableContent{animation:tableReveal 150ms ease-out both}
-@keyframes detailReveal{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes detailReveal{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes tableReveal{from{opacity:.5}to{opacity:1}}
 @media(max-width:600px){.chartPreview{padding:14px 12px}.chartPreview h3{font-size:17px}.chartContent[data-scroll=true]{max-height:320px}.chartPreview header>.chartUpdating{position:static;display:block}}
 @media(prefers-reduced-motion:reduce){.tableView,.chartContent,.tableContent{animation:none}.chartContent [data-selected]{transition:none}}

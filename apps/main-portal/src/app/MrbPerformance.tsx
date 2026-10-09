@@ -14,6 +14,8 @@ import detailStyles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { sourceDataNote } from "../lib/analysis-notes";
+import { insightFromPlot } from "../lib/chart-insight";
+import ChartInsight, { InsightHeading } from "./ChartInsight";
 
 const widePreviewQuery = "(min-width: 1100px)";
 const widePreviewSnapshot = () => window.matchMedia(widePreviewQuery).matches;
@@ -34,9 +36,12 @@ const sections = [
 
 function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean }) {
   const openData = () => onOpen(plot);
+  const insight = insightFromPlot(plot);
+  const visualPlot = plot.id === "education" ? { ...plot, type: "column" } : plot;
+  const wide = plot.type === "bullet" || plot.id === "pnbp";
   return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
-    <header><h3>{plot.title}</h3></header>
-    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
+    <header><InsightHeading title={plot.title} insight={insight} /></header>
+    <ChartInsight insight={insight} wide={wide && widePreview}><DashboardChartPreview className={styles.preview} kind={visualPlot.type} label={plot.title} onOpen={openData}><MrbVisual compact widePreview={plot.id === "pnbp" && widePreview} plot={visualPlot} onPoint={openData} /></DashboardChartPreview></ChartInsight>
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }

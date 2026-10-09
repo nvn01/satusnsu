@@ -3,7 +3,7 @@
 .actions{gap:12px}
 .datePicker{display:flex;gap:12px;flex-wrap:wrap}
 .chartPreview{margin:0 0 20px;padding:16px 22px 18px;border:1px solid #cbdfea;border-radius:12px;background:#fff}
-.chartPreview header{position:relative;text-align:center;margin-bottom:10px}
+.chartPreview header{position:relative;text-align:left;margin-bottom:20px}
 .chartPreview header>span{color:#71899a;font-size:10px;font-weight:600;letter-spacing:.08em}
 .chartPreview h3{margin:5px 0;color:#173d52;font-size:19px;font-weight:650}
 .chartPreview header>.chartUpdating{position:absolute;right:0;top:0;color:#168bd2;letter-spacing:0}
@@ -47,4 +47,19 @@
 .chartToolbar { display: flex; align-items: flex-start; flex-direction: column; gap: 18px; margin-bottom: 20px; }
 .chartToolbar .insights { order: -1; display: grid; align-self: stretch; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 0; gap: 12px; }
 .chartToolbar .insights article { width: auto; max-width: none; }
+.chartToolbar .insights article{box-shadow:none}
+.chartToolbar .insightLabel span{text-transform:none;letter-spacing:0;font-size:12px;line-height:1.45}
+.chartContent{width:100%}
+.horizontalBars{container-type:inline-size;display:grid;gap:8px;width:100%;padding:3px 0}
+.horizontalBar{display:grid;grid-template-columns:minmax(140px,1fr) minmax(90px,1.6fr) minmax(48px,auto);align-items:center;gap:14px;width:100%;min-width:0;min-height:32px;padding:4px 0;border:0;background:transparent;text-align:left;color:#173d52;font:inherit;font-size:12px;line-height:1.5}
+button.horizontalBar{cursor:pointer}
+button.horizontalBar:hover{background:#f5f9fc}
+button.horizontalBar:focus-visible{outline:2px solid #168bd2;outline-offset:3px;border-radius:4px}
+.barLabel{min-width:0;overflow-wrap:anywhere}
+.barTrack{height:17px;background:#eef5fa;border-radius:3px;overflow:hidden}
+.barTrack i{display:block;height:100%;border-radius:3px}
+.barValue{text-align:right;font-weight:600;white-space:nowrap}
+.barGroup{display:grid;gap:5px;padding:8px 0;border-bottom:1px solid #e5eef4}
+.barGroup>strong{font-size:13px;font-weight:600;line-height:1.5}
+@container(max-width:450px){.horizontalBar{grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;padding:7px 0}.barLabel{grid-column:1/-1}.barTrack{height:18px}.barValue{min-width:45px}.barGroup .barLabel{font-size:12px;color:#557187}}
 @media (max-width: 600px) { .chartToolbar .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }

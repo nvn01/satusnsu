@@ -11,6 +11,9 @@ import DashboardChartPreview from "./DashboardChartPreview";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
 import MrbVisual from "./MrbVisual";
+import { chartInsight } from "../lib/chart-insight";
+import ChartInsight, { InsightHeading } from "./ChartInsight";
+import { sourceDataNote } from "../lib/analysis-notes";
 import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
@@ -87,9 +90,10 @@ function OverviewChart({ page, option, lab }: { page: AnalysisPage; option: Anal
   const chart = result.chart && option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { ...result.chart, type: "heatmap" } : result.chart;
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const wide = reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
+  const insight = chart ? chartInsight({ ...chart, title: option.title }, sourceDataNote(analysisSource(option, lab))) : undefined;
   return <article ref={root} data-chart={option.id} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "")} aria-label={option.title} aria-busy={!chart && !result.error}>
-    <h3><Link href={href}>{option.title}</Link></h3>
-    {chart ? <DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    <header className={styles.cardHeading}><InsightHeading title={option.title} insight={insight}><Link href={href} className={styles.chartTitleLink} aria-label={"Buka grafik " + option.title}><span aria-hidden="true">↗</span></Link></InsightHeading></header>
+    {chart ? <div className={styles.cardBody}><ChartInsight insight={insight} wide={wide}><DashboardChartPreview label={option.title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : <OverviewVisual chart={chart} />}</DashboardChartPreview></ChartInsight></div> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
     <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + option.title}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }

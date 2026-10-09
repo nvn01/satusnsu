@@ -36,3 +36,4 @@
 .tableScroll th, .tableScroll td { padding: 8px; }
 @container (min-width: 1050px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 560px) { .grid, .grid[data-summary="true"] { grid-template-columns: 1fr; } .heading { padding: 9px 10px; gap: 9px; } .heading h2 { font-size: 16px; } }
+.panel{padding:18px;display:flex;flex-direction:column;container-type:inline-size}.panel header{align-items:start;flex-direction:row;gap:12px;margin-bottom:16px}.panel h3{text-align:left;margin:0;font-size:16px;line-height:1.45}.grid[data-summary=true]{gap:16px}

@@ -1,0 +1,14 @@
+.heading { min-width: 0; }
+.heading h3 { margin: 0; color: #173d52; font-size: 16px; font-weight: 650; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.subject { margin: 0 0 6px; color: #557187; font-size: 11px; font-weight: 500; line-height: 1.5; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; flex: 1; min-width: 0; container-type: inline-size; }
+.visual { min-width: 0; }
+.insight { padding: 14px 16px; border-radius: 7px; background: #f4f8fa; align-self: start; min-width: 0; }
+.insight > span { display: block; color: #056992; font-size: 11px; font-weight: 700; }
+.insight p { margin: 7px 0 0; color: #294b5e; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.insight .action { color: #557187; }
+.wide { grid-template-columns: minmax(0, 1fr) minmax(220px, 25%); gap: 24px; align-items: center; }
+.wide .insight { align-self: center; }
+@container (min-width: 560px) { .layout:not(.wide) { grid-template-columns: minmax(0, 1fr) 180px; gap: 20px; align-items: center; } .layout:not(.wide) .insight { align-self: center; } }
+@media (max-width: 1000px) { .wide { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 600px) { .heading h3 { font-size: 16px; } .insight { padding: 12px 14px; } }

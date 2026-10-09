@@ -14,6 +14,9 @@ import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
+import { chartInsight } from "../lib/chart-insight";
+import ChartInsight, { InsightHeading } from "./ChartInsight";
+import { sourceDataNote } from "../lib/analysis-notes";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -129,17 +132,12 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
-    const rowHeight = Math.max(50, series.length * 17 + 14, ...points.map(p => chartLabelLines(p.label, 165, 15, 3).length * 18 + 14));
-    const legendY = points.length * rowHeight + 30;
-    return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${legendY + Math.ceil(series.length / 3) * 58}`} role="img" aria-label={chart.title}>
-      {[0, 1, 2, 3, 4, 5].map(tick => <line key={tick} x1={190 + tick * 134} x2={190 + tick * 134} y1="0" y2={points.length * rowHeight} stroke="#e3edf4" />)}
-      {points.map((point, index) => <g key={point.label} transform={`translate(0 ${index * rowHeight + 5})`}>
-        <ChartLabel label={point.label} maxWidth={165} x={170} y={rowHeight / 2} centerY maxLines={3} textAnchor="end" fontSize={15} fill="#173d52" />
-        {series.map((item, seriesIndex) => <rect key={item.label} {...interactive(point, item.label)} x="190" y={seriesIndex * 17 + 3} width={item.values[index] / seriesMax * 670} height="13" rx="2" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>)}
-        <ChartLabel label={series.map(item => value(item.values[index])).join(" / ")} maxWidth={78} maxLines={series.length} x={950} y={rowHeight / 2} centerY textAnchor="end" fontSize={12} fill="#173d52" />
-      </g>)}
-      {series.map((item, index) => <g key={item.label} transform={`translate(${20 + index % 3 * 310} ${legendY + Math.floor(index / 3) * 58})`}><circle cx="7" cy="-5" r="7" fill={`#${item.color}`} /><ChartLabel label={item.label} maxWidth={275} x={24} y={0} fontSize={14} maxLines={3} fill="#173d52" /></g>)}
-    </svg>;
+    return <div className={styles.horizontalBars} role="group" aria-label={chart.title}>
+      {points.map((point, index) => <div className={styles.barGroup} key={point.label}><strong>{point.label}</strong>{series.map(item => {
+        const missing = point.missing || item.missing?.[index];
+        return <HorizontalBar key={item.label} label={item.label} category={point.label} series={item.label} value={missing ? "–" : value(item.values[index])} width={missing ? 0 : item.values[index] / seriesMax * 100} color={`#${item.color}`} onPoint={!point.remainder && !missing ? onPoint : undefined} selection={selection} />;
+      })}</div>)}
+    </div>;
   }
   if (chart.type === "stacked-column") {
     const series = chart.series ?? [];
@@ -245,9 +243,15 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
       {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={x + width / 2} y={296} textAnchor="middle" fill="#173d52" /></g>; })}
     </svg>;
   }
-  return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${Math.max(170, points.length * 38 + 24)}`} role="img" aria-label={chart.title}>
-    {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(0 ${18 + index * 38})`}><text x="0" y="18" fontSize="14" fill="#173d52">{point.label.length > 39 ? `${point.label.slice(0, 38)}…` : point.label}</text><rect x="345" y="1" width="440" height="23" rx="4" fill="#eef5fa"/><rect x="345" y="1" width={point.value / max * 440} height="23" rx="4" fill={point.color ? `#${point.color}` : point.remainder ? "#7da0b6" : "#056992"}/><text x="945" y="18" textAnchor="end" fontSize="14" fontWeight="600" fill="#173d52">{value(point.value)}</text><title>{point.label}: {value(point.value)}</title></g>)}
-  </svg>;
+  return <div className={styles.horizontalBars} role="group" aria-label={chart.title}>
+    {points.map(point => <HorizontalBar key={point.label} label={point.label} category={point.label} value={point.missing ? "–" : value(point.value)} width={point.missing ? 0 : point.value / max * 100} color={point.color ? `#${point.color}` : point.remainder ? "#7da0b6" : "#056992"} onPoint={!point.remainder && !point.missing ? onPoint : undefined} selection={selection} />)}
+  </div>;
+}
+
+function HorizontalBar({ label, category, series, value, width, color, onPoint, selection }: { label: string; category: string; series?: string; value: string; width: number; color: string; onPoint?: (category: string, series?: string) => void; selection?: ChartSelection | null }) {
+  const content = <><span className={styles.barLabel}>{label}</span><span className={styles.barTrack} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, width))}%`, background: color }} /></span><strong className={styles.barValue}>{value}</strong></>;
+  const state = { "data-chart-category": category, "data-chart-series": series, "data-selected": selection ? selection.category === category && (!selection.series || !series || selection.series === series) : undefined };
+  return onPoint ? <button type="button" className={styles.horizontalBar} {...state} aria-label={`${category}${series ? `, ${series}` : ""}: ${value}`} onClick={event => { event.stopPropagation(); onPoint(category, series); }}>{content}</button> : <div className={styles.horizontalBar} {...state}>{content}</div>;
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -430,6 +434,7 @@ export default function RecordTable({ source, initialGroup, explorable = false }
   const selectedRow = data?.records.find(row => row.id === expanded);
   const contextChart = chartContext ?? data?.chart;
   const visibleChart = contextChart && !presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { ...contextChart, type: "heatmap" } : contextChart;
+  const insight = visibleChart && !loading ? chartInsight(visibleChart, sourceDataNote(source)) : undefined;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
@@ -449,8 +454,8 @@ export default function RecordTable({ source, initialGroup, explorable = false }
     })}</div>
     </div>
     {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
-      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
-      <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>
+      <header><InsightHeading title={visibleChart.title} insight={insight} id={chartTitleId} />{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
+      <ChartInsight insight={insight} wide><div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div></ChartInsight>
     </section>}
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder={source.view === "mrb" ? "Kategori, laboratorium, judul, status, sumber…" : "Sertifikat, order, bidang, kantor, alat, petugas…"} onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>

@@ -26,6 +26,6 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
       query.set("snapshot", initial.snapshot);
       router.replace(`/${section}/${slug}?${query}`, { scroll: false });
     }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
-    {page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} />}
+    {page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year} />}
   </>;
 }

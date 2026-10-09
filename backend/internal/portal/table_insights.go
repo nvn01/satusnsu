@@ -75,7 +75,11 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 		add("Isian survei", float64(insightDistinct(data, "ID Survei")))
 		addOrders(true)
 		if metric == "answers" {
-			add("Jawaban P1–P9", float64(len(data.Records)))
+			answerLabel := map[string]string{"p9": "Jawaban P1–P9", "p10": "Jawaban P1–P10", "p19": "Jawaban P1–P19"}[q.Get("form")]
+			if answerLabel == "" {
+				answerLabel = "Jawaban P1–P9"
+			}
+			add(answerLabel, float64(len(data.Records)))
 			add("Jawaban nilai 1–2", rows("Nilai Jawaban", "1")+rows("Nilai Jawaban", "2"))
 			add("Jawaban nilai 3–4", rows("Nilai Jawaban", "3")+rows("Nilai Jawaban", "4"))
 			if n := float64(len(data.Records)) - rows("Nilai Jawaban", "1") - rows("Nilai Jawaban", "2") - rows("Nilai Jawaban", "3") - rows("Nilai Jawaban", "4"); n > 0 {
@@ -83,8 +87,9 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 			}
 		}
 	case "deadlines":
-		add("Perubahan tenggat", float64(len(data.Records)))
+		add("Kejadian perubahan tenggat", float64(len(data.Records)))
 		addOrders(true)
+		add("Alat terdampak", float64(insightDistinct(data, "ID Permohonan")))
 		add("Perubahan dimundurkan", rows("Arah Perubahan", "Dimundurkan"))
 		add("Perubahan dimajukan", rows("Arah Perubahan", "Dimajukan"))
 	case "delays":

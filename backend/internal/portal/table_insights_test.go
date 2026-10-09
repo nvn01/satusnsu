@@ -40,7 +40,7 @@ func TestDeadlineFiltersAndInsightsDistinguishOrdersFromEvents(t *testing.T) {
 		t.Fatalf("wrong filter priorities: %+v %+v", data.Facets, data.NumericFilters)
 	}
 	values := metricValues(tableInsightMetrics(data, q))
-	if values["Perubahan tenggat"] != 5 || values["Order eksternal (E)"] != 2 || values["Order internal (I)"] != 1 || values["Order belum terklasifikasi"] != 1 || values["Perubahan dimundurkan"] != 2 {
+	if values["Kejadian perubahan tenggat"] != 5 || values["Order eksternal (E)"] != 2 || values["Order internal (I)"] != 1 || values["Order belum terklasifikasi"] != 1 || values["Perubahan dimundurkan"] != 2 {
 		t.Fatalf("orders and events were conflated: %+v", values)
 	}
 	if err := filterTableFacets(data, url.Values{"filters": {`{"Jenis Order":["Eksternal (E)"],"Arah Perubahan":["Dimundurkan"]}`}}); err != nil {

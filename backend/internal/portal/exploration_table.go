@@ -153,9 +153,6 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 	if err != nil {
 		return nil, 503, errors.New("Sumber layanan belum dapat dimuat")
 	}
-	if metric == "up" {
-		year = 0
-	}
 	kind := q.Get("kind")
 	if kind != "" {
 		if _, ok := serviceKindNames[kind]; !ok {
@@ -269,6 +266,7 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		return nil, status, err
 	}
 	data.SourceTotal = len(data.Records)
+	configureTablePeriod(data, q)
 	configureTableFilters(data, q)
 	buildTableFilterOptions(data)
 	if q.Get("category") != "" {
@@ -305,6 +303,7 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 }
 
 func configureExplorationChart(data *tableData, q url.Values) {
+	configureTableMeaning(data, q)
 	if q.Get("view") == "survey" {
 		configureSurveyChart(data, q.Get("metric"))
 		return
@@ -358,9 +357,10 @@ func configureExplorationChart(data *tableData, q url.Values) {
 		}
 	}
 	if metric == "up" && group == "Tahun Sumber" {
-		for y := 2017; y <= 2026; y++ {
-			order = append(order, strconv.Itoa(y))
+		for year := range values {
+			order = append(order, year)
 		}
+		sort.Strings(order)
 	}
 	if len(order) > 0 {
 		points = []tablePoint{}

@@ -28,7 +28,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 	numeric := []string{}
 	switch view {
 	case "survey":
-		labels = []string{"Jenis Order", "Bidang", "Tahun Survei"}
+		labels = []string{"Jenis Order", "Bidang", "Tahun Survei", "Pola Isian"}
 		if metric == "answers" {
 			labels = append([]string{"Pertanyaan", "Nilai Jawaban"}, labels...)
 		}

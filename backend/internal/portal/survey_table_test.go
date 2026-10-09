@@ -43,7 +43,7 @@ func TestSurveyAnswersRetainGrainMissingAndUnexpectedValues(t *testing.T) {
 		{ID: "b", SourceID: "101", Order: "E-26-01-001", Registration: "501", Field: "panjang", Date: "2026-01-03", Year: "2026", Answers: [19]string{"4", "4", "4", "4", "4", "4", "4", "4", "4"}},
 	}
 	responses := buildSurveyTable(items, "responses", "MRB")
-	if len(responses.Records) != 2 || len(responses.Columns) != 24 || responses.Records[0].Groups["P11"] != "8" {
+	if len(responses.Records) != 2 || len(responses.Columns) != 25 || responses.Records[0].Groups["P11"] != "8" {
 		t.Fatal("respondent table lost original P1-P19 values")
 	}
 	answers := buildSurveyTable(items, "answers", "MRB")
@@ -55,7 +55,7 @@ func TestSurveyAnswersRetainGrainMissingAndUnexpectedValues(t *testing.T) {
 	if len(answers.Records) != 18 || metrics["Isian survei"] != 2 || metrics["Order eksternal (E)"] != 1 || metrics["Jawaban P1–P9"] != 18 || metrics["Jawaban lain / belum diisi"] != 2 {
 		t.Fatalf("isian, order and answers were conflated: %+v", metrics)
 	}
-	if len(answers.Facets) != 5 || answers.Facets[0].Label != "Pertanyaan" || answers.Facets[1].Label != "Nilai Jawaban" {
+	if len(answers.Facets) != 6 || answers.Facets[0].Label != "Pertanyaan" || answers.Facets[1].Label != "Nilai Jawaban" {
 		t.Fatalf("missing useful question/score filters: %+v", answers.Facets)
 	}
 	answers.Chart = buildTableChart(answers, "Nilai Jawaban")
@@ -78,5 +78,30 @@ func TestSurveyAnswersRetainGrainMissingAndUnexpectedValues(t *testing.T) {
 	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(exported), "\xef\xbb\xbf"))).ReadAll()
 	if err != nil || len(rows) != 2 || strings.Contains(string(exported), "attr_email") || strings.Contains(string(exported), "attr_telepon") {
 		t.Fatal("export lost selection or included private contact fields")
+	}
+}
+
+func TestSurveyPatternsUseRecordedColumnsAndKeepQuestionGrainsSeparate(t *testing.T) {
+	old9 := surveyResponse{ID: "9", SourceID: "9", Year: "2026", Answers: [19]string{"4", "3", "4", "4", "3", "4", "3", "4", "4"}}
+	old10 := old9
+	old10.ID, old10.SourceID, old10.Answers[9] = "10", "10", "2"
+	new19 := old10
+	new19.ID, new19.SourceID, new19.Year, new19.Answers[18] = "19", "19", "2022", "8"
+	if surveyForm(old9) != "p9" || surveyForm(old10) != "p10" || surveyForm(new19) != "p19" || surveyForm(surveyResponse{}) != "unknown" {
+		t.Fatal("survey pattern was inferred from year or empty columns")
+	}
+	for form, want := range map[string]int{"p9": 9, "p10": 10, "p19": 19} {
+		data := buildSurveyFormTable([]surveyResponse{old9, old10, new19}, "answers", "MRB", form)
+		if len(data.Records) != want {
+			t.Fatalf("%s: %d answers instead of %d", form, len(data.Records), want)
+		}
+		for _, row := range data.Records {
+			if row.Groups["Pola Isian"] != surveyFormLabel(form) {
+				t.Fatal("different patterns mixed")
+			}
+		}
+		if form == "p19" && data.Records[18].Groups["Nilai Jawaban"] != "8" {
+			t.Fatal("original answer 8 was discarded")
+		}
 	}
 }

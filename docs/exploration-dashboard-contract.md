@@ -420,12 +420,16 @@ are excluded before applying the authorized directorate and laboratory scope.
 Each row is one response, with original P1–P19 codes available in its details
 and export. Respondents are not deduplicated into unique customers.
 
-`metric=answers` has one row per response and P1–P9 question, matching the
-provided survey recap. Empty and unexpected values remain explicit. Filters
-cover question, recorded value, external/internal order, lab and survey year;
-date filters use the survey date. Counts distinguish responses, unique orders
-and individual answers. P10–P19 remain in the response export and are not
-combined with the nine-question analysis.
+`metric=answers&form=p9|p10|p19` has one row per response/question in the selected
+recorded pattern. A populated P11–P19 identifies the 19-column pattern; otherwise
+a populated P10 identifies the ten-column pattern, followed by the nine-column
+pattern when P1–P9 has answers. Entirely empty records remain unclassified.
+This is observed column availability, not an invented official form version or
+a year-based changeover rule. Empty/unexpected values stay explicit. Filters
+cover question, recorded value, order type, lab, year and pattern; dates use the
+survey date. Saved `metric=answers` links retain the original P1–P9 cross-pattern
+query but it is no longer an overview comparison. Counts distinguish isian,
+unique orders and individual answers.
 
 The imported question registry has ten descriptions, no form-version key,
 and no value-to-answer dictionary. Its ordering differs from the current
@@ -438,4 +442,27 @@ certificate-export survey-date indicator retains its separate 2026 cohort.
 
 MRB recap exports add Survei SPARTA and Sumber Survei using these same scoped
 table adapters. Personal contact fields and free-text feedback are not selected.
+
+## Period and deadline presentation
+
+Annual MRB menus offer all available source years and a 2026 recap. Overview
+links retain the selected year in detail; filters, statistics and exports use
+that cohort. UP now respects the requested year instead of forcing all years.
+Its year chart shows recorded years only; years absent from the imported MRB
+source are not presented as zero registrations.
+Stock snapshots without dates and fixed certificate-export/validated-activity
+cohorts retain their explicit source periods. Pending data is not filled with
+estimated current-year values. `tableData.period` reports basis and recorded
+date range before row filters; it does not assert complete live YTD coverage.
+Chart units identify counts of tools, events, responses or certificates.
+
+`view=deadlines&direction=postponed` includes only complete old/new target pairs
+where the new target is later. One row remains one event, unlike `view=delays`
+which is one tool whose last linked authorization exceeds its latest stored
+target. Related executor/supervisor names are aggregated per request before
+joining, preserving event grain. They are source activity participants, not
+identified target editors, current owners or evidence of responsibility for
+delay. The source has no target-editor name. MRB reports include separate survey
+patterns, postponed-target charts and a Rekap 2026 SPARTA sheet using the same
+adapters. Front widgets omit data-note disclosures; detail retains them.
 

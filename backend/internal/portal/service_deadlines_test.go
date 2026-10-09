@@ -8,7 +8,7 @@ import (
 
 func TestDeadlineTrackingPreservesEventsMissingTargetsAndUnpublishedRequests(t *testing.T) {
 	data := buildDeadlineTable([]deadlineEvent{
-		{ID: "1", RequestID: "a", Order: "O1", Field: "massa", Day: "2026-01-02", OldTarget: "2026-01-01", NewTarget: "2026-01-11", Reason: "Menunggu data pelanggan", Authorized: "2026-01-08"},
+		{ID: "1", RequestID: "a", Order: "O1", Field: "massa", Day: "2026-01-02", OldTarget: "2026-01-01", NewTarget: "2026-01-11", Reason: "Menunggu data pelanggan", Authorized: "2026-01-08", Executors: "Pelaksana Sumber", Supervisors: "Penyelia Sumber"},
 		{ID: "2", RequestID: "a", Order: "O1", Field: "massa", OldTarget: "2026-01-11", NewTarget: "2026-01-21"},
 		{ID: "3", RequestID: "b", Order: "O1", Field: "massa", OldTarget: "2026-01-11", NewTarget: "2026-01-10"},
 		{ID: "4", RequestID: "c", Order: "O1", Field: "panjang", NewTarget: "2026-01-11"},
@@ -17,6 +17,9 @@ func TestDeadlineTrackingPreservesEventsMissingTargetsAndUnpublishedRequests(t *
 		t.Fatal("events were lost or multiplied")
 	}
 	first := data.Records[0]
+	if first.Cells[16] != "Pelaksana Sumber" || first.Cells[17] != "Penyelia Sumber" {
+		t.Fatal("linked handler names lost")
+	}
 	if first.Cells[6] != float64(10) || first.Cells[13] != float64(7) || first.Cells[14] != float64(-3) {
 		t.Fatalf("wrong comparisons: %+v", first.Cells)
 	}

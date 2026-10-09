@@ -10,6 +10,7 @@ import (
 type deadlineEvent struct {
 	ID, SourceTable, SourceID, RequestID, Order, Field, Instrument            string
 	Day, OldTarget, NewTarget, Reason, CurrentTarget, Certificate, Authorized string
+	Executors, Supervisors                                                    string
 }
 
 // A change belongs to an instrument request, not necessarily to a certificate
@@ -27,15 +28,25 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	if kind != "target_selesai" && kind != "target_terima_alat" {
 		return nil, 400, errors.New("Jenis perubahan target tidak valid")
 	}
+	direction := r.URL.Query().Get("direction")
+	if direction != "" && direction != "postponed" {
+		return nil, 400, errors.New("Arah perubahan tidak valid")
+	}
 	rows, err := api.db.Query(r.Context(), `SELECT a.id::text,a.tabel_sumber,a.id_sumber,p.id::text,
 		COALESCE(p.nomor_pesanan,''),COALESCE(p.bidang_sumber,''),COALESCE(p.nama_alat,''),
 		COALESCE(a.tanggal_kejadian::text,''),COALESCE(a.tanggal_target_lama::text,''),COALESCE(a.tanggal_target_baru::text,''),
-		COALESCE(a.alasan,''),COALESCE(p.target_selesai::text,''),COALESCE(c.numbers,''),COALESCE(c.authorized::text,'')
+		COALESCE(a.alasan,''),COALESCE(p.target_selesai::text,''),COALESCE(c.numbers,''),COALESCE(c.authorized::text,''),
+		COALESCE(staff.executors,''),COALESCE(staff.supervisors,'')
 		FROM aktivitas_layanan a
 		JOIN permohonan_layanan p ON p.id=a.permohonan_id
 		JOIN laboratorium l ON l.id=p.laboratorium_id
 		LEFT JOIN LATERAL (SELECT string_agg(DISTINCT f.nomor_sertifikat,', ' ORDER BY f.nomor_sertifikat) numbers,
 			max(f.tanggal_pengesahan) authorized FROM fakta_sertifikat f WHERE f.permohonan_id=p.id) c ON true
+		LEFT JOIN LATERAL (
+		 SELECT string_agg(DISTINCT btrim(s.nama_aktor),', ' ORDER BY btrim(s.nama_aktor)) FILTER(WHERE s.jenis='pelaksana') executors,
+		        string_agg(DISTINCT btrim(s.nama_aktor),', ' ORDER BY btrim(s.nama_aktor)) FILTER(WHERE s.jenis='penyelia') supervisors
+		 FROM aktivitas_layanan s WHERE s.permohonan_id=p.id AND NOT s.dihapus_di_sumber AND NULLIF(btrim(s.nama_aktor),'') IS NOT NULL
+		) staff ON true
 		WHERE a.jenis=$1 AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 		AND ($2='' OR l.kode_direktorat::text=$2)
 		AND ($3=0 OR EXTRACT(year FROM a.tanggal_kejadian)::int=$3)
@@ -47,18 +58,23 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	items := []deadlineEvent{}
 	for rows.Next() {
 		var item deadlineEvent
-		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized); err != nil {
+		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors); err != nil {
 			return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
-		if field == "" || item.Field == field {
+		_, change := targetDifference(item.OldTarget, item.NewTarget)
+		if (field == "" || item.Field == field) && (direction == "" || change == "Dimundurkan") {
 			items = append(items, item)
 		}
 	}
 	if rows.Err() != nil {
 		return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
 	}
-	return buildDeadlineTable(items, kind), 200, nil
+	data := buildDeadlineTable(items, kind)
+	if direction == "postponed" {
+		data.Title = "Kejadian pengunduran tenggat selesai alat"
+	}
+	return data, 200, nil
 }
 
 func targetDifference(old, next string) (any, string) {
@@ -78,7 +94,7 @@ func targetDifference(old, next string) (any, string) {
 }
 
 func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
-	title := "Tracking perubahan tenggat selesai order"
+	title := "Kejadian perubahan tenggat selesai alat"
 	if kind == "target_terima_alat" {
 		title = "Tracking perubahan target terima alat"
 	}
@@ -89,10 +105,11 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 		{"No. Sertifikat", "text"}, {"Tanggal Pengesahan Terakhir", "date"}, {"Status Sertifikat", "text"},
 		{"Pengesahan vs Target Lama (hari)", "number"}, {"Pengesahan vs Target Baru (hari)", "number"},
 		{"Ketepatan Target", "text"},
+		{"Pelaksana tercatat pada alat", "text"}, {"Penyelia tercatat pada alat", "text"},
 	}, []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target", "Bulan"})
 	data.DateCol = 3
 	data.SourceLabel = "SQL SPARTA · aktivitas_layanan terkait permohonan"
-	data.GrainNote = "Satu baris menunjukkan satu kali perubahan target pada satu alat. Satu order bisa berisi beberapa alat, dan target tiap alat bisa berubah beberapa kali. Selisih hari positif berarti target menjadi lebih lambat. Tanggal pengesahan memakai sertifikat terakhir yang terhubung di aplikasi; sertifikat yang belum terhubung belum dapat dibandingkan. Alasan mengikuti isian petugas. Perubahan tanggal saja belum menjelaskan penyebab keterlambatan."
+	data.GrainNote = "Satu baris menunjukkan satu kali perubahan target pada satu alat. Satu order bisa berisi beberapa alat, dan target tiap alat bisa berubah beberapa kali. Selisih hari positif berarti target menjadi lebih lambat. Pelaksana dan penyelia berasal dari kegiatan yang terhubung ke alat yang sama, bukan orang yang mengubah target atau bukti penyebab keterlambatan. Nama pengubah target tidak tersedia. Tanggal pengesahan memakai sertifikat terakhir yang terhubung di aplikasi. Alasan mengikuti isian sumber."
 	for _, item := range items {
 		difference, direction := targetDifference(item.OldTarget, item.NewTarget)
 		reason := strings.TrimSpace(item.Reason)
@@ -126,7 +143,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 			}
 		}
 		addExplorationRow(data, "deadline:"+item.ID, item.SourceTable, item.SourceID, item.Day, []any{
-			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison,
+			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison, item.Executors, item.Supervisors,
 		}, map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind})
 	}
 	return data

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { analysisPages, analysisGroups, analysisSource, analysisDetailPath, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
+import { analysisPages, analysisGroups, analysisSource, analysisDetailPath, analysisYears, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
 
 test("every existing named root chart has a dedicated MRB destination", async () => {
   const contracts = await readFile(new URL("../../../backend/internal/portal/table_chart_contracts.go", import.meta.url), "utf8");
@@ -138,11 +138,30 @@ test("all dated detail sources default to every source year without a hidden yea
     assert.equal(source.filters, undefined, chart.id);
     seen.add(source.view);
   }
-  assert.deepEqual([...seen].sort(), ["deadlines", "delays", "history", "mrb", "recap", "services"]);
+  assert.deepEqual([...seen].sort(), ["deadlines", "delays", "history", "mrb", "recap", "services", "survey"]);
 });
 
 test("TAT omits removed comparisons and inferred sub-scopes", () => {
   const page = analysisPages.find(page => page.slug === "turnaround-time");
-  assert.equal(page.charts.length, 8);
+  assert.equal(page.charts.filter(chart => chart.overview !== false).length, 8);
+  assert.ok(!page.charts.some(chart => chart.source.metric === "measurement"));
   assert.ok(!page.charts.some(chart => ["delays-Sublingkup / laboratorium", "deadlines-Status Sertifikat", "deadlines-Ketepatan Target"].includes(chart.id)));
+});
+
+test("2026 sources and links retain period without mixing survey patterns or postponed cohorts", () => {
+  for (const page of analysisPages) for (const chart of page.charts.filter(chart => chart.years)) {
+    assert.equal(analysisSource(chart,"massa","2026").year,"2026",chart.id);
+    assert.equal(new URL(analysisDetailPath(page,chart,"massa","2026"),"https://portal.test").searchParams.get("year"),"2026",chart.id);
+  }
+  const survey = findAnalysisPage("services","satisfaction-score");
+  assert.deepEqual(survey.charts.filter(chart => chart.overview !== false && chart.source.metric === "answers").map(chart => chart.source.form),["p10","p9","p19"]);
+  const postponed = findAnalysisPage("services","turnaround-time").charts.filter(chart => chart.source.direction === "postponed");
+  assert.deepEqual(postponed.map(chart => chart.group),["Bidang","Alasan"]);
+  for (const chart of [...postponed, ...survey.charts.filter(chart => chart.source.form)]) {
+    assert.equal(new URL(dashboardDestination(chart.source,chart.group),"https://portal.test").searchParams.get("chart"),chart.id);
+  }
+  assert.equal(new URL(dashboardDestination({view:"deadlines",kind:"target_selesai"},"Bidang"),"https://portal.test").searchParams.get("chart"),"deadlines-Bidang");
+  assert.equal(analysisYears(survey.charts[0]).at(-1),"2021");
+  assert.equal(analysisYears(findAnalysisPage("services","customers").charts.find(chart => chart.source.view === "recap")).at(-1),"2021");
+  assert.equal(analysisYears(findAnalysisPage("financial","pnbp").charts[0]).at(-1),"2020");
 });

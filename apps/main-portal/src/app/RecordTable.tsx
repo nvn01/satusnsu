@@ -15,6 +15,7 @@ import ChartShapeSelect from "./ChartShapeSelect";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
 import { sourceDataNote } from "../lib/analysis-notes";
+import AnalysisPeriod, { type AnalysisPeriodData } from "./AnalysisPeriod";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -31,6 +32,7 @@ type TableData = {
   facets: Facet[];
   numericFilters: NumericFilter[];
   sourceLabel?: string; grainNote?: string;
+  period?: AnalysisPeriodData;
 };
 type Range = { from: string; to: string };
 type Selection = { all: boolean; ids: Set<string> };
@@ -260,7 +262,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 function ExportDiagram({ data, note, caption, chartRef }: { data: TableData; note: string; caption: string; chartRef: RefObject<HTMLDivElement | null> }) {
-  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{data.chart.title}</h3><p>{note}</p></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
+  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{data.chart.title}</h3><p>{note}</p><AnalysisPeriod period={data.period} unit={data.chart.valueLabel}/></header><Diagram chart={data.chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
 }
 
 function blobBase64(blob: Blob): Promise<string> {
@@ -439,6 +441,7 @@ export default function RecordTable({ source, initialGroup, explorable = false }
     </div>;
   }
   return <div className={styles.tableView}>
+    <AnalysisPeriod period={data?.period} unit={data?.chart.valueLabel} />
     <details className={styles.sourceNote}><summary>Catatan data</summary><p>{sourceDataNote(source, group)}</p></details>
     <div className={styles.chartToolbar}>
     {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {

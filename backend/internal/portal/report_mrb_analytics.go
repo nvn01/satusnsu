@@ -57,7 +57,9 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 	}
 	add("Sertifikat SPARTA", "Riwayat sertifikat database · seluruh tahun", "view=history&year=0&chartId=history-year", "")
 	add("Survei SPARTA", "Isian survei menurut laboratorium · seluruh tahun", "view=survey&metric=responses&year=0&group=Bidang", "Sumber Survei")
-	add("Survei SPARTA", "Sebaran nilai jawaban P1–P9 · seluruh tahun", "view=survey&metric=answers&year=0&group=Nilai+Jawaban", "")
+	for _, form := range []struct{ key, label string }{{"p10", "P1–P10"}, {"p9", "P1–P9"}, {"p19", "P1–P19"}} {
+		add("Survei SPARTA", "Nilai jawaban pada isian "+form.label+" · seluruh tahun", "view=survey&metric=answers&year=0&form="+form.key+"&group=Nilai+Jawaban", "")
+	}
 	for _, item := range []struct{ metric, group, title, value string }{
 		{"frequency", "Kelompok Pelanggan", "Frekuensi layanan per pelanggan", "count"},
 		{"contribution", "Kelompok Pelanggan", "Pelanggan menurut kontribusi tagihan", "count"},
@@ -86,6 +88,9 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 		}
 		add("Tracking Tenggat", "Perubahan tenggat selesai · "+group, "view=deadlines&year=0&kind=target_selesai&group="+url.QueryEscape(group), appendix)
 	}
+	for _, group := range []string{"Bidang", "Alasan"} {
+		add("Tracking Tenggat", "Kejadian pengunduran target · "+group, "view=deadlines&year=0&kind=target_selesai&direction=postponed&group="+url.QueryEscape(group), "")
+	}
 	add("Tracking Tenggat", "Perubahan target terima alat", "view=deadlines&year=0&kind=target_terima_alat&group=Bidang", "Rincian Target Terima")
 	for _, group := range []string{"Bidang", "Lama Keterlambatan"} {
 		appendix := ""
@@ -93,6 +98,19 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 			appendix = "Rincian Tenggat"
 		}
 		add("Tracking Tenggat", "Alat terlambat · "+group, "view=delays&year=0&group="+url.QueryEscape(group), appendix)
+	}
+	for _, item := range []struct{ title, query string }{
+		{"Permohonan per laboratorium · 2026", "view=services&metric=requests&year=2026&group=Bidang"},
+		{"Status permohonan terdaftar 2026", "view=services&metric=requests&year=2026&group=Status+Analitik"},
+		{"Sertifikat database per laboratorium · 2026", "view=history&year=2026&group=Bidang"},
+		{"Isian survei per laboratorium · 2026", "view=survey&metric=responses&year=2026&group=Bidang"},
+		{"Nilai jawaban pada isian P1–P19 · 2026", "view=survey&metric=answers&form=p19&year=2026&group=Nilai+Jawaban"},
+		{"Kejadian pengunduran target per laboratorium · 2026", "view=deadlines&kind=target_selesai&direction=postponed&year=2026&group=Bidang"},
+		{"Alasan pengunduran target · 2026", "view=deadlines&kind=target_selesai&direction=postponed&year=2026&group=Alasan"},
+		{"Alat melewati target terakhir · 2026", "view=delays&year=2026&group=Bidang"},
+		{"Pendaftaran uji profisiensi · 2026", "view=services&metric=up&year=2026&group=Tahun+Sumber"},
+	} {
+		add("Rekap 2026 SPARTA", item.title, item.query, "")
 	}
 	return result
 }
@@ -151,6 +169,7 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 	for _, item := range tables {
 		ensure(item.Spec.Sheet)
 		data := item.Data
+		configureTableMeaning(data, data.Query)
 		headers := []string{data.Chart.GroupLabel}
 		widths := []float64{62}
 		series := data.Chart.Series
@@ -212,6 +231,12 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 		note := fmt.Sprintf("%d catatan yang dihitung. %s", len(data.Records), data.GrainNote)
 		if data.GrainNote == "" {
 			note = fmt.Sprintf("%d catatan yang dihitung. Periode dan kelompok data mengikuti judul tabel.", len(data.Records))
+		}
+		if data.Period != nil {
+			note += " " + data.Period.Label + ". " + data.Period.Basis + "."
+			if data.Period.LastDate != "" {
+				note += " Tanggal terakhir pada kelompok data: " + data.Period.LastDate + "."
+			}
 		}
 		b.reportNote(item.Spec.Sheet, note)
 		if len(data.Chart.Points) > 0 {

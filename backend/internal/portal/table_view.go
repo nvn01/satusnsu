@@ -89,6 +89,7 @@ type tableData struct {
 	Title           string               `json:"title"`
 	SourceLabel     string               `json:"sourceLabel,omitempty"`
 	GrainNote       string               `json:"grainNote,omitempty"`
+	Period          *tablePeriod         `json:"period,omitempty"`
 	DateLabel       string               `json:"dateLabel"`
 	Columns         []tableColumn        `json:"columns"`
 	Records         []tableRow           `json:"records"`
@@ -280,6 +281,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		normalizeDashboardChartPeriod(data, contract)
 	}
 	data.SourceTotal = len(data.Records)
+	configureTablePeriod(data, query)
 	configureTableFilters(data, query)
 	buildTableFilterOptions(data)
 	if view == "sparta" {

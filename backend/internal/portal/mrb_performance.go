@@ -493,6 +493,12 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, errors.New("Indikator MRB tidak valid")
 	}
 	data := newExplorationTable(plot.Title, "Periode sumber (bukan tanggal kejadian)", []tableColumn{{"Kategori", "text"}, {"Seri", "text"}, {"Tahun Sumber", "text"}, {"Laboratorium", "text"}, {"Nilai", "number"}, {"Satuan", "text"}, {"Status / Keterangan", "text"}, {"Judul / Subjek", "text"}}, []string{"Kategori", "Seri", "Tahun Sumber", "Laboratorium", "Status / Keterangan"})
+	if plot.ID == "certificates" {
+		data.Title = "Sertifikat yang dilaporkan MRB"
+	}
+	if plot.ID == "pnbp-monthly" {
+		data.Title = "PNBP MRB per bulan"
+	}
 	data.SourceLabel, data.GrainNote = plot.SourceLabel, plot.GrainNote
 	if plot.ID == "certificates" {
 		data.DateLabel = "Tanggal pengesahan (rekap Biologi tanpa tanggal)"
@@ -531,6 +537,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, day, []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
 	}
 	data.SourceTotal = len(data.Records)
+	configureTablePeriod(data, q)
 	configureTableFilters(data, q)
 	buildTableFilterOptions(data)
 	if q.Get("category") != "" {
@@ -557,7 +564,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, errors.New("Kelompok diagram tidak valid")
 	}
 	data.Chart = buildTableChart(data, group)
-	data.Chart.Title = plot.Title
+	data.Chart.Title = data.Title
 	data.Chart.ValueLabel = plot.Unit
 	if err = configureTableChart(data, q); err != nil {
 		return nil, 400, err

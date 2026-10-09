@@ -19,6 +19,29 @@ type surveyResponse struct {
 	Answers                                                                     [19]string
 }
 
+// The source has no version id. Classify only by the question columns with
+// recorded answers, never by an assumed changeover year or question wording.
+func surveyForm(item surveyResponse) string {
+	for _, value := range item.Answers[10:] {
+		if strings.TrimSpace(value) != "" {
+			return "p19"
+		}
+	}
+	if strings.TrimSpace(item.Answers[9]) != "" {
+		return "p10"
+	}
+	for _, value := range item.Answers[:9] {
+		if strings.TrimSpace(value) != "" {
+			return "p9"
+		}
+	}
+	return "unknown"
+}
+
+func surveyFormLabel(form string) string {
+	return map[string]string{"p9": "P1–P9", "p10": "P1–P10", "p19": "P1–P19", "unknown": "Belum dapat dikenali"}[form]
+}
+
 // attr_noorder contains attr_urut (the registration number), not the request's
 // primary id. Require the complete registration/order pair and one matching
 // request globally before applying the user's directorate scope.
@@ -65,6 +88,10 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 	metric := r.URL.Query().Get("metric")
 	if metric != "responses" && metric != "answers" {
 		return nil, 400, errors.New("Metrik survei tidak valid")
+	}
+	form := r.URL.Query().Get("form")
+	if form != "" && form != "p9" && form != "p10" && form != "p19" {
+		return nil, 400, errors.New("Pola isian survei tidak valid")
 	}
 	rows, err := api.db.Query(r.Context(), `
 		SELECT COALESCE(p.nomor_registrasi,''),COALESCE(p.nomor_pesanan,''),
@@ -132,44 +159,61 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 	items := linkSurveyResponses(raw, requests, directorateScope(r.Context()))
 	selected := []surveyResponse{}
 	for _, item := range items {
-		if (year == 0 || item.Year == strconv.Itoa(year)) && (field == "" || item.Field == field) {
+		if (year == 0 || item.Year == strconv.Itoa(year)) && (field == "" || item.Field == field) && (form == "" || surveyForm(item) == form) {
 			selected = append(selected, item)
 		}
 	}
-	return buildSurveyTable(selected, metric, explorationScopeName(r.Context(), field)), 200, nil
+	return buildSurveyFormTable(selected, metric, explorationScopeName(r.Context(), field), form), 200, nil
 }
 
 func buildSurveyTable(items []surveyResponse, metric, scope string) *tableData {
+	return buildSurveyFormTable(items, metric, scope, "")
+}
+
+func buildSurveyFormTable(items []surveyResponse, metric, scope, form string) *tableData {
 	columns := []tableColumn{{"No. Order", "text"}, {"No. Registrasi", "text"}, {"Bidang", "text"}, {"Tanggal Survei", "date"}, {"Tahun Survei", "text"}}
-	groups := []string{"Bidang", "Jenis Order", "Tahun Survei", "Bulan"}
+	groups := []string{"Bidang", "Jenis Order", "Tahun Survei", "Pola Isian", "Bulan"}
 	title := "Isian survei SPARTA · " + scope
+	questions := 9 // Preserve the old explicitly P1–P9 endpoint for saved links.
+	if form == "p10" {
+		questions = 10
+	}
+	if form == "p19" {
+		questions = 19
+	}
+	questionRange := "P1–P" + strconv.Itoa(questions)
 	if metric == "answers" {
 		columns = append(columns, tableColumn{"Pertanyaan", "text"}, tableColumn{"Nilai Jawaban", "text"})
 		groups = append([]string{"Nilai Jawaban", "Pertanyaan"}, groups...)
-		title = "Jawaban survei P1–P9 · " + scope
+		title = "Jawaban survei " + questionRange + " · " + scope
 	} else {
 		for i := 1; i <= 19; i++ {
 			columns = append(columns, tableColumn{"P" + strconv.Itoa(i), "text"})
 		}
 	}
+	columns = append(columns, tableColumn{"Pola Isian", "text"})
 	data := newExplorationTable(title, "Tanggal pengisian survei", columns, groups)
 	data.SourceLabel = "SQL SPARTA · tb_umpanbalik"
 	data.DateCol = 3
 	data.GrainNote = "Isian survei dicocokkan dengan nomor registrasi dan nomor order yang sama pada satu permohonan. Jumlah isian bukan pelanggan unik."
 	if metric == "answers" {
-		data.GrainNote += " Satu baris adalah satu jawaban P1–P9 dari satu isian. Angka mengikuti database, tanpa label puas/tidak puas atau perhitungan IKM resmi."
+		data.GrainNote += " Satu baris adalah satu jawaban " + questionRange + " dari satu isian. Angka mengikuti database, tanpa label puas/tidak puas atau perhitungan IKM resmi."
 	}
+	data.GrainNote += " Pola isian dibedakan dari kolom yang memiliki jawaban: P10 terisi berarti P1–P10; jawaban P11–P19 berarti P1–P19; selebihnya P1–P9. Database belum menyediakan identitas versi formulir atau definisi angka yang lengkap."
 	for _, item := range items {
+		if form != "" && surveyForm(item) != form {
+			continue
+		}
 		base := []any{item.Order, item.Registration, explorationLabName(item.Field), item.Date, item.Year}
 		extra := map[string]string{"ID Survei": item.SourceID, "Direktorat": item.Directorate}
 		if metric == "answers" {
-			for i, answer := range item.Answers[:9] {
+			for i, answer := range item.Answers[:questions] {
 				value := answer
 				if value == "" {
 					value = "Belum diisi"
 				}
 				question := "P" + strconv.Itoa(i+1)
-				cells := append(append([]any{}, base...), question, value)
+				cells := append(append([]any{}, base...), question, value, surveyFormLabel(surveyForm(item)))
 				addExplorationRow(data, "survey:"+item.ID+":"+question, "tb_umpanbalik", item.SourceID, item.Date, cells, extra)
 			}
 		} else {
@@ -177,6 +221,7 @@ func buildSurveyTable(items []surveyResponse, metric, scope string) *tableData {
 			for _, value := range item.Answers {
 				cells = append(cells, value)
 			}
+			cells = append(cells, surveyFormLabel(surveyForm(item)))
 			addExplorationRow(data, "survey:"+item.ID, "tb_umpanbalik", item.SourceID, item.Date, cells, extra)
 		}
 	}
@@ -188,13 +233,13 @@ func configureSurveyChart(data *tableData, metric string) {
 		data.Chart.ValueLabel = "Jumlah isian survei"
 		return
 	}
-	data.Chart.ValueLabel = "Jumlah jawaban P1–P9"
+	data.Chart.ValueLabel = "Jumlah jawaban"
 	if data.Chart.Group == "Nilai Jawaban" {
 		order := map[string]int{"1": 1, "2": 2, "3": 3, "4": 4, "Belum diisi": 6}
 		sortSurveyPoints(data.Chart.Points, order)
 	} else if data.Chart.Group == "Pertanyaan" {
 		order := map[string]int{}
-		for i := 1; i <= 9; i++ {
+		for i := 1; i <= 19; i++ {
 			order["P"+strconv.Itoa(i)] = i
 		}
 		sortSurveyPoints(data.Chart.Points, order)

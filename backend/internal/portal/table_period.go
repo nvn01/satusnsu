@@ -1,0 +1,122 @@
+package portal
+
+import (
+	"net/url"
+	"sort"
+	"strings"
+)
+
+type tablePeriod struct {
+	Label     string `json:"label"`
+	Basis     string `json:"basis"`
+	FirstDate string `json:"firstDate,omitempty"`
+	LastDate  string `json:"lastDate,omitempty"`
+}
+
+// Coverage is calculated before table filters and pagination. Recorded dates
+// describe the imported cohort, not a claim that live SPARTA is up to date.
+func configureTablePeriod(data *tableData, q url.Values) {
+	p := &tablePeriod{Basis: data.DateLabel}
+	years := map[string]bool{}
+	for _, row := range data.Records {
+		if day := tableDay(row.Date); day != "" {
+			if p.FirstDate == "" || day < p.FirstDate {
+				p.FirstDate = day
+			}
+			if day > p.LastDate {
+				p.LastDate = day
+			}
+			years[day[:4]] = true
+		}
+		for _, label := range []string{"Tahun", "Tahun Sumber", "Tahun Survei"} {
+			if y := row.Groups[label]; len(y) == 4 && y >= "1900" && y <= "2099" {
+				years[y] = true
+			}
+		}
+	}
+	list := []string{}
+	for y := range years {
+		list = append(list, y)
+	}
+	sort.Strings(list)
+	year := q.Get("year")
+	view, metric := q.Get("view"), q.Get("metric")
+	switch {
+	case view == "mrb" && (metric == "personnel" || metric == "gender" || metric == "education" || metric == "positions" || metric == "guidelines"):
+		p.Label = "Stok pada laporan · tanggal pembaruan belum tersedia"
+	case view == "mrb" && (metric == "cmc-count" || metric == "cmc-profile"):
+		p.Label = "Stok CMC pada laporan"
+	case view == "validated":
+		p.Label = "Kegiatan terkait sertifikat terbit 2026"
+	case view == "sparta":
+		p.Label = "Ekspor sertifikat 2026 · data parsial"
+	case year != "" && year != "0":
+		p.Label = "Rekap " + year
+		if year == "2026" {
+			p.Label += " · periode berjalan"
+		}
+	default:
+		p.Label = "Seluruh tahun yang tersedia"
+	}
+	if len(list) > 0 && view != "sparta" && !(len(list) == 1 && strings.HasSuffix(p.Label, list[0])) && (year == "" || year == "0" || strings.Contains(p.Label, "Stok CMC")) {
+		p.Label += " · " + list[0]
+		if len(list) > 1 {
+			p.Label += "–" + list[len(list)-1]
+		}
+	}
+	if view == "services" && metric == "queue" {
+		p.Label = "Antrean pada snapshot · " + p.Label
+		p.Basis = "Tahun pendaftaran; status mengikuti data tersimpan"
+	}
+	if view == "mrb" && (metric == "pnbp" || metric == "pnbp-monthly") && years["2026"] {
+		p.Basis = "Laporan PNBP 2026 sampai 6 Agustus; bukan tahun penuh"
+	}
+	data.Period = p
+}
+
+func configureTableMeaning(data *tableData, q url.Values) {
+	if data.Chart.Currency {
+		return
+	}
+	label := ""
+	switch q.Get("view") {
+	case "history", "sparta":
+		label = "Jumlah sertifikat"
+	case "deadlines":
+		label = "Jumlah kejadian perubahan target"
+		if q.Get("direction") == "postponed" {
+			label = "Jumlah kejadian pengunduran target"
+		}
+	case "delays":
+		label = "Jumlah alat terlambat"
+	case "survey":
+		label = "Jumlah isian survei"
+		if q.Get("metric") == "answers" {
+			label = "Jumlah jawaban"
+		}
+	case "services":
+		label = "Jumlah permohonan layanan"
+		switch q.Get("metric") {
+		case "up":
+			label = "Jumlah pendaftaran UP"
+		case "queue":
+			label = "Jumlah alat dalam antrean"
+		case "measurement":
+			label = "Jumlah alat dengan tanggal pengukuran"
+		case "locations":
+			label = "Jumlah permohonan kalibrasi"
+		case "materials":
+			label = "Jumlah rincian pesanan bahan acuan"
+		}
+	case "recap":
+		label = "Jumlah sertifikat"
+		if q.Get("metric") == "frequency" || q.Get("metric") == "contribution" || q.Get("metric") == "customers" {
+			label = "Jumlah pelanggan per tahun"
+		}
+	case "activities", "validated":
+		label = "Jumlah catatan kegiatan"
+	}
+	if label != "" {
+		data.Chart.ValueLabel = label
+	}
+}

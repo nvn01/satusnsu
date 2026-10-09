@@ -14,6 +14,7 @@ import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
+import { sourceDataNote } from "../lib/analysis-notes";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -438,6 +439,7 @@ export default function RecordTable({ source, initialGroup, explorable = false }
     </div>;
   }
   return <div className={styles.tableView}>
+    <details className={styles.sourceNote}><summary>Catatan data</summary><p>{sourceDataNote(source, group)}</p></details>
     <div className={styles.chartToolbar}>
     {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);

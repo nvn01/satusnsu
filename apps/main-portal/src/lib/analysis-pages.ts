@@ -50,7 +50,7 @@ const laboratoryCharts: AnalysisOption[] = [
   { id: "history-year", title: "Sertifikat menurut tahun", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true },
   sparta("sparta-months", "Sertifikat disahkan per bulan · 2026"),
   sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"),
-  sparta("sparta-target", "Pengesahan dibanding target selesai · 2026"),
+  sparta("sparta-target", "Pengesahan vs target pada ekspor · 2026"),
   sparta("sparta-customers", "Kantor pelanggan terbanyak · 2026"),
   service("locations", "Provinsi", "Provinsi pelanggan · 10 terbesar"),
   service("locations", "Penanda Insitu", "Insitu pada permohonan kalibrasi"),
@@ -77,7 +77,7 @@ export const analysisPages: AnalysisPage[] = [
   { section: "services", slug: "laboratories", label: "Laboratorium", labEntry: true, charts: laboratoryCharts, note: "Permohonan dan lokasi memakai seluruh tahun sumber SPARTA; sertifikat bulanan, durasi dan target memakai ekspor 2026. Riwayat sertifikat dan nilai tagihan memakai sumber serta cutoff masing-masing, yang dapat diperiksa lewat Lihat data. Nilai tagihan belum otomatis menjadi penerimaan kas. Data yang belum tersedia tidak diganti dengan angka perkiraan." },
   { section: "services", slug: "certificate-issued", label: "Certificate Issued", charts: [mrb("certificates", "Sertifikat yang dilaporkan MRB · 2021–2025", "grouped-column"), { id: "history-year-issued", title: "Riwayat sertifikat database · 2020–2026", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true }, sparta("sparta-months", "Sertifikat disahkan per bulan · 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan"), sparta("sparta-status", "Status pada sertifikat")] },
   { section: "services", slug: "turnaround-time", label: "Turnaround Time", labFilter: true, charts: [
-    sparta("sparta-duration", "Durasi daftar sampai pengesahan"), sparta("sparta-target", "Pengesahan dibanding target selesai"), service("measurement", "Bidang", "Observasi lama pengukuran"),
+    sparta("sparta-duration", "Durasi daftar sampai pengesahan"), sparta("sparta-target", "Pengesahan vs target pada ekspor · 2026"), service("measurement", "Bidang", "Observasi lama pengukuran"),
     delayed("Bidang", "Alat terlambat menurut laboratorium"), delayed("Lama Keterlambatan", "Berapa lama sertifikat melewati target"),
     deadline("Bidang", "Perubahan tenggat selesai menurut lab"), deadline("Arah Perubahan", "Tenggat dimundurkan atau dimajukan"), deadline("Alasan", "Alasan perubahan tenggat selesai"),
   ], note: "Riwayat target menghitung kejadian perubahan tenggat, termasuk permohonan yang belum menerbitkan sertifikat. Rincian memuat order, alat, target lama–baru, selisih hari, alasan sumber, dan pengesahan yang dapat dicocokkan. Satu order dapat memiliki beberapa alat dan perubahan; perubahan target tidak otomatis membuktikan penyebab keterlambatan. Target snapshot belum menjadi SLA resmi pada PK." },

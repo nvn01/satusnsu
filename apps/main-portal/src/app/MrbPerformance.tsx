@@ -3,7 +3,7 @@ import { apiFetch } from "../lib/portal-api";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Download, Table2, X } from "lucide-react";
+import { Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
@@ -12,7 +12,6 @@ import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./mrb-performance.module.css";
 import detailStyles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
-import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { sourceDataNote } from "../lib/analysis-notes";
 
 const widePreviewQuery = "(min-width: 1100px)";
@@ -47,10 +46,8 @@ export default function MrbPerformance() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   useDashboardReady("mrb", !!data || !!error);
-  const [exporting, setExporting] = useState(false);
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const exportRef = useDismissibleDetails();
   useEffect(() => { const controller = new AbortController(); apiFetch("/api/analytics/mrb-performance?directorate=mrb", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
   useEffect(() => {
     if (!active) return;
@@ -60,13 +57,8 @@ export default function MrbPerformance() {
     document.addEventListener("keydown", handle); return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", handle); previous?.focus(); };
   }, [active]);
   function open(plot: MrbPlot, category?: string, series?: string) { if (shortcut({ view: "mrb", metric: plot.id, ...(category || series ? { year: category ?? series ?? 0 } : {}) })) return; const filters = { ...(category ? { Kategori: [category] } : {}), ...(series ? { Seri: [series] } : {}) }; setActive({ plot, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined }); }
-  async function download(workbook: "mrb" | "certificates") {
-    if (exportRef.current) exportRef.current.open = false;
-    setExporting(true);
-    try { const response = await apiFetch(`/api/analytics/mrb-performance/export?workbook=${workbook}`, { credentials: "same-origin", cache: "no-store" }); if (!response.ok) throw new Error((await response.json()).error ?? "Ekspor gagal"); const url = URL.createObjectURL(await response.blob()), link = document.createElement("a"); link.href = url; link.download = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `satu-snsu-${workbook === "mrb" ? "rekap-capaian-mrb.xlsx" : "analisis-rekap-sertifikat-dan-snsu.xlsx"}`; document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (cause) { setError(cause instanceof Error ? cause.message : "Ekspor gagal"); } finally { setExporting(false); }
-  }
   return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
-    <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2><details ref={exportRef} className={styles.exportMenu}><summary aria-disabled={!data || exporting} onClick={event => { if (!data || exporting) event.preventDefault(); }}><Download size={16} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap capaian"}<ChevronDown size={14} aria-hidden="true" /></summary><div aria-label="Pilihan workbook rekap"><button type="button" disabled={!data || exporting} onClick={() => download("mrb")}>Rekap Capaian SNSU MRB</button></div></details></div>
+    <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2></div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
     {data && <>{sections.map(group => <DashboardSection key={group.layout} title={group.title}>

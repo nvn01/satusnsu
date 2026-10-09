@@ -33,8 +33,9 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
   if (profile === "mrb") return analysisPages;
   return executivePages.filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, charts: page.charts.map(chart => ({ ...chart, source: { ...chart.source, directorate: scope } })) }));
 }
-export function navigationForProfile(profile: PortalProfile) {
-  return profile === "mrb" ? navigationGroups : [
+type NavigationGroup = { label: string; section: string; icon: "science" | "qms" | "service" | "cooperation" | "financial" | "reports"; href?: string };
+export function navigationForProfile(profile: PortalProfile): readonly NavigationGroup[] {
+  return profile === "mrb" ? [...navigationGroups, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }] : [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
     { label: "Layanan", section: "services", icon: "service" as const },
     { label: "Pelanggan", section: "customers", icon: "cooperation" as const },

@@ -18,6 +18,7 @@ function AccountFrame({ children }: { children: React.ReactNode }) {
   const page = user && pagesForProfile(user.profile).find(item => item.section === section && item.slug === slug);
   const group = user && navigationForProfile(user.profile).find(item => item.section === page?.section);
   const label = user ? profileLabel(user.profile) : "SNSU";
-  const title = page?.label ?? (user?.profile === "mrb" ? "Dashboard Kinerja SNSU MRB" : user?.profile === "tk" ? "Dashboard SNSU TK" : user?.profile === "deputy" ? "Dashboard Deputi SNSU" : "Dashboard SNSU");
-  return <PortalShell title={title} subtitle={page ? `${group?.label ?? "Analisis"} · ${label}` : user?.profile === "mrb" ? undefined : "Ringkasan layanan, sertifikat, dan pelanggan."} section={page?.section}>{user ? children : <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>}</PortalShell>;
+  const reportIndex = pathname === "/reports" || pathname === "/reports/";
+  const title = reportIndex ? "Pelaporan" : page?.label ?? (user?.profile === "mrb" ? "Dashboard Kinerja SNSU MRB" : user?.profile === "tk" ? "Dashboard SNSU TK" : user?.profile === "deputy" ? "Dashboard Deputi SNSU" : "Dashboard SNSU");
+  return <PortalShell title={title} subtitle={reportIndex ? `Dokumen dan rekap laporan · ${label}` : page ? `${group?.label ?? "Analisis"} · ${label}` : user?.profile === "mrb" ? undefined : "Ringkasan layanan, sertifikat, dan pelanggan."} section={reportIndex ? "reports" : page?.section}>{user ? children : <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>}</PortalShell>;
 }

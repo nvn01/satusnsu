@@ -1,18 +1,6 @@
 .section { container-type: inline-size; color: #0f1f32; margin-bottom: 24px; min-width: 0; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .heading h2 { margin: 0; font-size: 22px; letter-spacing: -.025em; }
-.heading > button { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #056992; border-radius: 8px; background: #056992; color: #fff; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
-.heading > button:disabled { opacity: .5; cursor: wait; }
-.exportMenu { position: relative; }
-.exportMenu summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #056992; border-radius: 8px; background: #056992; color: #fff; font-size: 11px; font-weight: 650; cursor: pointer; list-style: none; }
-.exportMenu summary::-webkit-details-marker { display: none; }
-.exportMenu summary[aria-disabled="true"] { opacity: .5; cursor: wait; }
-.exportMenu > div { position: absolute; right: 0; top: calc(100% + 5px); z-index: 5; width: 240px; padding: 5px; border: 1px solid #cbdfea; border-radius: 8px; background: #fff; box-shadow: 0 8px 20px #173d521a; }
-.exportMenu button { display: block; width: 100%; padding: 10px; border: 0; border-radius: 4px; background: #fff; color: #173d52; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.exportMenu button:hover { background: #edf6fc; }
-.exportMenu .pendingExport { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; color: #70828d; cursor: default; background: #f4f7f9; }
-.pendingExport small { padding: 2px 5px; border-radius: 4px; background: #e8eef2; font-size: 10px; white-space: nowrap; }
-.exportMenu summary:focus-visible, .exportMenu button:focus-visible { outline: 2px solid #119cd9; outline-offset: 2px; }
 .chartSection { padding: 12px; margin-top: 18px; background: #edf6fc; border: 1px solid #d5e6f1; border-radius: 14px; }
 .sectionTitle { width: fit-content; min-width: min(260px, 100%); max-width: 100%; margin: -24px auto 12px; padding: 7px 22px; border: 1px solid #bdd8e9; border-radius: 7px; background: #dceefa; color: #17618b; text-align: center; font-size: 13px; font-weight: 700; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -98,7 +86,6 @@
 @container (max-width: 540px) {
   .heading { flex-direction: column; align-items: flex-start; gap: 10px; }
   .heading h2 { font-size: 19px; }
-  .exportMenu > div { left: 0; right: auto; width: min(240px, 100cqw); }
   .chartSection { padding: 10px; }
   .grid { grid-template-columns: 1fr; }
   .wide { grid-column: auto; }

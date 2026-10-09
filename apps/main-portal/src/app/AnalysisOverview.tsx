@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
-import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisGroups, analysisPath, analysisSource } from "../lib/analysis-pages";
+import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisOverviewGroups, analysisPath, analysisSource } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
@@ -85,7 +85,7 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
   }, [ready, queryString]);
-  const title = analysisPeriodTitle(option.title, result.period, String(analysisSource(option, lab, year).year ?? "0"));
+  const title = analysisPeriodTitle(option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
   const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const wide = reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
@@ -96,35 +96,30 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
   </article>;
 }
 
-export default function AnalysisOverview({ page, initialLab, initialYear = "0" }: { page: AnalysisPage; initialLab: string; initialYear?: string }) {
+export default function AnalysisOverview({ page, initialLab }: { page: AnalysisPage; initialLab: string }) {
   const router = useRouter();
   const scope = (page.charts[0]?.source.directorate ?? "mrb") as Directorate;
   const mrbLaboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(mrbLaboratories.some(item => item.field === initialLab) ? initialLab : "");
-  const year = /^(0|20(1[7-9]|2[0-6]))$/.test(initialYear) ? initialYear : "0";
-  const dated = page.charts.some(chart => chart.overview !== false && chart.years);
   const scoped = page.labEntry || page.labFilter;
-  const groups = analysisGroups(page, scoped ? lab : "");
-  const choosePeriod = (nextYear: string, field = lab) => {
+  const groups = analysisOverviewGroups(page, scoped ? lab : "");
+  const chooseLab = (field: string) => {
     setLab(field);
     const query = new URLSearchParams();
     if (field) query.set("lab", field);
-    if (nextYear !== "0") query.set("year", nextYear);
     if (page.charts[0]?.source.directorate !== undefined) query.set("directorate", scope);
     router.replace(analysisPath(page) + (query.size ? "?" + query : ""), { scroll: false });
   };
-  const chooseLab = (field: string) => choosePeriod(year, field);
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>
-        {(page.labFilter || dated) && <div className={styles.controls}>
-          {page.labFilter && <label>Laboratorium<select aria-label="Laboratorium MRB" value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · MRB</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
-          {dated && <label>Periode analisis<select aria-label="Periode analisis" value={year} onChange={event => choosePeriod(event.target.value)}><option value="0">Seluruh tahun yang tersedia</option><option value="2026">Rekap 2026 · periode berjalan</option>{year !== "0" && year !== "2026" && <option value={year}>Rekap {year}</option>}</select></label>}
+        {page.labFilter && <div className={styles.controls}>
+          <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
         </div>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
-        {groups.map(group => <section className={styles.overviewGroup} key={group.label} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + year} page={page} option={option} lab={scoped ? lab : ""} year={year} />)}</div></section>)}
+        {groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}
         {page.labEntry && lab === "massa" && page.charts.some(chart => chart.source.view === "mrq") && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>
     </>}

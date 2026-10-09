@@ -152,6 +152,42 @@ export function analysisGroups(page: AnalysisPage, lab = "") {
   return [...groups].map(([label, charts]) => ({ label, charts }));
 }
 
+const recap2026Charts: Record<string, readonly string[]> = {
+  "new-development": ["mrb-development", "mrb-development-lab"],
+  recalibration: ["mrb-recalibration", "mrb-recalibration-lab"],
+  "scientific-paper": ["mrb-papers", "mrb-papers-status"],
+  sni: ["mrb-sni"],
+  "human-resources": ["mrb-training"],
+  laboratories: ["services-requests-Jenis Layanan-count-", "services-requests-Status Analitik-count-"],
+  "turnaround-time": ["delays-Bidang", "postponed-Bidang", "postponed-Alasan"],
+  "backlog-rate": ["services-queue-Bidang-count-", "services-queue-Kelompok Umur-count-"],
+  "satisfaction-score": ["survey-responses", "survey-answers-p19"],
+  customers: ["customer-province-map", "recap-frequency-count", "recap-contribution-amount"],
+  pt: ["services-up-Tahun Sumber-count-", "services-requests-Alat / Skema-count-uji_profisiensi"],
+  operations: ["services-requests-Bidang-count-", "services-requests-Status Analitik-count-kalibrasi"],
+  performance: ["mrb-iku"],
+  budget: ["mrb-budget"],
+  pnbp: ["mrb-pnbp", "mrb-pnbp-monthly"],
+  maintenance: ["mrb-maintenance"],
+};
+
+// SPARTA exports and validated activities already use a fixed 2026 cohort.
+// Move those cards into the recap rather than rendering a second copy.
+function fixed2026Chart(chart: AnalysisOption) {
+  return ["sparta", "validated"].includes(String(chart.source.view)) || chart.source.view === "mrb" && ["cmc-count", "maintenance-estimates"].includes(String(chart.source.metric));
+}
+
+export function analysisOverviewGroups(page: AnalysisPage, lab = "") {
+  const groups = analysisGroups(page, lab);
+  const visible = groups.flatMap(group => group.charts);
+  const currentIds = page.charts[0]?.source.directorate === undefined
+    ? recap2026Charts[page.slug] ?? []
+    : visible.filter(chart => chart.years).slice(0, 2).map(chart => chart.id);
+  const current = visible.filter(chart => fixed2026Chart(chart) || currentIds.includes(chart.id));
+  const history = groups.map(group => ({ ...group, year: "0", charts: group.charts.filter(chart => !fixed2026Chart(chart)) })).filter(group => group.charts.length);
+  return [...(current.length ? [{ label: "Rekap 2026", year: "2026", charts: current }] : []), ...history];
+}
+
 export function dashboardDestination(source: Record<string, string | number>, group?: string): string | undefined {
   const catalogue = [...analysisPages.filter(page => !page.labEntry), ...analysisPages.filter(page => page.labEntry)].flatMap(page => page.charts.map(chart => ({ page, chart })));
   const candidates = [...catalogue.filter(({ chart }) => chart.overview !== false), ...catalogue.filter(({ page, chart }) => chart.overview === false && page.labEntry), ...catalogue.filter(({ page, chart }) => chart.overview === false && !page.labEntry)];

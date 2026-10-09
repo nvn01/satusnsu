@@ -445,9 +445,11 @@ table adapters. Personal contact fields and free-text feedback are not selected.
 
 ## Period and deadline presentation
 
-Annual MRB menus offer all available source years and a 2026 recap. Overview
-links retain the selected year in detail; filters, statistics and exports use
-that cohort. UP now respects the requested year instead of forcing all years.
+Annual MRB menus show a `Rekap 2026` group directly above historical insights.
+There is no period selector in overview or detail. Recap links carry `year=2026`;
+historical links retain all source years. Detail filters, statistics and exports
+use the linked cohort. Existing fixed-2026 cards appear once in the recap.
+UP respects the requested year instead of forcing all years.
 Its year chart shows recorded years only; years absent from the imported MRB
 source are not presented as zero registrations.
 Stock snapshots without dates and fixed certificate-export/validated-activity
@@ -457,7 +459,7 @@ date range before row filters; it does not assert complete live YTD coverage.
 Chart units identify counts of tools, events, responses or certificates.
 In the portal, display the source year or range as a short chart-title suffix
 (for example, `Sertifikat yang dilaporkan MRB · 2021–2025`). Do not add a period,
-date-basis or coverage paragraph under the title or beside the period picker.
+date-basis or coverage paragraph under the title, or extra period controls.
 Overview, detail and PNG titles use the same period metadata; detail data-note
 disclosures remain available.
 

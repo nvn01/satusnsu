@@ -33,7 +33,7 @@ function previewPlot(plot: MrbPlot): MrbPlot {
   return plot;
 }
 const sections = [
-  { title: "Sumber daya manusia", layout: "people", ids: ["personnel", "gender", "education", "positions"] },
+  { title: "Sumber daya manusia", layout: "people", ids: ["personnel", "education"] },
   { title: "Keuangan & indikator kinerja", layout: "finance", ids: ["pnbp", "iku"] },
   { title: "Kegiatan ilmiah", layout: "scientific", ids: ["cmc-count", "ilc", "guidelines", "development"] },
 ];

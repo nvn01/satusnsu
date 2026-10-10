@@ -2,7 +2,7 @@ import DashboardSection from "./DashboardSection";
 import styles from "./dashboard-loading.module.css";
 
 const groups = [
-  ["Sumber daya manusia", 4, "people"], ["Keuangan & indikator kinerja", 2, "finance"], ["Kegiatan ilmiah", 4, "scientific"],
+  ["Pemantauan layanan · 2026", 2, "attention"], ["Sumber daya manusia", 2, "people"], ["Keuangan & indikator kinerja", 2, "finance"], ["Kegiatan ilmiah", 4, "scientific"],
   ["Riwayat sertifikat", 1, "history"], ["Volume layanan", 2, "services"], ["Proses kalibrasi", 2, "services"], ["Permohonan dan antrean layanan", 2, "services"],
 ] as const;
 

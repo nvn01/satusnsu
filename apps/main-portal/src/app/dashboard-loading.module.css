@@ -17,7 +17,5 @@
 .footer { width: 30%; }
 .skeleton i { animation: skeletonPulse 1.4s ease-in-out infinite; }
 @keyframes skeletonPulse { 50% { opacity: .45; } }
-@container (min-width: 1050px) { .grid[data-layout="people"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container (min-width: 1150px) { .grid[data-layout="scientific"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .heading i { width: 55%; } .heading i + i { width: 30%; } }
 @media (prefers-reduced-motion: reduce) { .skeleton i { animation: none; } }

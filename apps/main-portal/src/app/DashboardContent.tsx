@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import DashboardSkeleton from "./DashboardSkeleton";
 import styles from "./dashboard-loading.module.css";
 
-type Source = "mrb" | "history" | "certificates" | "services" | "locations";
+type Source = "mrb" | "history" | "certificates" | "services" | "locations" | "attention";
 const DashboardReadiness = createContext<((source: Source) => void) | null>(null);
 
 export function useDashboardReady(source: Source, ready: boolean) {

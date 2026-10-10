@@ -39,6 +39,10 @@ function singleValuePreview(chart: Chart) {
   return ["bar", "column", "line"].includes(chart.type) && chart.points.length === 1 && (chart.series?.length ?? 1) === 1 && !chart.points[0].remainder;
 }
 
+function incompletePeriodPreview(chart: Chart) {
+  return chart.type === "grouped-column" && chart.points.length === 1 && (chart.series?.length ?? 0) > 1 && chart.series?.some(series => series.missing?.[0]);
+}
+
 function OverviewVisual({ chart }: { chart: Chart }) {
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverCompactSnapshot);
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
@@ -50,6 +54,10 @@ function OverviewVisual({ chart }: { chart: Chart }) {
       <span>{chart.valueLabel} · {point.label}</span>
     </div>;
   }
+  if (incompletePeriodPreview(chart)) return <dl className={styles.periodMetrics} aria-label={chart.title}>{chart.series?.map(series => <div key={series.label}>
+    <dt><i style={{ background: "#" + series.color }} aria-hidden="true" />{series.label}</dt>
+    <dd data-missing={series.missing?.[0] || undefined}>{series.missing?.[0] ? "Belum diisi" : value(series.values[0])}</dd>
+  </div>)}</dl>;
   if (chart.type === "bar" || chart.type === "column" && chart.points.length > 6 && (chart.series?.length ?? 1) === 1) {
     const max = Math.max(1, ...chart.points.map(point => point.value));
     const valueWidth = { "--bar-value-width": Math.max(6, ...chart.points.map(point => value(point.value).length + 2)) + "ch" } as CSSProperties;
@@ -108,9 +116,11 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
   const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const empty = !!chart && (result.total === 0 || !chart.points.length);
-  const metric = !!chart && singleValuePreview(chart);
+  const metric = !!chart && (singleValuePreview(chart) || incompletePeriodPreview(chart));
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
-  const wide = comments || comparisonRegister || reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
+  const heatmap = chart?.type === "heatmap" || option.source.chartType === "heatmap";
+  const wideHeatmap = heatmap && (!chart || (chart.series?.length ?? 1) > 3 || chart.points.length > 8);
+  const wide = comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
   return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
     {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
@@ -128,6 +138,7 @@ export default function AnalysisOverview({ page, initialLab }: { page: AnalysisP
   const [lab, setLab] = useState(mrbLaboratories.some(item => item.field === initialLab) ? initialLab : "");
   const scoped = page.labEntry || page.labFilter;
   const groups = analysisOverviewGroups(page, scoped ? lab : "");
+  const pairedGroups = groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
   const chooseLab = (field: string) => {
     setLab(field);
     const query = new URLSearchParams();
@@ -144,7 +155,7 @@ export default function AnalysisOverview({ page, initialLab }: { page: AnalysisP
         </div>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
-        {groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}
+        <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}</div>
         {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, chart.source.form === "p19" ? "2026" : "0")}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.labEntry && lab === "massa" && page.charts.some(chart => chart.source.view === "mrq") && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>

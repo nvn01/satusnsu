@@ -463,6 +463,9 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if data.Chart.Type == "doughnut" {
 			chartType = excelize.Doughnut
 		}
+		if data.Chart.Type == "pie" {
+			chartType = excelize.Pie
+		}
 		if data.Chart.Type == "stacked-bar" {
 			chartType, anchor = excelize.BarStacked, "G1"
 		}
@@ -500,7 +503,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}
 		series := []excelize.ChartSeries{{Name: "'Diagram'!$B$1", Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$2:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{fillColor}}, DataLabel: excelize.ChartDataLabel{Font: font}, DataLabelPosition: excelize.ChartDataLabelsPositionOutsideEnd}}
 		varyColors := false
-		if chartType == excelize.Doughnut {
+		if chartType == excelize.Doughnut || chartType == excelize.Pie {
 			varyColors, legend.Position = true, "right"
 			plot.ShowVal, plot.ShowPercent = false, true
 			plot.NumFmt = excelize.ChartNumFmt{CustomNumFmt: "0.0%"}

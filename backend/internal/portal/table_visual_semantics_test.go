@@ -90,7 +90,7 @@ func TestAttentionUsesSourceMeaningRatherThanGenericLabColor(t *testing.T) {
 func TestCompositionRemainsCategoricalAndLimitsSlices(t *testing.T) {
 	data := &tableData{Chart: tableChart{Type: "bar", Group: "Status Analitik", Points: []tablePoint{{Label: "Bersertifikat menurut SPARTA", Value: 8}, {Label: "Masih diproses", Value: 2}, {Label: "Ditolak", Value: 1}, {Label: "Tidak tercatat", Value: 1}}}}
 	configureTableVisual(data, url.Values{"view": {"services"}, "metric": {"requests"}})
-	if data.Chart.Type != "doughnut" || data.Chart.Points[1].Color != chartWarning || data.Chart.Points[2].Color != chartDanger || data.Chart.Points[3].Color != chartUnknown {
+	if data.Chart.Type != "pie" || data.Chart.Points[1].Color != chartWarning || data.Chart.Points[2].Color != chartDanger || data.Chart.Points[3].Color != chartUnknown {
 		t.Fatal(data.Chart)
 	}
 	if chartHasTimeAxis(data.Chart, url.Values{"view": {"services"}}) {
@@ -105,6 +105,92 @@ func TestCompositionRemainsCategoricalAndLimitsSlices(t *testing.T) {
 	configureTableVisual(data, url.Values{"view": {"services"}, "metric": {"requests"}})
 	if data.Chart.Type != "bar" {
 		t.Fatal("too many pie slices", data.Chart)
+	}
+}
+
+func TestStatusPieSeparatesCancellationAndRejection(t *testing.T) {
+	data := &tableData{Chart: tableChart{Type: "bar", Group: "Status Analitik", Points: []tablePoint{{Label: "Bersertifikat menurut SPARTA", Value: 8}, {Label: "Masih diproses", Value: 4}, {Label: "Dibatalkan", Value: 3}, {Label: "Ditolak", Value: 2}, {Label: "Tidak tercatat", Value: 1}}}}
+	configureTableVisual(data, url.Values{"view": {"services"}, "metric": {"requests"}})
+	seen := map[string]bool{}
+	for _, point := range data.Chart.Points {
+		if seen[point.Color] {
+			t.Fatal("different statuses share a slice color", data.Chart)
+		}
+		seen[point.Color] = true
+	}
+	if data.Chart.Type != "pie" || data.Chart.Points[2].Color != chartCancelled || data.Chart.Points[3].Color != chartDanger {
+		t.Fatal(data.Chart)
+	}
+}
+
+func TestSingleYearStatusPieRetainsWeightedRowsAndFaceting(t *testing.T) {
+	weight := 1
+	data := &tableData{WeightCol: &weight, Chart: tableChart{Type: "stacked-column", Group: "Kategori", ValueLabel: "topik", Points: []tablePoint{{Label: "2026", Value: 8}}}, Records: []tableRow{
+		{Cells: []any{"A", 5}, Groups: map[string]string{"Seri": "Proses / rencana lainnya", "Kategori": "2026"}},
+		{Cells: []any{"B", 3}, Groups: map[string]string{"Seri": "Selesai tercatat", "Kategori": "2026"}},
+	}}
+	q := url.Values{"view": {"mrb"}, "metric": {"development"}, "year": {"2026"}}
+	configureTableVisual(data, q)
+	if data.Chart.Type != "pie" || data.Chart.Group != "Seri" || len(data.Chart.Series) != 0 || len(data.Records) != 2 || data.Chart.Points[0].Value != 5 || data.Chart.Points[1].Value != 3 || data.Chart.Points[1].Color != "547D70" {
+		t.Fatal("status pie lost weights, source rows or completion meaning", data.Chart)
+	}
+	if chartHasTimeAxis(data.Chart, q) {
+		t.Fatal("status labels are not years")
+	}
+	data.Chart = tableChart{Type: "stacked-column", Group: "Kategori", Points: []tablePoint{{Label: "2025"}, {Label: "2026"}}}
+	configureTableVisual(data, q)
+	if data.Chart.Type != "stacked-column" {
+		t.Fatal("separate years collapsed into one pie")
+	}
+}
+
+func TestAnnualTrendsRequireActualCalendarCategories(t *testing.T) {
+	for _, metric := range []string{"pnbp", "certificates", "sni"} {
+		data := &tableData{Chart: tableChart{Type: "grouped-column", Group: "Kategori", Points: []tablePoint{{Label: "2025"}, {Label: "2023"}, {Label: "2024"}}, Series: []tableSeries{{Values: []float64{5, 3, 0}, Missing: []bool{false, false, true}}}}}
+		configureTableVisual(data, url.Values{"view": {"mrb"}, "metric": {metric}})
+		if data.Chart.Type != "line" || !reflect.DeepEqual(data.Chart.Series[0].Values, []float64{3, 0, 5}) || !data.Chart.Series[0].Missing[1] {
+			t.Fatal("trend changed calendar order or missing values", metric, data.Chart)
+		}
+	}
+	q := url.Values{"view": {"mrb"}, "metric": {"cmc-profile"}}
+	chart := tableChart{Group: "Kategori", Points: []tablePoint{{Label: "Massa"}, {Label: "Panjang"}, {Label: "Biologi"}}}
+	if chartHasTimeAxis(chart, q) {
+		t.Fatal("laboratories were treated as consecutive time periods")
+	}
+}
+
+func TestNativeExcelPieRetainsExactSliceColorsAndValues(t *testing.T) {
+	data := testTableData(t)
+	data.Chart.Type = "pie"
+	for i := range data.Chart.Points {
+		data.Chart.Points[i].Color = chartCompositionColors[i%len(chartCompositionColors)]
+	}
+	workbook, err := excelTableWorkbook(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbook.Close()
+	parts := workbookExportParts(t, workbook)
+	var native struct {
+		Points []struct {
+			Color struct {
+				Value string `xml:"val,attr"`
+			} `xml:"spPr>solidFill>srgbClr"`
+		} `xml:"chart>plotArea>pieChart>ser>dPt"`
+		Values []struct {
+			Value float64 `xml:"v"`
+		} `xml:"chart>plotArea>pieChart>ser>val>numRef>numCache>pt"`
+	}
+	if err = xml.Unmarshal(parts["xl/charts/chart1.xml"], &native); err != nil {
+		t.Fatal(err)
+	}
+	if len(native.Points) != len(data.Chart.Points) || len(native.Values) != len(data.Chart.Points) {
+		t.Fatal("native pie lost cached values or slice colors", native)
+	}
+	for i, point := range data.Chart.Points {
+		if native.Points[i].Color.Value != point.Color || native.Values[i].Value != point.Value {
+			t.Fatal("native pie differs from reviewed source", i)
+		}
 	}
 }
 

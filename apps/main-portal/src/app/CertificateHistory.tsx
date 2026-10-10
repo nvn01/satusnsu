@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
+import MrbVisual from "./MrbVisual";
 import { useDashboardReady } from "./DashboardContent";
 import styles from "./certificate-history.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
@@ -34,7 +35,6 @@ export default function CertificateHistory() {
   }, [isOpen]);
   if (error) return <p className={styles.message}>{error}</p>;
   if (!years) return <p className={styles.message}>Memuat riwayat sertifikat…</p>;
-  const max = Math.max(...years.map(item => item.total), 1);
   const total = years.reduce((sum, item) => sum + item.total, 0);
   const external = years.reduce((sum, item) => sum + item.external, 0);
   const internal = years.reduce((sum, item) => sum + item.internal, 0);
@@ -44,12 +44,8 @@ export default function CertificateHistory() {
     <div className={styles.section}>
     <div className={styles.heading}><h3>Perkembangan 2020–2026</h3><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
-      <DashboardChartPreview className={styles.chart} label="Sertifikat menurut tahun" onOpen={open}>
-        {years.map(item => (
-          <button key={item.year} type="button" onClick={open} aria-label={`Lihat data sertifikat menurut tahun · ${item.year}: ${format(item.total)}`}>
-            <span><strong style={{ bottom: `calc(${item.total / max * 100}% + 4px)` }}>{format(item.total)}</strong><i style={{ height: `${item.total / max * 100}%` }} /></span><small>{item.year}</small>
-          </button>
-        ))}
+      <DashboardChartPreview className={styles.trend} label="Sertifikat menurut tahun" kind="line" onOpen={open}>
+        <MrbVisual overview plot={{ id: "history-year", title: "Sertifikat menurut tahun", type: "line", note: "2026 masih periode parsial pada sumber.", unit: "sertifikat", categories: years.map(item => String(item.year)), series: [{ label: "Sertifikat", color: "119CD9", values: years.map(item => item.total) }] }} onPoint={open} />
       </DashboardChartPreview>
       <div className={styles.side}>
         <div className={styles.sideHeader}><span>Jenis pelanggan</span><span>Jumlah</span></div>

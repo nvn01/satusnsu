@@ -24,7 +24,14 @@ function subscribeWidePreview(onChange: () => void) {
 
 type Data = { charts: MrbPlot[]; unavailable: string[]; source: { label: string; sourceRows: number; sheets: number; cutoff: string }; checks: { personnelDetail: number; educationManualSummary: number; functionalDetail: number } };
 type Active = { plot: MrbPlot; filters?: string };
-const chartType = (plot: MrbPlot) => plot.type === "pie" ? "doughnut" : ["line", "grouped-column", "stacked-column", "bullet", "dot"].includes(plot.type) ? plot.type : "column";
+const chartType = (plot: MrbPlot) => ["pie", "line", "grouped-column", "stacked-column", "bullet", "dot", "heatmap"].includes(plot.type) ? plot.type : "column";
+// Root previews use the same presentation decisions as the source table API;
+// the persisted observations and original analytics response stay intact.
+function previewPlot(plot: MrbPlot): MrbPlot {
+  if (plot.id === "pnbp") return { ...plot, type: "line" };
+  if (["development", "recalibration", "maintenance"].includes(plot.id)) return { ...plot, series: plot.series.map(s => ({ ...s, color: s.label === "Selesai tercatat" ? "547D70" : s.label === "Status belum diisi" ? "80919F" : s.label === "Alat diterima" ? "7273A5" : s.label === "Pengiriman" ? "B77916" : "056992" })) };
+  return plot;
+}
 const sections = [
   { title: "Sumber daya manusia", layout: "people", ids: ["personnel", "gender", "education", "positions"] },
   { title: "Keuangan & indikator kinerja", layout: "finance", ids: ["pnbp", "iku"] },
@@ -62,7 +69,7 @@ export default function MrbPerformance() {
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
     {data && <>{sections.map(group => <DashboardSection key={group.layout} title={group.title}>
-      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
+      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
     </DashboardSection>)}
     </>}
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={sourceDataNote({ view: "mrb", metric: active.plot.id })} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}

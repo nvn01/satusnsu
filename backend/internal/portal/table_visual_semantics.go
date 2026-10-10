@@ -10,12 +10,64 @@ import (
 const chartDanger = "C43D3D"
 const chartWarning = "B77916"
 const chartUnknown = "80919F"
+const chartCancelled = "C86A3B"
+
+var chartCompositionColors = []string{"056992", "547D70", "7273A5", "B77916", "80919F"}
+
+func chartStageColor(label string) string {
+	switch label {
+	case "Selesai tercatat":
+		return "547D70"
+	case "Alat diterima":
+		return "7273A5"
+	case "Pengiriman":
+		return chartWarning
+	case "Status belum diisi":
+		return chartUnknown
+	default:
+		return "056992"
+	}
+}
+
+func chartCanShowComposition(chart tableChart) bool {
+	if len(chart.Series) != 0 || len(chart.Points) == 0 || len(chart.Points) > 5 || chart.Percentage {
+		return false
+	}
+	total := 0.0
+	for _, point := range chart.Points {
+		if point.Missing || point.Remainder || point.Value < 0 {
+			return false
+		}
+		total += point.Value
+	}
+	return total > 0
+}
 
 // These are presentation cues, not new SLA definitions or changes to source
 // classifications. A postponed target is an event to review, not a failed SLA.
 func configureTableVisual(data *tableData, q url.Values) {
 	chart := &data.Chart
 	view, metric, group := q.Get("view"), q.Get("metric"), chart.Group
+	// Status series partition the actual records of one source year. Across
+	// years, keep the original stacks instead of collapsing periods into a pie.
+	stages := view == "mrb" && (metric == "development" || metric == "recalibration" || metric == "maintenance")
+	if stages {
+		for i := range chart.Series {
+			chart.Series[i].Color = chartStageColor(chart.Series[i].Label)
+		}
+		if group == "Kategori" && q.Get("year") != "" && q.Get("year") != "0" && len(chart.Points) == 1 && len(data.Records) > 0 {
+			status := buildTableChart(data, "Seri")
+			if chartCanShowComposition(status) {
+				status.Type, status.Title, status.ValueLabel, status.GroupLabel = "pie", chart.Title, chart.ValueLabel, "Status catatan"
+				data.Chart = status
+				chart, group = &data.Chart, "Seri"
+			}
+		}
+	}
+	if view == "mrb" && group == "Kategori" && (metric == "pnbp" || metric == "certificates" || metric == "sni") && len(chart.Points) >= 3 && chartHasTimeAxis(*chart, q) {
+		chart.Type = "line"
+		sortChartPoints(chart, func(label string) string { return label })
+	}
 	if view == "history" && group == "Tahun" || view == "services" && (group == "Tahun Sumber" || group == "Bulan") {
 		if chartHasTimeAxis(*chart, q) && len(chart.Points) > 1 {
 			chart.Type = "line"
@@ -36,17 +88,22 @@ func configureTableVisual(data *tableData, q url.Values) {
 		}
 	}
 	composition := view == "services" && (metric == "requests" && (group == "Jenis Layanan" || group == "Status Analitik") || metric == "locations" && group == "Penanda Insitu") || view == "recap" && metric == "frequency" && group == "Kelompok Pelanggan"
-	if composition && len(chart.Points) > 1 && len(chart.Points) <= 5 && !chart.Currency && len(chart.Series) == 0 {
-		chart.Type = "doughnut"
+	if composition && chartCanShowComposition(*chart) && !chart.Currency {
+		chart.Type = "pie"
+	}
+	if chart.Type == "doughnut" && chartCanShowComposition(*chart) {
+		chart.Type = "pie"
 	}
 	if view == "services" && metric == "queue" && group == "Kelompok Umur" {
 		sortChartPoints(chart, ageChartOrder)
 	}
-	palette := []string{"056992", "4F86A6", "547D70", "7273A5", "91AABD"}
 	for i := range chart.Points {
 		point := &chart.Points[i]
-		if chart.Type == "doughnut" {
-			point.Color = palette[i%len(palette)]
+		if chart.Type == "pie" || chart.Type == "doughnut" {
+			point.Color = chartCompositionColors[i%len(chartCompositionColors)]
+		}
+		if stages && group == "Seri" {
+			point.Color = chartStageColor(point.Label)
 		}
 		if view == "delays" {
 			point.Color, point.Attention = chartDanger, "danger"
@@ -58,7 +115,9 @@ func configureTableVisual(data *tableData, q url.Values) {
 			}
 		} else if view == "services" && metric == "requests" && group == "Status Analitik" {
 			switch point.Label {
-			case "Dibatalkan", "Ditolak":
+			case "Dibatalkan":
+				point.Color, point.Attention = chartCancelled, "danger"
+			case "Ditolak":
 				point.Color, point.Attention = chartDanger, "danger"
 			case "Masih diproses":
 				point.Color, point.Attention = chartWarning, "warning"
@@ -124,8 +183,18 @@ func sortChartPoints(chart *tableChart, key func(string) string) {
 }
 
 func chartHasTimeAxis(chart tableChart, q url.Values) bool {
-	if q.Get("view") == "mrb" && q.Get("metric") == "pnbp-monthly" && chart.Group == "Kategori" {
-		return true
+	if q.Get("view") == "mrb" && chart.Group == "Kategori" {
+		switch q.Get("metric") {
+		case "pnbp-monthly":
+			return true
+		case "pnbp", "budget", "certificates", "sni":
+			for _, p := range chart.Points {
+				if year, err := strconv.Atoi(p.Label); err != nil || year < 2000 || year > 2100 {
+					return false
+				}
+			}
+			return len(chart.Points) > 1
+		}
 	}
 	switch chart.Group {
 	case "Tahun", "Tahun Sumber", "Bulan", "Triwulan":

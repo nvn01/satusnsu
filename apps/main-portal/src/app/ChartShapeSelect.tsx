@@ -5,7 +5,7 @@ import { ChartBar, ChartBarStacked, ChartColumn, ChartColumnIncreasing, ChartCol
 import styles from "./chart-shape-select.module.css";
 
 type Option = { value: string; label: string };
-const icons: Record<string, LucideIcon> = { bar: ChartBar, "grouped-bar": ChartBar, "stacked-bar": ChartBarStacked, column: ChartColumn, "grouped-column": ChartColumnIncreasing, "stacked-column": ChartColumnStacked, line: ChartLine, doughnut: ChartPie, heatmap: Grid3X3, map: Map, dot: CircleDot, bullet: Target, target: Target, progress: ChartBarStacked, "summary-table": Table2 };
+const icons: Record<string, LucideIcon> = { bar: ChartBar, "grouped-bar": ChartBar, "stacked-bar": ChartBarStacked, column: ChartColumn, "grouped-column": ChartColumnIncreasing, "stacked-column": ChartColumnStacked, line: ChartLine, pie: ChartPie, doughnut: ChartPie, heatmap: Grid3X3, map: Map, dot: CircleDot, bullet: Target, target: Target, progress: ChartBarStacked, "summary-table": Table2 };
 
 export default function ChartShapeSelect({ value, options, nativeType, disabled, onChange }: { value: string; options: Option[]; nativeType?: string; disabled: boolean; onChange: (value: string) => void }) {
   const id = useId();

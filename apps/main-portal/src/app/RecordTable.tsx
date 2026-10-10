@@ -128,7 +128,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
     } : {}),
   });
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
-  if (["line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual onPoint={onPoint} selection={selection} plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: points.map(p => p.color), categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
+  if (["pie", "line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual onPoint={onPoint} selection={selection} plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: points.map(p => p.color), categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
@@ -229,7 +229,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
         const previous = points.slice(0, index).reduce((sum, item) => sum + item.value, 0);
         const angle = (previous + point.value / 2) / total * Math.PI * 2 - Math.PI / 2;
         const color = pointColor(point, index).toLowerCase();
-        return <text key={point.label} x={210 + Math.cos(angle) * 100} y={200 + Math.sin(angle) * 100} dy=".35em" textAnchor="middle" fontSize="15" fontWeight="600" fill={["#056992", "#4f86a6", "#c43d3d", "#b77916", "#547d70", "#7273a5"].includes(color) ? "#ffffff" : "#173d52"}>{count(point.value / total * 100)}%</text>;
+        return <text key={point.label} x={210 + Math.cos(angle) * 100} y={200 + Math.sin(angle) * 100} dy=".35em" textAnchor="middle" fontSize="15" fontWeight="600" fill={["#056992", "#4f86a6", "#c43d3d", "#c86a3b", "#b77916", "#547d70", "#7273a5"].includes(color) ? "#ffffff" : "#173d52"}>{count(point.value / total * 100)}%</text>;
       })}
       {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(420 ${70 + index * rowHeight})`}><rect width="12" height="12" rx="3" fill={pointColor(point, index)}/><ChartLabel label={point.label} maxWidth={330} x={24} y={11} maxLines={2} fontSize={15} fill="#173d52" /><text x="525" y="11" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text></g>)}
       <text x="420" y={100 + points.length * rowHeight} fontSize="15" fontWeight="600" fill="#173d52">Total: {value(total)}</text>

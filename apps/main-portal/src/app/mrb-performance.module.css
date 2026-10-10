@@ -28,10 +28,14 @@
 .legend i { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
 .preview .legend { gap: 5px 9px; font-size: 10px; margin: 0 0 5px; }
 .preview .legend i { width: 7px; height: 7px; }
-.pieLayout { display: grid; grid-template-columns: minmax(180px, 1fr) 1fr; align-items: center; gap: 20px; min-height: 280px; }
+.pieLayout { display: grid; grid-template-columns: minmax(150px, .9fr) minmax(0, 1.2fr); align-items: center; gap: 20px; min-height: 260px; }
 .pieLayout svg { display: block; width: 100%; max-width: 290px; margin: auto; }
 .pieLayout ul { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.pieLayout li button { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 6px 0; border: 0; background: transparent; color: #173d52; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+.pieLayout li button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 6px 0; border: 0; background: transparent; color: #173d52; font: inherit; font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer; }
+.pieLayout li span { overflow-wrap: anywhere; }
+.pieSummary { min-width: 0; }
+.pieTotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #e1ebf2; color: #557187; font-size: 12px; }
+.pieTotal strong { color: #173d52; font-weight: 650; }
 .pieLayout li i { width: 9px; height: 9px; border-radius: 2px; }
 .pieLayout li strong { font-weight: 650; white-space: nowrap; }
 .preview .pieLayout { grid-template-columns: 1fr; gap: 4px; min-height: 0; }
@@ -40,17 +44,25 @@
 .preview .pieLayout li button { grid-template-columns: 7px 1fr auto; gap: 5px; font-size: 9px; padding: 3px 0; }
 .preview .pieLayout li i { width: 7px; height: 7px; }
 .bullets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.bullets > div { min-width: 0; padding: 14px 16px; border: 1px solid #e1ebf2; border-radius: 8px; background: #fbfdff; }
-.bullets > div > strong { display: block; margin-bottom: 12px; font-size: 13px; line-height: 1.5; font-weight: 650; }
-.bulletRow { display: grid; grid-template-columns: 35px minmax(0, 1fr) 72px; align-items: center; gap: 10px; margin: 8px 0; font-size: 11px; color: #64748b; }
-.bulletRow button { position: relative; height: 27px; padding: 0; border: 0; background: #edf2f7; cursor: pointer; }
-.bulletRow i { position: absolute; left: 0; top: 5px; height: 17px; }
-.bulletRow b { position: absolute; top: 0; bottom: 0; width: 2px; background: #334155; }
-.bulletRow em { color: #173d52; font-size: 11px; font-style: normal; text-align: right; white-space: nowrap; }
+.targetMetric { min-width: 0; display: flex; flex-direction: column; padding: 20px; border: 1px solid #e1ebf2; border-radius: 8px; background: #fff; }
+.targetMetric > strong { display: block; margin-bottom: 18px; font-size: 13px; line-height: 1.6; font-weight: 650; }
+.bulletRows { margin-top: auto; }
+.bulletRow { padding: 14px 0; border-top: 1px solid #edf2f6; }
+.bulletMeta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: #557187; font-size: 12px; }
+.bulletMeta em { color: #173d52; font-size: 22px; line-height: 1.3; font-weight: 650; font-style: normal; white-space: nowrap; }
+.bulletRow[data-missing] { padding-bottom: 0; }
+.bulletRow[data-missing] em { color: #80919f; font-size: 12px; font-weight: 400; }
+.bulletPlot { margin-top: 13px; padding-bottom: 4px; }
+.bulletScale { position: relative; display: flex; justify-content: space-between; height: 22px; font-size: 10px; color: #80919f; }
+.bulletScale b { position: absolute; transform: translateX(-50%); color: #557187; font-weight: 500; white-space: nowrap; }
+.bulletRow button { position: relative; display: block; width: 100%; height: 12px; padding: 0; border: 0; border-radius: 3px; background: #edf3f7; cursor: pointer; }
+.bulletRow i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 3px; }
+.bulletRow button b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #334155; }
 .preview .bullets > div > strong { font-size: 12px; }
 .matrix { max-width: 100%; overflow: auto; }
-.matrix table { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 11px; color: #475569; }
-.matrix th { text-align: left; padding: 5px; font-weight: 600; }
+.matrix table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-size: 11px; color: #475569; }
+.matrix th { text-align: left; padding: 5px; font-weight: 600; overflow-wrap: anywhere; }
+.matrix thead th:not(:first-child) { text-align: center; }
 .matrix td { padding: 0; }
 .matrix button { width: 100%; min-width: 65px; padding: 16px 7px; border: 0; border-radius: 4px; color: #173d52; font: inherit; cursor: pointer; }
 .preview .matrix table { font-size: 9px; border-spacing: 2px; }

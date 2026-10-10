@@ -15,7 +15,7 @@ func configureTableChart(data *tableData, query url.Values) error {
 		kind = data.Chart.Type
 	}
 	switch kind {
-	case "bar", "column", "doughnut":
+	case "bar", "column", "doughnut", "pie":
 	case "line", "grouped-column", "bullet", "dot", "heatmap":
 		if query.Get("view") != "mrb" {
 			return errors.New("Diagram membutuhkan sumber rekap MRB")
@@ -40,7 +40,7 @@ func configureTableChart(data *tableData, query url.Values) error {
 		return errors.New("Jenis diagram tidak valid")
 	}
 	data.Chart.Type = kind
-	if query.Get("view") == "mrq" && data.Chart.Group == "Sublingkup" && (kind == "doughnut" || kind == "stacked-bar" || kind == "summary-table") {
+	if query.Get("view") == "mrq" && data.Chart.Group == "Sublingkup" && (kind == "doughnut" || kind == "pie" || kind == "stacked-bar" || kind == "summary-table") {
 		original := data.Chart.Points
 		values := map[string]tablePoint{}
 		for _, point := range data.Chart.Points {
@@ -64,7 +64,7 @@ func configureTableChart(data *tableData, query url.Values) error {
 			}
 		}
 	}
-	if kind == "doughnut" {
+	if kind == "doughnut" || kind == "pie" {
 		for index := range data.Chart.Points {
 			data.Chart.Points[index].Color = tableDonutColors[index%len(tableDonutColors)]
 		}

@@ -54,7 +54,7 @@ func cacheTableWorkbook(workbook *excelize.File, formulas map[string]map[string]
 			if err == nil {
 				content, err = formatTableAttentionColors(content, chart)
 			}
-			if err == nil && chart.Type == "doughnut" {
+			if err == nil && (chart.Type == "doughnut" || chart.Type == "pie") {
 				content, err = formatTableDoughnutLabels(content, chart)
 			}
 		}
@@ -279,7 +279,7 @@ func formatTableDoughnutLabels(content []byte, chart tableChart) ([]byte, error)
 					color = tableDonutColors[index%len(tableDonutColors)]
 				}
 				textColor := "173D52"
-				if strings.EqualFold(color, "056992") || strings.EqualFold(color, "4F86A6") || strings.EqualFold(color, chartDanger) || strings.EqualFold(color, chartWarning) || strings.EqualFold(color, "547D70") || strings.EqualFold(color, "7273A5") {
+				if strings.EqualFold(color, "056992") || strings.EqualFold(color, "4F86A6") || strings.EqualFold(color, chartDanger) || strings.EqualFold(color, chartCancelled) || strings.EqualFold(color, chartWarning) || strings.EqualFold(color, "547D70") || strings.EqualFold(color, "7273A5") {
 					textColor = "FFFFFF"
 				}
 				fmt.Fprintf(&replacement, `<txPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1100" b="1"><a:solidFill><a:srgbClr val="%s"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></txPr><dLblPos val="ctr"/>`, textColor)

@@ -30,7 +30,7 @@ type tablePresentation struct {
 }
 
 func chartPresentations(chart tableChart) []tablePresentation {
-	labels := map[string]string{"bar": "Batang horizontal", "column": "Kolom", "doughnut": "Donat", "line": "Garis", "grouped-column": "Kolom berkelompok", "stacked-column": "Kolom bertumpuk", "heatmap": "Matriks", "map": "Peta", "dot": "Titik biaya", "bullet": "Capaian terhadap target", "target": "Ketepatan terhadap target", "progress": "Kelengkapan", "stacked-bar": "Batang bertumpuk", "grouped-bar": "Batang berkelompok", "summary-table": "Tabel ringkasan"}
+	labels := map[string]string{"bar": "Batang horizontal", "column": "Kolom", "pie": "Pie", "doughnut": "Donat", "line": "Garis", "grouped-column": "Kolom berkelompok", "stacked-column": "Kolom bertumpuk", "heatmap": "Matriks", "map": "Peta", "dot": "Titik biaya", "bullet": "Capaian terhadap target", "target": "Ketepatan terhadap target", "progress": "Kelengkapan", "stacked-bar": "Batang bertumpuk", "grouped-bar": "Batang berkelompok", "summary-table": "Tabel ringkasan"}
 	types := []string{chart.Type}
 	missing := false
 	for _, point := range chart.Points {
@@ -44,7 +44,7 @@ func chartPresentations(chart tableChart) []tablePresentation {
 	switch chart.Type {
 	case "map":
 		types = append(types, "bar", "column")
-	case "bar", "column", "doughnut", "line", "grouped-column", "stacked-column", "heatmap", "grouped-bar", "stacked-bar":
+	case "bar", "column", "pie", "doughnut", "line", "grouped-column", "stacked-column", "heatmap", "grouped-bar", "stacked-bar":
 		if len(chart.Series) > 0 {
 			types = append(types, "grouped-column", "line", "heatmap")
 			if !missing {
@@ -54,7 +54,10 @@ func chartPresentations(chart tableChart) []tablePresentation {
 			if missing {
 				types = append(types, "column", "line")
 			} else {
-				types = append(types, "bar", "column", "doughnut")
+				types = append(types, "bar", "column")
+				if chartCanShowComposition(chart) {
+					types = append(types, "pie", "doughnut")
+				}
 			}
 		}
 	}
@@ -84,6 +87,14 @@ func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, erro
 	configureTableVisual(data, r.URL.Query())
 	if source != data {
 		configureTableVisual(source, r.URL.Query())
+		// A point filter must not change the identity color of surviving slices.
+		for i := range data.Chart.Points {
+			for _, point := range source.Chart.Points {
+				if point.Label == data.Chart.Points[i].Label {
+					data.Chart.Points[i].Color = point.Color
+				}
+			}
+		}
 	}
 	data.NativeChartType = source.Chart.Type
 	configureTableMeaning(data, r.URL.Query())
@@ -104,6 +115,15 @@ func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, erro
 		}
 		if !valid {
 			return nil, http.StatusBadRequest, errors.New("Bentuk diagram tidak sesuai data")
+		}
+		if (kind == "pie" || kind == "doughnut") && source.Chart.Type != "pie" && source.Chart.Type != "doughnut" {
+			for i := range data.Chart.Points {
+				for index, point := range source.Chart.Points {
+					if point.Label == data.Chart.Points[i].Label {
+						data.Chart.Points[i].Color = chartCompositionColors[index%len(chartCompositionColors)]
+					}
+				}
+			}
 		}
 		data.Chart.Type = kind
 	}

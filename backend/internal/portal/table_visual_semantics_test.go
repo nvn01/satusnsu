@@ -1,10 +1,52 @@
 package portal
 
 import (
+	"encoding/xml"
 	"net/url"
 	"reflect"
 	"testing"
 )
+
+func TestNativeExcelRetainsQueueAttentionColors(t *testing.T) {
+	data := &tableData{Title: "Antrean sintetis", AmountCol: -1, DateCol: -1, Columns: []tableColumn{{"Kelompok Umur", "text"}}, Groups: []string{"Kelompok Umur"}, Records: []tableRow{
+		{Cells: []any{"0–30 hari"}, Groups: map[string]string{"Kelompok Umur": "0–30 hari"}},
+		{Cells: []any{"91–180 hari"}, Groups: map[string]string{"Kelompok Umur": "91–180 hari"}},
+		{Cells: []any{">180 hari"}, Groups: map[string]string{"Kelompok Umur": ">180 hari"}},
+	}}
+	filterTable(data, "", "", "")
+	data.Chart = buildTableChart(data, "Kelompok Umur")
+	configureTableVisual(data, url.Values{"view": {"services"}, "metric": {"queue"}})
+	workbook, err := excelTableWorkbook(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbook.Close()
+	parts := workbookExportParts(t, workbook)
+	var native struct {
+		Points []struct {
+			Index struct {
+				Value int `xml:"val,attr"`
+			} `xml:"idx"`
+			Color struct {
+				Value string `xml:"val,attr"`
+			} `xml:"spPr>solidFill>srgbClr"`
+		} `xml:"chart>plotArea>barChart>ser>dPt"`
+	}
+	if err = xml.Unmarshal(parts["xl/charts/chart1.xml"], &native); err != nil {
+		t.Fatal(err)
+	}
+	if len(native.Points) != 3 {
+		t.Fatal("native bars lost category colors", native)
+	}
+	for _, point := range native.Points {
+		if point.Color.Value != data.Chart.Points[point.Index.Value].Color {
+			t.Fatal("native bar no longer matches source category", point)
+		}
+	}
+	if native.Points[1].Color.Value != chartWarning || native.Points[2].Color.Value != chartDanger {
+		t.Fatal(native)
+	}
+}
 
 func TestTemporalPreviewOrdersValuesAndRetainsObservedZero(t *testing.T) {
 	data := &tableData{Chart: tableChart{Group: "Tahun", Type: "column", Points: []tablePoint{{Label: "2026", Value: 5}, {Label: "2024", Value: 9}, {Label: "2025", Value: 0}}, Series: []tableSeries{{Values: []float64{5, 9, 0}, Missing: []bool{false, false, false}}}}}

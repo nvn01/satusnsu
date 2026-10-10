@@ -500,14 +500,6 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}
 		series := []excelize.ChartSeries{{Name: "'Diagram'!$B$1", Categories: fmt.Sprintf("'Diagram'!$A$2:$A$%d", end), Values: fmt.Sprintf("'Diagram'!$B$2:$B$%d", end), Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{fillColor}}, DataLabel: excelize.ChartDataLabel{Font: font}, DataLabelPosition: excelize.ChartDataLabelsPositionOutsideEnd}}
 		varyColors := false
-		// Keep attention colors on individual categorical bars in native Excel.
-		if len(data.Chart.Series) == 0 && chartType != excelize.Doughnut {
-			for index, point := range data.Chart.Points {
-				if point.Color != "" {
-					series[0].DataPoint = append(series[0].DataPoint, excelize.ChartDataPoint{Index: index, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{point.Color}}})
-				}
-			}
-		}
 		if chartType == excelize.Doughnut {
 			varyColors, legend.Position = true, "right"
 			plot.ShowVal, plot.ShowPercent = false, true

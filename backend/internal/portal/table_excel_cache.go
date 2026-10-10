@@ -51,6 +51,9 @@ func cacheTableWorkbook(workbook *excelize.File, formulas map[string]map[string]
 		}
 		if entry.Name == "xl/charts/chart1.xml" {
 			content, err = cacheTableChartXML(content, chart)
+			if err == nil {
+				content, err = formatTableAttentionColors(content, chart)
+			}
 			if err == nil && chart.Type == "doughnut" {
 				content, err = formatTableDoughnutLabels(content, chart)
 			}
@@ -276,7 +279,7 @@ func formatTableDoughnutLabels(content []byte, chart tableChart) ([]byte, error)
 					color = tableDonutColors[index%len(tableDonutColors)]
 				}
 				textColor := "173D52"
-				if strings.EqualFold(color, "056992") || strings.EqualFold(color, "4F86A6") {
+				if strings.EqualFold(color, "056992") || strings.EqualFold(color, "4F86A6") || strings.EqualFold(color, chartDanger) || strings.EqualFold(color, chartWarning) || strings.EqualFold(color, "547D70") || strings.EqualFold(color, "7273A5") {
 					textColor = "FFFFFF"
 				}
 				fmt.Fprintf(&replacement, `<txPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1100" b="1"><a:solidFill><a:srgbClr val="%s"/></a:solidFill><a:latin typeface="Calibri"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></txPr><dLblPos val="ctr"/>`, textColor)
@@ -284,6 +287,46 @@ func formatTableDoughnutLabels(content []byte, chart tableChart) ([]byte, error)
 			replacement.WriteString("</dLbl>")
 		}
 		replacement.Write(original[opening:])
+		return replacement.Bytes(), nil
+	})
+}
+
+// Excelize's DataPoint option only formats pie/doughnut slices. Native bar
+// attention cues use standard DrawingML per-point overrides instead.
+func formatTableAttentionColors(content []byte, chart tableChart) ([]byte, error) {
+	if len(chart.Series) != 0 || chart.Type != "bar" && chart.Type != "column" {
+		return content, nil
+	}
+	attention := false
+	for _, point := range chart.Points {
+		attention = attention || point.Attention != ""
+	}
+	if !attention {
+		return content, nil
+	}
+	return rewriteTableXML(content, func(start xml.StartElement, decoder *xml.Decoder, offset int64) ([]byte, error) {
+		if start.Name.Local != "ser" {
+			return nil, nil
+		}
+		if err := decoder.Skip(); err != nil {
+			return nil, err
+		}
+		original := content[offset:decoder.InputOffset()]
+		position := bytes.Index(original, []byte("<dLbls"))
+		if position < 0 {
+			position = bytes.Index(original, []byte("<cat"))
+		}
+		if position < 0 {
+			return nil, fmt.Errorf("missing native bar point-format anchor")
+		}
+		var replacement bytes.Buffer
+		replacement.Write(original[:position])
+		for index, point := range chart.Points {
+			if point.Color != "" {
+				fmt.Fprintf(&replacement, `<dPt><idx val="%d"/><spPr><a:solidFill><a:srgbClr val="%s"/></a:solidFill></spPr></dPt>`, index, point.Color)
+			}
+		}
+		replacement.Write(original[position:])
 		return replacement.Bytes(), nil
 	})
 }

@@ -154,7 +154,8 @@ test("2026 sources and links retain period without mixing survey patterns or pos
     assert.equal(new URL(analysisDetailPath(page,chart,"massa","2026"),"https://portal.test").searchParams.get("year"),"2026",chart.id);
   }
   const survey = findAnalysisPage("services","satisfaction-score");
-  assert.deepEqual(survey.charts.filter(chart => chart.overview !== false && chart.source.metric === "answers").map(chart => chart.source.form),["p10","p9","p19"]);
+  assert.deepEqual(survey.charts.filter(chart => chart.overview !== false && chart.source.metric === "answers"), []);
+  assert.deepEqual(survey.charts.filter(chart => chart.source.form).map(chart => chart.source.form), ["p10", "p9", "p19"]);
   const postponed = findAnalysisPage("services","turnaround-time").charts.filter(chart => chart.source.direction === "postponed");
   assert.deepEqual(postponed.map(chart => chart.group),["Bidang","Alasan"]);
   for (const chart of [...postponed, ...survey.charts.filter(chart => chart.source.form)]) {
@@ -192,8 +193,14 @@ test("overview recaps open the 2026 cohort while retaining every historical indi
 
 test("automatic recap preserves survey versions, postponed events and undated sources", () => {
   const survey = analysisOverviewGroups(findAnalysisPage("services", "satisfaction-score"));
-  assert.deepEqual(survey[0].charts.filter(chart => chart.source.form).map(chart => chart.source.form), ["p19"]);
-  assert.deepEqual(survey.slice(1).flatMap(group => group.charts).filter(chart => chart.source.form).map(chart => chart.source.form), ["p10", "p9", "p19"]);
+  assert.deepEqual(survey[0].charts.map(chart => chart.id), ["survey-topics", "survey-responses", "survey-comments"]);
+  assert.deepEqual(survey.slice(1).flatMap(group => group.charts).map(chart => chart.id), ["survey-responses"]);
+  const surveyPage = findAnalysisPage("services", "satisfaction-score");
+  for (const id of ["survey-answers-p10", "survey-answers-p9", "survey-answers-p19", "survey-answers", "sparta-survey"]) {
+    const detail = surveyPage.charts.find(chart => chart.id === id);
+    assert.equal(detail.overview, false);
+    assert.equal(new URL(analysisDetailPath(surveyPage, detail), "https://portal.test").searchParams.get("chart"), id);
+  }
   const tat = analysisOverviewGroups(findAnalysisPage("services", "turnaround-time"))[0];
   assert.deepEqual(tat.charts.filter(chart => chart.source.direction === "postponed").map(chart => chart.group), ["Bidang", "Alasan"]);
   assert.ok(tat.charts.some(chart => chart.source.view === "delays"));

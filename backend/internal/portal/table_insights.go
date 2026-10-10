@@ -72,6 +72,13 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 	}
 	switch view {
 	case "survey":
+		if metric == "comments" || metric == "topics" {
+			add("Masukan berbeda", float64(insightDistinct(data, "ID Masukan")))
+			add("Isian dengan komentar", float64(insightDistinct(data, "ID Survei")))
+			addOrders(true)
+			add("Laboratorium", float64(insightDistinct(data, "Bidang")))
+			break
+		}
 		add("Isian survei", float64(insightDistinct(data, "ID Survei")))
 		addOrders(true)
 		if metric == "answers" {

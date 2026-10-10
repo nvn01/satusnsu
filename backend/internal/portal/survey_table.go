@@ -17,6 +17,7 @@ type surveyRequest struct {
 type surveyResponse struct {
 	ID, SourceID, OrderRef, Registration, Order, Field, Directorate, Date, Year string
 	Answers                                                                     [19]string
+	Comment                                                                     string
 }
 
 // The source has no version id. Classify only by the question columns with
@@ -86,12 +87,15 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := r.URL.Query().Get("metric")
-	if metric != "responses" && metric != "answers" {
+	if metric != "responses" && metric != "answers" && metric != "comments" && metric != "topics" {
 		return nil, 400, errors.New("Metrik survei tidak valid")
 	}
 	form := r.URL.Query().Get("form")
 	if form != "" && form != "p9" && form != "p10" && form != "p19" {
 		return nil, 400, errors.New("Pola isian survei tidak valid")
+	}
+	if metric == "comments" || metric == "topics" {
+		return api.surveyFeedbackTable(r, year, field, metric, form)
 	}
 	rows, err := api.db.Query(r.Context(), `
 		SELECT COALESCE(p.nomor_registrasi,''),COALESCE(p.nomor_pesanan,''),
@@ -117,7 +121,7 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 		return nil, 503, errors.New("Sumber permohonan survei belum dapat dibaca")
 	}
 	// Read the latest complete imported table. Contacts and free-text customer
-	// comments are not selected, sent to the browser or placed in these exports.
+	// comments are not selected for raw response/answer analyses or their exports.
 	rows, err = api.db.Query(r.Context(), `
 		WITH latest AS (
 		 SELECT c.batch_impor_id FROM cakupan_impor c JOIN batch_impor b ON b.id=c.batch_impor_id
@@ -229,6 +233,10 @@ func buildSurveyFormTable(items []surveyResponse, metric, scope, form string) *t
 }
 
 func configureSurveyChart(data *tableData, metric string) {
+	if metric == "comments" || metric == "topics" {
+		configureSurveyFeedbackChart(data)
+		return
+	}
 	if metric == "responses" {
 		data.Chart.ValueLabel = "Jumlah isian survei"
 		return

@@ -9,6 +9,8 @@ export type AnalysisOption = {
   years?: boolean;
   fixedLab?: string;
   overview?: boolean;
+  currentOnly?: boolean;
+  overviewTitle?: string;
   combinedOnly?: boolean;
 };
 export type AnalysisPage = {
@@ -85,7 +87,16 @@ export const analysisPages: AnalysisPage[] = [
     deadline("Bidang", "Kejadian perubahan target menurut laboratorium"), deadline("Arah Perubahan", "Kejadian target dimundurkan atau dimajukan"), { ...deadline("Alasan", "Alasan perubahan target selesai"), overview: false },
   ], note: "Riwayat target menghitung kejadian perubahan tenggat, termasuk permohonan yang belum menerbitkan sertifikat. Rincian memuat order, alat, target lama–baru, selisih hari, alasan sumber, dan pengesahan yang dapat dicocokkan. Satu order dapat memiliki beberapa alat dan perubahan; perubahan target tidak otomatis membuktikan penyebab keterlambatan. Target snapshot belum menjadi SLA resmi pada PK." },
   { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },
-  { section: "services", slug: "satisfaction-score", label: "Satisfaction Score", labFilter: true, charts: [survey("responses", "Bidang", "Isian survei menurut laboratorium"), survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P10", "p10"), survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P9", "p9"), survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P19", "p19"), { ...survey("answers", "Nilai Jawaban", "Jawaban P1–P9 lintas pola isian"), overview: false }, sparta("sparta-survey", "Kelengkapan tanggal pengisian survei · ekspor 2026")] },
+  { section: "services", slug: "satisfaction-score", label: "Satisfaction Score", labFilter: true, charts: [
+    { ...survey("topics", "Topik", "Topik masukan pelanggan (olahan)"), currentOnly: true },
+    survey("responses", "Bidang", "Isian survei menurut laboratorium"),
+    { ...survey("comments", "Bidang", "Masukan pelanggan"), overviewTitle: "Cuplikan masukan pelanggan", currentOnly: true },
+    { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P10", "p10"), overview: false },
+    { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P9", "p9"), overview: false },
+    { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P19", "p19"), overview: false },
+    { ...survey("answers", "Nilai Jawaban", "Jawaban P1–P9 lintas pola isian"), overview: false },
+    { ...sparta("sparta-survey", "Kelengkapan tanggal pengisian survei · ekspor 2026"), overview: false },
+  ] },
   { section: "services", slug: "certificate-accuracy", label: "Certificate Accuracy", labFilter: true, charts: [revisionsByLab, activity("revisi", "Revisi sertifikat · aktivitas bertanggal"), { ...activity("revisi", "Revisi pada ekspor sumber · seluruh MRB", false), combinedOnly: true }], note: "Rincian per lab memakai aktivitas bertanggal terkait sertifikat terbit 2026. Catatan revisi ekspor sumber memiliki kohort berbeda dan tidak dijumlahkan dengan aktivitas tervalidasi. Revisi belum dapat disamakan dengan sertifikat tidak akurat tanpa klasifikasi alasan dan definisi indikator." },
   { section: "services", slug: "customers", label: "Pelanggan & instansi", charts: [customerProvinceMap, sparta("sparta-customers", "Kantor pelanggan terbanyak"), recap("frequency", "Kelompok Pelanggan", "Frekuensi layanan per pelanggan"), recap("contribution", "Kelompok Pelanggan", "Pelanggan menurut kontribusi tagihan"), recap("contribution", "Kelompok Pelanggan", "Tagihan menurut kelompok pelanggan", true), recap("price", "Rentang Tagihan", "Sertifikat menurut rentang tagihan"), recap("price", "Rentang Tagihan", "Nilai tagihan per rentang sertifikat", true), recap("government", "Instansi", "Layanan instansi pemerintah dan PTN"), recap("government", "Instansi", "Tagihan instansi pemerintah dan PTN", true), recap("customers", "Nama Pemilik", "Pelanggan dengan tagihan terbesar", true)], note: "Peta menghitung permohonan kalibrasi berdasarkan alamat pelanggan, bukan pelanggan unik. Rekap pelanggan dan tagihan mengikuti tahun serta snapshot masing-masing; tagihan bukan penerimaan kas PNBP." },
   { section: "services", slug: "crm", label: "CRM", charts: [], pending: "CRM adalah Certified Reference Material (Bahan Acuan Tersertifikasi). Sesuai konfirmasi mentor, MRB belum menjalankan layanan CRM, termasuk Biologi. Data MRB belum tersedia; layanan CRM yang sudah berjalan berada di TK melalui laboratorium Kimia." },
@@ -145,7 +156,7 @@ export function analysisGroups(page: AnalysisPage, lab = "") {
     else if (page.labEntry) label = view === "history" || view === "sparta" && !["sparta-customers"].includes(chart.id) ? "Sertifikat dan penyelesaian layanan" : view === "recap" ? "Nilai tagihan sertifikat" : view === "sparta" || chart.source.metric === "locations" ? "Pelanggan dan lokasi layanan" : "Permohonan dan pelaksanaan layanan";
     else if (page.slug === "turnaround-time") label = view === "deadlines" ? chart.source.direction === "postponed" ? "Target selesai yang dimundurkan" : "Seluruh perubahan target selesai" : view === "delays" ? "Alat yang melewati target terakhir" : "Durasi dan target pada ekspor sertifikat 2026";
     else if (page.slug === "certificate-accuracy") label = view === "validated" ? "Aktivitas revisi bertanggal" : "Catatan revisi ekspor";
-    else if (page.slug === "satisfaction-score") label = view === "survey" ? chart.source.metric === "responses" ? "Isian survei SPARTA" : "Jawaban survei dipisahkan menurut pola isian" : "Tanggal survei pada ekspor sertifikat · 2026";
+    else if (page.slug === "satisfaction-score") label = chart.source.metric === "responses" ? "Isian survei SPARTA" : "Masukan pelanggan";
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label)!.push(chart);
   }
@@ -161,7 +172,7 @@ const recap2026Charts: Record<string, readonly string[]> = {
   laboratories: ["services-requests-Jenis Layanan-count-", "services-requests-Status Analitik-count-"],
   "turnaround-time": ["delays-Bidang", "postponed-Bidang", "postponed-Alasan"],
   "backlog-rate": ["services-queue-Bidang-count-", "services-queue-Kelompok Umur-count-"],
-  "satisfaction-score": ["survey-responses", "survey-answers-p19"],
+  "satisfaction-score": ["survey-topics", "survey-comments", "survey-responses"],
   customers: ["customer-province-map", "recap-frequency-count", "recap-contribution-amount"],
   pt: ["services-up-Tahun Sumber-count-", "services-requests-Alat / Skema-count-uji_profisiensi"],
   operations: ["services-requests-Bidang-count-", "services-requests-Status Analitik-count-kalibrasi"],
@@ -184,7 +195,8 @@ export function analysisOverviewGroups(page: AnalysisPage, lab = "") {
     ? recap2026Charts[page.slug] ?? []
     : visible.filter(chart => chart.years).slice(0, 2).map(chart => chart.id);
   const current = visible.filter(chart => fixed2026Chart(chart) || currentIds.includes(chart.id));
-  const history = groups.map(group => ({ ...group, year: "0", charts: group.charts.filter(chart => !fixed2026Chart(chart)) })).filter(group => group.charts.length);
+  if (page.slug === "satisfaction-score") current.sort((a, b) => page.charts.indexOf(a) - page.charts.indexOf(b));
+  const history = groups.map(group => ({ ...group, year: "0", charts: group.charts.filter(chart => !fixed2026Chart(chart) && !chart.currentOnly) })).filter(group => group.charts.length);
   return [...(current.length ? [{ label: "Rekap 2026", year: "2026", charts: current }] : []), ...history];
 }
 

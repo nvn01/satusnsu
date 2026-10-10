@@ -443,6 +443,29 @@ certificate-export survey-date indicator retains its separate 2026 cohort.
 MRB recap exports add Survei SPARTA and Sumber Survei using these same scoped
 table adapters. Personal contact fields and free-text feedback are not selected.
 
+`metric=comments|topics` is a separate feedback view of `attr_kritiksaran`.
+It applies the same global survey-ID and registration/order uniqueness checks
+before directorate, year and lab scope. Contact fields are not selected.
+Each source comment remains available with survey date, order, lab and source
+ID. Empty markers are excluded. Identical normalized comments on the same
+directorate/lab/order/year count once in charts; comments on different orders
+remain distinct. These are feedback items, not unique customers.
+
+Topics are dashboard-authored coding of the 36 distinct 2026 MRB texts reviewed
+on 10 October 2026. Exact normalized-text hashes select the reviewed labels;
+new texts stay `Belum dikelompokkan` until reviewed. One comment may address
+several topics, so topic bars must not be summed as a customer count. Filters
+and Excel chart formulas count the same distinct feedback identities while
+retaining all forming source rows. No sentiment or satisfaction score is inferred.
+
+The satisfaction overview shows 2026 topics, survey-response counts by lab and
+up to five original comment excerpts. Excerpts reserve space for specific
+topics and one general example and omit repeated text only in the preview.
+The linked detail keeps every source comment in newest-date order. Historical
+response counts remain visible; raw answer patterns and certificate-export
+survey-date completeness remain accessible under `Rincian survei` and saved
+detail links. Front widgets have no data-note disclosures or period picker.
+
 ## Period and deadline presentation
 
 Annual MRB menus show a `Rekap 2026` group directly above historical insights.

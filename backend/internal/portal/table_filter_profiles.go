@@ -32,6 +32,12 @@ func configureTableFilters(data *tableData, q url.Values) {
 		if metric == "answers" {
 			labels = append([]string{"Pertanyaan", "Nilai Jawaban"}, labels...)
 		}
+		if metric == "comments" || metric == "topics" {
+			labels = []string{"Bidang", "Jenis Order", "Tahun Survei"}
+			if metric == "topics" {
+				labels = append([]string{"Topik"}, labels...)
+			}
+		}
 	case "deadlines":
 		labels = []string{"Jenis Order", "Arah Perubahan", "Bidang", "Alasan"}
 		numeric = []string{"Selisih Target (hari)"}

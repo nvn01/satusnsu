@@ -89,6 +89,23 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	_, err := workbook.NewSheet("Diagram")
 	check(err)
 	columns, rows := tableExportRows(data)
+	feedbackWeightCol := -1
+	if data.Query.Get("view") == "survey" && (data.Query.Get("metric") == "comments" || data.Query.Get("metric") == "topics") {
+		// Keep every forming source row, but make Excel count the same distinct
+		// order/lab/year/comment identities as the portal after its filters.
+		feedbackWeightCol = len(columns)
+		columns = append(columns, tableColumn{"Bobot masukan pada kelompok diagram", "number"})
+		seen := map[string]bool{}
+		for i, record := range data.Records {
+			key := record.Groups[data.Chart.Group] + "\x00" + record.Groups["ID Masukan"]
+			weight := 0
+			if !seen[key] {
+				weight = 1
+				seen[key] = true
+			}
+			rows[i] = append(rows[i], weight)
+		}
+	}
 	pointStart, valueLetter := 2, "B"
 	if data.Chart.Type == "summary-table" {
 		pointStart, valueLetter = 6, "C"
@@ -277,6 +294,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	check(workbook.SetColVisible("Data", groupLetter, false))
 	check(workbook.SetColVisible("Data", codeLetter, false))
+	if feedbackWeightCol >= 0 {
+		letter, err := excelize.ColumnNumberToName(feedbackWeightCol + 1)
+		check(err)
+		check(workbook.SetColVisible("Data", letter, false))
+	}
 	if len(data.Chart.Series) > 0 {
 		check(workbook.SetColVisible("Data", seriesLetter, false))
 	}
@@ -312,6 +334,9 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	valueCol := data.AmountCol
 	if data.WeightCol != nil {
 		valueCol = *data.WeightCol
+	}
+	if feedbackWeightCol >= 0 {
+		valueCol = feedbackWeightCol
 	}
 	if valueCol >= 0 {
 		letter, err := excelize.ColumnNumberToName(valueCol + 1)
@@ -372,7 +397,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if point.Missing {
 			continue
 		}
-		if data.Chart.Currency || data.WeightCol != nil {
+		if data.Chart.Currency || data.WeightCol != nil || feedbackWeightCol >= 0 {
 			formula = fmt.Sprintf("SUMIF(%s,%d,%s)", groupRange, i+1, amountRange)
 		}
 		if point.Remainder {

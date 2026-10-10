@@ -58,7 +58,17 @@
 .bulletRow button { position: relative; display: block; width: 100%; height: 12px; padding: 0; border: 0; border-radius: 3px; background: #edf3f7; cursor: pointer; }
 .bulletRow i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 3px; }
 .bulletRow button b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #334155; }
-.preview .bullets > div > strong { font-size: 12px; }
+.preview .bullets { gap: 10px; }
+.preview .targetMetric { padding: 12px; }
+.preview .targetMetric > strong { margin-bottom: 8px; font-size: 12px; line-height: 1.45; }
+.preview .bulletRow { padding: 8px 0; }
+.preview .bulletMeta { font-size: 11px; }
+.preview .bulletMeta em { font-size: 18px; }
+.preview .bulletRow[data-missing] { padding: 6px 0 0; }
+.preview .bulletRow[data-missing] em { font-size: 11px; }
+.preview .bulletPlot { margin-top: 7px; padding-bottom: 2px; }
+.preview .bulletScale { height: 18px; font-size: 9px; }
+.preview .bulletRow button { height: 10px; }
 .matrix { max-width: 100%; overflow: auto; }
 .matrix table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-size: 11px; color: #475569; }
 .matrix th { text-align: left; padding: 5px; font-weight: 600; overflow-wrap: anywhere; }

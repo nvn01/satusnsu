@@ -49,7 +49,7 @@ function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { item
   </button>)}</div>;
 }
 
-export default function SpartaAnalytics({ summary = false }: { summary?: boolean }) {
+export default function SpartaAnalytics({ summary = false, showKpis = true }: { summary?: boolean; showKpis?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState("");
@@ -90,7 +90,7 @@ export default function SpartaAnalytics({ summary = false }: { summary?: boolean
   if (error) return <div role="alert" className={styles.loadState}>{error}</div>;
   if (!data) return <div className={styles.loadState}>Memuat ringkasan SPARTA…</div>;
   return <>
-    <div className={styles.kpiTray}>
+    {showKpis && <div className={styles.kpiTray}>
       <div className={styles.kpiGrid} data-summary={summary}>
         <button type="button" className={styles.kpi} onClick={showAll}>
           <svg className={styles.kpiIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -127,7 +127,7 @@ export default function SpartaAnalytics({ summary = false }: { summary?: boolean
           <div><span>Sesuai target pada ekspor</span><strong>{onTimePct.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%</strong><small>{number(data.onTime)} dari {number(data.targetKnown)} sertifikat ↗</small></div>
         </button>}
       </div>
-    </div>
+    </div>}
 
     <DashboardSection title="Volume layanan">
     <p className={styles.sectionMeta}>Sertifikat · {sourceDate}</p>

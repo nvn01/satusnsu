@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
@@ -35,12 +35,25 @@ const pkSources = [
   ["Serapan anggaran", "Rekap anggaran tersedia; cakupan PK perlu dikonfirmasi.", "/financial/budget?chart=mrb-budget"],
 ];
 
+function singleValuePreview(chart: Chart) {
+  return ["bar", "column", "line"].includes(chart.type) && chart.points.length === 1 && (chart.series?.length ?? 1) === 1 && !chart.points[0].remainder;
+}
+
 function OverviewVisual({ chart }: { chart: Chart }) {
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverCompactSnapshot);
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
+  if (singleValuePreview(chart)) {
+    const point = chart.points[0];
+    const missing = point.missing || chart.series?.[0]?.missing?.[0];
+    return <div className={styles.metricPreview} role="img" aria-label={`${chart.title}: ${missing ? "Belum tercatat" : value(point.value)}`}>
+      <strong style={{ color: point.color ? "#" + point.color : undefined }}>{missing ? "Belum tercatat" : value(point.value) + (chart.percentage ? "%" : "")}</strong>
+      <span>{chart.valueLabel} · {point.label}</span>
+    </div>;
+  }
   if (chart.type === "bar" || chart.type === "column" && chart.points.length > 6 && (chart.series?.length ?? 1) === 1) {
     const max = Math.max(1, ...chart.points.map(point => point.value));
-    return <div className={styles.barList} role="img" aria-label={chart.title}>{chart.points.map(point => <div key={point.label} title={point.label + ": " + (point.missing ? "Belum tercatat" : value(point.value))}><span>{point.label}</span><div><i style={{ width: (point.missing ? 0 : point.value / max * 100) + "%", background: "#" + (point.color ?? colors[0]) }} /></div><strong>{point.missing ? "–" : value(point.value)}</strong></div>)}</div>;
+    const valueWidth = { "--bar-value-width": Math.max(6, ...chart.points.map(point => value(point.value).length + 2)) + "ch" } as CSSProperties;
+    return <div className={styles.barList} style={valueWidth} role="img" aria-label={chart.title}>{chart.points.map(point => <div key={point.label} title={point.label + ": " + (point.missing ? "Belum tercatat" : value(point.value))}><span>{point.label}</span><div><i style={{ width: (point.missing ? 0 : point.value / max * 100) + "%", background: "#" + (point.color ?? colors[0]) }} /></div><strong>{point.missing ? "–" : value(point.value)}</strong></div>)}</div>;
   }
   if (chart.type === "doughnut") {
     const total = chart.points.reduce((sum, point) => sum + point.value, 0);
@@ -62,10 +75,10 @@ function OverviewVisual({ chart }: { chart: Chart }) {
   return <Diagram chart={chart} />;
 }
 
-function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string }) {
+export function OverviewChart({ page, option, lab, year, eager = false, onReady }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string; eager?: boolean; onReady?: (id: string) => void }) {
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(eager);
   const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; error?: string }>({});
   const comments = option.source.view === "survey" && option.source.metric === "comments";
   const comparisonRegister = option.preview === "comparison-register";
@@ -75,12 +88,13 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
   const queryString = query.toString();
   const href = analysisDetailPath(page, option, lab, year);
   useEffect(() => {
+    if (eager) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) { setReady(true); observer.disconnect(); }
     }, { rootMargin: "250px" });
     if (root.current) observer.observe(root.current);
     return () => observer.disconnect();
-  }, []);
+  }, [eager]);
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -90,13 +104,16 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
   }, [ready, queryString, comments, comparisonRegister]);
+  useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
   const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
+  const empty = !!chart && (result.total === 0 || !chart.points.length);
+  const metric = !!chart && singleValuePreview(chart);
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const wide = comments || comparisonRegister || reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
-  return <article ref={root} data-chart={option.id} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
+  return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
-    {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
+    {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
       <div><strong>{String(row.cells[1])}</strong><time dateTime={String(row.cells[0] ?? "")}>{row.cells[0] ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(String(row.cells[0]) + "T00:00:00Z")) : "Tanpa tanggal"}</time><span>{String(row.cells[2])}</span></div>
       <div><blockquote>{String(row.cells[3])}</blockquote><span className={styles.feedbackTopics}>{String(row.cells[4])}</span></div>
     </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
@@ -127,7 +144,7 @@ export default function AnalysisOverview({ page, initialLab }: { page: AnalysisP
         </div>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
-        {groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}
+        {groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}
         {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, chart.source.form === "p19" ? "2026" : "0")}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.labEntry && lab === "massa" && page.charts.some(chart => chart.source.view === "mrq") && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>

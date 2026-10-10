@@ -36,6 +36,13 @@
 .overviewVisual [class*="matrix"] th,.overviewVisual [class*="matrix"] td{font-size:13px}
 .chartPlaceholder{flex:1;display:grid;place-items:center;min-height:230px;font-size:13px;color:#557187;margin:0;padding:20px}
 .emptyPreview{min-height:170px;display:grid;place-items:center;margin:0;font-size:13px;line-height:1.6;color:#557187;text-align:center}
+.compactCard{align-self:start}
+.compactCard .overviewVisual{flex:initial;min-height:0}
+.compactCard .emptyPreview{min-height:64px}
+.metricPreview{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px 16px;padding:12px 0 10px;color:#173d52}
+.metricPreview>strong{font-size:36px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums}
+.metricPreview>span{font-size:13px;line-height:1.6;color:#557187}
+.focusNote{margin:0 0 16px;color:#557187;font-size:12px;line-height:1.7;max-width:1050px}
 .openDetail{display:flex;gap:8px;justify-content:center;align-items:center;padding:11px 15px;border-top:1px solid #e1ebf2;background:#f7fbfe;color:#17618b;text-decoration:none;font-size:13px}
 .openDetail:hover{background:#e8f4fc}
 .cardNote{padding:0 18px 12px;color:#557187;font-size:12px;line-height:1.65}
@@ -44,7 +51,7 @@
 .cardNote summary:focus-visible{outline:2px solid #168fdb;outline-offset:3px}
 .reasonCard .barList{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
 .barList{display:grid;gap:10px;padding-top:4px}
-.barList>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(50px,auto);gap:12px;align-items:center;font-size:12px;line-height:1.4}
+.barList>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) max(50px,var(--bar-value-width,6ch));gap:12px;align-items:center;font-size:12px;line-height:1.4}
 .barList>div>span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .barList>div>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
 .barList i{display:block;height:100%;border-radius:3px}
@@ -103,6 +110,7 @@
 .pkTable a{display:inline-flex;align-items:center;gap:6px;color:#17618b;text-decoration:none;white-space:nowrap}
 @keyframes detailEntry{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @container(min-width:1100px){.overviewGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.smallGrid,.timingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.singleGrid{grid-template-columns:1fr}
 @media(max-width:760px){.reasonCard .barList{grid-template-columns:1fr}.cardNote{padding:0 14px 12px}}
 @media(max-width:760px){.labPicker>div{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{padding:14px;gap:12px}.controls label{flex:1 1 160px}.controls select{min-width:0;width:100%}.pkTable{padding:12px}.overviewGrid{grid-template-columns:1fr}.overviewVisual{padding:8px 12px 16px}.overviewGroup>h2{font-size:18px}.overviewCard h3{font-size:16px;padding:16px 14px 10px}.overviewVisual [class*="bullets"]{grid-template-columns:1fr}.overviewVisual [class*="plot"]{min-width:0}.overviewVisual svg{max-height:none}.detailHeading h2{font-size:19px}}
 @media(max-width:430px){.labPicker>div{grid-template-columns:1fr}.labPicker button{padding:15px}.sourceDetails>div{grid-template-columns:1fr}.donut{grid-template-columns:minmax(100px,1fr) minmax(0,1fr);gap:10px}.donut li{font-size:12px}}

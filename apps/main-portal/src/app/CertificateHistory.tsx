@@ -41,7 +41,7 @@ export default function CertificateHistory() {
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
   function open() { if (!shortcut({ view: "history", chartId: "history-year", year: 0 })) setIsOpen(true); }
   return <DashboardSection title="Riwayat sertifikat">
-    <div className={styles.section}>
+    <div className={styles.section} data-chart="history-year" data-visual-type="line">
     <div className={styles.heading}><h3>Perkembangan 2020–2026</h3><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
       <DashboardChartPreview className={styles.trend} label="Sertifikat menurut tahun" kind="line" onOpen={open}>
@@ -54,6 +54,7 @@ export default function CertificateHistory() {
         <p><span>Antarlaboratorium</span><strong style={{ background: relationShades[2] }}>{format(interlab)}</strong></p>
       </div>
     </div>
+    <p className={styles.periodNote}>2026 masih periode parsial pada sumber; bandingkan dengan tahun penuh melalui rincian data.</p>
     </div>
     {isOpen && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Sertifikat menurut tahun">
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Sertifikat menurut tahun</h2></div><button type="button" onClick={() => setIsOpen(false)} aria-label="Tutup">×</button></header>

@@ -12,10 +12,10 @@ export function useDashboardReady(source: Source, ready: boolean) {
   useEffect(() => { if (ready) markReady?.(source); }, [markReady, ready, source]);
 }
 
-export default function DashboardContent({ children }: { children: ReactNode }) {
-  const [sources, setSources] = useState<Source[]>([]);
-  const markReady = useCallback((source: Source) => setSources(previous => previous.includes(source) ? previous : [...previous, source]), []);
-  const loading = sources.length < 5;
+export default function DashboardContent({ children, sources }: { children: ReactNode; sources: readonly Source[] }) {
+  const [readySources, setReadySources] = useState<Source[]>([]);
+  const markReady = useCallback((source: Source) => setReadySources(previous => previous.includes(source) ? previous : [...previous, source]), []);
+  const loading = sources.some(source => !readySources.includes(source));
   return <DashboardReadiness.Provider value={markReady}>
     <div className={styles.root} aria-busy={loading} data-dashboard-loading={loading}>
       {loading && <DashboardSkeleton />}

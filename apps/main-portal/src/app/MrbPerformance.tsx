@@ -28,7 +28,7 @@ const chartType = (plot: MrbPlot) => ["pie", "line", "grouped-column", "stacked-
 // Root previews use the same presentation decisions as the source table API;
 // the persisted observations and original analytics response stay intact.
 function previewPlot(plot: MrbPlot): MrbPlot {
-  if (plot.id === "pnbp") return { ...plot, type: "line" };
+  if (plot.id === "pnbp") return { ...plot, type: "grouped-column" };
   if (["development", "recalibration", "maintenance"].includes(plot.id)) return { ...plot, series: plot.series.map(s => ({ ...s, color: s.label === "Selesai tercatat" ? "547D70" : s.label === "Status belum diisi" ? "80919F" : s.label === "Alat diterima" ? "7273A5" : s.label === "Pengiriman" ? "B77916" : "056992" })) };
   return plot;
 }
@@ -40,14 +40,14 @@ const sections = [
 
 function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean }) {
   const openData = () => onOpen(plot);
-  return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id}>
+  return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id} data-visual-type={plot.type}>
     <header><h3>{plot.title}</h3></header>
     <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }
 
-export default function MrbPerformance() {
+export default function MrbPerformance({ summary = false }: { summary?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const widePreview = useSyncExternalStore(subscribeWidePreview, widePreviewSnapshot, () => false);
   const [data, setData] = useState<Data | null>(null);
@@ -65,10 +65,10 @@ export default function MrbPerformance() {
   }, [active]);
   function open(plot: MrbPlot, category?: string, series?: string) { if (shortcut({ view: "mrb", metric: plot.id, ...(category || series ? { year: category ?? series ?? 0 } : {}) })) return; const filters = { ...(category ? { Kategori: [category] } : {}), ...(series ? { Seri: [series] } : {}) }; setActive({ plot, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined }); }
   return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
-    <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2></div>
+    {!summary && <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
-    {data && <>{sections.map(group => <DashboardSection key={group.layout} title={group.title}>
+    {data && <>{sections.filter(group => !summary || group.layout === "finance").map(group => <DashboardSection key={group.layout} title={group.title}>
       <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
     </DashboardSection>)}
     </>}

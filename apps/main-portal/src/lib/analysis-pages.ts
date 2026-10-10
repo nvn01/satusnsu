@@ -41,7 +41,7 @@ const service = (metric: string, group: string, title: string, extra: Record<str
 const recap = (metric: string, group: string, title: string, currency = false): AnalysisOption => ({ id: "recap-" + metric + "-" + (currency ? "amount" : "count"), title, source: { view: "recap", metric, year: 2026, snapshot: "july", value: currency ? "amount" : "count" }, group, labs: true, years: true });
 const activity = (kind: string, title: string, validated = true): AnalysisOption => ({ id: (validated ? "validated-" : "activities-") + kind, title, source: { view: validated ? "validated" : "activities", kind, chartId: validated ? "validated-quarters" : "activity-months", quarter: 0, month: 0 }, group: validated ? "Triwulan" : "Bulan", labs: validated });
 const revisionsByLab: AnalysisOption = { id: "validated-revisi-lab", title: "Revisi sertifikat menurut laboratorium", source: { view: "validated", kind: "revisi", quarter: 0, chartType: "bar" }, group: "Bidang", labs: true };
-export const customerProvinceMap: AnalysisOption = { ...service("locations", "Provinsi", "Sebaran permohonan pelanggan per provinsi"), id: "customer-province-map", source: { view: "services", metric: "locations", year: 2026, chartType: "map" } };
+export const customerProvinceMap: AnalysisOption = { ...service("locations", "Provinsi", "Sebaran permohonan pelanggan per provinsi"), id: "customer-province-map", overview: false, source: { view: "services", metric: "locations", year: 2026, chartType: "map" } };
 const deadline = (group: string, title: string): AnalysisOption => ({ id: "deadlines-" + group, title, source: { view: "deadlines", year: 2026, kind: "target_selesai", chartType: "bar" }, group, labs: true, years: true });
 const postponed = (group: string, title: string): AnalysisOption => ({ ...deadline(group, title), id: "postponed-" + group, source: { view: "deadlines", year: 0, kind: "target_selesai", direction: "postponed", chartType: "bar" } });
 const delayed = (group: string, title: string): AnalysisOption => ({ id: "delays-" + group, title, source: { view: "delays", year: 0, chartType: "bar" }, group, labs: true, years: true });
@@ -174,7 +174,7 @@ const recap2026Charts: Record<string, readonly string[]> = {
   "turnaround-time": ["delays-Bidang", "postponed-Bidang", "postponed-Alasan"],
   "backlog-rate": ["services-queue-Bidang-count-", "services-queue-Kelompok Umur-count-"],
   "satisfaction-score": ["survey-topics", "survey-comments", "survey-responses"],
-  customers: ["customer-province-map", "recap-frequency-count", "recap-contribution-amount"],
+  customers: ["recap-frequency-count", "recap-contribution-amount"],
   pt: ["services-up-Tahun Sumber-count-", "services-requests-Alat / Skema-count-uji_profisiensi"],
   operations: ["services-requests-Bidang-count-", "services-requests-Status Analitik-count-kalibrasi"],
   performance: ["mrb-iku"],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { CalendarCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Coins, Download, FileCheck, FileSpreadsheet, FileText, ImageDown, ListChecks, ListOrdered, LoaderCircle, RotateCcw, Users, X } from "lucide-react";
 import { DayPicker, useNavigation, type CaptionProps } from "react-day-picker";
@@ -115,6 +115,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
   const colors = ["#056992", "#4f86a6", "#7da0b6", "#a9becb", "#d8dee3", "#e5b8a4", "#df8c6d", "#dc5b41"];
   const pointColor = (point: Point, index: number) => point.color ? `#${point.color}` : colors[index % colors.length];
   const value = (n: number) => chart.currency ? money(n) : count(n);
+  const barValueStyle = { "--bar-value-width": Math.max(6, ...points.map(point => value(point.value).length + 2), ...(chart.series ?? []).flatMap(item => item.values.map(number => value(number).length + 2))) + "ch" } as CSSProperties;
   const max = Math.max(...points.map(point => point.value), 1);
   const interactive = (point: Point, series?: string) => ({
     "data-chart-category": point.label,
@@ -132,7 +133,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];
     const seriesMax = Math.max(1, ...series.flatMap(item => item.values));
-    return <div className={styles.horizontalBars} role="group" aria-label={chart.title}>
+    return <div className={styles.horizontalBars} style={barValueStyle} role="group" aria-label={chart.title}>
       {points.map((point, index) => <div className={styles.barGroup} key={point.label}><strong>{point.label}</strong>{series.map(item => {
         const missing = item.missing?.[index] || !Number.isFinite(item.values[index]);
         return <HorizontalBar key={item.label} label={item.label} category={point.label} series={item.label} value={missing ? "–" : value(item.values[index])} width={missing ? 0 : item.values[index] / seriesMax * 100} color={`#${item.color}`} onPoint={!point.remainder && !missing ? onPoint : undefined} selection={selection} />;
@@ -243,7 +244,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
       {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={x + width / 2} y={296} textAnchor="middle" fill="#173d52" /></g>; })}
     </svg>;
   }
-  return <div className={styles.horizontalBars} role="group" aria-label={chart.title}>
+  return <div className={styles.horizontalBars} style={barValueStyle} role="group" aria-label={chart.title}>
     {points.map(point => <HorizontalBar key={point.label} label={point.label} category={point.label} value={point.missing ? "–" : value(point.value)} width={point.missing ? 0 : point.value / max * 100} color={point.color ? `#${point.color}` : point.remainder ? "#7da0b6" : "#056992"} onPoint={!point.remainder && !point.missing ? onPoint : undefined} selection={selection} />)}
   </div>;
 }

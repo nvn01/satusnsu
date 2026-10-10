@@ -16,7 +16,7 @@ func configureTableChart(data *tableData, query url.Values) error {
 	}
 	switch kind {
 	case "bar", "column", "doughnut":
-	case "line", "grouped-column", "bullet", "dot":
+	case "line", "grouped-column", "bullet", "dot", "heatmap":
 		if query.Get("view") != "mrb" {
 			return errors.New("Diagram membutuhkan sumber rekap MRB")
 		}

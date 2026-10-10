@@ -81,10 +81,14 @@ func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, erro
 			return nil, status, err
 		}
 	}
+	configureTableVisual(data, r.URL.Query())
+	if source != data {
+		configureTableVisual(source, r.URL.Query())
+	}
 	data.NativeChartType = source.Chart.Type
 	configureTableMeaning(data, r.URL.Query())
 	data.Presentations = chartPresentations(source.Chart)
-	if metric := r.URL.Query().Get("metric"); r.URL.Query().Get("view") == "mrb" && (metric == "cmc-profile" || metric == "cmc-count") {
+	if !chartHasTimeAxis(source.Chart, r.URL.Query()) {
 		options := make([]tablePresentation, 0, len(data.Presentations))
 		for _, option := range data.Presentations {
 			if option.Value != "line" {

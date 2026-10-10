@@ -12,6 +12,7 @@ export type AnalysisOption = {
   currentOnly?: boolean;
   overviewTitle?: string;
   combinedOnly?: boolean;
+  preview?: "comparison-register";
 };
 export type AnalysisPage = {
   section: string;
@@ -69,7 +70,7 @@ const laboratoryCharts: AnalysisOption[] = [
 // cohorts are never inferred from a display title or a clicked point.
 export const analysisPages: AnalysisPage[] = [
   { section: "scientific", slug: "cmc", label: "CMC", charts: [mrb("cmc-profile", "Profil CMC MRB · per lab dan tahun", "grouped-column"), mrb("cmc-count", "Jumlah CMC MRB · 2026", "column")], note: "CMC adalah Calibration and Measurement Capabilities. Grafik membandingkan jumlah CMC yang dilaporkan per lab, dengan tahun dipisahkan per seri. Target dan realisasi submit CMC pada Perjanjian Kinerja belum tersedia." },
-  { section: "scientific", slug: "key-comparison", label: "Key Comparison", charts: [mrb("ilc", "Partisipasi ILC menurut jenis perbandingan", "column"), { ...mrb("ilc", "Partisipasi per laboratorium", "column"), id: "mrb-ilc-lab", group: "Laboratorium" }], note: "Status dan nama perbandingan mengikuti catatan sumber; pengukuran selesai belum berarti hasil akhir terbit." },
+  { section: "scientific", slug: "key-comparison", label: "Key Comparison", charts: [mrb("ilc", "Partisipasi perbandingan menurut jenis dan laboratorium", "heatmap"), { ...mrb("ilc", "Status kegiatan perbandingan", "bar"), id: "mrb-ilc-status", group: "Status / Keterangan", preview: "comparison-register" }, { ...mrb("ilc", "Partisipasi per laboratorium", "column"), id: "mrb-ilc-lab", group: "Laboratorium", overview: false }], note: "Status dan nama perbandingan mengikuti catatan sumber; pengukuran selesai belum berarti hasil akhir terbit." },
   { section: "scientific", slug: "peer-review", label: "Peer Review", charts: [], pending: "Catatan peer review MRB belum tersedia di sumber yang sudah diimpor." },
   { section: "scientific", slug: "new-development", label: "New Development", charts: [mrb("development", "Pengembangan kemampuan · status catatan", "stacked-column"), { ...mrb("development", "Topik pengembangan menurut laboratorium", "column"), id: "mrb-development-lab", group: "Laboratorium" }], note: "Topik pengembangan belum dapat dihitung sebagai layanan baru yang sudah tersedia. Target PK dan tanggal layanan mulai tersedia perlu dilengkapi." },
   { section: "scientific", slug: "recalibration", label: "Recalibration", charts: [mrb("recalibration", "Rekalibrasi · tahap pelaksanaan", "stacked-column"), { ...mrb("recalibration", "Catatan rekalibrasi per lab", "column"), id: "mrb-recalibration-lab", group: "Laboratorium" }] },

@@ -608,6 +608,9 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			}
 		}
 	}
+	if plot.ID == "ilc" {
+		configureILCComparison(data)
+	}
 	data.Metrics = mrbInsightMetrics(data, plot)
 	data.Query = q
 	return data, 200, nil

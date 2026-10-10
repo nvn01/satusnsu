@@ -8,6 +8,8 @@ import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisOve
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
+import ChartAttention from "./ChartAttention";
+import ComparisonRegister from "./ComparisonRegister";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
 import MrbVisual from "./MrbVisual";
@@ -17,7 +19,7 @@ import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-pe
 import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
-const colors = ["056992", "4f86a6", "7da0b6", "a9becb", "dc5b41"];
+const colors = ["056992", "4f86a6", "547d70", "7273a5", "91aabd"];
 const compactQuery = "(max-width: 760px)";
 const compactSnapshot = () => window.matchMedia(compactQuery).matches;
 const serverCompactSnapshot = () => false;
@@ -39,12 +41,12 @@ function OverviewVisual({ chart }: { chart: Chart }) {
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
   if (chart.type === "bar" || chart.type === "column" && chart.points.length > 6 && (chart.series?.length ?? 1) === 1) {
     const max = Math.max(1, ...chart.points.map(point => point.value));
-    return <div className={styles.barList} role="img" aria-label={chart.title}>{chart.points.map((point, i) => <div key={point.label} title={point.label + ": " + value(point.value)}><span>{point.label}</span><div><i style={{ width: point.value / max * 100 + "%", background: "#" + (point.color ?? colors[i % colors.length]) }} /></div><strong>{point.missing ? "–" : value(point.value)}</strong></div>)}</div>;
+    return <div className={styles.barList} role="img" aria-label={chart.title}>{chart.points.map(point => <div key={point.label} title={point.label + ": " + (point.missing ? "Belum tercatat" : value(point.value))}><span>{point.label}<ChartAttention attention={point.attention} /></span><div><i style={{ width: (point.missing ? 0 : point.value / max * 100) + "%", background: "#" + (point.color ?? colors[0]) }} /></div><strong>{point.missing ? "–" : value(point.value)}</strong></div>)}</div>;
   }
   if (chart.type === "doughnut") {
     const total = chart.points.reduce((sum, point) => sum + point.value, 0);
     const circumference = 2 * Math.PI * 76;
-    return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)}</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
+    return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)} ({count(total ? point.value / total * 100 : 0)}%)</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}<ChartAttention attention={point.attention} /></span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
   }
   if (chart.type === "progress" || chart.type === "target") {
     const series = chart.series ?? [];
@@ -57,7 +59,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
     const rupiah = (number: number) => "Rp " + number.toLocaleString("id-ID", { maximumFractionDigits: 0 });
     return <div className={styles.summaryPreview}><p>Total tagihan bertanggal bayar ({count(chart.recordCount ?? 0)} tagihan)<strong>{rupiah(total)}</strong></p><table><thead><tr><th>Sublingkup</th><th>Porsi</th><th>Nilai PNBP</th></tr></thead><tbody>{chart.points.map(point => <tr key={point.label}><th scope="row">{point.label}</th><td>{count(total ? point.value / total * 100 : 0)}%</td><td>{rupiah(point.value)}</td></tr>)}</tbody></table></div>;
   }
-  if (["line", "column", "grouped-column", "stacked-column", "heatmap"].includes(chart.type)) return <MrbVisual overview compact={compact} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
+  if (["line", "column", "grouped-column", "stacked-column", "heatmap"].includes(chart.type)) return <MrbVisual overview compact={compact} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: chart.points.map(point => point.color), categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
   return <Diagram chart={chart} />;
 }
 
@@ -65,11 +67,12 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
-  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; error?: string }>({});
+  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; error?: string }>({});
   const comments = option.source.view === "survey" && option.source.metric === "comments";
+  const comparisonRegister = option.preview === "comparison-register";
   const query = new URLSearchParams(Object.entries(analysisSource(option, lab, year)).map(([key, value]) => [key, String(value)]));
   query.set("group", option.group);
-  query.set("pageSize", comments ? "100" : "5");
+  query.set("pageSize", comments || comparisonRegister ? "100" : "5");
   const queryString = query.toString();
   const href = analysisDetailPath(page, option, lab, year);
   useEffect(() => {
@@ -84,21 +87,21 @@ function OverviewChart({ page, option, lab, year }: { page: AnalysisPage; option
     const controller = new AbortController();
     apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
-      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}) }); })
+      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister ? { records: body.records } : {}) }); })
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
-  }, [ready, queryString, comments]);
+  }, [ready, queryString, comments, comparisonRegister]);
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
   const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
-  const wide = comments || reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
+  const wide = comments || comparisonRegister || reason || ["bullet", "heatmap", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori";
   return <article ref={root} data-chart={option.id} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
     {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{result.total === 0 || !chart.points.length ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
       <div><strong>{String(row.cells[1])}</strong><time dateTime={String(row.cells[0] ?? "")}>{row.cells[0] ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(String(row.cells[0]) + "T00:00:00Z")) : "Tanpa tanggal"}</time><span>{String(row.cells[2])}</span></div>
       <div><blockquote>{String(row.cells[3])}</blockquote><span className={styles.feedbackTopics}>{String(row.cells[4])}</span></div>
-    </li>)}</ul> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
-    <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + title}><Table2 size={15} aria-hidden="true" />{comments && result.total !== undefined ? `Lihat semua masukan (${count(result.total)} isian)` : "Lihat data"}<ArrowRight size={14} aria-hidden="true" /></Link>
+    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + title}><Table2 size={15} aria-hidden="true" />{comments && result.total !== undefined ? `Lihat semua masukan (${count(result.total)} isian)` : comparisonRegister && result.total !== undefined ? `Lihat data ${count(result.total)} kegiatan` : "Lihat data"}<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }
 

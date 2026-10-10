@@ -3,6 +3,18 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { analysisPages, analysisGroups, analysisOverviewGroups, analysisSource, analysisDetailPath, analysisYears, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
 
+test("ILC overview compares participation cells and source statuses without a duplicate lab total", () => {
+  const page = findAnalysisPage("scientific", "key-comparison");
+  const visible = analysisGroups(page).flatMap(group => group.charts);
+  assert.deepEqual(visible.map(chart => chart.id), ["mrb-ilc", "mrb-ilc-status"]);
+  assert.equal(visible[0].source.chartType, "heatmap");
+  assert.equal(visible[0].group, "Kategori");
+  assert.equal(visible[1].preview, "comparison-register");
+  assert.equal(visible[1].group, "Status / Keterangan");
+  assert.ok(page.charts.some(chart => chart.id === "mrb-ilc-lab" && chart.overview === false));
+  assert.ok(visible.every(chart => chart.source.metric === "ilc" && !chart.years));
+});
+
 test("every existing named root chart has a dedicated MRB destination", async () => {
   const contracts = await readFile(new URL("../../../backend/internal/portal/table_chart_contracts.go", import.meta.url), "utf8");
   for (const [, chartId, view] of contracts.matchAll(/"([\w-]+)":\s*\{View: "(\w+)"/g)) {

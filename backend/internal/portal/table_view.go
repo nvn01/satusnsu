@@ -61,6 +61,7 @@ type tablePoint struct {
 	Remainder bool    `json:"remainder,omitempty"`
 	Color     string  `json:"color,omitempty"`
 	Missing   bool    `json:"missing,omitempty"`
+	Attention string  `json:"attention,omitempty"`
 }
 
 type tableSeries struct {

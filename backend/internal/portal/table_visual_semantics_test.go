@@ -125,7 +125,7 @@ func TestStatusPieSeparatesCancellationAndRejection(t *testing.T) {
 
 func TestSingleYearStatusPieRetainsWeightedRowsAndFaceting(t *testing.T) {
 	weight := 1
-	data := &tableData{WeightCol: &weight, Chart: tableChart{Type: "stacked-column", Group: "Kategori", ValueLabel: "topik", Points: []tablePoint{{Label: "2026", Value: 8}}}, Records: []tableRow{
+	data := &tableData{AmountCol: -1, WeightCol: &weight, Chart: tableChart{Type: "stacked-column", Group: "Kategori", ValueLabel: "topik", Points: []tablePoint{{Label: "2026", Value: 8}}}, Records: []tableRow{
 		{Cells: []any{"A", 5}, Groups: map[string]string{"Seri": "Proses / rencana lainnya", "Kategori": "2026"}},
 		{Cells: []any{"B", 3}, Groups: map[string]string{"Seri": "Selesai tercatat", "Kategori": "2026"}},
 	}}

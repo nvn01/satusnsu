@@ -8,6 +8,10 @@
 .header button:hover { background: #ffffff30; }
 .header button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .body { padding: 24px 30px 32px; }
+.personnelSource { margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #e0ebf2; }
+.personnelSource h3 { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.personnelSource p { margin: 0 0 9px; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.personnelSource small { display: block; color: #71899a; font-size: 12px; line-height: 1.55; }
 .body dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 0; }
 .body dl > div { min-width: 0; padding-bottom: 14px; border-bottom: 1px solid #e0ebf2; }
 .body dt { margin-bottom: 7px; color: #71899a; font-size: 12px; }

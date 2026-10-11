@@ -50,6 +50,18 @@ const formatCell = (value: string | number | null, column: Column) => {
   return String(value);
 };
 
+// Reserve room for request descriptions instead of sizing columns by their headers.
+const serviceColumnWidth = (column: Column) => {
+  if (column.label === "Parameter") return 320;
+  if (column.label === "Nama pada permohonan (sumber)") return 220;
+  if (["Alat / Skema", "Status SPARTA"].includes(column.label)) return 180;
+  if (["Bidang", "Status Analitik"].includes(column.label)) return 150;
+  if (column.type === "number") return 104;
+  if (column.type === "date") return 124;
+  if (column.label === "Tahun Sumber") return 90;
+  return 116;
+};
+
 function CalendarCaption({ id, displayMonth }: CaptionProps) {
   const { goToMonth, previousMonth, nextMonth } = useNavigation();
   return <div className={styles.monthCaption}>
@@ -435,6 +447,7 @@ export default function RecordTable({ source, initialGroup, explorable = false, 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const currentPage = data?.page ?? page;
   const selectedRow = data?.records.find(row => row.id === expanded);
+  const serviceWidths = data?.columns.some(column => column.label === "Parameter") ? data.columns.map(serviceColumnWidth) : undefined;
   const contextChart = chartContext ?? data?.chart;
   const visibleChart = contextChart ? { ...contextChart, title: analysisPeriodTitle(contextChart.title, data?.period, String(source.year ?? "0")), ...(!presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   function exportControl(scope: ExportScope) {
@@ -484,9 +497,10 @@ export default function RecordTable({ source, initialGroup, explorable = false, 
     <div className={styles.tableShell} aria-busy={loading}>
       <div className={styles.tableContent} data-loading={loading}>
       <div className={styles.tableScroll}>
-        <table>
-          <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col">{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
-          <tbody>{data?.records.map(row => <tr key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
+        <table className={serviceWidths ? styles.serviceTable : undefined} style={serviceWidths ? { minWidth: serviceWidths.reduce((sum, width) => sum + width, 42 + 108) } : undefined}>
+          {serviceWidths && <colgroup><col style={{ width: 42 }} />{serviceWidths.map((width, index) => <col key={data!.columns[index].label} style={{ width }} />)}<col style={{ width: 108 }} /></colgroup>}
+          <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col" data-column-type={column.type}>{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
+          <tbody>{data?.records.map(row => <tr key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index} data-column-type={data.columns[index].type}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
         </table>
         {!loading && data?.total === 0 && <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p>}
       </div>
@@ -504,7 +518,7 @@ export default function RecordTable({ source, initialGroup, explorable = false, 
         </nav>
       </div>
     </div>
-    {selectedRow && <RecordDrawer row={selectedRow} onClose={closeRow} />}
+    {selectedRow && <RecordDrawer row={selectedRow} personnelRecord={source.view === "mrb" && source.metric === "positions"} onClose={closeRow} />}
     {/* Downloads render their exact export selection in a separate canvas. */}
     {capture && <ExportDiagram data={capture.data} chartRef={captureRef} caption={capture.scope === "all" ? "BARIS" : "BARIS TERPILIH"} note={capture.scope === "all" ? capture.data.dateLabel : `${capture.data.dateLabel} · Ekspor terpilih`}/>}
   </div>;

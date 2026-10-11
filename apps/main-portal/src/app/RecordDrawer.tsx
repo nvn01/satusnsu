@@ -7,11 +7,12 @@ import styles from "./record-drawer.module.css";
 
 export type RecordRow = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
 
-export default function RecordDrawer({ row, onClose }: { row: RecordRow; onClose: () => void }) {
+export default function RecordDrawer({ row, personnelRecord = false, onClose }: { row: RecordRow; personnelRecord?: boolean; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const title = String(row.details.find(field => field.label === "Judul / Subjek")?.value || row.cells[0] || "Data sumber");
+  const personnelNames = personnelRecord && row.sourceTable === "baris_impor · SDM" ? row.details.find(field => /^Sel E\d+$/.test(field.label)) : undefined;
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -47,7 +48,13 @@ export default function RecordDrawer({ row, onClose }: { row: RecordRow; onClose
   return createPortal(<div ref={rootRef} className={styles.overlay} onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}>
     <section className={styles.drawer} id={`record-${row.id}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header className={styles.header}><div><span>RINCIAN DATA</span><h2 id={titleId}>{title}</h2></div><button ref={closeRef} type="button" aria-label="Tutup rincian baris" onClick={onClose}><X size={22} aria-hidden="true" /></button></header>
-      <div className={styles.body}><dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl>
+      <div className={styles.body}>
+        {personnelRecord && <section className={styles.personnelSource} aria-label="Nama pegawai pada sumber">
+          <h3>Nama pegawai pada sumber</h3>
+          <p>{personnelNames?.value || "Nama pegawai belum dicantumkan pada sumber untuk jabatan ini."}</p>
+          <small>{personnelNames ? `Catatan SDM · ${personnelNames.label.replace("Sel ", "")}. Penulisan nama mengikuti sumber.` : "Rekap ini berisi jumlah per jabatan, bukan daftar pegawai lengkap."}</small>
+        </section>}
+        <dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl>
         <footer><span>{row.sourceTable}</span><span>ID / baris {row.sourceId}</span></footer>
       </div>
     </section>

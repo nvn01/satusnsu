@@ -63,3 +63,8 @@ button.horizontalBar:focus-visible{outline:2px solid #168bd2;outline-offset:3px;
 .barGroup>strong{font-size:13px;font-weight:600;line-height:1.5}
 @container(max-width:450px){.horizontalBar{grid-template-columns:minmax(0,1fr) max(48px,var(--bar-value-width,6ch));gap:7px 12px;padding:7px 0}.barLabel{grid-column:1/-1}.barTrack{height:18px}.barValue{min-width:45px}.barGroup .barLabel{font-size:12px;color:#557187}}
 @media (max-width: 600px) { .chartToolbar .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.tableShell .serviceTable { table-layout: fixed; }
+.tableShell .serviceTable th { white-space: normal; overflow-wrap: anywhere; vertical-align: top; line-height: 1.5; }
+.tableShell .serviceTable td { max-width: none; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tableShell .serviceTable [data-column-type="number"] { text-align: right; }
+.tableShell .serviceTable td[data-column-type="number"] { white-space: nowrap; }

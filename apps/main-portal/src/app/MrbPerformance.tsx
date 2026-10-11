@@ -40,9 +40,11 @@ const sections = [
 
 function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean }) {
   const openData = () => onOpen(plot);
-  return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id} data-visual-type={plot.type}>
+  const dashboardPreview = ["personnel", "gender", "education", "positions", "cmc-count", "ilc", "guidelines", "development"].includes(plot.id);
+  const previewType = dashboardPreview && ["positions", "ilc"].includes(plot.id) ? "bar" : plot.type;
+  return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id} data-visual-type={previewType}>
     <header><h3>{plot.title}</h3></header>
-    <DashboardChartPreview className={styles.preview} kind={plot.type} label={plot.title} onOpen={openData}><MrbVisual compact widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
+    <DashboardChartPreview className={styles.preview} kind={previewType} label={plot.title} onOpen={openData}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }

@@ -30,7 +30,7 @@
 .dashboardPlot { width: min(100%, 360px); margin-inline: auto; }
 .preview .dashboardPlot .plot { max-height: none; }
 .dashboardAxis { display: grid; margin-top: -8px; gap: 0; color: #475569; font-size: 11px; line-height: 1.4; text-align: center; }
-.dashboardAxis span { min-width: 0; padding-inline: 1px; overflow-wrap: anywhere; }
+.dashboardAxis span { min-width: 0; white-space: nowrap; }
 .dashboardBars { display: grid; gap: 5px; padding-block: 7px; }
 .dashboardUnit { color: #64748b; font-size: 11px; }
 .dashboardBarRow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 24px; align-items: center; gap: 8px; min-height: 24px; padding: 0; border: 0; background: transparent; color: #475569; font: inherit; font-size: 11px; line-height: 1.35; text-align: left; cursor: pointer; }

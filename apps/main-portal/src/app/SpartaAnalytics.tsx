@@ -49,7 +49,7 @@ function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { item
   </button>)}</div>;
 }
 
-export default function SpartaAnalytics({ summary = false, showKpis = true }: { summary?: boolean; showKpis?: boolean }) {
+export default function SpartaAnalytics({ summary = false, showKpis = true, showProcess = true }: { summary?: boolean; showKpis?: boolean; showProcess?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState("");
@@ -151,7 +151,7 @@ export default function SpartaAnalytics({ summary = false, showKpis = true }: { 
       </Panel>
     </div></DashboardSection>}
 
-    <DashboardSection title="Proses kalibrasi">
+    {showProcess && <DashboardSection title="Proses kalibrasi">
     <div className={styles.processGrid}>
       <Panel title="Durasi penyelesaian" chartId="sparta-duration" kicker="DARI PENDAFTARAN" onOpen={() => open("all", "", "Durasi penyelesaian", "Rentang dari tanggal daftar hingga pengesahan sertifikat.", "Rentang durasi")} note="Median untuk sertifikat pada ekspor, bukan seluruh permohonan masuk.">
         <div className={styles.median}><strong>{number(data.medianDays)}</strong><span>hari median</span></div>
@@ -171,7 +171,7 @@ export default function SpartaAnalytics({ summary = false, showKpis = true }: { 
       </Panel>
     </div>
 
-    </DashboardSection>
+    </DashboardSection>}
 
     {!summary && <><div className={styles.twoGrid}>
       <Panel title="Status pada sertifikat" chartId="sparta-status" kicker="STATUS DI SPARTA" onOpen={() => open("all", "", "Status pada sertifikat", "Seluruh sertifikat dikelompokkan menurut status sumber.", "Status SPARTA")} note="Status ini hanya untuk baris yang memiliki sertifikat disahkan.">

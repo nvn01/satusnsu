@@ -137,7 +137,10 @@ func assertMRBSourcePrintLayout(t *testing.T, w *excelize.File, sheet string, he
 		t.Fatalf("source appendix can be shrunk to one page: %+v err=%v", layout, err)
 	}
 	props, err := w.GetSheetProps(sheet)
-	if err != nil || props.FitToPage == nil || *props.FitToPage {
+	// Excel omits an explicitly false fitToPage attribute on some streamed
+	// sheets. Both omitted and false mean native-scale printing; the page
+	// layout above separately verifies scale=100 and fitToWidth=0.
+	if err != nil || props.FitToPage != nil && *props.FitToPage {
 		t.Fatalf("source appendix still fits all columns on one page: %+v err=%v", props, err)
 	}
 	for _, name := range w.GetDefinedName() {

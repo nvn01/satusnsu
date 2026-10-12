@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -115,11 +116,87 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 	return result
 }
 
+// Load independent cohorts with two workers. The export still has one global
+// slot; this leaves database capacity for ordinary dashboard requests. Results
+// and repeated cohorts retain their original report order and request scope.
+func loadMRBAnalyticsCohorts(ctx context.Context, specs []mrbAnalyticsSpec, load func(context.Context, mrbAnalyticsSpec) (*tableData, error)) ([]*tableData, error) {
+	type cohort struct {
+		spec    mrbAnalyticsSpec
+		indices []int
+	}
+	jobs := []cohort{}
+	byKey := map[string]int{}
+	for i, spec := range specs {
+		query, err := url.ParseQuery(spec.Query)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", spec.Title, err)
+		}
+		view := query.Get("view")
+		key := fmt.Sprintf("spec:%d", i)
+		if view == "services" || view == "recap" || view == "deadlines" || view == "delays" {
+			query.Del("group")
+			query.Del("chartType")
+			key = query.Encode()
+		}
+		if existing, ok := byKey[key]; ok {
+			jobs[existing].indices = append(jobs[existing].indices, i)
+		} else {
+			byKey[key] = len(jobs)
+			jobs = append(jobs, cohort{spec, []int{i}})
+		}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make([]*tableData, len(specs))
+	pending := make(chan cohort, len(jobs))
+	for _, job := range jobs {
+		pending <- job
+	}
+	close(pending)
+	var workers sync.WaitGroup
+	var firstError error
+	var errorLock sync.Mutex
+	for range min(2, len(jobs)) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for job := range pending {
+				if ctx.Err() != nil {
+					return
+				}
+				data, err := load(ctx, job.spec)
+				if err == nil && data == nil {
+					err = fmt.Errorf("data sumber tidak tersedia")
+				}
+				if err != nil {
+					errorLock.Lock()
+					if firstError == nil {
+						firstError = fmt.Errorf("%s: %w", job.spec.Title, err)
+					}
+					errorLock.Unlock()
+					cancel()
+					return
+				}
+				for _, index := range job.indices {
+					results[index] = data
+				}
+			}
+		}()
+	}
+	workers.Wait()
+	if firstError != nil {
+		return nil, firstError
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
 func (api *spartaAPI) fetchMRBAnalytics(r *http.Request) ([]mrbAnalyticsTable, error) {
-	result := []mrbAnalyticsTable{}
-	cohorts := map[string]*tableData{}
-	for _, spec := range mrbAnalyticsSpecs() {
-		request := r.Clone(context.WithValue(r.Context(), directorateScopeKey{}, "SNSU_MRB"))
+	specs := mrbAnalyticsSpecs()
+	loaded, err := loadMRBAnalyticsCohorts(r.Context(), specs, func(ctx context.Context, spec mrbAnalyticsSpec) (*tableData, error) {
+		request := r.Clone(context.WithValue(ctx, directorateScopeKey{}, "SNSU_MRB"))
 		u := *r.URL
 		request.URL = &u
 		query, err := url.ParseQuery(spec.Query)
@@ -128,26 +205,29 @@ func (api *spartaAPI) fetchMRBAnalytics(r *http.Request) ([]mrbAnalyticsTable, e
 		}
 		query.Set("directorate", "mrb")
 		request.URL.RawQuery = query.Encode()
-		var data *tableData
-		base, _ := url.ParseQuery(query.Encode())
-		base.Del("group")
-		base.Del("chartType")
-		key := base.Encode()
-		if cached := cohorts[key]; cached != nil {
-			copyData := *cached
+		data, _, err := api.loadTable(request)
+		return data, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	result := make([]mrbAnalyticsTable, 0, len(specs))
+	seen := map[*tableData]bool{}
+	for i, spec := range specs {
+		data := loaded[i]
+		if seen[data] {
+			copyData := *data
 			data = &copyData
+			query, _ := url.ParseQuery(spec.Query)
+			query.Set("directorate", "mrb")
 			data.Chart = buildTableChart(data, query.Get("group"))
 			err = configureTableChart(data, query)
 			if err == nil {
 				configureExplorationChart(data, query)
 			}
 			data.Query = query
-		} else {
-			data, _, err = api.loadTable(request)
-			if err == nil && (query.Get("view") == "services" || query.Get("view") == "recap" || query.Get("view") == "deadlines" || query.Get("view") == "delays") {
-				cohorts[key] = data
-			}
 		}
+		seen[loaded[i]] = true
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", spec.Title, err)
 		}

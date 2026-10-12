@@ -360,12 +360,14 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 	}
 	b.widths[sheet] = widths
 	end := mrbColName(len(widths) + 1)
-	grid, zoom := true, 90.0
-	b.check(b.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
-	orientation, size, fitWidth, fitHeight := "landscape", 8, 1, 0
-	b.check(b.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &fitWidth, FitToHeight: &fitHeight}))
-	b.check(b.w.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("'%s'!$B$2:$%s$%d", sheet, end, lastRow), Scope: sheet}))
-	b.check(b.w.SetHeaderFooter(sheet, &excelize.HeaderFooterOptions{OddHeader: "&LRekap Capaian SNSU MRB&REdisi database", OddFooter: "&L&A&RHalaman &P / &N"}))
+	headerRow := 0
+	if len(sections) == 1 {
+		headerRow = 6
+		if sheet == "Sumber Aktivitas" {
+			headerRow = 7
+		}
+	}
+	b.sourcePageLayout(sheet, end, lastRow, headerRow)
 	stream, err := b.w.NewStreamWriter(sheet)
 	b.check(err)
 	if err != nil {
@@ -383,19 +385,6 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 		b.streamed = map[string]bool{}
 	}
 	b.streamed[sheet] = true
-	nowrap := sheet == "Sumber Layanan"
-	if nowrap && b.styles["source-nowrap"] == 0 {
-		style, styleErr := b.w.GetStyle(b.styles["body"])
-		b.check(styleErr)
-		if styleErr != nil {
-			return
-		}
-		style.Alignment.WrapText = false
-		style.Alignment.Vertical = "center"
-		id, styleErr := b.w.NewStyle(style)
-		b.check(styleErr)
-		b.styles["source-nowrap"] = id
-	}
 	write := func(row int, values []any, height float64) {
 		b.check(stream.SetRow(fmt.Sprintf("B%d", row), values, excelize.RowOpts{Height: height}))
 	}
@@ -404,6 +393,9 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 	r := 5
 	for _, section := range sections {
 		item, cols, rows := section.item, section.cols, section.rows
+		if r > 5 {
+			b.check(stream.InsertPageBreak(fmt.Sprintf("B%d", r)))
+		}
 		sectionEnd := mrbColName(len(cols) + 1)
 		b.check(stream.MergeCell(fmt.Sprintf("B%d", r), fmt.Sprintf("%s%d", sectionEnd, r)))
 		write(r, []any{excelize.Cell{StyleID: b.styles["section"], Value: item.Spec.Title}}, 25)
@@ -417,17 +409,16 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 			r++
 		}
 		headers := []any{}
+		headerValues := []any{}
 		for _, col := range cols {
 			headers = append(headers, excelize.Cell{StyleID: b.styles["header"], Value: col.Label})
+			headerValues = append(headerValues, col.Label)
 		}
-		write(r+1, headers, 44)
+		write(r+1, headers, max(44, mrbRowHeight(headerValues, widths)))
 		for i, values := range rows {
 			cells := []any{}
 			for c, v := range values {
 				style := b.styles["body"]
-				if nowrap {
-					style = b.styles["source-nowrap"]
-				}
 				if format := mrbNumberStyle(cols[c].Label, v); format != "" {
 					style = b.styles[format]
 				}
@@ -436,11 +427,7 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 				}
 				cells = append(cells, excelize.Cell{StyleID: style, Value: v})
 			}
-			height := max(28, mrbRowHeight(values, widths))
-			if nowrap {
-				height = 22
-			}
-			write(r+2+i, cells, height)
+			write(r+2+i, cells, max(28, mrbRowHeight(values, widths)))
 		}
 		r += len(rows) + 4
 	}
@@ -449,16 +436,21 @@ func (b *mrbReport) analyticsSource(sheet string, items []mrbAnalyticsTable) {
 }
 
 func mrbSourceColumnWidth(col tableColumn) float64 {
-	label := strings.ToLower(col.Label)
+	label := strings.ToLower(strings.TrimSpace(col.Label))
+	for question := 1; question <= 19; question++ {
+		if label == fmt.Sprintf("p%d", question) {
+			return 10
+		}
+	}
 	switch {
-	case label == "alasan" || strings.Contains(label, "alamat") || label == "parameter":
+	case strings.Contains(label, "alasan") || strings.Contains(label, "alamat") || label == "parameter":
 		return 65
+	case label == "id" || strings.HasPrefix(label, "id ") || strings.HasSuffix(label, " id"):
+		return 39
 	case strings.Contains(label, "nama") || strings.Contains(label, "pelanggan") || strings.Contains(label, "pemilik") || strings.Contains(label, "petugas"):
 		return 38
 	case strings.Contains(label, "alat") || strings.Contains(label, "layanan katalog"):
 		return 36
-	case strings.Contains(label, "id permohonan") || strings.Contains(label, "id aktivitas"):
-		return 39
 	case col.Type == "date":
 		return 16
 	case col.Type == "number" || col.Type == "currency":

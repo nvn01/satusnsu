@@ -116,11 +116,11 @@ func TestMRBSourceAppendicesPersistReadableColumnsAndSeparateActivitySections(t 
 	}
 	styleID, _ := reopened.GetCellStyle("Sumber Layanan", "C7")
 	style, _ := reopened.GetStyle(styleID)
-	if style.Alignment == nil || style.Alignment.WrapText {
-		t.Fatal("service source text must stay on one line while retaining its full value")
+	if style.Alignment == nil || !style.Alignment.WrapText {
+		t.Fatal("service source narrative must wrap while retaining its full value")
 	}
-	if height, _ := reopened.GetRowHeight("Sumber Layanan", 7); height != 22 {
-		t.Fatal("long source text must not expand the service row")
+	if height, _ := reopened.GetRowHeight("Sumber Layanan", 7); height <= 28 {
+		t.Fatal("long service source narrative must have room for its wrapped lines")
 	}
 	if note, _ := reopened.GetCellValue("Sumber Aktivitas", "B6"); !strings.Contains(note, "sertifikat terbit 2026") {
 		t.Fatal("validated activity section lost its coverage note")

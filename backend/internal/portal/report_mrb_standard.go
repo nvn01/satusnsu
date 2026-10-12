@@ -27,6 +27,7 @@ type mrbReport struct {
 	styles     map[string]int
 	missing    map[string]string
 	chartsByID map[string]excelize.Chart
+	drawings   []mrbReportChart
 }
 
 func (b *mrbReport) check(err error) {
@@ -217,18 +218,13 @@ func (b *mrbReport) money(sheet string, start, end int, cols ...int) {
 	}
 }
 
-// Excel stores drawing bounds using the column widths and row heights present
-// when AddChart runs. Set the final geometry first so later layout changes do
-// not stretch charts or make neighboring diagrams overlap.
+// Reserve space now, but add drawings after every table has supplied its final
+// column widths. Later sections can otherwise stretch an earlier chart.
 func (b *mrbReport) chart(sheet, anchor string, row int, chart *excelize.Chart) {
-	for i, width := range b.widths[sheet] {
-		col := mrbColName(i + 2)
-		b.check(b.w.SetColWidth(sheet, col, col, width))
-	}
-	for r := row; r < row+20; r++ {
+	for r := row; r < row+mrbChartRows(chart); r++ {
 		b.check(b.w.SetRowHeight(sheet, r, 20))
 	}
-	b.check(b.w.AddChart(sheet, anchor, chart))
+	b.drawings = append(b.drawings, mrbReportChart{sheet: sheet, anchor: anchor, chart: *chart})
 }
 func (b *mrbReport) total(sheet, label string, start, end, first, last int) int {
 	r := end + 1
@@ -700,7 +696,7 @@ func (b *mrbReport) stakeholders() {
 		}
 		rows = append(rows, []any{scope, b.value("Kebutuhan Stakeholder", "B", r), b.value("Kebutuhan Stakeholder", "C", r), b.value("Kebutuhan Stakeholder", "D", r)})
 	}
-	b.table("Kebutuhan Stakeholder", "Survei ARISE+ 2024 • kebutuhan terkait MRB", []string{"Lingkup", "Peralatan", "Rentang", "Status"}, []float64{25, 45, 45, 90}, rows)
+	b.table("Kebutuhan Stakeholder", "Survei ARISE+ 2024 • kebutuhan terkait MRB", []string{"Lingkup", "Peralatan", "Rentang", "Status"}, []float64{32, 64, 80, 52}, rows)
 	rows = [][]any{}
 	for _, r := range []int{31, 32, 36, 40} {
 		col := "D"
@@ -709,7 +705,7 @@ func (b *mrbReport) stakeholders() {
 		}
 		rows = append(rows, []any{fmt.Sprintf("Baris %d", r), b.value("Kebutuhan Stakeholder", col, r), "Rincian kebutuhan hanya berbentuk gambar pada berkas acuan; belum tersedia sebagai tabel database."})
 	}
-	b.table("Kebutuhan Stakeholder", "Kebutuhan uji profisiensi 2024 • catatan yang tersedia", []string{"Rujukan sumber", "Status", "Kelengkapan"}, []float64{25, 90, 90}, rows)
+	b.table("Kebutuhan Stakeholder", "Kebutuhan uji profisiensi 2024 • catatan yang tersedia", []string{"Rujukan sumber", "Status", "Kelengkapan"}, []float64{32, 64, 80}, rows)
 	rows = [][]any{}
 	person := ""
 	for r := 51; r <= 72; r++ {
@@ -728,7 +724,7 @@ func (b *mrbReport) stakeholders() {
 		}
 		rows = append(rows, []any{person, b.value("Kebutuhan Stakeholder", "B", r), b.value("Kebutuhan Stakeholder", "C", r), b.value("Kebutuhan Stakeholder", "D", r)})
 	}
-	b.table("Kebutuhan Stakeholder", "Forum konsultasi publik 2025 • masukan dan tindak lanjut", []string{"Peserta / instansi", "Saran / kebutuhan", "Respon", "Status"}, []float64{40, 90, 90, 65}, rows)
+	b.table("Kebutuhan Stakeholder", "Forum konsultasi publik 2025 • masukan dan tindak lanjut", []string{"Peserta / instansi", "Saran / kebutuhan", "Respon", "Status"}, []float64{32, 64, 80, 52}, rows)
 }
 
 func (b *mrbReport) roadmap() {
@@ -800,7 +796,7 @@ func (b *mrbReport) activities() {
 		}
 		rows = append(rows, []any{section, b.value("ILC", "B", r), b.description("ILC", r, []string{"C", "D", "E"}, []string{"ILC", "Artefak", "Merk / model / seri"}), b.description("ILC", r, []string{"F", "G"}, []string{"Status", "Waktu"}), b.description("ILC", r, []string{"H", "I"}, []string{"Pilot lab", "Tipe"}), b.description("ILC", r, []string{"J", "K", "L"}, []string{"Impor dari", "Ekspor ke", "Ekspedisi"}), b.description("ILC", r, []string{"M", "N"}, []string{"Anggaran", "Realisasi"})})
 	}
-	b.table("ILC", "Partisipasi, hasil dan rencana ILC MRB", []string{"Kelompok", "Lab", "ILC / artefak", "Status / waktu", "Pilot / tipe", "Pengiriman", "Biaya (Rp)"}, []float64{28, 20, 70, 75, 30, 45, 32}, rows)
+	b.table("ILC", "Partisipasi, hasil dan rencana ILC MRB", []string{"Kelompok", "Lab", "ILC / artefak", "Status / waktu", "Pilot / tipe", "Pengiriman", "Biaya (Rp)"}, []float64{24, 16, 64, 44, 28, 32, 28}, rows)
 	rows = [][]any{}
 	year := ""
 	for r := 5; r <= 19; r++ {
@@ -847,7 +843,7 @@ func (b *mrbReport) activities() {
 		}
 		rows = append(rows, []any{year, b.value("Rekal", "B", r), b.description("Rekal", r, []string{"C", "D", "E", "F"}, []string{"Standar", "Merk / model / seri", "Spesifikasi", "Tujuan"}), b.description("Rekal", r, []string{"G", "H"}, []string{"Jadwal", "Status"}), b.description("Rekal", r, []string{"I", "N"}, []string{"NMI", "Ekspedisi"}), b.description("Rekal", r, []string{"J", "K"}, []string{"Mata uang / kurs", "Biaya sumber"}), b.value("Rekal", "L", r), b.value("Rekal", "M", r)})
 	}
-	start, end = b.table("Rekal", "Pelaksanaan rekalibrasi • status dan biaya sumber", []string{"Tahun", "Lab", "Peralatan / tujuan", "Jadwal / status", "NMI / ekspedisi", "Biaya / kurs sumber", "Biaya kalibrasi (Rp)", "Pengiriman (Rp)"}, []float64{12, 20, 80, 65, 30, 45, 25, 25}, rows)
+	start, end = b.table("Rekal", "Pelaksanaan rekalibrasi • status dan biaya sumber", []string{"Tahun", "Lab", "Peralatan / tujuan", "Jadwal / status", "NMI / ekspedisi", "Biaya / kurs sumber", "Biaya kalibrasi (Rp)", "Pengiriman (Rp)"}, []float64{10, 16, 72, 44, 26, 32, 25, 25}, rows)
 	b.money("Rekal", start, end, 8, 9)
 	rows = [][]any{}
 	lab := ""
@@ -872,7 +868,7 @@ func (b *mrbReport) activities() {
 			rows = append(rows, []any{nil, lab, detail, period, nil})
 		}
 	}
-	b.table("Rekal", "Jadwal dan estimasi rekalibrasi 2023–2030 • per standar dan tahun terisi", []string{"Tahun", "Lab", "Standar / spesifikasi", "Periode / NMI", "Nilai / penanda sumber"}, []float64{12, 20, 80, 65, 30}, rows)
+	b.table("Rekal", "Jadwal dan estimasi rekalibrasi 2023–2030 • per standar dan tahun terisi", []string{"Tahun", "Lab", "Standar / spesifikasi", "Periode / NMI", "Nilai / penanda sumber"}, []float64{10, 16, 72, 44, 26}, rows)
 	rows = [][]any{}
 	year = ""
 	for r := 6; r <= 41; r++ {
@@ -899,7 +895,7 @@ func (b *mrbReport) activities() {
 		}
 		rows = append(rows, []any{year, b.value("KTI", "A", r), b.value("KTI", "B", r), b.value("KTI", "C", r), b.value("KTI", "D", r), b.value("KTI", "E", r), b.value("KTI", "F", r)})
 	}
-	b.table("KTI", "Publikasi dan karya tulis ilmiah MRB", []string{"Tahun", "No.", "Lab", "Judul", "Jenis publikasi", "Penulis", "Status"}, []float64{12, 8, 28, 90, 65, 70, 60}, rows)
+	b.table("KTI", "Publikasi dan karya tulis ilmiah MRB", []string{"Tahun", "No.", "Lab", "Judul", "Jenis publikasi", "Penulis", "Status"}, []float64{10, 8, 20, 80, 40, 48, 34}, rows)
 }
 
 func (b *mrbReport) description(sheet string, row int, cols, labels []string) string {
@@ -1069,9 +1065,16 @@ func (b *mrbReport) charts(data mrbPerformanceData) {
 		}
 		anchor := b.next[sheet] + 1
 		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Calibri", Size: 12, Bold: true, Color: "000000"}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}}
+		if p.ID == "maintenance-estimates" {
+			chart.Dimension = excelize.ChartDimension{Width: 1440, Height: uint(max(600, len(p.Categories)*32+120))}
+			if len(series) == 1 {
+				chart.Legend.Position = "none"
+			}
+			b.check(b.w.InsertPageBreak(sheet, fmt.Sprintf("B%d", anchor)))
+		}
 		b.chartsByID[p.ID] = chart
 		b.chart(sheet, fmt.Sprintf("B%d", anchor), anchor, &chart)
-		b.next[sheet] = anchor + 21
+		b.next[sheet] = anchor + mrbChartRows(&chart) + 1
 	}
 }
 
@@ -1150,14 +1153,29 @@ func (b *mrbReport) certificateSources(items []reportCertificate) {
 		return
 	}
 	b.widths[sheet] = make([]float64, len(columns))
-	for i := range columns {
-		b.widths[sheet][i] = 24
+	for i, column := range columns {
+		b.widths[sheet][i] = mrbCertificateSourceWidth(column)
 	}
+	end := mrbColName(len(columns) + 1)
+	b.sourcePageLayout(sheet, end, len(items)+5, 5)
+	// AutoFilter and page metadata must precede Flush; later worksheet edits
+	// do not update the XML already emitted by the stream writer.
+	b.check(b.w.AutoFilter(sheet, fmt.Sprintf("B5:%s%d", end, len(items)+5), nil))
 	stream, err := b.w.NewStreamWriter(sheet)
 	b.check(err)
 	if err != nil {
 		return
 	}
+	b.check(stream.SetColWidth(1, 1, 3))
+	for i, width := range b.widths[sheet] {
+		b.check(stream.SetColWidth(i+2, i+2, width))
+	}
+	b.check(stream.MergeCell("B2", end+"2"))
+	b.check(stream.MergeCell("B3", end+"3"))
+	if b.streamed == nil {
+		b.streamed = map[string]bool{}
+	}
+	b.streamed[sheet] = true
 	row := func(address string, values []any, style int, height float64) {
 		cells := make([]any, len(values))
 		for i, v := range values {
@@ -1171,7 +1189,7 @@ func (b *mrbReport) certificateSources(items []reportCertificate) {
 	for i, k := range columns {
 		headers[i] = k
 	}
-	row("B5", headers, b.styles["header"], 45)
+	row("B5", headers, b.styles["header"], max(45, mrbRowHeight(headers, b.widths[sheet])))
 	for r, item := range items {
 		values := make([]any, len(columns))
 		for i, k := range columns {
@@ -1187,11 +1205,10 @@ func (b *mrbReport) certificateSources(items []reportCertificate) {
 				values[i] = string(raw)
 			}
 		}
-		row(fmt.Sprintf("B%d", r+6), values, b.styles["body"], 30)
+		row(fmt.Sprintf("B%d", r+6), values, b.styles["body"], max(30, mrbRowHeight(values, b.widths[sheet])))
 	}
 	b.check(stream.Flush())
 	b.next[sheet] = len(items) + 7
-	b.check(b.w.AutoFilter(sheet, fmt.Sprintf("B5:%s%d", mrbColName(len(columns)+1), len(items)+5), nil))
 }
 
 func (b *mrbReport) notes(count int) {
@@ -1249,6 +1266,7 @@ func (b *mrbReport) finish() {
 			col := mrbColName(i + 2)
 			b.check(b.w.SetColWidth(sheet, col, col, width))
 		}
+		chartEnd := b.placeCharts(sheet)
 		// Every report starts at B2; the title has no banner or body-cell border.
 		if len(widths) < 15 {
 			b.check(b.w.SetCellStyle(sheet, mrbColName(len(widths)+2)+"2", "P3", 0))
@@ -1267,7 +1285,8 @@ func (b *mrbReport) finish() {
 		fit := true
 		b.check(b.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &width, FitToHeight: &height}))
 		b.check(b.w.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &fit}))
-		b.check(b.w.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("'%s'!$B$2:$%s$%d", sheet, end, row), Scope: sheet}))
+		printEnd := mrbColName(max(len(widths)+1, chartEnd))
+		b.check(b.w.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("'%s'!$B$2:$%s$%d", sheet, printEnd, row), Scope: sheet}))
 		b.check(b.w.SetHeaderFooter(sheet, &excelize.HeaderFooterOptions{OddHeader: "&LRekap Capaian SNSU MRB&REdisi database", OddFooter: "&L&A&RHalaman &P / &N"}))
 	}
 	b.w.SetActiveSheet(0)

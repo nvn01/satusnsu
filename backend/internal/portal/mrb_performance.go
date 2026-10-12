@@ -59,6 +59,18 @@ type mrbPerformanceData struct {
 }
 
 func (api *spartaAPI) fetchMrbBook(ctx context.Context) (mrbBook, int, error) {
+	type source struct {
+		book  mrbBook
+		count int
+	}
+	result, err := cachedReportSource(ctx, "mrb-book", func() (source, error) {
+		book, count, err := api.fetchMrbBookUncached(ctx)
+		return source{book, count}, err
+	})
+	return result.book, result.count, err
+}
+
+func (api *spartaAPI) fetchMrbBookUncached(ctx context.Context) (mrbBook, int, error) {
 	rows, err := api.db.Query(ctx, `SELECT r.id::text,r.lembar_sumber,r.nomor_baris_sumber,r.data_mentah FROM baris_impor r JOIN batch_impor b ON b.id=r.batch_impor_id WHERE b.checksum_berkas=$1 AND b.status='APPLIED' ORDER BY r.lembar_sumber,r.nomor_baris_sumber,r.id`, mrbSourceChecksum)
 	if err != nil {
 		return nil, 0, err

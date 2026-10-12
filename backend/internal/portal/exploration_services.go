@@ -49,6 +49,18 @@ func sourceField(field string) string {
 	return strings.ToLower(field)
 }
 func (api *spartaAPI) fetchServiceRequests(ctx context.Context) ([]explorationRequest, string, error) {
+	type source struct {
+		items     []explorationRequest
+		reference string
+	}
+	result, err := cachedReportSource(ctx, "service-requests", func() (source, error) {
+		items, reference, err := api.fetchServiceRequestsUncached(ctx)
+		return source{items, reference}, err
+	})
+	return result.items, result.reference, err
+}
+
+func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explorationRequest, string, error) {
 	var reference string
 	// The last observed workflow date is an age reference, not a claimed live
 	// SPARTA snapshot date. Never age queues against the browser's current day.

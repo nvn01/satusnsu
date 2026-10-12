@@ -281,6 +281,7 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	started := time.Now()
+	r = r.WithContext(withReportSourceCache(r.Context()))
 	items, err := api.fetchReportCertificates(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data sertifikat belum dapat dimuat"})

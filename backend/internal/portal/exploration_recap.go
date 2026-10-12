@@ -93,6 +93,18 @@ func (api *spartaAPI) fetchRecap(ctx context.Context, mode string) ([]recapCerti
 	if mode == "" {
 		mode = "july"
 	}
+	type snapshot struct {
+		items  []recapCertificate
+		source explorationSource
+	}
+	result, err := cachedReportSource(ctx, "recap/"+mode, func() (snapshot, error) {
+		items, source, err := api.fetchRecapUncached(ctx, mode)
+		return snapshot{items, source}, err
+	})
+	return result.items, result.source, err
+}
+
+func (api *spartaAPI) fetchRecapUncached(ctx context.Context, mode string) ([]recapCertificate, explorationSource, error) {
 	source := explorationSource{Mode: mode, Notes: []string{
 		"Pelanggan eksternal (E); tahun mengikuti awalan nomor sertifikat S.21–S.26 seperti Rekap2.",
 		"Nilai tagihan sertifikat, bukan bukti penerimaan PNBP. Nama pelanggan dibedakan tanpa menggabungkan unit kerja.",

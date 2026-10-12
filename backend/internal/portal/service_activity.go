@@ -51,6 +51,12 @@ var activityKinds = map[string]struct {
 }
 
 func (api *spartaAPI) loadActivitySnapshot(r *http.Request) (activitySnapshot, error) {
+	return cachedReportSource(r.Context(), "activity-snapshot", func() (activitySnapshot, error) {
+		return api.loadActivitySnapshotUncached(r)
+	})
+}
+
+func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySnapshot, error) {
 	var result activitySnapshot
 	err := api.db.QueryRow(r.Context(), `SELECT b.checksum_berkas,b.nama_berkas_asli
 		FROM batch_impor b

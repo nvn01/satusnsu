@@ -238,9 +238,9 @@ func (api *spartaAPI) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := api.db.Query(r.Context(), `
         SELECT EXTRACT(MONTH FROM tanggal_pengesahan)::int, count(*)::int
-        FROM fakta_sertifikat
+        FROM fakta_sertifikat f
         WHERE tanggal_pengesahan>=DATE '2026-01-01' AND tanggal_pengesahan<=$1::date
-          AND ($2='' OR bidang_pengukuran=$2) AND ($3='' OR kode_direktorat::text=$3)
+          AND ($2='' OR bidang_pengukuran=$2) AND `+certificateScopeSQL("f", 3)+`
 		GROUP BY 1 ORDER BY 1`, through, division, directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
@@ -265,9 +265,9 @@ func (api *spartaAPI) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	divisions := map[string]int{}
 	if division == "" {
-		byDivision, err := api.db.Query(r.Context(), `SELECT COALESCE(bidang_pengukuran,''),count(*)::int FROM fakta_sertifikat
+		byDivision, err := api.db.Query(r.Context(), `SELECT COALESCE(bidang_pengukuran,''),count(*)::int FROM fakta_sertifikat f
             WHERE tanggal_pengesahan>=DATE '2026-01-01' AND tanggal_pengesahan<=$1::date
-              AND ($2='' OR kode_direktorat::text=$2) GROUP BY 1 ORDER BY 1`, through, directorateScope(r.Context()))
+              AND `+certificateScopeSQL("f", 2)+` GROUP BY 1 ORDER BY 1`, through, directorateScope(r.Context()))
 		if err != nil {
 			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 			return

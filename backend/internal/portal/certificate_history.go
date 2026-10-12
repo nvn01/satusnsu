@@ -25,15 +25,15 @@ func (api *spartaAPI) certificateHistory(w http.ResponseWriter, r *http.Request)
 	}
 	rows, err := api.db.Query(r.Context(), `
 		SELECT EXTRACT(YEAR FROM tanggal_pengesahan)::int, count(*)::int,
-		       count(*) FILTER (WHERE kode_direktorat='SNSU_MRB')::int,
-		       count(*) FILTER (WHERE kode_direktorat='SNSU_TK')::int,
+		       count(*) FILTER (WHERE `+certificateDirectorateSQL("f")+`='SNSU_MRB')::int,
+		       count(*) FILTER (WHERE `+certificateDirectorateSQL("f")+`='SNSU_TK')::int,
 		       count(*) FILTER (WHERE bidang_pengukuran='massa')::int,
 		       count(*) FILTER (WHERE kode_relasi_pelanggan='E')::int,
 		       count(*) FILTER (WHERE kode_relasi_pelanggan='IL')::int,
 		       count(*) FILTER (WHERE kode_relasi_pelanggan='AL')::int
-		FROM fakta_sertifikat
+		FROM fakta_sertifikat f
 		WHERE ($1='' OR bidang_pengukuran=$1)
-		  AND ($2='' OR kode_direktorat::text=$2)
+		  AND `+certificateScopeSQL("f", 2)+`
 		GROUP BY 1 ORDER BY 1`, api.reportField(r), directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Riwayat belum tersedia"})
@@ -87,26 +87,26 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 	}
 	var total int
 	err := api.db.QueryRow(r.Context(), `
-		SELECT count(*)::int FROM fakta_sertifikat
+		SELECT count(*)::int FROM fakta_sertifikat f
 		WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
-		  AND ($4='' OR kode_direktorat::text=$4)`, year, api.reportField(r), search, directorateScope(r.Context())).Scan(&total)
+		  AND `+certificateScopeSQL("f", 4), year, api.reportField(r), search, directorateScope(r.Context())).Scan(&total)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return
 	}
 	rows, err := api.db.Query(r.Context(), `
 		SELECT nomor_sertifikat, nomor_pesanan, bidang_pengukuran,
-		       COALESCE(kode_direktorat::text,''), COALESCE(kode_relasi_pelanggan,''),
+		       COALESCE(`+certificateDirectorateSQL("f")+`,''), COALESCE(kode_relasi_pelanggan,''),
 		       COALESCE(nama_pemilik,''), tanggal_pengesahan::text
-		FROM fakta_sertifikat
+		FROM fakta_sertifikat f
 		WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
-		  AND ($4='' OR kode_direktorat::text=$4)
+		  AND `+certificateScopeSQL("f", 4)+`
 		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $5 OFFSET $6`,
 		year, api.reportField(r), search, directorateScope(r.Context()), pageSize, (page-1)*pageSize)
 	if err != nil {

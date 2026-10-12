@@ -63,7 +63,7 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 		FROM fakta_sertifikat f JOIN baris_impor r ON r.id=f.baris_impor_id
 		WHERE f.tanggal_pengesahan BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'
 		  AND ($1='' OR f.bidang_pengukuran=$1)
-		  AND ($2='' OR f.kode_direktorat::text=$2)`, api.reportField(r), directorateScope(r.Context()))
+		  AND `+certificateScopeSQL("f", 2), api.reportField(r), directorateScope(r.Context()))
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 		return
@@ -185,7 +185,7 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		add("f.bidang_pengukuran=$%d", field)
 	}
 	if code := directorateScope(r.Context()); code != "" {
-		add("f.kode_direktorat::text=$%d", code)
+		add(certificateDirectorateSQL("f")+"=$%d", code)
 	}
 	switch dimension {
 	case "all":

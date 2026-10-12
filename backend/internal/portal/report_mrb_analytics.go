@@ -318,6 +318,9 @@ func (b *mrbReport) analyticsExtras(tables []mrbAnalyticsTable) {
 				note += " Tanggal terakhir pada kelompok data: " + data.Period.LastDate + "."
 			}
 		}
+		for _, coverage := range tableChartCoverageNotes(data) {
+			note += " " + coverage
+		}
 		b.reportNote(item.Spec.Sheet, note)
 		if len(data.Chart.Points) > 0 {
 			b.analyticsChart(item.Spec.Sheet, item.Spec.Title, data.Chart, start, end)

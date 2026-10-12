@@ -340,7 +340,7 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 	if kind == "mrb" {
 		rowCount = 0
 		for _, item := range items {
-			if textValue(item.Fact["kode_direktorat"]) == "SNSU_MRB" {
+			if reportCertificateDirectorate(item) == "SNSU_MRB" {
 				rowCount++
 			}
 		}

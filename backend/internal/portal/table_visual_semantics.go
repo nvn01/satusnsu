@@ -76,16 +76,7 @@ func configureTableVisual(data *tableData, q url.Values) {
 	}
 	if view == "sparta" && q.Get("chartId") == "sparta-months" {
 		chart.Type = "line"
-		// Zero-filled calendar slots beyond the last observed certificate are
-		// outside this partial export. Do not imply a collapse in production.
-		if data.Period != nil && len(data.Period.LastDate) >= 7 {
-			lastMonth := data.Period.LastDate[:7]
-			for i := range chart.Points {
-				if chart.Points[i].Label > lastMonth && chart.Points[i].Value == 0 {
-					chart.Points[i].Missing = true
-				}
-			}
-		}
+		configureDashboardChartCoverage(data, dashboardChartContracts["sparta-months"])
 	}
 	composition := view == "services" && (metric == "requests" && (group == "Jenis Layanan" || group == "Status Analitik") || metric == "locations" && group == "Penanda Insitu") || view == "recap" && metric == "frequency" && group == "Kelompok Pelanggan"
 	if composition && chartCanShowComposition(*chart) && !chart.Currency {

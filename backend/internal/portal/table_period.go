@@ -11,6 +11,7 @@ type tablePeriod struct {
 	Basis     string `json:"basis"`
 	FirstDate string `json:"firstDate,omitempty"`
 	LastDate  string `json:"lastDate,omitempty"`
+	Cutoff    string `json:"cutoff,omitempty"`
 }
 
 // Coverage is calculated before table filters and pagination. Recorded dates

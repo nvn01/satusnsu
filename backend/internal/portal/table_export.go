@@ -214,7 +214,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 				}
 			}
 			if (column.Type == "currency" || column.Type == "number") && value != nil && textValue(value) != "" {
-				value = tableNumber(value)
+				value = tableNumericValue(value)
 			}
 			check(workbook.SetCellValue("Data", cell, value))
 			check(workbook.SetCellStyle("Data", cell, cell, styleIDs[column.Type]))

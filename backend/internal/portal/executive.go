@@ -98,7 +98,7 @@ func aggregateExecutive(items []reportCertificate, requests []explorationRequest
 	}
 	for _, item := range items {
 		f := item.Fact
-		if scope != "" && textValue(f["kode_direktorat"]) != scope {
+		if scope != "" && reportCertificateDirectorate(item) != scope {
 			continue
 		}
 		date := textValue(f["tanggal_pengesahan"])
@@ -112,7 +112,7 @@ func aggregateExecutive(items []reportCertificate, requests []explorationRequest
 		if date > d.Cutoff {
 			d.Cutoff = date[:10]
 		}
-		code := textValue(f["kode_direktorat"])
+		code := reportCertificateDirectorate(item)
 		if annual[y] == nil {
 			annual[y] = &executiveAnnual{Year: y}
 		}
@@ -217,23 +217,24 @@ func aggregateExecutive(items []reportCertificate, requests []explorationRequest
 func (api *spartaAPI) fetchExecutiveCertificates(ctx context.Context) ([]reportCertificate, error) {
 	rows, err := api.db.Query(ctx, `SELECT tanggal_pengesahan::text,COALESCE(kode_direktorat::text,''),bidang_pengukuran,
   COALESCE(kode_relasi_pelanggan,''),COALESCE(nama_pemilik,''),harga_tagihan_rupiah::double precision
-  FROM fakta_sertifikat WHERE ($1='' OR kode_direktorat::text=$1) ORDER BY nomor_sertifikat`, directorateScope(ctx))
+  ,COALESCE(`+certificateDirectorateSQL("f")+`,'')
+  FROM fakta_sertifikat f WHERE `+certificateScopeSQL("f", 1)+` ORDER BY nomor_sertifikat`, directorateScope(ctx))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	result := []reportCertificate{}
 	for rows.Next() {
-		var date, dir, field, relation, owner string
+		var date, dir, field, relation, owner, resolved string
 		var amount *float64
-		if err := rows.Scan(&date, &dir, &field, &relation, &owner, &amount); err != nil {
+		if err := rows.Scan(&date, &dir, &field, &relation, &owner, &amount, &resolved); err != nil {
 			return nil, err
 		}
 		f := map[string]any{"tanggal_pengesahan": date, "kode_direktorat": dir, "bidang_pengukuran": field, "kode_relasi_pelanggan": relation, "nama_pemilik": owner}
 		if amount != nil {
 			f["harga_tagihan_rupiah"] = *amount
 		}
-		result = append(result, reportCertificate{Fact: f})
+		result = append(result, reportCertificate{Fact: f, Directorate: resolved})
 	}
 	return result, rows.Err()
 }

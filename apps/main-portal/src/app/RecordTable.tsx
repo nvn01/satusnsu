@@ -276,7 +276,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 function ExportDiagram({ data, note, caption, chartRef }: { data: TableData; note: string; caption: string; chartRef: RefObject<HTMLDivElement | null> }) {
   const chart = { ...data.chart, title: analysisPeriodTitle(data.chart.title, data.period) };
-  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{chart.title}</h3><p>{note}</p></header><Diagram chart={chart}/>{data.chart.points.some(point => point.remainder) && <small>12 kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
+  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{chart.title}</h3><p>{note}</p></header><Diagram chart={chart}/>{data.chart.points.some(point => point.remainder) && <small>{data.chart.points.filter(point => !point.remainder).length} kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
 }
 
 function blobBase64(blob: Blob): Promise<string> {

@@ -304,7 +304,7 @@ func standardMRBReportBytes(source mrbBook, data mrbPerformanceData, items []rep
 	b.summary(data)
 	filtered := []reportCertificate{}
 	for _, item := range items {
-		if textValue(item.Fact["kode_direktorat"]) == "SNSU_MRB" {
+		if reportCertificateDirectorate(item) == "SNSU_MRB" {
 			filtered = append(filtered, item)
 		}
 	}
@@ -995,7 +995,11 @@ func (b *mrbReport) charts(data mrbPerformanceData) {
 		headers := []string{"Kategori"}
 		widths := []float64{65}
 		for _, s := range p.Series {
-			headers = append(headers, s.Label)
+			label := s.Label
+			if p.ID == "iku" && mrbSeriesUnavailable(s, len(p.Categories)) {
+				label += " (belum tersedia)"
+			}
+			headers = append(headers, label)
 			widths = append(widths, 24)
 		}
 		if p.ID == "iku" {
@@ -1065,6 +1069,10 @@ func (b *mrbReport) charts(data mrbPerformanceData) {
 		}
 		anchor := b.next[sheet] + 1
 		chart := excelize.Chart{Type: kind, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: p.Title, Font: &excelize.Font{Family: "Calibri", Size: 12, Bold: true, Color: "000000"}}}}, Legend: excelize.ChartLegend{Position: "bottom", Font: &excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, Dimension: excelize.ChartDimension{Width: 880, Height: 360}, XAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}, YAxis: excelize.ChartAxis{Font: excelize.Font{Family: "Calibri", Size: 10, Color: "000000"}}}
+		if p.ID == "iku" {
+			configureMRBIKUChart(&chart, p)
+			b.reportNote(sheet, mrbIKUCoverageNote(p))
+		}
 		if p.ID == "maintenance-estimates" {
 			chart.Dimension = excelize.ChartDimension{Width: 1440, Height: uint(max(600, len(p.Categories)*32+120))}
 			if len(series) == 1 {
@@ -1216,6 +1224,7 @@ func (b *mrbReport) notes(count int) {
 		{"Cakupan", "MRB; SPIP MR dan Regulasi tetap mencakup register bersama SNSU sesuai permintaan."},
 		{"Acuan susunan", "yang dari bu dyah.xlsx (sebelumnya REKAP CAPAIAN SNSU MRB_awal.xlsx). Acuan dipakai untuk topik dan tata letak; angka dibaca dari database."},
 		{"Sertifikat individual", fmt.Sprintf("%d fakta sertifikat MRB, seluruh kolom database dan asal baris tersedia pada Sumber Sertifikat.", count)},
+		{"Cakupan sertifikat", "Direktorat pada fakta yang sudah terisi tetap diikuti. Jika kosong, cakupan memakai relasi langsung ke permohonan SPARTA aktif dengan bidang yang sama dan laboratorium yang diketahui. Kolom direktorat asli tetap dipertahankan; nomor order saja tidak dipakai untuk menentukan cakupan."},
 		{"PNBP", "PNBP pelaporan bukan tagihan indikatif SPARTA. Rekap 2026 mengikuti cutoff sumber per 6 Agustus; jangan dianggap tahun penuh."},
 		{"Sertifikat / Biologi", "Grafik M/L/AV/IR mengikuti SQL SPARTA menurut pengesahan; Biologi mengikuti rekap tambahan. Nomor sertifikat individual Biologi belum terverifikasi."},
 		{"SDM", "Jumlah pendidikan dihitung dari rincian (40), menggantikan total manual lama (42). Jabatan berjumlah 37 dengan cakupan berbeda. Tanggal snapshot belum tercatat."},

@@ -68,17 +68,17 @@ func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySna
 		return result, err
 	}
 	err = api.db.QueryRow(r.Context(), `SELECT count(*),max(tanggal_data_sumber)
-		FROM fakta_sertifikat
+		FROM fakta_sertifikat f
 		WHERE tanggal_pengesahan >= DATE '2026-01-01' AND tanggal_pengesahan < DATE '2027-01-01'
-		AND ($1='' OR kode_direktorat::text=$1)`, directorateScope(r.Context())).
+		AND `+certificateScopeSQL("f", 1), directorateScope(r.Context())).
 		Scan(&result.Certificates, &result.SourceAsOf)
 	if err != nil {
 		return result, err
 	}
 	rows, err := api.db.Query(r.Context(), `SELECT DISTINCT lower(bidang_pengukuran)
-		FROM fakta_sertifikat
+		FROM fakta_sertifikat f
 		WHERE tanggal_pengesahan >= DATE '2026-01-01' AND tanggal_pengesahan < DATE '2027-01-01'
-		AND ($1='' OR kode_direktorat::text=$1)
+		AND `+certificateScopeSQL("f", 1)+`
 		ORDER BY lower(bidang_pengukuran)`, directorateScope(r.Context()))
 	if err != nil {
 		return result, err

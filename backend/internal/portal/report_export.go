@@ -36,14 +36,16 @@ type reportFormat struct {
 	Sheets []reportSheet `json:"sheets"`
 }
 type reportCertificate struct {
-	Fact   map[string]any `json:"fact"`
-	Source map[string]any `json:"source"`
+	Fact        map[string]any `json:"fact"`
+	Source      map[string]any `json:"source"`
+	Directorate string         `json:"directorate,omitempty"`
 }
 
 func (api *spartaAPI) fetchReportCertificates(ctx context.Context) ([]reportCertificate, error) {
-	rows, err := api.db.Query(ctx, `SELECT jsonb_build_object('fact',to_jsonb(f),'source',r.data_mentah)
+	rows, err := api.db.Query(ctx, `SELECT jsonb_build_object('fact',to_jsonb(f),'source',r.data_mentah,
+		'directorate',`+certificateDirectorateSQL("f")+`)
 		FROM fakta_sertifikat f JOIN baris_impor r ON r.id=f.baris_impor_id
-		WHERE ($1='' OR f.kode_direktorat::text=$1)
+		WHERE `+certificateScopeSQL("f", 1)+`
 		ORDER BY f.nomor_sertifikat`, directorateScope(ctx))
 	if err != nil {
 		return nil, err
@@ -149,7 +151,7 @@ func populateReportCertificates(book map[string]map[string]*reportCell, items []
 				quarter = fmt.Sprintf("TW%d", (int(t.Month())-1)/3+1)
 			}
 		}
-		director := strings.TrimPrefix(textValue(f["kode_direktorat"]), "SNSU_")
+		director := strings.TrimPrefix(reportCertificateDirectorate(item), "SNSU_")
 		amount := reportAmount(f["harga_tagihan_rupiah"])
 		values := []any{codes[textValue(f["bidang_pengukuran"])], f["kode_relasi_pelanggan"], f["nomor_registrasi"], f["nomor_pesanan"], f["nama_pemilik"], f["alamat_pemilik"], f["kode_lab_kalibrasi"], f["bidang_pengukuran"], reportDate(f["tanggal_terima_upk"]), date, f["nomor_sertifikat"], reportAmount(f["harga_estimasi_rupiah"]), amount, amount, amount, amount, f["kode_kategori_pemilik"], f["nama_instansi_pemerintah"], f["singkatan_instansi_pemerintah"], f["kota_pemilik"], month, quarter, director}
 		for j, value := range values {
@@ -220,7 +222,7 @@ func populateReportCustomers(book map[string]map[string]*reportCell, items []rep
 		groups := map[string]*customer{}
 		for _, item := range items {
 			f := item.Fact
-			if textValue(f["kode_relasi_pelanggan"]) != "E" || block.field != "" && textValue(f["bidang_pengukuran"]) != block.field || block.director != "" && strings.TrimPrefix(textValue(f["kode_direktorat"]), "SNSU_") != block.director {
+			if textValue(f["kode_relasi_pelanggan"]) != "E" || block.field != "" && textValue(f["bidang_pengukuran"]) != block.field || block.director != "" && strings.TrimPrefix(reportCertificateDirectorate(item), "SNSU_") != block.director {
 				continue
 			}
 			name := strings.TrimSpace(textValue(f["nama_pemilik"]))

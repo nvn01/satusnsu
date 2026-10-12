@@ -135,9 +135,9 @@ func (api *spartaAPI) fetchRecapUncached(ctx context.Context, mode string) ([]re
 		sql = `SELECT nomor_sertifikat,nomor_sertifikat,COALESCE(nomor_pesanan,''),COALESCE(nama_pemilik,''),
             bidang_pengukuran,COALESCE(singkatan_instansi_pemerintah,''),COALESCE(kode_kategori_pemilik,''),
             tanggal_pengesahan::text,harga_tagihan_rupiah::double precision
-            FROM fakta_sertifikat WHERE kode_relasi_pelanggan='E' AND ($1='' OR kode_direktorat::text=$1) ORDER BY nomor_sertifikat`
+            FROM fakta_sertifikat f WHERE kode_relasi_pelanggan='E' AND ` + certificateScopeSQL("f", 1) + ` ORDER BY nomor_sertifikat`
 		args = []any{directorateScope(ctx)}
-		if err := api.db.QueryRow(ctx, `SELECT count(*) FROM fakta_sertifikat WHERE kode_relasi_pelanggan IS NULL AND ($1='' OR kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&source.Unclassified); err != nil {
+		if err := api.db.QueryRow(ctx, `SELECT count(*) FROM fakta_sertifikat f WHERE kode_relasi_pelanggan IS NULL AND `+certificateScopeSQL("f", 1), directorateScope(ctx)).Scan(&source.Unclassified); err != nil {
 			return nil, source, err
 		}
 	default:

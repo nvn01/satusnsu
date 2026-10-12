@@ -114,7 +114,10 @@ func buildTableFilterOptions(data *tableData) {
 			if index >= len(row.Cells) || row.Cells[index] == nil || textValue(row.Cells[index]) == "" {
 				continue
 			}
-			value := tableNumber(row.Cells[index])
+			value, available := parseTableNumber(row.Cells[index])
+			if !available {
+				continue
+			}
 			if !found {
 				data.NumericFilters = append(data.NumericFilters, tableNumericFilter{Label: column.Label, Type: column.Type, Min: value, Max: value})
 				found = true
@@ -265,7 +268,11 @@ rowLoop:
 			if column >= len(row.Cells) || row.Cells[column] == nil || textValue(row.Cells[column]) == "" {
 				continue rowLoop
 			}
-			value, bound := tableNumber(row.Cells[column]), bounds[label]
+			value, available := parseTableNumber(row.Cells[column])
+			if !available {
+				continue rowLoop
+			}
+			bound := bounds[label]
 			if bound.Min != nil && value < *bound.Min || bound.Max != nil && value > *bound.Max {
 				continue rowLoop
 			}

@@ -316,6 +316,7 @@ func configureExplorationChart(data *tableData, q url.Values) {
 	// Preserve the dashboard's tier order, empty bins and ranking limits. Data
 	// keeps the complete cohort even when the diagram shows only a top list.
 	values := map[string]float64{}
+	available := map[string]bool{}
 	for _, row := range data.Records {
 		label := row.Groups[data.Chart.Group]
 		if data.Chart.Type == "map" && label == "Belum terpetakan" {
@@ -326,13 +327,15 @@ func configureExplorationChart(data *tableData, q url.Values) {
 		}
 		value := 1.0
 		if data.Chart.Currency {
-			value = tableNumber(row.Cells[data.AmountCol])
+			var ok bool
+			value, ok = parseTableNumber(row.Cells[data.AmountCol])
+			available[label] = available[label] || ok
 		}
 		values[label] += value
 	}
 	points := []tablePoint{}
 	for label, value := range values {
-		points = append(points, tablePoint{Label: label, Value: value, Color: "056992"})
+		points = append(points, tablePoint{Label: label, Value: value, Color: "056992", Missing: data.Chart.Currency && !available[label]})
 	}
 	sort.Slice(points, func(i, j int) bool {
 		if points[i].Value == points[j].Value {
@@ -366,12 +369,13 @@ func configureExplorationChart(data *tableData, q url.Values) {
 		points = []tablePoint{}
 		known := map[string]bool{}
 		for _, label := range order {
-			points = append(points, tablePoint{Label: label, Value: values[label], Color: "056992"})
+			_, present := values[label]
+			points = append(points, tablePoint{Label: label, Value: values[label], Color: "056992", Missing: data.Chart.Currency && present && !available[label]})
 			known[label] = true
 		}
 		for label, value := range values {
 			if !known[label] {
-				points = append(points, tablePoint{Label: label, Value: value, Color: "056992"})
+				points = append(points, tablePoint{Label: label, Value: value, Color: "056992", Missing: data.Chart.Currency && !available[label]})
 			}
 		}
 	}
@@ -389,7 +393,18 @@ func configureExplorationChart(data *tableData, q url.Values) {
 		limit = 10
 	}
 	if limit > 0 && len(points) > limit {
-		points = points[:limit]
+		if metric == "government" && group == "Instansi" || metric == "locations" && group == "Provinsi" {
+			// These are distributions, so keep every source category represented.
+			// Explicit customer/instrument rankings retain their existing limits.
+			other := tablePoint{Label: fmt.Sprintf("Kelompok lain (%d)", len(points)-limit), Remainder: true, Color: "056992", Missing: data.Chart.Currency}
+			for _, point := range points[limit:] {
+				other.Value += point.Value
+				other.Missing = other.Missing && point.Missing
+			}
+			points = append(points[:limit], other)
+		} else {
+			points = points[:limit]
+		}
 	}
 	if data.Chart.Currency {
 		for i := range points {

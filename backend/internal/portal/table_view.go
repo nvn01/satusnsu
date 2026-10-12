@@ -155,14 +155,12 @@ func tableDay(value string) string {
 }
 
 func tableNumber(value any) float64 {
-	if number, ok := value.(float64); ok {
+	// Aggregations treat absent normalized cells as an empty summand. Table
+	// normalization and exports use availability-aware tableNumericValue instead.
+	if number, available := parseTableNumber(value); available {
 		return number
 	}
-	s := strings.TrimSpace(strings.TrimPrefix(textValue(value), "Rp"))
-	s = strings.ReplaceAll(s, ".", "")
-	s = strings.ReplaceAll(s, ",", ".")
-	number, _ := strconv.ParseFloat(s, 64)
-	return number
+	return 0
 }
 
 func tableColumnType(label string) string {
@@ -283,6 +281,13 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	}
 	data.SourceTotal = len(data.Records)
 	configureTablePeriod(data, query)
+	if data.Period != nil && hasContract && (contract.View == "sparta" && contract.Period == "month" || contract.View == "validated" && contract.Period == "quarter") {
+		cutoff, err := api.certificateSourceCutoff(r.Context())
+		if err != nil {
+			return nil, 503, errors.New("Cakupan data sumber belum dapat dimuat")
+		}
+		data.Period.Cutoff = cutoff
+	}
 	configureTableFilters(data, query)
 	buildTableFilterOptions(data)
 	if view == "sparta" {
@@ -477,8 +482,15 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 				row.Cells[i] = tableDay(textValue(row.Cells[i]))
 			}
 			if column.Type == "currency" || column.Type == "number" {
-				if row.Cells[i] != nil && textValue(row.Cells[i]) != "" && textValue(row.Cells[i]) != "–" {
-					row.Cells[i] = tableNumber(row.Cells[i])
+				original := row.Cells[i]
+				row.Cells[i] = tableNumericValue(original)
+				if column.Type == "currency" {
+					if source, ok := original.(string); ok && strings.TrimSpace(source) != "" {
+						row.Details = append(row.Details, mrqField{Label: column.Label + " (teks sumber)", Value: source})
+					}
+				}
+				if row.Cells[i] == nil && original != nil && strings.TrimSpace(textValue(original)) != "" && textValue(original) != "–" {
+					row.Details = append(row.Details, mrqField{Label: column.Label + " (keterangan)", Value: "Nilai belum dapat dibaca dari sumber"})
 				}
 			}
 			if view == "mrq" && i == data.DateCol {

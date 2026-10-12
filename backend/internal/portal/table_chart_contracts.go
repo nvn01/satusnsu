@@ -223,4 +223,5 @@ func applyDashboardChart(data *tableData, query url.Values, contract dashboardCh
 			}
 		}
 	}
+	configureDashboardChartCoverage(data, contract)
 }

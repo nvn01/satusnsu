@@ -62,6 +62,12 @@ func tableCSV(data *tableData) ([]byte, error) {
 		values := make([]string, len(row))
 		for i, value := range row {
 			values[i] = textValue(value)
+			if columns[i].Type == "currency" || columns[i].Type == "number" {
+				values[i] = ""
+				if number, available := parseTableNumber(value); available {
+					values[i] = strconv.FormatFloat(number, 'f', -1, 64)
+				}
+			}
 			if columns[i].Type == "text" {
 				trimmed := strings.TrimLeft(values[i], " \t\r\n")
 				if strings.HasPrefix(trimmed, "=") || strings.HasPrefix(trimmed, "+") || strings.HasPrefix(trimmed, "-") || strings.HasPrefix(trimmed, "@") {

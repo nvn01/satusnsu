@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileSpreadsheet, FileText, LoaderCircle } from "lucide-react";
+import { ChevronDown, CloudDownload, LoaderCircle } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { mrbReports, type ReportDocument } from "../lib/reports";
 import { usePortalAccount } from "./PortalAccount";
@@ -12,6 +12,9 @@ function MrbReportLibrary() {
   const [downloading, setDownloading] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  const [category, setCategory] = useState("");
+  const categories = [...new Set(mrbReports.map(report => report.category))];
+  const reports = mrbReports.filter(report => !category || report.category === category);
 
   async function download(report: ReportDocument) {
     if (downloading) return;
@@ -42,26 +45,29 @@ function MrbReportLibrary() {
 
   return <section className={styles.library} aria-labelledby="report-library-title">
     <header className={styles.heading}>
-      <div><h2 id="report-library-title">Dokumen laporan</h2><p>Unduh rekap capaian dan laporan SNSU MRB.</p></div>
-      <span className={styles.count}>{mrbReports.length} dokumen</span>
+      <h2 id="report-library-title">Dokumen laporan</h2>
+      <div className={styles.category}>
+        <label className={styles.srOnly} htmlFor="report-category">Kategori dokumen</label>
+        <select id="report-category" value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">Semua kategori</option>
+          {categories.map(item => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <ChevronDown size={18} aria-hidden="true" />
+      </div>
     </header>
     <div className={styles.list}>
-      <div className={styles.listHeading} aria-hidden="true"><span>Nama dokumen</span><span>Format</span><span>Unduh</span></div>
-      <ul>
-        {mrbReports.map(report => {
+      <table aria-labelledby="report-library-title">
+        <thead><tr><th scope="col">Nama dokumen</th><th scope="col">Unduh</th></tr></thead>
+        <tbody>{reports.map(report => {
           const busy = downloading === report.id;
-          const FileIcon = report.format === "XLSX" ? FileSpreadsheet : FileText;
-          return <li key={report.id} className={styles.report}>
-            <div className={styles.cover} aria-hidden="true"><span>SNSU MRB</span><FileIcon size={36} strokeWidth={1.4} /><strong>{report.format}</strong></div>
-            <div className={styles.description}><h3>{report.title}</h3><p>{report.description}</p></div>
-            <div className={styles.format}><span>{report.format === "XLSX" ? "Microsoft Excel" : "PDF"}</span><small>.{report.format.toLowerCase()}</small></div>
-            <button type="button" className={styles.download} onClick={() => download(report)} disabled={!!downloading} aria-busy={busy} aria-label={`Unduh ${report.title}`}>
-              {busy ? <LoaderCircle className={styles.spinner} size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
-              <span>{busy ? "Menyiapkan…" : report.format === "XLSX" ? "Unduh Excel" : "Unduh PDF"}</span>
-            </button>
-          </li>;
-        })}
-      </ul>
+          return <tr key={report.id}>
+            <td><span className={styles.title}>{report.title}</span><span className={styles.format}>{report.format === "XLSX" ? "Excel (.xlsx)" : "PDF (.pdf)"}</span></td>
+            <td><button type="button" className={styles.download} onClick={() => download(report)} disabled={!!downloading} aria-busy={busy} aria-label={`Unduh ${report.title}`} title={`Unduh ${report.title}`}>
+              {busy ? <LoaderCircle className={styles.spinner} size={23} aria-hidden="true" /> : <CloudDownload size={23} aria-hidden="true" />}
+            </button></td>
+          </tr>;
+        })}</tbody>
+      </table>
     </div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     <p className={styles.status} role="status" aria-atomic="true">{downloading ? "Menyiapkan laporan. Mohon tunggu…" : status}</p>

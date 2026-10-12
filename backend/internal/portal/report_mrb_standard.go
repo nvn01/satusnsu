@@ -1,11 +1,9 @@
 package portal
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"sort"
 	"strconv"
@@ -260,6 +258,14 @@ func (b *mrbReport) sourceTable(sheet, title, source string, first, last int, co
 }
 
 func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCertificate, analytics ...[]mrbAnalyticsTable) (*excelize.File, error) {
+	content, err := standardMRBReportBytes(source, data, items, analytics...)
+	if err != nil {
+		return nil, err
+	}
+	return excelize.OpenReader(bytes.NewReader(content))
+}
+
+func standardMRBReportBytes(source mrbBook, data mrbPerformanceData, items []reportCertificate, analytics ...[]mrbAnalyticsTable) ([]byte, error) {
 	_, book, _, err := loadReportFormat("mrb")
 	if err != nil {
 		return nil, err
@@ -318,12 +324,12 @@ func standardMRBReport(source mrbBook, data mrbPerformanceData, items []reportCe
 		w.Close()
 		return nil, b.err
 	}
-	cached, err := b.cacheFormulas()
+	cached, err := b.cacheWorkbook()
 	w.Close()
 	if err != nil {
 		return nil, err
 	}
-	return cacheReportCharts(cached)
+	return cached, nil
 }
 
 func (b *mrbReport) makeStyles() {
@@ -341,6 +347,7 @@ func (b *mrbReport) makeStyles() {
 		{"section", "DDD5C3", "000000", "", "center", 11, true, ""},
 		{"header", "EAE4D7", "000000", "000000", "center", 11, true, ""},
 		{"body", "FCFAF6", "000000", "000000", "", 11, false, ""},
+		{"indicator", "FCFAF6", "000000", "000000", "left", 11, false, ""},
 		{"center", "FCFAF6", "000000", "000000", "center", 11, false, ""},
 		{"total", "EAE4D7", "000000", "000000", "", 11, true, "#,##0"},
 		{"decimal-total", "EAE4D7", "000000", "000000", "", 11, true, "#,##0.00"},
@@ -379,7 +386,7 @@ func (b *mrbReport) makeStyles() {
 				style.Border = append(style.Border, excelize.Border{Type: edge, Color: s.border, Style: 1})
 			}
 		}
-		if s.bold {
+		if s.bold || s.name == "indicator" {
 			style.Alignment.Vertical = "center"
 		}
 		if s.format != "" {
@@ -570,8 +577,25 @@ func (b *mrbReport) certificateIndicators(source string, year, first int) {
 	b.next[sheet] = r + 9
 }
 
+// Ordinals have their own column in the report. Remove only a matching source
+// prefix; do not strip other leading numbers or change the imported label.
+func mrbReportLabel(value any, ordinal int) any {
+	text, ok := value.(string)
+	if !ok {
+		return value
+	}
+	text = strings.TrimSpace(text)
+	for _, suffix := range []string{".", ")"} {
+		prefix := strconv.Itoa(ordinal) + suffix
+		if strings.HasPrefix(text, prefix) && len(text) > len(prefix) && (text[len(prefix)] == ' ' || text[len(prefix)] == '\t' || text[len(prefix)] == '\n') {
+			return strings.TrimSpace(strings.TrimPrefix(text, prefix))
+		}
+	}
+	return text
+}
+
 func (b *mrbReport) planning() {
-	b.table("Renstra & IKU", "Sasaran strategis MRB", []string{"No.", "Sasaran"}, []float64{10, 110}, [][]any{{1, b.value(mrbIKUSheet, "B", 59)}, {2, b.value(mrbIKUSheet, "B", 63)}})
+	b.table("Renstra & IKU", "Sasaran strategis MRB", []string{"No.", "Sasaran"}, []float64{10, 110}, [][]any{{1, mrbReportLabel(b.value(mrbIKUSheet, "B", 59), 1)}, {2, mrbReportLabel(b.value(mrbIKUSheet, "B", 63), 2)}})
 	rows := [][]any{}
 	for r := 59; r <= 64; r++ {
 		for _, y := range []int{2025, 2026} {
@@ -579,7 +603,7 @@ func (b *mrbReport) planning() {
 			if y == 2026 {
 				cols = []string{"G", "H", "I"}
 			}
-			v := []any{r - 58, b.value(mrbIKUSheet, "C", r), y}
+			v := []any{r - 58, mrbReportLabel(b.value(mrbIKUSheet, "C", r), r-58), y}
 			for _, c := range cols {
 				x := b.value(mrbIKUSheet, c, r)
 				if n, ok := x.(float64); ok && r >= 61 && r != 62 && (c == "D" || c == "E" || c == "G" || c == "H") {
@@ -590,7 +614,22 @@ func (b *mrbReport) planning() {
 			rows = append(rows, v)
 		}
 	}
-	b.table("Renstra & IKU", "IKU MRB • target, realisasi dan capaian per tahun", []string{"No.", "Indikator kinerja", "Tahun", "Target", "Realisasi", "% capaian"}, []float64{8, 95, 12, 22, 22, 18}, rows)
+	sheet := "Renstra & IKU"
+	start, _ := b.table(sheet, "IKU MRB • target, realisasi dan capaian per tahun", []string{"No.", "Indikator kinerja", "Tahun", "Target", "Realisasi", "% capaian"}, []float64{8, 95, 12, 22, 22, 18}, rows)
+	for i := 0; i < len(rows); i += 2 {
+		row := start + i
+		for _, col := range []string{"B", "C"} {
+			b.cell(sheet, fmt.Sprintf("%s%d", col, row+1), nil)
+			b.check(b.w.MergeCell(sheet, fmt.Sprintf("%s%d", col, row), fmt.Sprintf("%s%d", col, row+1)))
+		}
+		b.check(b.w.SetCellStyle(sheet, fmt.Sprintf("C%d", row), fmt.Sprintf("C%d", row+1), b.styles["indicator"]))
+		// The label now wraps across both year rows, so it needs space once.
+		labelHeight := mrbRowHeight([]any{rows[i][1]}, []float64{b.widths[sheet][1]}) / 2
+		for j := 0; j < 2; j++ {
+			height := max(labelHeight, mrbRowHeight(rows[i+j][2:], b.widths[sheet][2:]))
+			b.check(b.w.SetRowHeight(sheet, row+j, height))
+		}
+	}
 	rows = [][]any{}
 	group := ""
 	for r := 5; r <= 40; r++ {
@@ -1234,7 +1273,7 @@ func (b *mrbReport) finish() {
 	b.w.SetActiveSheet(0)
 }
 
-func (b *mrbReport) cacheFormulas() (*excelize.File, error) {
+func (b *mrbReport) cacheWorkbook() ([]byte, error) {
 	evaluator := newReportEvaluator(b.values)
 	formulas := map[string]map[string]tableFormulaCache{}
 	for i, sheet := range b.w.GetSheetList() {
@@ -1268,38 +1307,8 @@ func (b *mrbReport) cacheFormulas() (*excelize.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	z, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
-	if err != nil {
-		return nil, err
-	}
-	var output bytes.Buffer
-	writer := zip.NewWriter(&output)
-	for _, entry := range z.File {
-		reader, err := entry.Open()
-		if err != nil {
-			return nil, err
-		}
-		content, err := io.ReadAll(reader)
-		reader.Close()
-		if err != nil {
-			return nil, err
-		}
-		if cells, ok := formulas[entry.Name]; ok {
-			content, err = cacheTableFormulaXML(content, cells)
-			if err != nil {
-				return nil, err
-			}
-		}
-		part, err := writer.CreateHeader(&entry.FileHeader)
-		if err != nil {
-			return nil, err
-		}
-		if _, err = part.Write(content); err != nil {
-			return nil, err
-		}
-	}
-	if err = writer.Close(); err != nil {
-		return nil, err
-	}
-	return excelize.OpenReader(bytes.NewReader(output.Bytes()))
+	return cacheReportArchive(buffer.Bytes(), formulas, func(sheet, cell string) (string, error) {
+		v, err := evaluator.cell(sheet, cell)
+		return v.str(), err
+	})
 }

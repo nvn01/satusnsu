@@ -280,11 +280,13 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "Ekspor belum dapat disiapkan"})
 		return
 	}
+	started := time.Now()
 	items, err := api.fetchReportCertificates(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data sertifikat belum dapat dimuat"})
 		return
 	}
+	certificatesLoaded := time.Now()
 	var book mrbBook
 	var data mrbPerformanceData
 	var analytics []mrbAnalyticsTable
@@ -301,32 +303,37 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	sourcesLoaded := time.Now()
 	kinds := []string{kind}
 	if kind == "all" {
 		kinds = []string{"mrb", "certificates"}
 	}
 	files := map[string][]byte{}
 	for _, selection := range kinds {
-		var file *excelize.File
+		var content []byte
 		var err error
 		if selection == "mrb" {
-			file, err = standardMRBReport(book, data, items, analytics)
+			content, err = standardMRBReportBytes(book, data, items, analytics)
 		} else {
+			var file *excelize.File
 			file, err = formattedReport(selection, book, data, items)
+			if err == nil {
+				buffer, writeErr := file.WriteToBuffer()
+				file.Close()
+				err = writeErr
+				if err == nil {
+					content = buffer.Bytes()
+				}
+			}
 		}
 		if err != nil {
 			log.Printf("report export %s: %v", selection, err)
 			writeJSON(w, 503, map[string]string{"error": "Ekspor rekap belum tersedia"})
 			return
 		}
-		buffer, err := file.WriteToBuffer()
-		file.Close()
-		if err != nil {
-			writeJSON(w, 503, map[string]string{"error": "Ekspor rekap belum tersedia"})
-			return
-		}
-		files[selection] = buffer.Bytes()
+		files[selection] = content
 	}
+	w.Header().Set("Server-Timing", fmt.Sprintf("certificates;dur=%.1f, sources;dur=%.1f, workbook;dur=%.1f", float64(certificatesLoaded.Sub(started))/float64(time.Millisecond), float64(sourcesLoaded.Sub(certificatesLoaded))/float64(time.Millisecond), float64(time.Since(sourcesLoaded))/float64(time.Millisecond)))
 	names := reportExportNames(time.Now())
 	rowCount := len(items)
 	if kind == "mrb" {

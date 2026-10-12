@@ -568,7 +568,20 @@ func cacheReportCharts(w *excelize.File) (*excelize.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	z, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
+	cached, err := cacheReportArchive(buffer.Bytes(), nil, func(sheet, cell string) (string, error) {
+		return w.GetCellValue(sheet, cell, excelize.Options{RawCellValue: true})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return excelize.OpenReader(bytes.NewReader(cached))
+}
+
+// Patch formula and chart caches in one pass. Source appendices are already
+// compressed: copy those ZIP entries directly instead of expanding and
+// recompressing every database row for each cache pass.
+func cacheReportArchive(data []byte, formulas map[string]map[string]tableFormulaCache, value func(string, string) (string, error)) ([]byte, error) {
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, err
 	}
@@ -578,6 +591,14 @@ func cacheReportCharts(w *excelize.File) (*excelize.File, error) {
 	var output bytes.Buffer
 	writer := zip.NewWriter(&output)
 	for _, entry := range z.File {
+		cells, formulaSheet := formulas[entry.Name]
+		isChart := chartRE.MatchString(entry.Name)
+		if !formulaSheet && !isChart {
+			if err := writer.Copy(entry); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		r, err := entry.Open()
 		if err != nil {
 			return nil, err
@@ -587,7 +608,13 @@ func cacheReportCharts(w *excelize.File) (*excelize.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		if chartRE.MatchString(entry.Name) {
+		if formulaSheet {
+			content, err = cacheTableFormulaXML(content, cells)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if isChart {
 			var failure error
 			content = refRE.ReplaceAllFunc(content, func(part []byte) []byte {
 				m := refRE.FindSubmatch(part)
@@ -633,13 +660,13 @@ func cacheReportCharts(w *excelize.File) (*excelize.File, error) {
 				i := 0
 				for row := r1; row <= r2; row++ {
 					for col := c1; col <= c2; col++ {
-						value, err := w.GetCellValue(sheet, mrbColName(col)+strconv.Itoa(row), excelize.Options{RawCellValue: true})
+						point, err := value(sheet, mrbColName(col)+strconv.Itoa(row))
 						if err != nil {
 							failure = err
 							return part
 						}
-						if value != "" {
-							fmt.Fprintf(&out, `<%spt idx="%d"><%sv>%s</%sv></%spt>`, prefix, i, prefix, reportEscape(value), prefix, prefix)
+						if point != "" {
+							fmt.Fprintf(&out, `<%spt idx="%d"><%sv>%s</%sv></%spt>`, prefix, i, prefix, reportEscape(point), prefix, prefix)
 						}
 						i++
 					}
@@ -651,7 +678,8 @@ func cacheReportCharts(w *excelize.File) (*excelize.File, error) {
 				return nil, failure
 			}
 		}
-		part, err := writer.Create(entry.Name)
+		header := entry.FileHeader
+		part, err := writer.CreateHeader(&header)
 		if err != nil {
 			return nil, err
 		}
@@ -662,7 +690,7 @@ func cacheReportCharts(w *excelize.File) (*excelize.File, error) {
 	if err = writer.Close(); err != nil {
 		return nil, err
 	}
-	return excelize.OpenReader(bytes.NewReader(output.Bytes()))
+	return output.Bytes(), nil
 }
 
 func addReportDatabaseSheet(w *excelize.File, items []reportCertificate) error {

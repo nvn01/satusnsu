@@ -30,7 +30,14 @@ function SearchPanel({ profile, close }: { profile: PortalProfile; close: () => 
     return () => { element?.close(); document.body.style.overflow = overflow; previous?.focus(); };
   }, []);
 
-  return createPortal(<dialog ref={dialog} className={styles.dialog} aria-labelledby="insight-search-title" aria-describedby="insight-search-help" onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === dialog.current) { const box = dialog.current.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); } }}>
+  return createPortal(<dialog ref={dialog} className={styles.dialog} aria-labelledby="insight-search-title" aria-describedby="insight-search-help" onCancel={event => { event.preventDefault(); close(); }} onKeyDownCapture={event => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
+    if (event.key !== "Tab") return;
+    const controls = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]") ?? []);
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && event.target === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && event.target === last) { event.preventDefault(); first?.focus(); }
+  }} onClick={event => { if (event.target === dialog.current) { const box = dialog.current.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); } }}>
     <div className={styles.panel}>
       <header className={styles.heading}><div><h2 id="insight-search-title">Cari insight</h2><p id="insight-search-help">Tulis topik atau pertanyaan singkat. Tidak perlu hafal judul grafik.</p></div><button type="button" onClick={close} className={styles.iconButton} aria-label="Tutup pencarian insight"><X size={21} aria-hidden="true" /></button></header>
       <div className={styles.searchBox}><Search size={22} aria-hidden="true" /><input ref={input} type="search" aria-label="Cari insight" aria-controls="insight-search-results" placeholder="Misalnya: tagihan pelanggan atau sertifikat 2025…" autoComplete="off" maxLength={240} value={query} onChange={event => { setQuery(event.target.value); list.current?.scrollTo(0, 0); }} onKeyDown={event => {

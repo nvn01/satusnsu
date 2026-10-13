@@ -84,7 +84,7 @@ export const analysisPages: AnalysisPage[] = [
     postponed("Bidang", "Kejadian pengunduran target menurut laboratorium"),
     postponed("Kelompok Alasan", "Kelompok alasan pengunduran target (olahan)"),
     postponed("Pengukuran vs Target Lama", "Pengukuran dibandingkan target lama · snapshot alat"),
-    { ...postponed("Pelaksana tercatat pada alat", "Pengunduran target · pelaksana dan alasan"), preview: "postponement-register" },
+    { ...postponed("Pelaksana tercatat pada alat", "Pengunduran target · pelaksana dan alasan"), preview: "postponement-register" as const },
     { ...postponed("Alasan", "Alasan asli pengunduran target"), overview: false },
     { ...sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"), overview: false },
     { ...delayed("Bidang", "Alat melewati target terakhir menurut laboratorium"), overview: false },

@@ -86,7 +86,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .menu-button:hover { background: rgb(255 255 255 / 15%); }
 .menu-button:focus-visible { outline-color: #fff; }
 .menu-button svg { width: 24px; height: 24px; flex: 0 0 24px; }
-.date-block { display: flex; align-items: baseline; gap: 10px; }
+.date-block { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-right: 18px; }
 .date-block span { opacity: .78; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }
 .date-block strong { font-size: 14px; }
 .header-actions { display: flex; align-items: center; gap: 9px; margin-left: auto; }
@@ -267,6 +267,9 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
   :root { --topbar-height: 68px; }
   .top-header { min-height: 214px; padding-inline: 16px; border-radius: 0 0 18px 18px; }
   .topbar { padding-inline: 16px; }
+  .date-block { margin-right: 8px; }
+  .date-block strong { font-size: 12px; }
+  .menu-button { margin-right: 6px; }
   .date-block span, .header-actions > button:first-child, .header-profile div { display: none; }
   .header-profile { padding-left: 8px; margin-left: 0; }
   .page-intro { align-items: stretch; flex-direction: column; gap: 19px; padding: 24px 0 28px; }

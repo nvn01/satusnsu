@@ -191,9 +191,6 @@ func buildSurveyFormTable(items []surveyResponse, metric, scope, form string) *t
 	questionRange := "P1–P" + strconv.Itoa(questions)
 	if metric == "answers" || metric == "scores" {
 		columns = append(columns, tableColumn{"Pertanyaan", "text"}, tableColumn{"Nilai Jawaban", "text"})
-		if metric == "scores" {
-			columns[len(columns)-1].Type = "number"
-		}
 		groups = append([]string{"Nilai Jawaban", "Pertanyaan"}, groups...)
 		title = "Jawaban survei " + questionRange + " · " + scope
 		if metric == "scores" {

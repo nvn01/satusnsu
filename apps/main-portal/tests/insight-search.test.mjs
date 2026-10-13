@@ -22,6 +22,7 @@ test("ordinary questions, English synonyms and swapped-letter typos find the int
     ["PNBP target dan realisasi", "mrb-pnbp"],
     ["keluhan pelanggan", "survey-topics"],
     ["revisi sertifikat menurut lab", "validated-revisi-lab"],
+    ["skor kepuasan tiap pertanyaan", "survey-scores-p19"],
   ]) assert.ok(search(query).slice(0, 3).some(result => result.insight.chart.id === id), `${query}: ${search(query).slice(0,3).map(result => result.insight.chart.id).join(", ")}`);
   assert.ok(search("order belum selesai").slice(0, 5).some(result => result.insight.chart.source.metric === "queue"));
 });
@@ -30,6 +31,7 @@ test("catalogue comes from actual allowed chart routes and keeps distinct cohort
   assert.ok(catalogue.length > 75);
   assert.equal(new Set(catalogue.map(item => item.key)).size, catalogue.length);
   assert.ok(!catalogue.some(item => item.chart.id === "customer-province-map"));
+  assert.ok(!catalogue.some(item => ["mrb-cmc-profile", "sparta-target", "delays-Lama Keterlambatan", "deadlines-Arah Perubahan"].includes(item.chart.id)));
   for (const item of catalogue) {
     const match = search(item.title).find(result => result.insight.key === item.key);
     assert.ok(match, item.title);

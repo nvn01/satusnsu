@@ -15,6 +15,10 @@ func configureTableChart(data *tableData, query url.Values) error {
 		kind = data.Chart.Type
 	}
 	switch kind {
+	case "likert":
+		if query.Get("view") != "survey" || query.Get("metric") != "scores" || data.Chart.Group != "Pertanyaan" {
+			return errors.New("Skor survei membutuhkan jawaban per pertanyaan dalam satu pola isian")
+		}
 	case "bar", "column", "doughnut", "pie":
 	case "line", "grouped-column", "bullet", "dot", "heatmap":
 		if query.Get("view") != "mrb" {

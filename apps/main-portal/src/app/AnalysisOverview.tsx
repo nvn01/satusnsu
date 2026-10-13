@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties }
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
-import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisOverviewGroups, analysisPath, analysisSource } from "../lib/analysis-pages";
+import { type AnalysisOption, type AnalysisPage, analysisDetailPath, analysisOverviewGroups, analysisPath, analysisSource, analysisYears } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
+import PostponementRegister from "./PostponementRegister";
+import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
 import MrbVisual from "./MrbVisual";
@@ -31,7 +33,7 @@ const pkSources = [
   ["Jumlah layanan baru", "Topik tersedia; layanan operasional dan target belum dikonfirmasi.", "/scientific/new-development?chart=mrb-development"],
   ["Submit CMC", "Stok tersedia; data pengajuan dan target belum tersedia.", "/scientific/cmc?chart=mrb-cmc-count"],
   ["Jumlah sertifikat", "Rekap tersedia; target PK perlu dikonfirmasi.", "/services/certificate-issued?chart=mrb-certificates"],
-  ["% ketepatan layanan", "Tanggal target tersedia; definisi dan target PK belum dikonfirmasi.", "/services/turnaround-time?chart=sparta-target"],
+  ["% ketepatan layanan", "Definisi ketepatan layanan dan target PK belum dikonfirmasi.", "/services/turnaround-time"],
   ["Serapan anggaran", "Rekap anggaran tersedia; cakupan PK perlu dikonfirmasi.", "/financial/budget?chart=mrb-budget"],
 ];
 
@@ -45,6 +47,7 @@ function incompletePeriodPreview(chart: Chart) {
 
 function OverviewVisual({ chart }: { chart: Chart }) {
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverCompactSnapshot);
+  if (chart.type === "likert") return <SurveyScoreChart scores={chart.scores ?? []} />;
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
   if (singleValuePreview(chart)) {
     const point = chart.points[0];
@@ -87,9 +90,11 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(eager);
-  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; error?: string }>({});
+  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; metrics?: { label: string; value: number }[]; error?: string }>({});
   const comments = option.source.view === "survey" && option.source.metric === "comments";
   const comparisonRegister = option.preview === "comparison-register";
+  const postponementRegister = option.preview === "postponement-register";
+  const scores = option.source.metric === "scores";
   const query = new URLSearchParams(Object.entries(analysisSource(option, lab, year)).map(([key, value]) => [key, String(value)]));
   query.set("group", option.group);
   query.set("pageSize", comments || comparisonRegister ? "100" : "5");
@@ -108,10 +113,10 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
     const controller = new AbortController();
     apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
-      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister ? { records: body.records } : {}) }); })
+      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(scores || postponementRegister ? { metrics: body.metrics } : {}) }); })
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
-  }, [ready, queryString, comments, comparisonRegister]);
+  }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores]);
   useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
   const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
@@ -120,29 +125,39 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const heatmap = chart?.type === "heatmap" || option.source.chartType === "heatmap";
   const wideHeatmap = heatmap && (!chart || (chart.series?.length ?? 1) > 3 || chart.points.length > 8);
-  const wide = comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
+  const wide = scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
   return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
+    {result.metrics && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}
     {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
       <div><strong>{String(row.cells[1])}</strong><time dateTime={String(row.cells[0] ?? "")}>{row.cells[0] ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(String(row.cells[0]) + "T00:00:00Z")) : "Tanpa tanggal"}</time><span>{String(row.cells[2])}</span></div>
       <div><blockquote>{String(row.cells[3])}</blockquote><span className={styles.feedbackTopics}>{String(row.cells[4])}</span></div>
-    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : postponementRegister ? <PostponementRegister rows={result.records ?? []} total={result.total ?? 0} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    {option.group === "Kelompok Alasan" && <p className={styles.cardNote}>Kelompok merupakan olahan kata kunci. Teks alasan asli tersedia pada rincian.</p>}
+    {option.group === "Pengukuran vs Target Lama" && <p className={styles.cardNote}>Tanggal pengukuran mengikuti snapshot alat, bukan kondisi saat target diubah. Satu alat dapat muncul pada beberapa kejadian.</p>}
+    {(scores || postponementRegister) && result.period?.lastDate && <p className={styles.cardNote}>Sumber: SPARTA · tanggal {scores ? "survei" : "perubahan"} terakhir {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(result.period.lastDate + "T00:00:00Z"))}.</p>}
     <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + title}><Table2 size={15} aria-hidden="true" />{comments && result.total !== undefined ? `Lihat semua masukan (${count(result.total)} isian)` : comparisonRegister && result.total !== undefined ? `Lihat data ${count(result.total)} kegiatan` : "Lihat data"}<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }
 
-export default function AnalysisOverview({ page, initialLab }: { page: AnalysisPage; initialLab: string }) {
+export default function AnalysisOverview({ page, initialLab, initialYear = "2026", initialForm = "p19" }: { page: AnalysisPage; initialLab: string; initialYear?: string; initialForm?: string }) {
   const router = useRouter();
   const scope = (page.charts[0]?.source.directorate ?? "mrb") as Directorate;
   const mrbLaboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(mrbLaboratories.some(item => item.field === initialLab) ? initialLab : "");
   const scoped = page.labEntry || page.labFilter;
-  const groups = analysisOverviewGroups(page, scoped ? lab : "");
+  const focused = ["satisfaction-score", "turnaround-time"].includes(page.slug);
+  const years = page.charts[0] ? analysisYears(page.charts[0]) : [];
+  const [year, setYear] = useState(initialYear === "0" || years.includes(initialYear) ? initialYear : "2026");
+  const [form, setForm] = useState(["p19", "p10", "p9"].includes(initialForm) ? initialForm : "p19");
+  const groups = analysisOverviewGroups(page, scoped ? lab : "", year, form);
   const pairedGroups = groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
   const chooseLab = (field: string) => {
     setLab(field);
     const query = new URLSearchParams();
     if (field) query.set("lab", field);
+    if (focused) query.set("year", year);
+    if (page.slug === "satisfaction-score") query.set("form", form);
     if (page.charts[0]?.source.directorate !== undefined) query.set("directorate", scope);
     router.replace(analysisPath(page) + (query.size ? "?" + query : ""), { scroll: false });
   };
@@ -152,11 +167,16 @@ export default function AnalysisOverview({ page, initialLab }: { page: AnalysisP
       <>
         {page.labFilter && <div className={styles.controls}>
           <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
+          {focused && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => { setYear(event.target.value); const query = new URLSearchParams({ year: event.target.value }); if (lab) query.set("lab", lab); if (page.slug === "satisfaction-score") query.set("form", form); router.replace(analysisPath(page) + "?" + query, { scroll: false }); }}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+          {page.slug === "satisfaction-score" && <label>Pola isian<select aria-label="Pola isian survei" value={form} onChange={event => { setForm(event.target.value); const query = new URLSearchParams({ year, form: event.target.value }); if (lab) query.set("lab", lab); router.replace(analysisPath(page) + "?" + query, { scroll: false }); }}><option value="p19">P1–P19</option><option value="p10">P1–P10</option><option value="p9">P1–P9</option></select></label>}
         </div>}
+        {page.slug === "satisfaction-score" && <p className={styles.focusNote}>Skor 1 terendah, 4 tertinggi. Setiap pola isian ditampilkan tersendiri; gunakan Tahun dan Pola isian untuk meninjau periode lain.</p>}
+        {page.slug === "turnaround-time" && <p className={styles.focusNote}>Tinjau kejadian per lab, alasan sumber, dan pelaksana yang terkait alat. Nama pengubah target belum tersedia; kewajaran alasan memerlukan peninjauan.</p>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
         <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}</div>
-        {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, chart.source.form === "p19" ? "2026" : "0")}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
+        {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei dan masukan pelanggan</summary><div>{page.charts.filter(chart => chart.overview === false && chart.source.metric !== "scores").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
+        {page.slug === "turnaround-time" && <details className={styles.sourceDetails}><summary>Rincian alasan dan indikator layanan lainnya</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.labEntry && lab === "massa" && page.charts.some(chart => chart.source.view === "mrq") && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>
     </>}

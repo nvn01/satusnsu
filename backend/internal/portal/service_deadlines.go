@@ -11,6 +11,7 @@ type deadlineEvent struct {
 	ID, SourceTable, SourceID, RequestID, Order, Field, Instrument            string
 	Day, OldTarget, NewTarget, Reason, CurrentTarget, Certificate, Authorized string
 	Executors, Supervisors                                                    string
+	MeasurementStart, MeasurementEnd                                          string
 }
 
 // A change belongs to an instrument request, not necessarily to a certificate
@@ -36,7 +37,8 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		COALESCE(p.nomor_pesanan,''),COALESCE(p.bidang_sumber,''),COALESCE(p.nama_alat,''),
 		COALESCE(a.tanggal_kejadian::text,''),COALESCE(a.tanggal_target_lama::text,''),COALESCE(a.tanggal_target_baru::text,''),
 		COALESCE(a.alasan,''),COALESCE(p.target_selesai::text,''),COALESCE(c.numbers,''),COALESCE(c.authorized::text,''),
-		COALESCE(staff.executors,''),COALESCE(staff.supervisors,'')
+		COALESCE(staff.executors,''),COALESCE(staff.supervisors,''),
+		COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,'')
 		FROM aktivitas_layanan a
 		JOIN permohonan_layanan p ON p.id=a.permohonan_id
 		JOIN laboratorium l ON l.id=p.laboratorium_id
@@ -58,7 +60,7 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	items := []deadlineEvent{}
 	for rows.Next() {
 		var item deadlineEvent
-		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors); err != nil {
+		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd); err != nil {
 			return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
@@ -106,10 +108,14 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 		{"Pengesahan vs Target Lama (hari)", "number"}, {"Pengesahan vs Target Baru (hari)", "number"},
 		{"Ketepatan Target", "text"},
 		{"Pelaksana tercatat pada alat", "text"}, {"Penyelia tercatat pada alat", "text"},
-	}, []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target", "Bulan"})
+		{"Mulai Pengukuran (snapshot)", "date"}, {"Selesai Pengukuran (snapshot)", "date"},
+		{"Kelompok Alasan", "text"}, {"Kelengkapan Alasan", "text"},
+		{"Pengukuran vs Target Lama", "text"}, {"Waktu Perubahan", "text"},
+	}, []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target", "Bulan", "Kelompok Alasan", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat"})
 	data.DateCol = 3
 	data.SourceLabel = "SQL SPARTA · aktivitas_layanan terkait permohonan"
 	data.GrainNote = "Satu baris menunjukkan satu kali perubahan target pada satu alat. Satu order bisa berisi beberapa alat, dan target tiap alat bisa berubah beberapa kali. Selisih hari positif berarti target menjadi lebih lambat. Pelaksana dan penyelia berasal dari kegiatan yang terhubung ke alat yang sama, bukan orang yang mengubah target atau bukti penyebab keterlambatan. Nama pengubah target tidak tersedia. Tanggal pengesahan memakai sertifikat terakhir yang terhubung di aplikasi. Alasan mengikuti isian sumber."
+	data.GrainNote += " Kelompok alasan adalah olahan kata kunci, bukan kesimpulan penyebab. Kelengkapan alasan membantu memilih catatan untuk ditinjau; alasan terisi belum berarti alasannya benar atau telah disetujui. Tanggal pengukuran berasal dari snapshot alat, bukan rekonstruksi kondisi saat target diubah."
 	for _, item := range items {
 		difference, direction := targetDifference(item.OldTarget, item.NewTarget)
 		reason := strings.TrimSpace(item.Reason)
@@ -144,6 +150,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 		}
 		addExplorationRow(data, "deadline:"+item.ID, item.SourceTable, item.SourceID, item.Day, []any{
 			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison, item.Executors, item.Supervisors,
+			item.MeasurementStart, item.MeasurementEnd, deadlineReasonGroup(item.Reason), deadlineReasonQuality(item.Reason), deadlineMeasurementContext(item), deadlineChangeTiming(item),
 		}, map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind})
 	}
 	return data

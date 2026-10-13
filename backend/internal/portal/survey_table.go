@@ -87,12 +87,15 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := r.URL.Query().Get("metric")
-	if metric != "responses" && metric != "answers" && metric != "comments" && metric != "topics" {
+	if metric != "responses" && metric != "answers" && metric != "scores" && metric != "comments" && metric != "topics" {
 		return nil, 400, errors.New("Metrik survei tidak valid")
 	}
 	form := r.URL.Query().Get("form")
 	if form != "" && form != "p9" && form != "p10" && form != "p19" {
 		return nil, 400, errors.New("Pola isian survei tidak valid")
+	}
+	if metric == "scores" && form == "" {
+		return nil, 400, errors.New("Pilih satu pola isian untuk membandingkan skor pertanyaan")
 	}
 	if metric == "comments" || metric == "topics" {
 		return api.surveyFeedbackTable(r, year, field, metric, form)
@@ -186,10 +189,17 @@ func buildSurveyFormTable(items []surveyResponse, metric, scope, form string) *t
 		questions = 19
 	}
 	questionRange := "P1–P" + strconv.Itoa(questions)
-	if metric == "answers" {
+	if metric == "answers" || metric == "scores" {
 		columns = append(columns, tableColumn{"Pertanyaan", "text"}, tableColumn{"Nilai Jawaban", "text"})
+		if metric == "scores" {
+			columns[len(columns)-1].Type = "number"
+		}
 		groups = append([]string{"Nilai Jawaban", "Pertanyaan"}, groups...)
 		title = "Jawaban survei " + questionRange + " · " + scope
+		if metric == "scores" {
+			groups = []string{"Pertanyaan"}
+			title = "Skor pertanyaan survei " + questionRange + " · " + scope
+		}
 	} else {
 		for i := 1; i <= 19; i++ {
 			columns = append(columns, tableColumn{"P" + strconv.Itoa(i), "text"})
@@ -200,24 +210,33 @@ func buildSurveyFormTable(items []surveyResponse, metric, scope, form string) *t
 	data.SourceLabel = "SQL SPARTA · tb_umpanbalik"
 	data.DateCol = 3
 	data.GrainNote = "Isian survei dicocokkan dengan nomor registrasi dan nomor order yang sama pada satu permohonan. Jumlah isian bukan pelanggan unik."
-	if metric == "answers" {
+	if metric == "answers" || metric == "scores" {
 		data.GrainNote += " Satu baris adalah satu jawaban " + questionRange + " dari satu isian. Angka mengikuti database, tanpa label puas/tidak puas atau perhitungan IKM resmi."
 	}
 	data.GrainNote += " Pola isian dibedakan dari kolom yang memiliki jawaban: P10 terisi berarti P1–P10; jawaban P11–P19 berarti P1–P19; selebihnya P1–P9. Database belum menyediakan identitas versi formulir atau definisi angka yang lengkap."
+	if metric == "scores" {
+		data.GrainNote = "Satu baris adalah satu jawaban dari satu isian survei yang terkait satu pasangan registrasi/order. Skala 1–4: 1 terendah dan 4 tertinggi; nilai lebih tinggi berarti penilaian lebih baik sesuai konfirmasi mentor. Rata-rata per pertanyaan hanya memakai jawaban 1–4. Kosong dan nilai di luar skala tetap tersedia di rincian, tetapi tidak dihitung sebagai nol. Pola " + questionRange + " dianalisis tersendiri; kode pertanyaan belum dilengkapi teks pertanyaan. Ini rata-rata jawaban, bukan perhitungan IKM resmi."
+	}
 	for _, item := range items {
 		if form != "" && surveyForm(item) != form {
 			continue
 		}
 		base := []any{item.Order, item.Registration, explorationLabName(item.Field), item.Date, item.Year}
 		extra := map[string]string{"ID Survei": item.SourceID, "Direktorat": item.Directorate}
-		if metric == "answers" {
+		if metric == "answers" || metric == "scores" {
 			for i, answer := range item.Answers[:questions] {
 				value := answer
 				if value == "" {
 					value = "Belum diisi"
 				}
 				question := "P" + strconv.Itoa(i+1)
-				cells := append(append([]any{}, base...), question, value, surveyFormLabel(surveyForm(item)))
+				var cell any = value
+				if metric == "scores" {
+					if parsed, err := strconv.ParseFloat(value, 64); err == nil {
+						cell = parsed
+					}
+				}
+				cells := append(append([]any{}, base...), question, cell, surveyFormLabel(surveyForm(item)))
 				addExplorationRow(data, "survey:"+item.ID+":"+question, "tb_umpanbalik", item.SourceID, item.Date, cells, extra)
 			}
 		} else {
@@ -233,6 +252,10 @@ func buildSurveyFormTable(items []surveyResponse, metric, scope, form string) *t
 }
 
 func configureSurveyChart(data *tableData, metric string) {
+	if metric == "scores" {
+		configureSurveyScores(data)
+		return
+	}
 	if metric == "comments" || metric == "topics" {
 		configureSurveyFeedbackChart(data)
 		return

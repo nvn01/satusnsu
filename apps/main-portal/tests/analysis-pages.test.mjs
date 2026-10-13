@@ -18,6 +18,7 @@ test("ILC overview compares participation cells and source statuses without a du
 test("every existing named root chart has a dedicated MRB destination", async () => {
   const contracts = await readFile(new URL("../../../backend/internal/portal/table_chart_contracts.go", import.meta.url), "utf8");
   for (const [, chartId, view] of contracts.matchAll(/"([\w-]+)":\s*\{View: "(\w+)"/g)) {
+    if (chartId === "sparta-target") { assert.equal(dashboardDestination({ view, chartId }), undefined); continue; }
     const destination = dashboardDestination({ view, chartId });
     assert.ok(destination, chartId);
     const url = new URL(destination, "https://portal.test");
@@ -27,6 +28,7 @@ test("every existing named root chart has a dedicated MRB destination", async ()
   }
   const mrb = await readFile(new URL("../../../backend/internal/portal/mrb_performance.go", import.meta.url), "utf8");
   for (const [, metric] of mrb.matchAll(/mrbNewPlot\("([\w-]+)"/g)) {
+    if (metric === "cmc-profile") { assert.equal(dashboardDestination({ view: "mrb", metric }), undefined); continue; }
     assert.ok(dashboardDestination({ view: "mrb", metric }), metric);
   }
 });
@@ -155,7 +157,10 @@ test("all dated detail sources default to every source year without a hidden yea
 
 test("TAT omits removed comparisons and inferred sub-scopes", () => {
   const page = analysisPages.find(page => page.slug === "turnaround-time");
-  assert.equal(page.charts.filter(chart => chart.overview !== false).length, 8);
+  assert.equal(page.charts.filter(chart => chart.overview !== false).length, 4);
+  assert.ok(!page.charts.some(chart => ["sparta-target", "delays-Lama Keterlambatan", "deadlines-Arah Perubahan"].includes(chart.id)));
+  assert.ok(!findAnalysisPage("scientific","cmc").charts.some(chart=>chart.id === "mrb-cmc-profile"));
+  assert.ok(!findAnalysisPage("services","laboratories").charts.some(chart=>chart.id === "sparta-target"));
   assert.ok(!page.charts.some(chart => chart.source.metric === "measurement"));
   assert.ok(!page.charts.some(chart => ["delays-Sublingkup / laboratorium", "deadlines-Status Sertifikat", "deadlines-Ketepatan Target"].includes(chart.id)));
 });
@@ -167,9 +172,9 @@ test("2026 sources and links retain period without mixing survey patterns or pos
   }
   const survey = findAnalysisPage("services","satisfaction-score");
   assert.deepEqual(survey.charts.filter(chart => chart.overview !== false && chart.source.metric === "answers"), []);
-  assert.deepEqual(survey.charts.filter(chart => chart.source.form).map(chart => chart.source.form), ["p10", "p9", "p19"]);
+  assert.deepEqual(survey.charts.filter(chart => chart.source.metric === "scores").map(chart => chart.source.form), ["p19", "p10", "p9"]);
   const postponed = findAnalysisPage("services","turnaround-time").charts.filter(chart => chart.source.direction === "postponed");
-  assert.deepEqual(postponed.map(chart => chart.group),["Bidang","Alasan"]);
+  assert.deepEqual(postponed.map(chart => chart.group),["Bidang","Kelompok Alasan","Pengukuran vs Target Lama","Pelaksana tercatat pada alat","Alasan"]);
   for (const chart of [...postponed, ...survey.charts.filter(chart => chart.source.form)]) {
     assert.equal(new URL(dashboardDestination(chart.source,chart.group),"https://portal.test").searchParams.get("chart"),chart.id);
   }
@@ -205,8 +210,11 @@ test("overview recaps open the 2026 cohort while retaining every historical indi
 
 test("automatic recap preserves survey versions, postponed events and undated sources", () => {
   const survey = analysisOverviewGroups(findAnalysisPage("services", "satisfaction-score"));
-  assert.deepEqual(survey[0].charts.map(chart => chart.id), ["survey-topics", "survey-responses", "survey-comments"]);
-  assert.deepEqual(survey.slice(1).flatMap(group => group.charts).map(chart => chart.id), ["survey-responses"]);
+  assert.deepEqual(survey[0].charts.map(chart => chart.id), ["survey-scores-p19"]);
+  assert.equal(survey.length,1);
+  const selectedForm=analysisOverviewGroups(findAnalysisPage("services", "satisfaction-score"), "massa", "2022", "p10");
+  assert.equal(selectedForm[0].year,"2022");
+  assert.deepEqual(selectedForm[0].charts.map(chart=>chart.id),["survey-scores-p10"]);
   const surveyPage = findAnalysisPage("services", "satisfaction-score");
   for (const id of ["survey-answers-p10", "survey-answers-p9", "survey-answers-p19", "survey-answers", "sparta-survey"]) {
     const detail = surveyPage.charts.find(chart => chart.id === id);
@@ -214,8 +222,8 @@ test("automatic recap preserves survey versions, postponed events and undated so
     assert.equal(new URL(analysisDetailPath(surveyPage, detail), "https://portal.test").searchParams.get("chart"), id);
   }
   const tat = analysisOverviewGroups(findAnalysisPage("services", "turnaround-time"))[0];
-  assert.deepEqual(tat.charts.filter(chart => chart.source.direction === "postponed").map(chart => chart.group), ["Bidang", "Alasan"]);
-  assert.ok(tat.charts.some(chart => chart.source.view === "delays"));
+  assert.deepEqual(tat.charts.filter(chart => chart.source.direction === "postponed").map(chart => chart.group), ["Bidang", "Kelompok Alasan", "Pengukuran vs Target Lama", "Pelaksana tercatat pada alat"]);
+  assert.ok(tat.charts.every(chart=>chart.source.direction === "postponed"));
   for (const slug of ["key-comparison", "snsu-guideline"]) {
     assert.ok(analysisOverviewGroups(findAnalysisPage("scientific", slug)).every(group => group.year === "0"), slug);
   }

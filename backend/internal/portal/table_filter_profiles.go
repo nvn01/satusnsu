@@ -29,7 +29,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 	switch view {
 	case "survey":
 		labels = []string{"Jenis Order", "Bidang", "Tahun Survei", "Pola Isian"}
-		if metric == "answers" {
+		if metric == "answers" || metric == "scores" {
 			labels = append([]string{"Pertanyaan", "Nilai Jawaban"}, labels...)
 		}
 		if metric == "comments" || metric == "topics" {
@@ -39,7 +39,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 			}
 		}
 	case "deadlines":
-		labels = []string{"Jenis Order", "Arah Perubahan", "Bidang", "Alasan"}
+		labels = []string{"Jenis Order", "Arah Perubahan", "Bidang", "Alasan", "Kelompok Alasan", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat"}
 		numeric = []string{"Selisih Target (hari)"}
 	case "delays":
 		labels = []string{"Jenis Order", "Bidang", "Lama Keterlambatan", "Alat", "Pelanggan"}

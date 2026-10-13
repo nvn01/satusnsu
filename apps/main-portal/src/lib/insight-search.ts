@@ -29,6 +29,7 @@ const vocabulary = [
   ["mundur", "dimundurkan", "pengunduran", "postponed", "penundaan", "undur", "diundur"],
   ["target", "tenggat", "deadline", "tenggatnya"],
   ["perubahan", "berubah", "diubah", "change", "pergeseran", "reschedule"],
+  ["alasan", "alasannya", "kendala", "penyebab", "reason", "cause"],
   ["revisi", "revision", "revisions", "koreksi", "ralat", "direvisi", "diperbaiki", "kesalahan", "accuracy"],
   ["permohonan", "permintaan", "pendaftaran", "request", "requests", "order", "pesanan"],
   ["pelanggan", "customer", "customers", "klien", "client", "pemilik"],
@@ -63,6 +64,7 @@ function tokens(value: string) {
 function meaning(chart: AnalysisOption): [string, string] {
   const s = chart.source, metric = String(s.metric ?? ""), view = s.view;
   if (view === "delays") return ["Alat yang melewati target terakhir; jumlah dan lama keterlambatan.", "alat telat terlambat lewat tenggat overdue keterlambatan"];
+  if (view === "deadlines" && chart.preview === "postponement-register") return ["Alasan pengunduran, pelaksana terkait alat, dan tanggal pengukuran untuk peninjauan.", "target mundur diundur alasan pelaksana petugas peninjauan pengukuran kenapa"];
   if (view === "deadlines") return s.direction === "postponed"
     ? ["Kejadian target selesai dimundurkan, menurut lab atau alasan yang dicatat.", "target mundur diundur jadwal molor alasan pengunduran"]
     : ["Riwayat perubahan target selesai: dimundurkan maupun dimajukan.", "perubahan target tenggat jadwal ganti reschedule"];
@@ -98,6 +100,7 @@ function meaning(chart: AnalysisOption): [string, string] {
   if (metric === "queue") return ["Permohonan yang masih diproses dan umur antreannya pada snapshot sumber.", "antrean belum selesai masih diproses menunggu order numpuk umur"];
   if (chart.id === "sparta-duration") return ["Lama proses dari pendaftaran sampai sertifikat disahkan.", "durasi berapa lama proses kalibrasi selesai hari pengerjaan"];
   if (chart.id === "sparta-target") return ["Pengesahan sertifikat dibandingkan dengan tanggal target pada ekspor.", "ketepatan waktu tepat waktu target selesai sertifikat"];
+  if (view === "survey" && metric === "scores") return ["Rata-rata dan sebaran skor 1–4 tiap pertanyaan, dalam satu pola isian survei.", "survei kepuasan pelanggan nilai skor score pertanyaan penilaian rata rata rendah 1 4"];
   if (view === "survey") return ["Isian survei, penilaian, dan masukan pelanggan sesuai bentuk sumbernya.", "survei kepuasan pelanggan keluhan komplain saran feedback"];
   if (metric === "up" || s.kind === "uji_profisiensi") return ["Pendaftaran dan bahan uji pada layanan uji profisiensi.", "uji profisiensi proficiency testing bahan uji peserta"];
   if (metric === "materials") return ["Produk dan nilai pesanan bahan acuan yang tercatat.", "bahan acuan crm certified reference material kimia produk"];

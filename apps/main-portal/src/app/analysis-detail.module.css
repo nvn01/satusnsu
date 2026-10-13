@@ -11,6 +11,12 @@
 .fixedLab span{color:#557187;font-size:12px}
 .dataNote{margin:0 0 20px;color:#557187;font-size:13px;line-height:1.6}
 .dataNote summary{cursor:pointer;width:fit-content;color:#17618b}
+.insightMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:5px 18px 6px}
+.insightMetrics>div{padding:10px 12px;border:1px solid #dceaf3;border-radius:6px;background:#f8fbfd;min-width:0}
+.insightMetrics dt{font-size:11px;line-height:1.5;color:#557187}
+.insightMetrics dd{margin:4px 0 0;font-size:22px;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums}
+.cardNote{padding:0 18px 12px;margin:0;color:#557187;font-size:11px;line-height:1.6}
+@media(max-width:680px){.insightMetrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:14px}.cardNote{padding-inline:14px}}
 .dataNote p{max-width:960px;margin:8px 0 0}
 .overviewGroup{margin-bottom:26px}
 .overviewGroup>h2{font-size:20px;line-height:1.4;margin:0 0 14px}

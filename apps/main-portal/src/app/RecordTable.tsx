@@ -12,6 +12,7 @@ import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVIN
 import MrbVisual from "./MrbVisual";
 import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
+import SurveyScoreChart, { type QuestionScore } from "./SurveyScoreChart";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
 import { sourceDataNote } from "../lib/analysis-notes";
@@ -20,7 +21,7 @@ import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-pe
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean; attention?: string };
-export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean };
+export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean; scores?: QuestionScore[] };
 type ChartSelection = { category: string; series?: string };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
@@ -141,6 +142,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
     } : {}),
   });
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
+  if (chart.type === "likert") return <SurveyScoreChart scores={chart.scores ?? []} onPoint={onPoint} />;
   if (["pie", "line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual onPoint={onPoint} selection={selection} plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: points.map(p => p.color), categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
     const series = chart.series ?? [];

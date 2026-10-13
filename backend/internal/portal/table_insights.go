@@ -80,6 +80,18 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 			break
 		}
 		add("Isian survei", float64(insightDistinct(data, "ID Survei")))
+		if metric == "scores" {
+			valid, missing, invalid := 0, 0, 0
+			for _, score := range data.Chart.Scores {
+				valid += score.Valid
+				missing += score.Missing
+				invalid += score.Invalid
+			}
+			add("Jawaban valid 1–4", float64(valid))
+			add("Jawaban kosong", float64(missing))
+			add("Jawaban di luar skala", float64(invalid))
+			break
+		}
 		addOrders(true)
 		if metric == "answers" {
 			answerLabel := map[string]string{"p9": "Jawaban P1–P9", "p10": "Jawaban P1–P10", "p19": "Jawaban P1–P19"}[q.Get("form")]
@@ -94,6 +106,13 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 			}
 		}
 	case "deadlines":
+		if q.Get("direction") == "postponed" {
+			add("Kejadian pengunduran target", float64(len(data.Records)))
+			add("Alat terdampak", float64(insightDistinct(data, "ID Permohonan")))
+			add("Alasan belum rinci", rows("Kelengkapan Alasan", "Alasan belum rinci"))
+			add("Alasan umum", rows("Kelengkapan Alasan", "Alasan umum"))
+			break
+		}
 		add("Kejadian perubahan tenggat", float64(len(data.Records)))
 		addOrders(true)
 		add("Alat terdampak", float64(insightDistinct(data, "ID Permohonan")))

@@ -92,6 +92,9 @@ func configureTableMeaning(data *tableData, q url.Values) {
 		label = "Jumlah alat terlambat"
 	case "survey":
 		label = "Jumlah isian survei"
+		if q.Get("metric") == "scores" {
+			label = "Rata-rata skor (1–4)"
+		}
 		if q.Get("metric") == "answers" {
 			label = "Jumlah jawaban"
 		}

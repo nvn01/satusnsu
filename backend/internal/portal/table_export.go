@@ -400,6 +400,23 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			continue
 		}
 		formula := fmt.Sprintf("COUNTIF(%s,%d)", groupRange, i+1)
+		if data.Chart.Type == "likert" {
+			for index, column := range data.Columns {
+				if column.Label == "Nilai Jawaban" {
+					letter, err := excelize.ColumnNumberToName(index + 1)
+					check(err)
+					answers := fmt.Sprintf("'Data'!$%s$2:$%s$%d", letter, letter, endRow)
+					counts := []string{}
+					weighted := []string{}
+					for score := 1; score <= 4; score++ {
+						term := fmt.Sprintf("COUNTIFS(%s,%d,%s,%d)", groupRange, i+1, answers, score)
+						counts = append(counts, term)
+						weighted = append(weighted, fmt.Sprintf("%d*(%s)", score, term))
+					}
+					formula = "IFERROR((" + strings.Join(weighted, "+") + ")/(" + strings.Join(counts, "+") + "),\"\")"
+				}
+			}
+		}
 		if point.Missing {
 			continue
 		}
@@ -418,6 +435,14 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			kind = "currency"
 		}
 		check(workbook.SetCellStyle("Diagram", valueCell, valueCell, styleIDs[kind]))
+		if data.Chart.Type == "likert" {
+			style := base
+			format := "0.00"
+			style.CustomNumFmt = &format
+			id, err := workbook.NewStyle(&style)
+			check(err)
+			check(workbook.SetCellStyle("Diagram", valueCell, valueCell, id))
+		}
 		if data.Chart.Type == "summary-table" {
 			var total float64
 			for _, item := range data.Chart.Points {
@@ -497,6 +522,12 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			axisFormat = "0%"
 		}
 		zero := 0.0
+		var maximum *float64
+		if data.Chart.Type == "likert" {
+			four := 4.0
+			maximum = &four
+			axisFormat, valueFormat = "0.0", "0.00"
+		}
 		end := len(data.Chart.Points) + 1
 		font := excelize.Font{Family: "Calibri", Size: 11, Color: "173D52"}
 		titleFont := font
@@ -542,7 +573,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			Dimension:  excelize.ChartDimension{Width: 960, Height: uint(max(460, min(len(data.Chart.Points)*28, 1200)))},
 			PlotArea:   plot,
 			XAxis:      excelize.ChartAxis{Font: font, ReverseOrder: chartType == excelize.Bar || chartType == excelize.BarStacked || chartType == excelize.BarPercentStacked},
-			YAxis:      excelize.ChartAxis{Font: font, Minimum: &zero, NumFmt: excelize.ChartNumFmt{CustomNumFmt: axisFormat}},
+			YAxis:      excelize.ChartAxis{Font: font, Minimum: &zero, Maximum: maximum, NumFmt: excelize.ChartNumFmt{CustomNumFmt: axisFormat}},
 			HoleSize:   38,
 			VaryColors: &varyColors,
 			Overlap:    &overlap,

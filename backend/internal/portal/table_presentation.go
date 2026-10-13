@@ -32,6 +32,7 @@ type tablePresentation struct {
 func chartPresentations(chart tableChart) []tablePresentation {
 	labels := map[string]string{"bar": "Batang horizontal", "column": "Kolom", "pie": "Pie", "doughnut": "Donat", "line": "Garis", "grouped-column": "Kolom berkelompok", "stacked-column": "Kolom bertumpuk", "heatmap": "Matriks", "map": "Peta", "dot": "Titik biaya", "bullet": "Capaian terhadap target", "target": "Ketepatan terhadap target", "progress": "Kelengkapan", "stacked-bar": "Batang bertumpuk", "grouped-bar": "Batang berkelompok", "summary-table": "Tabel ringkasan"}
 	types := []string{chart.Type}
+	labels["likert"] = "Skor dan sebaran 1–4"
 	missing := false
 	for _, point := range chart.Points {
 		missing = missing || point.Missing

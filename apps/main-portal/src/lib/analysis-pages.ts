@@ -12,7 +12,7 @@ export type AnalysisOption = {
   currentOnly?: boolean;
   overviewTitle?: string;
   combinedOnly?: boolean;
-  preview?: "comparison-register";
+  preview?: "comparison-register" | "postponement-register";
 };
 export type AnalysisPage = {
   section: string;
@@ -55,7 +55,6 @@ const laboratoryCharts: AnalysisOption[] = [
   { id: "history-year", title: "Sertifikat menurut tahun", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true },
   sparta("sparta-months", "Sertifikat disahkan per bulan · 2026"),
   sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"),
-  sparta("sparta-target", "Pengesahan vs target pada ekspor · 2026"),
   sparta("sparta-customers", "Kantor pelanggan terbanyak · 2026"),
   service("locations", "Provinsi", "Provinsi pelanggan · 10 terbesar"),
   service("locations", "Penanda Insitu", "Insitu pada permohonan kalibrasi"),
@@ -69,7 +68,7 @@ const laboratoryCharts: AnalysisOption[] = [
 // Navigation and dashboard shortcuts use the same source catalogue. Source
 // cohorts are never inferred from a display title or a clicked point.
 export const analysisPages: AnalysisPage[] = [
-  { section: "scientific", slug: "cmc", label: "CMC", charts: [mrb("cmc-profile", "Profil CMC MRB · per lab dan tahun", "grouped-column"), mrb("cmc-count", "Jumlah CMC MRB · 2026", "column")], note: "CMC adalah Calibration and Measurement Capabilities. Grafik membandingkan jumlah CMC yang dilaporkan per lab, dengan tahun dipisahkan per seri. Target dan realisasi submit CMC pada Perjanjian Kinerja belum tersedia." },
+  { section: "scientific", slug: "cmc", label: "CMC", charts: [mrb("cmc-count", "Jumlah CMC MRB · 2026", "column")], note: "CMC adalah Calibration and Measurement Capabilities. Grafik menunjukkan jumlah CMC yang dilaporkan pada 2026. Target dan realisasi submit CMC pada Perjanjian Kinerja belum tersedia." },
   { section: "scientific", slug: "key-comparison", label: "Key Comparison", charts: [mrb("ilc", "Partisipasi perbandingan menurut jenis dan laboratorium", "heatmap"), { ...mrb("ilc", "Status kegiatan perbandingan", "bar"), id: "mrb-ilc-status", group: "Status / Keterangan", preview: "comparison-register" as const }, { ...mrb("ilc", "Partisipasi per laboratorium", "column"), id: "mrb-ilc-lab", group: "Laboratorium", overview: false }], note: "Status dan nama perbandingan mengikuti catatan sumber; pengukuran selesai belum berarti hasil akhir terbit." },
   { section: "scientific", slug: "peer-review", label: "Peer Review", charts: [], pending: "Catatan peer review MRB belum tersedia di sumber yang sudah diimpor." },
   { section: "scientific", slug: "new-development", label: "New Development", charts: [mrb("development", "Pengembangan kemampuan · status catatan", "stacked-column"), { ...mrb("development", "Topik pengembangan menurut laboratorium", "column"), id: "mrb-development-lab", group: "Laboratorium" }], note: "Topik pengembangan belum dapat dihitung sebagai layanan baru yang sudah tersedia. Target PK dan tanggal layanan mulai tersedia perlu dilengkapi." },
@@ -82,16 +81,21 @@ export const analysisPages: AnalysisPage[] = [
   { section: "services", slug: "laboratories", label: "Laboratorium", labEntry: true, charts: laboratoryCharts, note: "Permohonan dan lokasi memakai seluruh tahun sumber SPARTA; sertifikat bulanan, durasi dan target memakai ekspor 2026. Riwayat sertifikat dan nilai tagihan memakai sumber serta cutoff masing-masing, yang dapat diperiksa lewat Lihat data. Nilai tagihan belum otomatis menjadi penerimaan kas. Data yang belum tersedia tidak diganti dengan angka perkiraan." },
   { section: "services", slug: "certificate-issued", label: "Certificate Issued", charts: [mrb("certificates", "Sertifikat yang dilaporkan MRB", "grouped-column"), { id: "history-year-issued", title: "Riwayat sertifikat database", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true }, sparta("sparta-months", "Sertifikat disahkan per bulan · 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan"), sparta("sparta-status", "Status pada sertifikat")] },
   { section: "services", slug: "turnaround-time", label: "Turnaround Time", labFilter: true, charts: [
-    sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"), sparta("sparta-target", "Pengesahan vs target pada ekspor · 2026"),
-    delayed("Bidang", "Alat melewati target terakhir menurut laboratorium"), delayed("Lama Keterlambatan", "Alat terlambat menurut jumlah hari keterlambatan"),
-    postponed("Bidang", "Kejadian pengunduran target menurut laboratorium"), postponed("Alasan", "Alasan target selesai dimundurkan"),
-    deadline("Bidang", "Kejadian perubahan target menurut laboratorium"), deadline("Arah Perubahan", "Kejadian target dimundurkan atau dimajukan"), { ...deadline("Alasan", "Alasan perubahan target selesai"), overview: false },
+    postponed("Bidang", "Kejadian pengunduran target menurut laboratorium"),
+    postponed("Kelompok Alasan", "Kelompok alasan pengunduran target (olahan)"),
+    postponed("Pengukuran vs Target Lama", "Pengukuran dibandingkan target lama · snapshot alat"),
+    { ...postponed("Pelaksana tercatat pada alat", "Pengunduran target · pelaksana dan alasan"), preview: "postponement-register" },
+    { ...postponed("Alasan", "Alasan asli pengunduran target"), overview: false },
+    { ...sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"), overview: false },
+    { ...delayed("Bidang", "Alat melewati target terakhir menurut laboratorium"), overview: false },
+    { ...deadline("Bidang", "Kejadian perubahan target menurut laboratorium"), overview: false }, { ...deadline("Alasan", "Alasan perubahan target selesai"), overview: false },
   ], note: "Riwayat target menghitung kejadian perubahan tenggat, termasuk permohonan yang belum menerbitkan sertifikat. Rincian memuat order, alat, target lama–baru, selisih hari, alasan sumber, dan pengesahan yang dapat dicocokkan. Satu order dapat memiliki beberapa alat dan perubahan; perubahan target tidak otomatis membuktikan penyebab keterlambatan. Target snapshot belum menjadi SLA resmi pada PK." },
   { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },
   { section: "services", slug: "satisfaction-score", label: "Satisfaction Score", labFilter: true, charts: [
-    { ...survey("topics", "Topik", "Topik masukan pelanggan (olahan)"), currentOnly: true },
-    survey("responses", "Bidang", "Isian survei menurut laboratorium"),
-    { ...survey("comments", "Bidang", "Masukan pelanggan"), overviewTitle: "Cuplikan masukan pelanggan", currentOnly: true },
+    ...(["p19", "p10", "p9"] as const).map(form => ({ ...survey("scores", "Pertanyaan", "Skor setiap pertanyaan · " + ({ p19: "P1–P19", p10: "P1–P10", p9: "P1–P9" }[form]), form), overview: form === "p19", source: { view: "survey", metric: "scores", year: 0, form, chartType: "likert" } })),
+    { ...survey("topics", "Topik", "Topik masukan pelanggan (olahan)"), overview: false },
+    { ...survey("responses", "Bidang", "Isian survei menurut laboratorium"), overview: false },
+    { ...survey("comments", "Bidang", "Masukan pelanggan"), overviewTitle: "Cuplikan masukan pelanggan", overview: false },
     { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P10", "p10"), overview: false },
     { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P9", "p9"), overview: false },
     { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P19", "p19"), overview: false },
@@ -171,9 +175,9 @@ const recap2026Charts: Record<string, readonly string[]> = {
   sni: ["mrb-sni"],
   "human-resources": ["mrb-training"],
   laboratories: ["services-requests-Jenis Layanan-count-", "services-requests-Status Analitik-count-"],
-  "turnaround-time": ["delays-Bidang", "postponed-Bidang", "postponed-Alasan"],
+  "turnaround-time": ["postponed-Bidang", "postponed-Kelompok Alasan", "postponed-Pengukuran vs Target Lama", "postponed-Pelaksana tercatat pada alat"],
   "backlog-rate": ["services-queue-Bidang-count-", "services-queue-Kelompok Umur-count-"],
-  "satisfaction-score": ["survey-topics", "survey-comments", "survey-responses"],
+  "satisfaction-score": ["survey-scores-p19"],
   customers: ["recap-frequency-count", "recap-contribution-amount"],
   pt: ["services-up-Tahun Sumber-count-", "services-requests-Alat / Skema-count-uji_profisiensi"],
   operations: ["services-requests-Bidang-count-", "services-requests-Status Analitik-count-kalibrasi"],
@@ -189,7 +193,9 @@ function fixed2026Chart(chart: AnalysisOption) {
   return ["sparta", "validated"].includes(String(chart.source.view)) || chart.source.view === "mrb" && ["cmc-count", "maintenance-estimates"].includes(String(chart.source.metric));
 }
 
-export function analysisOverviewGroups(page: AnalysisPage, lab = "") {
+export function analysisOverviewGroups(page: AnalysisPage, lab = "", year = "2026", form = "p19") {
+  if (page.slug === "satisfaction-score") return [{ label: "Penilaian tiap pertanyaan", year, charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
+  if (page.slug === "turnaround-time") return [{ label: "Pengunduran target selesai", year, charts: page.charts.filter(chart => chart.overview !== false) }];
   const groups = analysisGroups(page, lab);
   const visible = groups.flatMap(group => group.charts);
   const currentIds = page.charts[0]?.source.directorate === undefined

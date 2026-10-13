@@ -72,18 +72,19 @@ type tableSeries struct {
 }
 
 type tableChart struct {
-	Title       string        `json:"title"`
-	Group       string        `json:"group"`
-	GroupLabel  string        `json:"groupLabel"`
-	ValueLabel  string        `json:"valueLabel"`
-	Type        string        `json:"type"`
-	Currency    bool          `json:"currency"`
-	Points      []tablePoint  `json:"points"`
-	Series      []tableSeries `json:"series,omitempty"`
-	SeriesGroup string        `json:"seriesGroup,omitempty"`
-	RecordCount int           `json:"recordCount,omitempty"`
-	Percentage  bool          `json:"percentage,omitempty"`
-	MonthOfYear bool          `json:"-"`
+	Title       string                `json:"title"`
+	Group       string                `json:"group"`
+	GroupLabel  string                `json:"groupLabel"`
+	ValueLabel  string                `json:"valueLabel"`
+	Type        string                `json:"type"`
+	Currency    bool                  `json:"currency"`
+	Points      []tablePoint          `json:"points"`
+	Series      []tableSeries         `json:"series,omitempty"`
+	SeriesGroup string                `json:"seriesGroup,omitempty"`
+	RecordCount int                   `json:"recordCount,omitempty"`
+	Percentage  bool                  `json:"percentage,omitempty"`
+	MonthOfYear bool                  `json:"-"`
+	Scores      []surveyQuestionScore `json:"scores,omitempty"`
 }
 
 type tableData struct {

@@ -33,4 +33,7 @@ func TestDeadlineReviewDoesNotTreatIncompleteOrImpossibleDatesAsEvidence(t *test
 	if deadlineReasonQuality("Cuti bersama") != "Alasan terisi" {
 		t.Fatal("short concrete reason marked vague merely by length")
 	}
+	if deadlineReasonQuality("null") != "Alasan belum rinci" {
+		t.Fatal("placeholder counted as a concrete reason")
+	}
 }

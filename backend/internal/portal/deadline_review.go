@@ -12,6 +12,8 @@ func deadlineReasonQuality(reason string) string {
 		return "Alasan belum rinci"
 	}
 	switch lower {
+	case "null", "n/a", "na", "none":
+		return "Alasan belum rinci"
 	case "proses kalibrasi", "masih proses kalibrasi", "kalibrasi", "proses", "pengukuran":
 		return "Alasan umum"
 	}

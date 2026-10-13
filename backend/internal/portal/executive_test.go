@@ -78,6 +78,13 @@ func TestExecutiveWorkbookOrganizesScopedReportsAndPreservesData(t *testing.T) {
 					t.Fatalf("%s missing section headings", sheet)
 				}
 			}
+			matrixWidth, _ := w.GetColWidth("Layanan Internal", "C")
+			for _, column := range []string{"D", "E", "F", "G", "H", "I", "J", "K", "L"} {
+				width, _ := w.GetColWidth("Layanan Internal", column)
+				if width != matrixWidth {
+					t.Fatal("matrix columns changed by legend", column, width, matrixWidth)
+				}
+			}
 			// Verify primary data, blank amounts, and identities survive the reflow.
 			for i, item := range scoped {
 				got, _ := w.GetCellValue("Data Sertifikat", fmt.Sprintf("K%d", i+2))

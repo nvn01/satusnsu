@@ -139,6 +139,25 @@ func (x *executiveReport) years(sheet, title, source, first string, count, year 
 	start, end := x.table(sheet, title, headers, widths, values)
 	for r := start; r <= end; r++ {
 		x.style(sheet, r, 3, count+2, format)
+		label := strings.ToLower(rows[r-start].label)
+		if label == "total" || strings.HasSuffix(label, " · total") {
+			// Keep total rows visually distinct without introducing a new theme.
+			for _, f := range []string{"label", format} {
+				key := "executive-total-" + f
+				if _, ok := x.styles[key]; !ok {
+					style, err := x.w.GetStyle(x.styles[f])
+					x.check(err)
+					if err == nil {
+						style.Font.Bold = true
+						id, err := x.w.NewStyle(style)
+						x.check(err)
+						x.styles[key] = id
+					}
+				}
+			}
+			x.style(sheet, r, 2, 2, "executive-total-label")
+			x.style(sheet, r, 3, count+2, "executive-total-"+format)
+		}
 	}
 	return start, end
 }
@@ -170,7 +189,18 @@ func (x *executiveReport) labTables() {
 		rows = append(rows, v)
 	}
 	x.table("Layanan Internal", "Matriks lintas laboratorium · "+x.text("Rekap1", "BC", 3), headers, widths, rows)
-	x.table("Layanan Internal", "Kode laboratorium", []string{"Kode", "Laboratorium"}, []float64{38, 38}, [][]any{{"M", "Massa"}, {"L", "Panjang"}, {"AV", "Akustik dan Vibrasi"}, {"IR", "Radiasi Pengion"}, {"B", "Biologi"}, {"PR", "Fotometri dan Radiometri"}, {"E", "Kelistrikan"}, {"TF", "Waktu dan Frekuensi"}, {"T", "Suhu"}, {"C", "Kimia"}})
+	first, last := x.table("Layanan Internal", "Kode laboratorium", []string{"Kode", "Laboratorium"}, []float64{38, 10}, [][]any{{"M", "Massa"}, {"L", "Panjang"}, {"AV", "Akustik dan Vibrasi"}, {"IR", "Radiasi Pengion"}, {"B", "Biologi"}, {"PR", "Fotometri dan Radiometri"}, {"E", "Kelistrikan"}, {"TF", "Waktu dan Frekuensi"}, {"T", "Suhu"}, {"C", "Kimia"}})
+	// The legend shares the matrix grid: merge its text instead of widening
+	// the first numeric column and distorting an otherwise balanced matrix.
+	for r := first - 1; r <= last; r++ {
+		x.check(x.w.MergeCell("Layanan Internal", fmt.Sprintf("C%d", r), fmt.Sprintf("L%d", r)))
+		x.check(x.w.SetRowHeight("Layanan Internal", r, 23))
+		style := "label"
+		if r == first-1 {
+			style = "header"
+		}
+		x.style("Layanan Internal", r, 3, 12, style)
+	}
 	x.cell("Layanan Internal", "B3", "Definisi matriks mengikuti acuan. Nol berarti tidak ada pasangan yang cocok pada sumber; kode dan relasi asli tersedia di Data Sertifikat.")
 }
 
@@ -186,6 +216,18 @@ func (x *executiveReport) plot(sheet, title string, first, last int, categories 
 	}
 	zero := 0.0
 	chart := &excelize.Chart{Type: excelize.Col, Series: series, Title: excelize.ChartTitle{Paragraph: []excelize.RichTextRun{{Text: title}}}, Dimension: excelize.ChartDimension{Width: 800, Height: 285}, Legend: excelize.ChartLegend{Position: "bottom"}, YAxis: excelize.ChartAxis{Minimum: &zero, NumFmt: excelize.ChartNumFmt{CustomNumFmt: format}}}
+	if sheet == "Ringkasan" && len(columns) == 1 {
+		// A directorate report has only two table columns; use the adjacent
+		// space for the chart instead of leaving most of each row empty.
+		chart.Dimension = excelize.ChartDimension{Width: 660, Height: 260}
+		row := first - 2
+		for r := last + 1; r < row+14; r++ {
+			x.check(x.w.SetRowHeight(sheet, r, 20))
+		}
+		x.drawings = append(x.drawings, mrbReportChart{sheet: sheet, anchor: fmt.Sprintf("D%d", row), chart: *chart})
+		x.next[sheet] = max(x.next[sheet], row+15)
+		return
+	}
 	row := x.next[sheet]
 	// Reserve the chart before the next section; avoid both overlap and the
 	// original wide blank blocks. Final column sizes are resolved in finish().

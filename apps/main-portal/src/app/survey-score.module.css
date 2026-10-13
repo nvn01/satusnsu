@@ -1,35 +1,34 @@
 .chart{min-width:0;color:#173d52;font-size:13px}
-.intro{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
-.intro p{margin:0;color:#557187;line-height:1.6}
+.intro{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.intro p{margin:0;color:#557187;line-height:1.5}
 .intro label{display:flex;align-items:center;gap:8px;font-size:12px}
 .intro select{min-height:36px;border:1px solid #bdd7e7;border-radius:6px;padding:6px 9px;background:#fff;color:#173d52;font:inherit}
-.lowest{margin:0 0 13px;padding:10px 12px;background:#f3f8fc;border-radius:6px;line-height:1.6}
-.legend{display:flex;gap:9px 16px;flex-wrap:wrap;margin:0 0 14px;color:#557187;font-size:12px}
-.legend span{display:flex;align-items:center;gap:6px}
-.legend i{width:10px;height:10px;border-radius:2px}
-.header,.rows>li{display:grid;grid-template-columns:86px minmax(150px,.8fr) minmax(180px,1.3fr) 75px;gap:18px;align-items:center}
-.header{padding:8px 0;color:#557187;font-size:12px;border-bottom:1px solid #dbe9f2}
+.lowest{margin:0 0 10px;color:#557187;line-height:1.5}.lowest strong{color:#173d52}
+.header,.rows>li{display:grid;grid-template-columns:50px minmax(0,1fr) 62px 60px;gap:14px;align-items:center}
+.header{padding:7px 0 8px;color:#557187;font-size:12px;border-bottom:1px solid #dbe9f2}
+.header>span:nth-last-child(-n+2){text-align:right}
+.axis>span{display:block;margin-bottom:3px}.axis>div{display:flex;justify-content:space-between;font-size:11px}
 .rows{list-style:none;margin:0;padding:0}
-.rows>li{padding:12px 0;border-bottom:1px solid #e7eff5;min-width:0}
-.question button{border:1px solid #bdd7e7;border-radius:6px;padding:8px 12px;background:#f2f8fc;color:#056992;font:inherit;font-weight:700;cursor:pointer}
-.question button:hover{background:#e3f2fc}
-.mean{min-width:0;font-variant-numeric:tabular-nums}
-.mean>strong{display:block;margin-bottom:8px;font-size:14px}
-.track{position:relative;margin:0 6px;height:7px;border-radius:4px;background:#e3edf4}
-.ticks{display:flex;justify-content:space-between;height:100%}
-.ticks i{width:1px;height:7px;background:#9eb9c9}
-.marker{position:absolute;top:50%;width:11px;height:11px;transform:translate(-50%,-50%);background:#056992;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #056992}
-.endpoints{display:flex;justify-content:space-between;margin:4px 3px 0;color:#738b9c;font-size:10px}
+.rows>li{padding:7px 0;border-bottom:1px solid #edf3f7;min-width:0;min-height:36px}
+.question{font-size:13px}.question button{border:0;border-radius:4px;padding:4px 6px;background:#f2f8fc;color:#056992;font:inherit;font-weight:700;cursor:pointer}
+.question button:hover{background:#e3f2fc}.question button:focus-visible,.distributions summary:focus-visible,.intro select:focus-visible{outline:2px solid #168fdb;outline-offset:3px}
+.track{height:12px;border-radius:3px;background:#edf4f8;min-width:0;overflow:hidden}
+.track>span{display:block;height:100%;border-radius:3px;background:#056992}
+.mean,.valid{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.mean{font-size:14px}.valid{color:#557187;font-size:12px}
+.valid abbr{border:0;text-decoration:none;margin-left:2px;color:#896131;cursor:help}
+.note{margin:10px 0;color:#557187;font-size:12px;line-height:1.6}
+.distributions{border-top:1px solid #dbe9f2;padding-top:9px}
+.distributions summary{width:fit-content;cursor:pointer;color:#056992;font-size:13px;padding:5px 0}
+.legend{display:flex;gap:9px 16px;flex-wrap:wrap;margin:12px 0;color:#557187;font-size:12px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:2px}
+.distributionRows{list-style:none;margin:0;padding:0}.distributionRows>li{display:grid;grid-template-columns:50px minmax(0,1fr);gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid #edf3f7}
 .stack{display:flex;min-height:25px;width:100%;border-radius:4px;background:#edf4f8}
-.segment{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;color:#fff;font-size:10px;font-weight:700;white-space:nowrap}
+.segment{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;color:#fff;font-size:11px;font-weight:600;white-space:nowrap}
 .segment:first-child{border-radius:4px 0 0 4px}.segment:last-child{border-radius:0 4px 4px 0}
 .segment:focus-visible{outline:2px solid #173d52;outline-offset:2px;z-index:2}
-.tooltip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);display:none;padding:6px 8px;background:#173d52;border-radius:5px;color:#fff;font-size:11px;z-index:3;pointer-events:none}
+.tooltip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);display:none;padding:6px 8px;background:#173d52;border-radius:5px;color:#fff;font-size:12px;z-index:3;pointer-events:none}
 .segment:first-child .tooltip{left:0;transform:none}.segment:last-child .tooltip{left:auto;right:0;transform:none}
 .segment:hover .tooltip,.segment:focus .tooltip{display:block}
-.distribution small{display:block;margin-top:5px;color:#896131;font-size:11px;line-height:1.5}
+.distribution small{display:block;margin-top:4px;color:#896131;font-size:12px;line-height:1.5}
 .unavailable{color:#80919f;font-size:12px}
-.valid{display:grid;gap:4px;text-align:right;font-variant-numeric:tabular-nums}
-.valid strong{font-size:14px}.valid span{display:none;color:#557187;font-size:10px}
-.note{margin:14px 0 0;color:#557187;font-size:11px;line-height:1.7}
-@media(max-width:760px){.header{display:none}.rows>li{grid-template-columns:60px minmax(0,1fr) 70px;gap:12px}.question{grid-column:1;grid-row:1}.mean{grid-column:2;grid-row:1}.valid{grid-column:3;grid-row:1}.valid span{display:block}.distribution{grid-column:1/-1}.stack{min-height:28px}.intro label{width:100%;justify-content:space-between}.legend{gap:8px 12px}.tooltip{font-size:10px}}
+@media(max-width:760px){.header,.rows>li{grid-template-columns:36px minmax(0,1fr) 48px 42px;gap:8px}.intro label{width:100%;justify-content:space-between}.distributionRows>li{grid-template-columns:36px minmax(0,1fr);gap:8px}.legend{gap:8px 12px}.mean{font-size:13px}.rows>li{padding:8px 0}.question button{padding:4px}.tooltip{white-space:normal;min-width:110px;max-width:180px}}

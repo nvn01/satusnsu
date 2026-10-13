@@ -1,4 +1,5 @@
 import type { RecordRow } from "./RecordDrawer";
+import { ChevronDown } from "lucide-react";
 import styles from "./postponement-register.module.css";
 
 const field = (row: RecordRow, label: string) => row.details.find(item => item.label === label)?.value ?? "";
@@ -6,13 +7,30 @@ const day = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Intl.Date
 
 export default function PostponementRegister({ rows, total }: { rows: RecordRow[]; total: number }) {
   return <div className={styles.register}>
-    <p className={styles.caption}>Contoh {rows.length} dari {total.toLocaleString("id-ID")} kejadian sesuai pilihan. Pelaksana terkait alat; nama pengubah target belum tersedia.</p>
+    <p className={styles.caption}>{rows.length} dari {total.toLocaleString("id-ID")} kejadian · buka baris untuk rincian.</p>
+    <div className={styles.columns} aria-hidden="true"><span>Order / laboratorium</span><span>Pelaksana terkait alat</span><span>Alasan</span><span>Mundur</span><span /></div>
     <ol>{rows.map(row => <li key={row.id}>
-      <div className={styles.head}><strong>{field(row, "No. Order") || "Order belum tercatat"} · {field(row, "Bidang")}</strong><span data-incomplete={field(row, "Kelengkapan Alasan") !== "Alasan terisi" || undefined}>{field(row, "Kelengkapan Alasan")}</span></div>
-      <p className={styles.instrument}>{field(row, "Alat") || "Alat belum tercatat"}</p>
-      <p className={styles.instrument}>Registrasi {field(row, "No. Registrasi") || "belum tercatat"} · Alat SPARTA {field(row, "ID Alat SPARTA") || "belum tercatat"} · Kejadian {row.sourceId}</p>
-      <div className={styles.body}><div><p className={styles.reason}>{field(row, "Alasan")}</p><span className={styles.category}>{field(row, "Kelompok Alasan")} · olahan teks alasan</span></div><dl><div><dt>Pelaksana pada alat</dt><dd>{field(row, "Pelaksana tercatat pada alat") || "Belum tercatat"}</dd></div><div><dt>Target lama → baru</dt><dd>{day(field(row, "Target Lama"))} → {day(field(row, "Target Baru"))} <strong>(+{field(row, "Selisih Target (hari)")} hari)</strong></dd></div><div><dt>Tanggal perubahan</dt><dd>{day(field(row, "Tanggal Perubahan"))} · {field(row, "Waktu Perubahan")}</dd></div><div><dt>Pengukuran pada snapshot</dt><dd>{day(field(row, "Mulai Pengukuran (snapshot)"))} → {day(field(row, "Selesai Pengukuran (snapshot)"))}<small>{field(row, "Pengukuran vs Target Lama")}</small></dd></div></dl></div>
+      <details className={styles.event} data-chart-controls data-event={row.sourceId}>
+        <summary>
+          <span className={styles.order}><strong>{field(row, "No. Order") || "Order belum tercatat"}</strong><span>{field(row, "Bidang")}</span><small>Kejadian {row.sourceId}</small></span>
+          <span className={styles.executor}><span>Pelaksana: </span>{field(row, "Pelaksana tercatat pada alat") || "Belum tercatat"}</span>
+          <span className={styles.reason}>{field(row, "Alasan") || "Alasan belum diisi"}</span>
+          <strong className={styles.shift}>+{field(row, "Selisih Target (hari)")} <span>hari</span></strong>
+          <span className={styles.expand}>Rincian<ChevronDown size={14} aria-hidden="true" /></span>
+        </summary>
+        <div className={styles.body}>
+          <p className={styles.instrument}><strong>{field(row, "Alat") || "Alat belum tercatat"}</strong><span>Registrasi {field(row, "No. Registrasi") || "belum tercatat"} · Alat SPARTA {field(row, "ID Alat SPARTA") || "belum tercatat"}</span></p>
+          <p className={styles.fullReason}>{field(row, "Alasan") || "Alasan belum diisi"}<small>{field(row, "Kelengkapan Alasan")} · {field(row, "Kelompok Alasan")} (olahan)</small></p>
+          <dl>
+            <div><dt>Target lama → baru</dt><dd>{day(field(row, "Target Lama"))} → {day(field(row, "Target Baru"))}</dd></div>
+            <div><dt>Tanggal perubahan</dt><dd>{day(field(row, "Tanggal Perubahan"))} · {field(row, "Waktu Perubahan")}</dd></div>
+            <div><dt>Pengukuran pada snapshot</dt><dd>{day(field(row, "Mulai Pengukuran (snapshot)"))} → {day(field(row, "Selesai Pengukuran (snapshot)"))}<small>{field(row, "Pengukuran vs Target Lama")}</small></dd></div>
+            <div><dt>Pelaksana terkait alat</dt><dd>{field(row, "Pelaksana tercatat pada alat") || "Belum tercatat"}</dd></div>
+          </dl>
+          <p className={styles.sourceNote}>Tanggal pengukuran mengikuti snapshot alat. Alasan terisi perlu ditinjau bersama tanggalnya.</p>
+        </div>
+      </details>
     </li>)}</ol>
-    <p className={styles.caption}>Periksa alasan asli dan tanggal bersama-sama. Alasan terisi belum membuktikan penyebab atau kewajaran pengunduran.</p>
+    <p className={styles.note}>Pelaksana terkait alat; nama pengubah target belum tersedia.</p>
   </div>;
 }

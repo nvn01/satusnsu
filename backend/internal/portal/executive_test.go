@@ -37,70 +37,166 @@ func TestExecutiveDeduplicatesCustomersAndPreservesUnknownCoverage(t *testing.T)
 		t.Fatalf("TK cohort leaked: %+v", tk)
 	}
 }
-func TestExecutiveWorkbookRetainsTemplateAndTypedFormulaCaches(t *testing.T) {
+func TestExecutiveWorkbookOrganizesScopedReportsAndPreservesData(t *testing.T) {
 	items := executiveFixture()
 	requests := []explorationRequest{{ID: "fixture-1", Year: 2026, Directorate: "SNSU_MRB", Field: "massa", Kind: "kalibrasi", AnalyticalStatus: "diproses"}}
-	d := aggregateExecutive(items, requests, 2026, "", "2026-09-23")
-	w, err := executiveWorkbook(items, requests, d)
+	for _, scope := range []string{"", "SNSU_TK"} {
+		t.Run(scope, func(t *testing.T) {
+			scoped := []reportCertificate{}
+			scopedRequests := []explorationRequest{}
+			for _, item := range items {
+				if scope == "" || reportCertificateDirectorate(item) == scope {
+					scoped = append(scoped, item)
+				}
+			}
+			for _, request := range requests {
+				if scope == "" || request.Directorate == scope {
+					scopedRequests = append(scopedRequests, request)
+				}
+			}
+			d := aggregateExecutive(scoped, scopedRequests, 2026, scope, "2026-09-23")
+			w, err := executiveWorkbook(scoped, scopedRequests, d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.Close()
+			wantSheets := append(append([]string{}, executiveReportSheets...), "Data Sertifikat", "Sumber Database", "Sumber Permohonan")
+			if strings.Join(w.GetSheetList(), "|") != strings.Join(wantSheets, "|") {
+				t.Fatal(w.GetSheetList())
+			}
+			for _, sheet := range executiveReportSheets {
+				width, err := w.GetColWidth(sheet, "B")
+				if err != nil || width < 12 {
+					t.Fatalf("%s has unreadable labels: %v %v", sheet, width, err)
+				}
+				panes, err := w.GetPanes(sheet)
+				if err != nil || !panes.Freeze {
+					t.Fatalf("%s missing frozen headings", sheet)
+				}
+				merges, _ := w.GetMergeCells(sheet)
+				if len(merges) == 0 {
+					t.Fatalf("%s missing section headings", sheet)
+				}
+			}
+			// Verify primary data, blank amounts, and identities survive the reflow.
+			for i, item := range scoped {
+				got, _ := w.GetCellValue("Data Sertifikat", fmt.Sprintf("K%d", i+2))
+				if got != textValue(item.Fact["nomor_sertifikat"]) {
+					t.Fatal("certificate identity lost", got)
+				}
+				got, _ = w.GetCellValue("Data Sertifikat", fmt.Sprintf("O%d", i+2), excelize.Options{RawCellValue: true})
+				if item.Fact["harga_tagihan_rupiah"] == nil && got != "" {
+					t.Fatal("missing amount became zero", got)
+				}
+			}
+			labRows, _ := w.GetRows("Layanan per Lab")
+			if scope != "" {
+				for _, row := range labRows {
+					if len(row) > 1 && (row[1] == "Massa" || strings.HasPrefix(row[1], "MRB")) {
+						t.Fatal("irrelevant MRB block in TK")
+					}
+				}
+			}
+			summary, _ := w.GetRows("Ringkasan")
+			find := func(label string) int {
+				for i, row := range summary {
+					if len(row) > 1 && row[1] == label {
+						return i + 1
+					}
+				}
+				t.Fatalf("missing summary section %s", label)
+				return 0
+			}
+			annual := find("Sertifikat menurut tahun pengesahan · semua relasi") + 2
+			monthly := find("Sertifikat menurut bulan pengesahan") + 2
+			want := "3"
+			totalCol := "F"
+			if scope != "" {
+				want = "1"
+				totalCol = "C"
+			}
+			for _, row := range []int{annual, monthly} {
+				got, _ := w.GetCellValue("Ringkasan", fmt.Sprintf("%s%d", totalCol, row), excelize.Options{RawCellValue: true})
+				if got != want {
+					t.Fatalf("summary total %d: %s != %s", row, got, want)
+				}
+			}
+			f, _ := w.GetCellFormula("Ringkasan", fmt.Sprintf("C%d", annual))
+			if !strings.Contains(f, "COUNTIFS('Data Sertifikat'!") {
+				t.Fatal("summary formula disconnected", f)
+			}
+			if got, _ := w.GetCellValue("Ringkasan", fmt.Sprintf("C%d", monthly+11)); got != "" {
+				t.Fatal("future month fabricated as zero")
+			}
+			// The snapshot metric still uses certificate-number years, distinct
+			// from the summary's approval-date cohort.
+			certSection := 0
+			for i, row := range labRows {
+				if len(row) > 1 && row[1] == "Sertifikat eksternal" {
+					certSection = i + 3
+					break
+				}
+			}
+			got, _ := w.GetCellValue("Layanan per Lab", fmt.Sprintf("G%d", certSection), excelize.Options{RawCellValue: true})
+			if got != want {
+				t.Fatalf("reference cohort changed: %s != %s", got, want)
+			}
+			buffer, err := w.WriteToBuffer()
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "report.xlsx")
+			if err := os.WriteFile(path, buffer.Bytes(), 0600); err != nil {
+				t.Fatal(err)
+			}
+			z, err := zip.OpenReader(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer z.Close()
+			charts := 0
+			for _, entry := range z.File {
+				if strings.HasPrefix(entry.Name, "xl/charts/chart") && strings.HasSuffix(entry.Name, ".xml") {
+					charts++
+					r, _ := entry.Open()
+					raw, _ := io.ReadAll(r)
+					r.Close()
+					if strings.Contains(string(raw), "<c:ptCount val=\"0\"") {
+						t.Fatal("empty chart cache", entry.Name)
+					}
+				}
+			}
+			if charts != 8 {
+				t.Fatalf("charts=%d", charts)
+			}
+		})
+	}
+}
+
+// More annual rows must never run into a hard-coded summary or chart anchor.
+func TestExecutiveReportSeparatesYearsChartsAndFollowingTables(t *testing.T) {
+	items := executiveFixture()[:1]
+	for year := 2010; year < 2026; year++ {
+		items = append(items, reportCertificate{Fact: map[string]any{"nomor_sertifikat": fmt.Sprintf("S.%02d-1", year%100), "tanggal_pengesahan": fmt.Sprintf("%d-01-05", year), "bidang_pengukuran": "massa", "kode_direktorat": "SNSU_MRB", "kode_relasi_pelanggan": "E", "nama_pemilik": "Example", "harga_tagihan_rupiah": 1000.0}})
+	}
+	d := aggregateExecutive(items, nil, 2026, "", "")
+	w, err := executiveWorkbook(items, nil, d)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	if strings.Join(w.GetSheetList(), "|") != "Ringkasan|Olahan|Rekap1|Rekap2|Rekap3|Rekap4|Rekap7|Catatan|LK KAN|Sumber Database|Alur Layanan|Sumber Permohonan" {
-		t.Fatal(w.GetSheetList())
-	}
-	for cell, want := range map[string]string{"B6": "2026", "C6": "1", "D6": "1", "E6": "1", "F6": "3", "C25": "1", "D25": "1", "E25": "1", "F25": "3"} {
-		got, err := w.GetCellValue("Ringkasan", cell, excelize.Options{RawCellValue: true})
-		if err != nil || got != want {
-			t.Fatalf("%s=%q expected %q %v", cell, got, want, err)
+	rows, _ := w.GetRows("Ringkasan")
+	found := map[string]int{}
+	for i, row := range rows {
+		if len(row) > 1 {
+			found[row[1]] = i + 1
 		}
 	}
-	f, err := w.GetCellFormula("Ringkasan", "C6")
-	if err != nil || !strings.Contains(f, "COUNTIFS(Olahan!") {
-		t.Fatal("formula disconnected", f, err)
+	if found["2026"]-found["2010"] != 16 {
+		t.Fatal("annual rows overlapped or missing")
 	}
-	if v, _ := w.GetCellValue("Ringkasan", "C36"); v != "" {
-		t.Fatal("future month fabricated as zero")
-	}
-	buffer, err := w.WriteToBuffer()
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "report.xlsx")
-	if err := os.WriteFile(path, buffer.Bytes(), 0600); err != nil {
-		t.Fatal(err)
-	}
-	z, err := zip.OpenReader(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer z.Close()
-	charts := 0
-	typedSummary := false
-	for _, entry := range z.File {
-		for id, name := range w.GetSheetMap() {
-			if name == "Ringkasan" && entry.Name == fmt.Sprintf("xl/worksheets/sheet%d.xml", id) {
-				r, _ := entry.Open()
-				raw, _ := io.ReadAll(r)
-				r.Close()
-				typedSummary = strings.Contains(string(raw), `r="C6"`) && strings.Contains(string(raw), `t="n"><f>COUNTIFS`)
-			}
-		}
-		if strings.HasPrefix(entry.Name, "xl/charts/chart") && strings.HasSuffix(entry.Name, ".xml") {
-			charts++
-			r, _ := entry.Open()
-			raw, _ := io.ReadAll(r)
-			r.Close()
-			if strings.Contains(string(raw), "<c:ptCount val=\"0\"") {
-				t.Fatal("empty chart cache", entry.Name)
-			}
-		}
-	}
-	if charts != 8 {
-		t.Fatalf("charts=%d", charts)
-	}
-	if !typedSummary {
-		t.Fatal("summary formulas must have native numeric caches")
+	if found["Sertifikat menurut bulan pengesahan"]-found["2026"] < 14 {
+		t.Fatal("no chart space before monthly table")
 	}
 }
 func TestExecutiveDatabaseQA(t *testing.T) {

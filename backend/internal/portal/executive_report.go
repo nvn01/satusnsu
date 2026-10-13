@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -302,7 +303,8 @@ func (x *executiveReport) summary(itemCount int) {
 	for i, code := range codes {
 		cols = append(cols, i+3)
 		for r := first; r <= last; r++ {
-			x.formula(sheet, fmt.Sprintf("%s%d", mrbColName(i+3), r), fmt.Sprintf(`COUNTIFS(%s,">="&DATE(B%d,1,1),%s,"<"&DATE(B%d+1,1,1),%s,"%s")`, dates, r, dates, r, dirs, code))
+			year := x.data.Annual[r-first].Year
+			x.formula(sheet, fmt.Sprintf("%s%d", mrbColName(i+3), r), fmt.Sprintf(`COUNTIFS(%s,">=%v",%s,"<%v",%s,"%s")`, dates, executiveReportDate(year, 1), dates, executiveReportDate(year+1, 1), dirs, code))
 		}
 	}
 	if len(codes) > 1 {
@@ -333,7 +335,7 @@ func (x *executiveReport) summary(itemCount int) {
 		}
 		r := first + i
 		for j, code := range codes {
-			x.formula(sheet, fmt.Sprintf("%s%d", mrbColName(j+3), r), fmt.Sprintf(`COUNTIFS(%s,">="&DATE(%d,%d,1),%s,"<"&DATE(%d,%d,1),%s,"%s")`, dates, x.data.Year, i+1, dates, x.data.Year, i+2, dirs, code))
+			x.formula(sheet, fmt.Sprintf("%s%d", mrbColName(j+3), r), fmt.Sprintf(`COUNTIFS(%s,">=%v",%s,"<%v",%s,"%s")`, dates, executiveReportDate(x.data.Year, i+1), dates, executiveReportDate(x.data.Year, i+2), dirs, code))
 		}
 		if len(codes) > 1 {
 			x.formula(sheet, fmt.Sprintf("F%d", r), fmt.Sprintf("SUM(C%d:E%d)", r, r))
@@ -353,6 +355,12 @@ func (x *executiveReport) summary(itemCount int) {
 		x.style(sheet, r, 2, 7, "label")
 		x.check(x.w.SetCellHyperLink(sheet, fmt.Sprintf("B%d", r), "'"+row[0].(string)+"'!B2", "Location"))
 	}
+}
+
+// Numeric Excel date boundaries are supported by both Excel and the report's
+// restricted cache evaluator. time.Date normalizes December's upper boundary.
+func executiveReportDate(year, month int) any {
+	return reportDate(time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02"))
 }
 
 func (x *executiveReport) customerDistributions() {

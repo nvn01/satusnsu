@@ -12,6 +12,7 @@ type deadlineEvent struct {
 	Day, OldTarget, NewTarget, Reason, CurrentTarget, Certificate, Authorized string
 	Executors, Supervisors                                                    string
 	MeasurementStart, MeasurementEnd                                          string
+	Registration, InstrumentSourceID                                          string
 }
 
 // A change belongs to an instrument request, not necessarily to a certificate
@@ -38,7 +39,8 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		COALESCE(a.tanggal_kejadian::text,''),COALESCE(a.tanggal_target_lama::text,''),COALESCE(a.tanggal_target_baru::text,''),
 		COALESCE(a.alasan,''),COALESCE(p.target_selesai::text,''),COALESCE(c.numbers,''),COALESCE(c.authorized::text,''),
 		COALESCE(staff.executors,''),COALESCE(staff.supervisors,''),
-		COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,'')
+		COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
+		COALESCE(p.nomor_registrasi,''),COALESCE(p.id_sumber,'')
 		FROM aktivitas_layanan a
 		JOIN permohonan_layanan p ON p.id=a.permohonan_id
 		JOIN laboratorium l ON l.id=p.laboratorium_id
@@ -60,7 +62,7 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	items := []deadlineEvent{}
 	for rows.Next() {
 		var item deadlineEvent
-		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd); err != nil {
+		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd, &item.Registration, &item.InstrumentSourceID); err != nil {
 			return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
@@ -151,7 +153,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 		addExplorationRow(data, "deadline:"+item.ID, item.SourceTable, item.SourceID, item.Day, []any{
 			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison, item.Executors, item.Supervisors,
 			item.MeasurementStart, item.MeasurementEnd, deadlineReasonGroup(item.Reason), deadlineReasonQuality(item.Reason), deadlineMeasurementContext(item), deadlineChangeTiming(item),
-		}, map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind})
+		}, map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind, "No. Registrasi": item.Registration, "ID Alat SPARTA": item.InstrumentSourceID})
 	}
 	return data
 }

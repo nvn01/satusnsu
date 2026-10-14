@@ -81,6 +81,7 @@ func prepareTableRequest(w http.ResponseWriter, r *http.Request, allowImage bool
 		// Retain the dashboard/source filters that define the opened table.
 		// Only the additional table search, category and date limits are bypassed.
 		query.Del("q")
+		query.Del("executorName")
 		query.Del("from")
 		query.Del("to")
 		query.Del("category")

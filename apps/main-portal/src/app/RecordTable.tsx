@@ -290,9 +290,10 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void }) {
+export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range; executorName?: string; eventSort?: string }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void }) {
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState(initialSelection?.search ?? "");
+  const [executorName, setExecutorName] = useState(initialSelection?.executorName ?? "");
   const [filters, setFilters] = useState<FilterValues>(() => initialSelection?.filters ?? (typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {}));
   const [bounds, setBounds] = useState<BoundsValues>(initialSelection?.bounds ?? {});
   const [range, setRange] = useState<Range>(initialSelection?.range ?? { from: "", to: "" });
@@ -322,6 +323,8 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const lastRequestedSearch = useRef("");
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
+  if (executorName) query.set("executorName", executorName);
+  if (initialSelection?.eventSort) query.set("eventSort", initialSelection.eventSort);
   if (range.from) query.set("from", range.from);
   if (range.to) query.set("to", range.to);
   if (Object.keys(filters).length) query.set("filters", JSON.stringify(filters));
@@ -330,7 +333,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   if (presentation) query.set("presentation", presentation);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
-  const hasFilters = !!(search.trim() || range.from || range.to || Object.keys(filters).length || Object.keys(bounds).length);
+  const hasFilters = !!(search.trim() || executorName || range.from || range.to || Object.keys(filters).length || Object.keys(bounds).length);
   const selectedCount = selection.all ? Math.max(0, (data?.total ?? 0) - selection.ids.size) : selection.ids.size;
   const allSelected = !!data?.total && selectedCount === data.total;
   const exportCount = selectedCount || (hasFilters ? data?.total ?? 0 : 0);
@@ -380,7 +383,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     if (clearSelection) setSelection({ all: false, ids: new Set() });
   }
   function resetFilters() {
-    setSearch(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" });
+    setSearch(""); setExecutorName(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" });
     changed(true);
     if (!hasFilters && page === 1) { setChartContext(null); setLoading(false); }
   }
@@ -490,7 +493,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
         {exportControl("all")}
       </div>
     </div>
-    {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${data?.facets.find(facet => facet.label === label)?.displayLabel ?? label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min === "" ? "tanpa batas" : limit.min} – ${limit.max === "" ? "tanpa batas" : limit.max}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}
+    {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${data?.facets.find(facet => facet.label === label)?.displayLabel ?? label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(executorName ? [`Nama pelaksana: ${executorName}`] : [], Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min === "" ? "tanpa batas" : limit.min} – ${limit.max === "" ? "tanpa batas" : limit.max}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>

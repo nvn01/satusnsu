@@ -275,6 +275,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	if err = filterTableFacets(data, q); err != nil {
 		return nil, 400, err
 	}
+	if err = selectPostponementEvents(data, q); err != nil {
+		return nil, 400, err
+	}
 	filterTable(data, q.Get("q"), q.Get("from"), q.Get("to"))
 	if err = selectTableRows(data, r); err != nil {
 		return nil, 400, err

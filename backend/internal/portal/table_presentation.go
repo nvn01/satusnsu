@@ -11,7 +11,7 @@ import (
 func presentationSourceRequest(r *http.Request) (*http.Request, bool) {
 	q := r.URL.Query()
 	filtered := false
-	for _, key := range []string{"q", "from", "to", "category", "filters", "bounds"} {
+	for _, key := range []string{"q", "executorName", "from", "to", "category", "filters", "bounds"} {
 		filtered = filtered || q.Get(key) != ""
 		q.Del(key)
 	}

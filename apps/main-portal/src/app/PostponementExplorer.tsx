@@ -3,11 +3,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight, RotateCcw, Table2 } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, RotateCcw, Table2, X } from "lucide-react";
 import { analysisDetailPath, analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { apiFetch } from "../lib/portal-api";
-import { emptyPostponementSelection, hasPostponementSelection, postponementQuery, readPostponementSelection, unrecordedExecutor, type PostponementSelection } from "../lib/postponement-selection";
+import { emptyPostponementSelection, hasPostponementFilters, hasPostponementSelection, postponementOrderKinds, postponementQuery, postponementSorts, readPostponementSelection, unrecordedExecutor, type PostponementSelection } from "../lib/postponement-selection";
 import PostponementRegister from "./PostponementRegister";
 import type { RecordRow } from "./RecordDrawer";
 import type { Chart } from "./RecordTable";
@@ -34,7 +34,7 @@ function Bars({ chart, selected, onChoose }: { chart: Chart; selected?: string; 
     <div className={styles.bars}>{named.map(point => <button type="button" key={point.label} className={styles.bar} title={point.label + ": " + count(point.value) + " kejadian"} aria-pressed={selected === point.label} data-filter-group={chart.group} data-filter-value={point.label} onClick={() => onChoose(point.label)}>
       <span className={styles.barLabel}>{point.label}</span><span className={styles.track} aria-hidden="true"><i style={{ width: point.value / max * 100 + "%", background: "#" + (point.color ?? "B77916") }} /></span><strong>{count(point.value)}</strong>
     </button>)}</div>
-    {remainder && <p className={styles.remainder}>{named.length} kelompok terbesar · {remainder.label}: <strong>{count(remainder.value)} kejadian</strong>. Semua kelompok tersedia di filter pelaksana.</p>}
+    {remainder && <p className={styles.remainder}>{named.length} kelompok terbesar · {remainder.label}: <strong>{count(remainder.value)} kejadian</strong>. {chart.group === executorGroup ? "Cari nama untuk melihat pelaksana lainnya." : "Seluruh kejadian tetap tersedia di daftar."}</p>}
   </>;
 }
 
@@ -46,7 +46,6 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const [number, setNumber] = useState(1);
   const [size, setSize] = useState(10);
   const [revision, setRevision] = useState(0);
-  const [notice, setNotice] = useState("");
   const [result, setResult] = useState<ResponseState>({ key: "" });
   const [comparisons, setComparisons] = useState<{ key: string; data?: Result[]; error?: string }>({ key: "" });
   const query = new URLSearchParams(Object.entries(analysisSource(registerOption, lab, year)).map(([key, value]) => [key, String(value)]));
@@ -72,7 +71,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const charts = comparisons.key === baseQuery ? comparisons : undefined;
   const options = (label: string) => result.data?.facets.find(facet => facet.label === label)?.options ?? [];
   const choose = (selection: PostponementSelection) => {
-    setDraft(selection); setApplied(selection); setNumber(1); setNotice("");
+    setDraft(selection); setApplied(selection); setNumber(1);
     const next = new URLSearchParams({ year });
     if (lab) next.set("lab", lab);
     if (registerOption.source.directorate !== undefined) next.set("directorate", String(registerOption.source.directorate));
@@ -81,18 +80,13 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   };
   const apply = (event: FormEvent) => {
     event.preventDefault();
-    if (draft.from && draft.to && draft.from > draft.to) { setNotice("Tanggal akhir harus sama atau sesudah tanggal mulai."); return; }
-    if (draft.minDays && draft.maxDays && Number(draft.minDays) > Number(draft.maxDays)) { setNotice("Batas hari maksimum harus sama atau lebih besar dari minimum."); return; }
-    choose({ ...draft, search: draft.search.trim() });
+    choose({ ...draft, name: draft.name.trim() });
   };
   const href = (group: string) => {
     const option = page.charts.find(item => item.source.direction === "postponed" && item.group === group) ?? registerOption;
     const path = analysisDetailPath(page, option, lab, year);
     return path + (hasPostponementSelection(applied) ? "&explore=" + encodeURIComponent(JSON.stringify(applied)) : "");
   };
-  const select = (key: "executor" | "reason" | "quality" | "timing", label: string, group: string, all: string) => <label>{label}<select value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })}>
-    <option value="">{all}</option>{options(group).map(option => <option key={option.value} value={option.value || unrecordedExecutor}>{option.value || "Tidak tercatat"}</option>)}
-  </select></label>;
   const busy = !current;
   const pagination = cohortData && <nav className={styles.pagination} aria-label="Halaman kejadian pengunduran">
     <label>Baris per halaman<select value={size} onChange={event => { setSize(Number(event.target.value)); setNumber(1); }}><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
@@ -109,7 +103,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       } else {
         const key = group === executorGroup ? "executor" : "reason";
         const chosen = value === "Tidak tercatat" ? unrecordedExecutor : value;
-        choose({ ...applied, [key]: applied[key] === chosen ? "" : chosen });
+        choose({ ...applied, [key]: applied[key] === chosen ? "" : chosen, ...(key === "executor" ? { name: "" } : {}) });
       }
     }} />}</div>
     {group === "Kelompok Alasan" && <p className={styles.note}>Kelompok merupakan olahan kata kunci; teks alasan asli ada pada rincian kejadian.</p>}
@@ -119,24 +113,14 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   return <section className={styles.explorer} aria-label="Jelajahi pengunduran target selesai">
     <form className={styles.filters} onSubmit={apply}>
       <div className={styles.mainFilters}>
-        <label>Cari kejadian<input type="search" value={draft.search} maxLength={200} placeholder="Order, alat, nama pelaksana, atau alasan…" onChange={event => setDraft({ ...draft, search: event.target.value })} /></label>
-        {select("executor", "Pelaksana terkait alat", executorGroup, "Semua pelaksana / kelompok")}
-        {select("reason", "Kelompok alasan", "Kelompok Alasan", "Semua alasan")}
-        <div className={styles.actions}><button type="submit">Terapkan</button><button type="button" aria-label="Reset filter kejadian" onClick={() => choose({ ...emptyPostponementSelection })}><RotateCcw size={15} aria-hidden="true" />Reset</button></div>
+        <label>Jenis order<select value={draft.orderKind} onChange={event => choose({ ...draft, orderKind: event.target.value })}><option value="">Semua order</option>{postponementOrderKinds.filter(kind => kind === draft.orderKind || options("Jenis Order").some(option => option.value === kind)).map(kind => <option key={kind} value={kind}>{kind}</option>)}</select></label>
+        <label>Cari nama pelaksana<input type="search" value={draft.name} maxLength={120} placeholder="Ketik sebagian nama…" onChange={event => setDraft({ ...draft, name: event.target.value, executor: "" })} /></label>
+        <label>Urutkan<select value={draft.sort} onChange={event => choose({ ...draft, sort: event.target.value })}>{postponementSorts.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <div className={styles.actions}><button type="submit">Cari</button><button type="button" aria-label="Reset filter kejadian" onClick={() => choose({ ...emptyPostponementSelection })}><RotateCcw size={15} aria-hidden="true" />Reset</button></div>
       </div>
-      <details className={styles.advanced} open={!!(applied.quality || applied.timing || applied.from || applied.to || applied.minDays || applied.maxDays)}>
-        <summary>Filter tanggal dan rincian pengunduran</summary><div className={styles.extraFilters}>
-          {select("quality", "Kelengkapan alasan", "Kelengkapan Alasan", "Semua kelengkapan")}
-          {select("timing", "Waktu perubahan target", "Waktu Perubahan", "Semua waktu perubahan")}
-          <label>Tanggal perubahan mulai<input type="date" value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
-          <label>Tanggal perubahan akhir<input type="date" value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
-          <label>Mundur minimum (hari)<input type="number" min="0" max="999999" step="1" placeholder="Tanpa batas" value={draft.minDays} onChange={event => setDraft({ ...draft, minDays: event.target.value })} /></label>
-          <label>Mundur maksimum (hari)<input type="number" min="0" max="999999" step="1" placeholder="Tanpa batas" value={draft.maxDays} onChange={event => setDraft({ ...draft, maxDays: event.target.value })} /></label>
-        </div>
-      </details>
-      {notice && <p role="alert" className={styles.notice}>{notice}</p>}
+      {(applied.executor || applied.reason) && <div className={styles.chartFilters} aria-label="Pilihan dari grafik">{(["executor", "reason"] as const).filter(key => applied[key]).map(key => <button type="button" key={key} aria-label={"Hapus pilihan " + (key === "executor" ? "pelaksana" : "alasan")} onClick={() => choose({ ...applied, [key]: "" })}>{key === "executor" ? "Pelaksana: " : "Alasan: "}{applied[key] === unrecordedExecutor ? "Tidak tercatat" : applied[key]}<X size={14} aria-hidden="true" /></button>)}</div>}
     </form>
-    <div aria-live="polite" aria-atomic="true"><dl className={styles.metrics}>{(cohortData?.metrics ?? [{ label: "Kejadian pengunduran target" }, { label: "Alat terdampak" }, { label: "Alasan belum rinci" }, { label: "Alasan umum" }]).map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{"value" in metric ? count(metric.value as number) : "…"}</dd></div>)}</dl><p className={styles.selectionNote}>{cohortData ? hasPostponementSelection(applied) ? count(cohortData.total) + " dari " + count(cohortData.sourceTotal) + " kejadian sesuai filter. Grafik dan daftar menggunakan pilihan yang sama." : "Klik bar untuk menyaring kejadian, atau gunakan filter di atas." : current?.error ?? "Memuat kejadian…"}</p></div>
+    <div aria-live="polite" aria-atomic="true"><dl className={styles.metrics}>{(cohortData?.metrics ?? [{ label: "Kejadian pengunduran target" }, { label: "Alat terdampak" }, { label: "Alasan belum rinci" }, { label: "Alasan umum" }]).map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{"value" in metric ? count(metric.value as number) : "…"}</dd></div>)}</dl><p className={styles.selectionNote}>{cohortData ? hasPostponementFilters(applied) ? count(cohortData.total) + " dari " + count(cohortData.sourceTotal) + " kejadian sesuai filter. Grafik dan daftar menggunakan pilihan yang sama." : "Klik bar untuk menyaring kejadian, atau gunakan filter di atas." : current?.error ?? "Memuat kejadian…"}</p></div>
     {current?.error && <p role="alert" className={styles.notice}>{current.error} <button type="button" onClick={() => { setResult({ key: "" }); setComparisons({ key: "" }); setRevision(revision + 1); }}>Coba lagi</button></p>}
     <div className={styles.grid}>
       {card("Bidang", "Kejadian pengunduran target menurut laboratorium", charts?.data?.[0], charts?.error)}

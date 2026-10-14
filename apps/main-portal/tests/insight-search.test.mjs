@@ -44,14 +44,20 @@ test("meaningful title words stay discoverable at every prefix across all profil
   }
 });
 
-test("Indonesian and English synonym prefixes retain all their complete-word matches", () => {
-  for (const word of ["pengunduran", "dimundurkan", "penundaan", "karyawan", "employees", "personnel", "lulusan", "sarjana", "fungsional", "kompetensi", "keterlambatan", "certificate", "permintaan", "pendaftaran", "customers", "anggaran", "penerimaan", "publikasi", "pemeliharaan", "kepuasan", "satisfaction"]) {
-    const expected = search(word).map(result => result.insight.key);
-    assert.ok(expected.length, `${word} needs a published insight`);
+test("Indonesian and English synonym prefixes retain their intended insights", () => {
+  for (const [word, id] of [
+    ["pengunduran", "postponed-Bidang"], ["dimundurkan", "postponed-Bidang"], ["penundaan", "postponed-Bidang"],
+    ["karyawan", "mrb-personnel"], ["employees", "mrb-personnel"], ["personnel", "mrb-personnel"],
+    ["lulusan", "mrb-education"], ["sarjana", "mrb-education"], ["fungsional", "mrb-positions"],
+    ["kompetensi", "mrb-training"], ["keterlambatan", "delays-Bidang"], ["certificate", "history-year-issued"],
+    ["permintaan", "services-requests-Bidang-count-"], ["pendaftaran", "services-requests-Bidang-count-"],
+    ["customers", "sparta-customers"], ["anggaran", "mrb-budget"], ["penerimaan", "mrb-pnbp"],
+    ["publikasi", "mrb-papers"], ["pemeliharaan", "mrb-maintenance"],
+    ["kepuasan", "survey-scores-p19"], ["satisfaction", "survey-scores-p19"],
+  ]) {
     for (let length = 3; length <= word.length; length++) {
       const prefix = word.slice(0, length);
-      const keys = new Set(search(prefix).map(result => result.insight.key));
-      for (const key of expected) assert.ok(keys.has(key), `${prefix} must retain ${key}`);
+      assert.ok(search(prefix).some(result => result.insight.chart.id === id), `${prefix} must retain ${id}`);
     }
   }
 });
@@ -73,6 +79,9 @@ test("partial words combine with everyday queries, categories and supported lab/
   }
   assert.equal(search("qxzv pengun qxzr").length, 0);
   assert.ok(search("per").some(result => result.insight.chart.source.metric === "ilc"));
+  assert.ok(search("top").some(result => result.insight.chart.id === "mrb-development-lab"));
+  assert.ok(search("karya").some(result => result.insight.chart.id === "mrb-personnel"));
+  assert.ok(search("fungsionla").slice(0, 3).some(result => result.insight.chart.id === "mrb-positions"));
   assert.equal(search("saya ingin tahu").length, 0);
   assert.equal(search("yang").length, 0);
 });

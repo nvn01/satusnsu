@@ -62,7 +62,9 @@ function lexicalTokens(value: string) {
   return [...new Set(normalizeInsightQuery(value).split(/\s+/).filter(word => word && !stopwords.has(word)))];
 }
 function tokens(value: string) {
-  return [...new Set(lexicalTokens(value).map(word => synonyms.get(word) ?? word))];
+  // Deduplicate concepts, but match the spelling the user is typing. A complete
+  // synonym ("top", "karya") can also begin a different word ("topik", "karyawan").
+  return [...new Map(lexicalTokens(value).map(word => [synonyms.get(word) ?? word, word])).values()];
 }
 
 function meaning(chart: AnalysisOption): [string, string] {

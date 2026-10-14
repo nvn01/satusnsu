@@ -290,12 +290,12 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, initialGroup, explorable = false, onPeriodChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void }) {
+export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void }) {
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<FilterValues>(() => typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {});
-  const [bounds, setBounds] = useState<BoundsValues>({});
-  const [range, setRange] = useState<Range>({ from: "", to: "" });
+  const [search, setSearch] = useState(initialSelection?.search ?? "");
+  const [filters, setFilters] = useState<FilterValues>(() => initialSelection?.filters ?? (typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {}));
+  const [bounds, setBounds] = useState<BoundsValues>(initialSelection?.bounds ?? {});
+  const [range, setRange] = useState<Range>(initialSelection?.range ?? { from: "", to: "" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const group = initialGroup ?? "";

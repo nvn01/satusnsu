@@ -5,9 +5,9 @@ import styles from "./postponement-register.module.css";
 const field = (row: RecordRow, label: string) => row.details.find(item => item.label === label)?.value ?? "";
 const day = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z")) : value || "Belum tercatat";
 
-export default function PostponementRegister({ rows, total }: { rows: RecordRow[]; total: number }) {
+export default function PostponementRegister({ rows, total, start }: { rows: RecordRow[]; total: number; start?: number }) {
   return <div className={styles.register}>
-    <p className={styles.caption}>{rows.length} dari {total.toLocaleString("id-ID")} kejadian · buka baris untuk rincian.</p>
+    <p className={styles.caption}>{total === 0 ? "Tidak ada kejadian sesuai filter." : `${start === undefined ? rows.length : `${start + 1}–${start + rows.length}`} dari ${total.toLocaleString("id-ID")} kejadian · buka baris untuk rincian.`}</p>
     <div className={styles.columns} aria-hidden="true"><span>Order / laboratorium</span><span>Pelaksana terkait alat</span><span>Alasan</span><span>Mundur</span><span /></div>
     <ol>{rows.map(row => <li key={row.id}>
       <details className={styles.event} data-chart-controls data-event={row.sourceId}>

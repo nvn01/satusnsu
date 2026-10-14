@@ -10,6 +10,7 @@ import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
+import PostponementExplorer from "./PostponementExplorer";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
@@ -139,7 +140,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   </article>;
 }
 
-export default function AnalysisOverview({ page, initialLab, initialYear = "2026", initialForm = "p19" }: { page: AnalysisPage; initialLab: string; initialYear?: string; initialForm?: string }) {
+export default function AnalysisOverview({ page, initialLab, initialYear = "2026", initialForm = "p19", initialSelection }: { page: AnalysisPage; initialLab: string; initialYear?: string; initialForm?: string; initialSelection?: string }) {
   const router = useRouter();
   const scope = (page.charts[0]?.source.directorate ?? "mrb") as Directorate;
   const mrbLaboratories = laboratoriesFor(scope);
@@ -173,7 +174,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         {page.slug === "turnaround-time" && <p className={styles.focusNote}>Tinjau kejadian per lab, alasan sumber, dan pelaksana yang terkait alat. Nama pengubah target belum tersedia; kewajaran alasan memerlukan peninjauan.</p>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
-        <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}</div>
+        {page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register") ? <section className={styles.overviewGroup}><h2>Pengunduran target selesai</h2><PostponementExplorer key={lab + year} page={page} lab={lab} year={year} initialSelection={initialSelection} onChooseLab={chooseLab} /></section> : <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} />)}</div></section>)}</div>}
         {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei dan masukan pelanggan</summary><div>{page.charts.filter(chart => chart.overview === false && chart.source.metric !== "scores").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.slug === "turnaround-time" && <details className={styles.sourceDetails}><summary>Rincian alasan dan indikator layanan lainnya</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.labEntry && lab === "massa" && page.charts.some(chart => chart.source.view === "mrq") && <details className={styles.sourceDetails}><summary>Rincian tambahan sumber MRQ · Massa</summary><p>Olahan sublingkup dan tagihan bertanggal bayar pada sumber MRQ tersedia khusus Massa.</p><div>{page.charts.filter(chart => chart.source.view === "mrq").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}

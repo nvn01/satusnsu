@@ -6,10 +6,11 @@ import { ArrowLeft } from "lucide-react";
 import { type AnalysisPage, analysisPath, analysisSource, analysisYears } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
+import { hasPostponementSelection, postponementTableSelection, readPostponementSelection } from "../lib/postponement-selection";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
 
-export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; initial: { chart: string; lab: string; year: string; snapshot: string } }) {
+export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; initial: { chart: string; lab: string; year: string; snapshot: string; explore?: string } }) {
   const chart = page.charts.find(item => item.id === initial.chart)!;
   const scope = (chart.source.directorate ?? "mrb") as Directorate;
   const mrbLaboratories = laboratoriesFor(scope);
@@ -21,6 +22,9 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
   const source = analysisSource(chart, lab, year, snapshot);
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
+  const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" ? initial.explore : "");
+  if (page.slug === "turnaround-time") overviewQuery.set("year", year);
+  if (hasPostponementSelection(selection)) overviewQuery.set("explore", JSON.stringify(selection));
   if ((page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);
   if (chart.source.directorate !== undefined) overviewQuery.set("directorate", scope);
   const overview = analysisPath(page) + (overviewQuery.size ? "?" + overviewQuery : "");
@@ -32,6 +36,6 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => { setPeriod(undefined); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>}
-    <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} description={chart.title} onPeriodChange={setPeriod} explorable />
+    <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} initialSelection={hasPostponementSelection(selection) ? postponementTableSelection(selection) : undefined} description={chart.title} onPeriodChange={setPeriod} explorable />
   </section>;
 }

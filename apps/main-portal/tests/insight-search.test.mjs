@@ -27,6 +27,56 @@ test("ordinary questions, English synonyms and swapped-letter typos find the int
   assert.ok(search("order belum selesai").slice(0, 5).some(result => result.insight.chart.source.metric === "queue"));
 });
 
+test("meaningful title words stay discoverable at every prefix across all profiles", () => {
+  const filler = new Set("dengan untuk dari pada sampai menurut setiap terhadap secara antara dalam terkait yang data".split(" "));
+  for (const profile of ["mrb", "tk", "deputy"]) {
+    const entries = buildInsightCatalogue(pagesForProfile(profile));
+    for (const insight of entries) {
+      const titleWords = new Set(normalizeInsightQuery(insight.title).split(" ").filter(word => /^[a-z]{4,}$/.test(word) && !filler.has(word)));
+      for (const word of titleWords) {
+        // No lab/year extraction: check title matching for the whole catalogue.
+        for (let length = 3; length <= word.length; length++) {
+          const prefix = word.slice(0, length);
+          assert.ok(searchInsights(entries, prefix, []).some(result => result.insight.key === insight.key), `${profile}: ${prefix} must retain ${insight.title}`);
+        }
+      }
+    }
+  }
+});
+
+test("Indonesian and English synonym prefixes retain all their complete-word matches", () => {
+  for (const word of ["pengunduran", "dimundurkan", "penundaan", "karyawan", "employees", "personnel", "lulusan", "sarjana", "fungsional", "kompetensi", "keterlambatan", "certificate", "permintaan", "pendaftaran", "customers", "anggaran", "penerimaan", "publikasi", "pemeliharaan", "kepuasan", "satisfaction"]) {
+    const expected = search(word).map(result => result.insight.key);
+    assert.ok(expected.length, `${word} needs a published insight`);
+    for (let length = 3; length <= word.length; length++) {
+      const prefix = word.slice(0, length);
+      const keys = new Set(search(prefix).map(result => result.insight.key));
+      for (const key of expected) assert.ok(keys.has(key), `${prefix} must retain ${key}`);
+    }
+  }
+});
+
+test("partial words combine with everyday queries, categories and supported lab/year filters", () => {
+  for (const query of ["pengun", "target pengun", "alasan pengun", "saya mau tahu pengun", "karyaw pendidikan", "skor kepua", "employ education", "sertifkiat"]) {
+    assert.ok(search(query).length, query);
+  }
+  const postponed = searchInsights(catalogue, "pengun", labs, "services");
+  assert.ok(postponed.some(result => result.insight.chart.id === "postponed-Pelaksana tercatat pada alat"));
+  assert.ok(postponed.every(result => result.insight.section === "services"));
+  assert.equal(searchInsights(catalogue, "pengun", labs, "qms").length, 0);
+  const filtered = search("pengun Massa 2025");
+  assert.ok(filtered.length);
+  for (const result of filtered) {
+    const url = new URL(result.href, "https://example.test");
+    assert.equal(url.searchParams.get("lab"), "massa");
+    assert.equal(url.searchParams.get("year"), "2025");
+  }
+  assert.equal(search("qxzv pengun qxzr").length, 0);
+  assert.ok(search("per").some(result => result.insight.chart.source.metric === "ilc"));
+  assert.equal(search("saya ingin tahu").length, 0);
+  assert.equal(search("yang").length, 0);
+});
+
 test("catalogue comes from actual allowed chart routes and keeps distinct cohorts", () => {
   assert.ok(catalogue.length > 75);
   assert.equal(new Set(catalogue.map(item => item.key)).size, catalogue.length);

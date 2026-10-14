@@ -53,12 +53,16 @@ const vocabulary = [
   ["jumlah", "banyaknya", "count", "total"],
 ];
 const synonyms = new Map(vocabulary.flatMap(([canonical, ...words]) => [canonical, ...words].map(word => [word, canonical] as const)));
+const synonymVariants = new Map(vocabulary.map(words => [words[0], words]));
 const stopwords = new Set("saya aku gw gue kami kita mau ingin pengen tahu tau liat lihat melihat cari carikan mencari tolong dong tentang data insight insights chart charts diagram grafik yang yg dan atau dengan untuk dari pada di ke itu ini nya apakah bagaimana kenapa mana apa siapa berapa berapakah the a an of for to how what which want know show me us please can you is are do does we have many much about per menurut ada sudah masih belum bisa sampai setiap tiap semua paling selama sejak antara terhadap secara pakai pakainya dalam terkait berdasarkan".split(" "));
 export function normalizeInsightQuery(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
+function lexicalTokens(value: string) {
+  return [...new Set(normalizeInsightQuery(value).split(/\s+/).filter(word => word && !stopwords.has(word)))];
+}
 function tokens(value: string) {
-  return [...new Set(normalizeInsightQuery(value).split(/\s+/).filter(word => word && !stopwords.has(word)).map(word => synonyms.get(word) ?? word))];
+  return [...new Set(lexicalTokens(value).map(word => synonyms.get(word) ?? word))];
 }
 
 function meaning(chart: AnalysisOption): [string, string] {
@@ -135,7 +139,13 @@ export function buildInsightCatalogue(pages: AnalysisPage[]): Insight[] {
     const [description, aliases] = meaning(chart);
     const terms = new Map<string, number>();
     for (const [text, weight] of [[chart.title, 8], [aliases, 6], [page.label, 2], [chart.group, 2]] as const) {
-      for (const token of tokens(text)) terms.set(token, Math.max(terms.get(token) ?? 0, weight));
+      // Keep complete spellings in the index: canonical-only terms lose valid
+      // prefixes such as "pengun", "karyaw" and "employ" while typing.
+      for (const word of lexicalTokens(text)) {
+        for (const token of synonymVariants.get(synonyms.get(word) ?? word) ?? [word]) {
+          terms.set(token, Math.max(terms.get(token) ?? 0, weight));
+        }
+      }
     }
     return [{ key: `${page.section}/${page.slug}/${chart.id}`, title: chart.title, pageLabel: page.label, section: page.section, description, page, chart, terms }];
   }));
@@ -177,6 +187,10 @@ export function searchInsights(catalogue: Insight[], query: string, labs: Search
   if (lab) for (const term of labTerms[lab.field]) normalized = (` ${normalized} `).replaceAll(` ${term} `, " ").trim();
   normalized = normalized.replace(/\b20\d{2}\b/g, " ");
   const words = tokens(normalized).slice(0, 24);
+  // A standalone fragment can also be a filler word ("per" in
+  // "perbandingan"). Keep it searchable without restoring sentence filler.
+  const fragment = normalized.trim();
+  if (!words.length && /^[a-z]{3,}$/.test(fragment) && catalogue.some(insight => [...insight.terms.keys()].some(term => term.startsWith(fragment)))) words.push(fragment);
   const hasQuery = !!normalizeInsightQuery(query);
   // A sentence consisting only of filler is not a match for every insight.
   if (hasQuery && !words.length && !year && !lab && !years.length) return [];

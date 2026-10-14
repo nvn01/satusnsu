@@ -22,7 +22,7 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
   const source = analysisSource(chart, lab, year, snapshot);
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
-  const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" ? initial.explore : "");
+  const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
   if (page.slug === "turnaround-time") overviewQuery.set("year", year);
   if (hasPostponementSelection(selection)) overviewQuery.set("explore", JSON.stringify(selection));
   if ((page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);

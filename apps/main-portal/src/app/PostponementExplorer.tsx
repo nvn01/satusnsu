@@ -68,6 +68,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const current = result.key === recordQuery ? result : undefined;
   const data = current?.data;
   const cohortData = result.baseKey === baseQuery ? result.data : undefined;
+  const listData = data ?? cohortData;
   const charts = comparisons.key === baseQuery ? comparisons : undefined;
   const options = (label: string) => result.data?.facets.find(facet => facet.label === label)?.options ?? [];
   const choose = (selection: PostponementSelection) => {
@@ -95,7 +96,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const busy = !current;
   const pagination = cohortData && <nav className={styles.pagination} aria-label="Halaman kejadian pengunduran">
     <label>Baris per halaman<select value={size} onChange={event => { setSize(Number(event.target.value)); setNumber(1); }}><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
-    <span>{cohortData.total ? count((cohortData.page - 1) * cohortData.pageSize + 1) + "–" + count(Math.min(cohortData.page * cohortData.pageSize, cohortData.total)) : "0"} dari {count(cohortData.total)} kejadian</span>
+    <span role="status">{busy ? "Memuat halaman…" : (cohortData.total ? count((cohortData.page - 1) * cohortData.pageSize + 1) + "–" + count(Math.min(cohortData.page * cohortData.pageSize, cohortData.total)) : "0") + " dari " + count(cohortData.total) + " kejadian"}</span>
     <div><button type="button" aria-label="Halaman kejadian sebelumnya" disabled={cohortData.page <= 1 || busy} onClick={() => setNumber(cohortData.page - 1)}><ChevronLeft size={16} /></button><label>Halaman<select aria-label="Halaman kejadian" value={cohortData.page} disabled={busy} onChange={event => setNumber(Number(event.target.value))}>{Array.from({ length: Math.max(1, Math.ceil(cohortData.total / cohortData.pageSize)) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label><span>/ {Math.max(1, Math.ceil(cohortData.total / cohortData.pageSize))}</span><button type="button" aria-label="Halaman kejadian berikutnya" disabled={cohortData.page * cohortData.pageSize >= cohortData.total || busy} onClick={() => setNumber(cohortData.page + 1)}><ChevronRight size={16} /></button></div>
   </nav>;
   const footer = (group: string) => <Link className={styles.footer} href={href(group)}><Table2 size={15} aria-hidden="true" />Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>;
@@ -142,10 +143,10 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       {card("Kelompok Alasan", "Kelompok alasan pengunduran target (olahan)", charts?.data?.[1], charts?.error)}
       {card(executorGroup, "Pengunduran target menurut pelaksana terkait alat", cohortData, current?.error)}
       <article className={styles.card + " " + styles.wide} data-chart={registerOption.id} data-visual-type="register" aria-busy={busy}>
-        <h3>{analysisPeriodTitle(registerOption.title, data?.period, year)}</h3>
-        <div className={styles.register}>{data ? <PostponementRegister key={recordQuery} rows={data.records} total={data.total} start={(data.page - 1) * data.pageSize} /> : <p role={current?.error ? "alert" : "status"}>{current?.error ?? "Memuat daftar kejadian…"}</p>}</div>
+        <h3>{analysisPeriodTitle(registerOption.title, cohortData?.period, year)}</h3>
+        <div className={styles.register} aria-busy={busy} inert={busy}>{listData ? <PostponementRegister key={data ? recordQuery : result.key} rows={listData.records} total={listData.total} start={(listData.page - 1) * listData.pageSize} /> : <p role={current?.error ? "alert" : "status"}>{current?.error ?? "Memuat daftar kejadian…"}</p>}</div>
         {pagination}
-        {data?.period?.lastDate && <p className={styles.note}>Sumber: SPARTA · tanggal perubahan terakhir {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(data.period.lastDate + "T00:00:00Z"))}.</p>}
+        {cohortData?.period?.lastDate && <p className={styles.note}>Sumber: SPARTA · tanggal perubahan terakhir {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(cohortData.period.lastDate + "T00:00:00Z"))}.</p>}
         {footer(executorGroup)}
       </article>
     </div>

@@ -15,6 +15,7 @@
 .remainder{margin:12px 0 0;color:#557187;font-size:12px;line-height:1.6}.note{margin:0;padding:0 18px 14px;font-size:11px;line-height:1.6;color:#557187}
 .footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;padding:12px;border-top:1px solid #dceaf3;background:#f7fbfe;color:#17618b;text-decoration:none;font-size:13px}.footer:hover{text-decoration:underline}
 .register{padding:6px 18px 16px;min-width:0}.register>p{color:#557187;font-size:13px}
+.register[aria-busy=true]{opacity:.65}
 .pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-top:1px solid #dceaf3;color:#557187;font-size:12px}.pagination label{display:flex;align-items:center;gap:8px}.pagination select{padding:7px;border:1px solid #bdd7e7;border-radius:5px;background:#fff;color:#173d52;font:inherit}.pagination>div{display:flex;align-items:center;gap:10px}.pagination button{display:grid;place-items:center;width:34px;height:34px;background:#f5fafe;border:1px solid #dceaf3;border-radius:5px;color:#17618b;cursor:pointer}.pagination button:disabled{opacity:.4;cursor:default}
 .explorer button svg{width:16px;height:16px;flex:0 0 16px}
 @media(max-width:1200px){.mainFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.mainFilters>label:first-child{grid-column:1/-1}.actions{justify-content:flex-end;grid-column:1/-1}}

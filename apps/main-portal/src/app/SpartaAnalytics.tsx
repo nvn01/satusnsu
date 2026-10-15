@@ -11,6 +11,8 @@ import styles from "./sparta-analytics.module.css";
 import SpartaActivities from "./SpartaActivities";
 import ValidatedActivities from "./ValidatedActivities";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { coveredMonthlyValues } from "../lib/time-series";
+import MrbVisual from "./MrbVisual";
 
 type Item = { name: string; count: number };
 type TargetDivision = { name: string; total: number; known: number; onTime: number };
@@ -32,13 +34,13 @@ const displayDivision = (value: string) => divisionNames[value] ?? value;
 const number = (value: number) => value.toLocaleString("id-ID");
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value)) : "–";
 
-function Panel({ title, kicker, onOpen, children, className = "" }: {
+function Panel({ title, kicker, chartId, kind, onOpen, children, className = "" }: {
   title: string; kicker: string; chartId: string; note?: string; onOpen: () => void;
-  children: React.ReactNode; className?: string;
+  children: React.ReactNode; className?: string; kind?: string;
 }) {
-  return <article className={`${styles.panel} ${className}`}>
+  return <article className={`${styles.panel} ${className}`} data-chart={chartId} data-visual-type={kind}>
     <header className={styles.panelHeader}><div><span>{kicker}</span><h3>{title}</h3></div><button type="button" onClick={onOpen} aria-label={`Lihat data ${title}`}>Lihat data <span aria-hidden="true">↗</span></button></header>
-    <DashboardChartPreview label={title} onOpen={onOpen}>{children}</DashboardChartPreview>
+    <DashboardChartPreview label={title} kind={kind} onOpen={onOpen}>{children}</DashboardChartPreview>
   </article>;
 }
 
@@ -82,7 +84,6 @@ export default function SpartaAnalytics({ summary = false, showKpis = true, show
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
   }, [active, close]);
-  const maxMonth = Math.max(...(data?.monthly ?? [1]), 1);
   const onTimePct = data && data.targetKnown ? data.onTime / data.targetKnown * 100 : 0;
   const sourceDate = data?.sourceAsOf ? date(data.sourceAsOf) : "18 Sep 2026";
   const showAll = () => open("all", "", "Semua sertifikat pada ekspor", "Seluruh baris sertifikat yang membentuk angka pada dasbor.");
@@ -132,8 +133,8 @@ export default function SpartaAnalytics({ summary = false, showKpis = true, show
     <DashboardSection title="Volume layanan">
     <p className={styles.sectionMeta}>Sertifikat · {sourceDate}</p>
     <div className={styles.heroGrid}>
-      <Panel title="Sertifikat per bulan" chartId="sparta-months" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")} note="Pilih batang untuk membuka sertifikat bulan tersebut.">
-        <div className={styles.monthChart} role="group" aria-label="Jumlah sertifikat per bulan">{data.monthly.map((count, index) => <button key={months[index]} type="button" className={styles.monthCell} onClick={() => open("month", String(index + 1), `Sertifikat ${months[index]} 2026`, `Sertifikat yang disahkan pada bulan ${months[index]} 2026.`)}><span className={styles.monthTrack}>{count ? <strong style={{ bottom: `calc(${count / maxMonth * 100}% + 3px)` }}>{number(count)}</strong> : null}<i style={{ height: `${count / maxMonth * 100}%` }} /></span><small>{months[index]}</small></button>)}</div>
+      <Panel title="Sertifikat per bulan" chartId="sparta-months" kind="line" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")}>
+        <MrbVisual overview compact plot={{ id: "sparta-months", title: "Sertifikat per bulan · 2026", type: "line", unit: "sertifikat", note: "Bulan setelah cutoff sumber tetap kosong.", categories: months, series: [{ label: "Sertifikat", color: "056992", values: coveredMonthlyValues(data.monthly, data.sourceAsOf, 2026) }] }} />
       </Panel>
       <Panel title="Menurut bidang MRB" chartId="sparta-divisions" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
         <RankedBars items={data.divisions} total={data.total} color="#dc5b41" label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />

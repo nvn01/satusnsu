@@ -64,7 +64,8 @@ func configureTableVisual(data *tableData, q url.Values) {
 			}
 		}
 	}
-	if view == "mrb" && group == "Kategori" && (metric == "pnbp" || metric == "certificates" || metric == "sni") && len(chart.Points) >= 3 && chartHasTimeAxis(*chart, q) {
+	annual := metric == "pnbp" || metric == "budget" || metric == "certificates" || metric == "sni" || metric == "training"
+	if view == "mrb" && group == "Kategori" && annual && (len(chart.Points) >= 3 || metric == "training" && len(chart.Points) >= 2) && chartHasTimeAxis(*chart, q) {
 		chart.Type = "line"
 		sortChartPoints(chart, func(label string) string { return label })
 	}
@@ -77,6 +78,10 @@ func configureTableVisual(data *tableData, q url.Values) {
 	if view == "sparta" && q.Get("chartId") == "sparta-months" {
 		chart.Type = "line"
 		configureDashboardChartCoverage(data, dashboardChartContracts["sparta-months"])
+	}
+	if view == "validated" && group == "Triwulan" && len(chart.Points) > 1 && chartHasTimeAxis(*chart, q) {
+		chart.Type = "line"
+		sortChartPoints(chart, func(label string) string { return label })
 	}
 	composition := view == "services" && (metric == "requests" && (group == "Jenis Layanan" || group == "Status Analitik") || metric == "locations" && group == "Penanda Insitu") || view == "recap" && metric == "frequency" && group == "Kelompok Pelanggan"
 	if composition && chartCanShowComposition(*chart) && !chart.Currency {
@@ -178,7 +183,7 @@ func chartHasTimeAxis(chart tableChart, q url.Values) bool {
 		switch q.Get("metric") {
 		case "pnbp-monthly":
 			return true
-		case "pnbp", "budget", "certificates", "sni":
+		case "pnbp", "budget", "certificates", "sni", "training":
 			for _, p := range chart.Points {
 				if year, err := strconv.Atoi(p.Label); err != nil || year < 2000 || year > 2100 {
 					return false

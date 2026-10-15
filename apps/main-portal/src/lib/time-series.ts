@@ -49,6 +49,21 @@ export function lineSegments(values: (number | null)[]) {
   return segments;
 }
 
+// Keep direct values useful on small screens without squeezing their text.
+// Dense plots label the latest observation; individual points retain all values.
+export function lineValueLabelIndices(labels: (string | null)[], positions: number[], width: number, fontSize: number) {
+  const known = labels.flatMap((label, index) => label === null ? [] : [index]);
+  if (!known.length) return [];
+  const latest = known[known.length - 1];
+  if (labels.length > 8) return [latest];
+  for (let i = 1; i < known.length; i++) {
+    const previous = known[i - 1], current = known[i];
+    const gap = (labels[previous]!.length + labels[current]!.length) * fontSize * .58 / 2 + 8;
+    if (Math.abs(positions[current] - positions[previous]) * width < gap) return [latest];
+  }
+  return known;
+}
+
 export function coveredMonthlyValues(values: number[], cutoff: string | null, year: number) {
   const month = cutoff && /^20\d{2}-(0[1-9]|1[0-2])-/.test(cutoff) ? (Number(cutoff.slice(0, 4)) - year) * 12 + Number(cutoff.slice(5, 7)) - 1 : values.findLastIndex(value => value > 0);
   return values.map((value, index) => index > month && value === 0 ? null : value);

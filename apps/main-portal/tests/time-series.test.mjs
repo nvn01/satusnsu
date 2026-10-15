@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { coveredMonthlyValues, lineAxis, lineSegments } from "../src/lib/time-series.ts";
+import { coveredMonthlyValues, lineAxis, lineSegments, lineValueLabelIndices } from "../src/lib/time-series.ts";
 
 test("annual lines retain real gaps and two-period comparisons do not invent observations", () => {
   const axis = lineAxis(["2020", "2022", "2026"], 360, 13);
@@ -53,4 +53,15 @@ test("monthly source cutoff preserves quiet months and never hides a positive ob
 test("unknown cutoff falls back to the last observed month without inventing later zeros", () => {
   assert.deepEqual(coveredMonthlyValues([0, 2, 0, 0], null, 2026), [0, 2, null, null]);
   assert.deepEqual(coveredMonthlyValues([0, 0], null, 2026), [null, null]);
+});
+
+test("compact annual charts keep legible value labels while desktop and two-point charts retain direct values", () => {
+  const labels = ["52", "749", "969", "1.183", "1.286", "1.306", "971"];
+  const positions = lineAxis(["2020", "2021", "2022", "2023", "2024", "2025", "2026"], 600, 13).positions;
+  assert.deepEqual(lineValueLabelIndices(labels, positions, 188, 13), [6]);
+  assert.deepEqual(lineValueLabelIndices(labels, positions, 480, 13), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(lineValueLabelIndices(["8", "4"], [0, 1], 118, 13), [0, 1]);
+  assert.deepEqual(lineValueLabelIndices(["0", null, "4", null], [0, 1 / 3, 2 / 3, 1], 220, 13), [0, 2]);
+  assert.deepEqual(lineValueLabelIndices([null, null], [0, 1], 220, 13), []);
+  assert.deepEqual(labels, ["52", "749", "969", "1.183", "1.286", "1.306", "971"]);
 });

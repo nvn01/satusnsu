@@ -17,6 +17,7 @@ import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
 import { sourceDataNote } from "../lib/analysis-notes";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
+import { chartPointSelection } from "../lib/chart-selection";
 
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
@@ -397,16 +398,17 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
       next[facet.label] = [missing && !facet.options.some(option => option.value === value) && facet.options.some(option => option.value === "") ? "" : value];
     };
     const context = chartContext ?? data.chart;
-    apply(context.group, category);
-    if (series) apply(context.seriesGroup, series);
+    const point = chartPointSelection(context, category, series);
+    apply(context.group, point.category);
+    if (point.series) apply(context.seriesGroup, point.series);
     // Keep the comparison chart and scale while point filters update the table.
     setChartContext(context);
     if (JSON.stringify(next) === JSON.stringify(filters)) {
-      setChartSelection({ category, series });
+      setChartSelection(point);
       return;
     }
     setFilters(next);
-    changed(true, { category, series });
+    changed(true, point);
   }
   function toggleRow(id: string, checked: boolean) {
     setSelection(previous => {

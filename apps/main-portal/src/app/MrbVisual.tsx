@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./mrb-performance.module.css";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import ChartLabel from "./ChartLabel";
 import { lineAxis, lineSegments } from "../lib/time-series";
 
@@ -22,6 +22,17 @@ const lines = (label: string, limit: number) => {
 };
 
 export default function MrbVisual({ plot, onPoint, compact = false, overview = false, widePreview = false, dashboardPreview = false, selection }: { plot: MrbPlot; onPoint?: (category: string, series?: string) => void; compact?: boolean; overview?: boolean; widePreview?: boolean; dashboardPreview?: boolean; selection?: { category: string; series?: string } | null }) {
+  const lineContainer = useRef<HTMLDivElement>(null);
+  const [lineWidth, setLineWidth] = useState<number>();
+  useEffect(() => {
+    if (plot.type !== "line" || !lineContainer.current) return;
+    const observer = new ResizeObserver(entries => {
+      const width = Math.round(entries[0].contentRect.width);
+      if (width > 0) setLineWidth(width);
+    });
+    observer.observe(lineContainer.current);
+    return () => observer.disconnect();
+  }, [plot.type]);
   const format = (n: number) => plot.unit === "IDR" ? amount(n) : `${number(n)}${plot.unit === "% target" ? "%" : ""}`;
   const pointColor = (i: number, color: string) => `#${plot.series.length === 1 ? plot.pointColors?.[i] ?? color : color}`;
   const click = (category: string, series?: string) => () => onPoint?.(category, series);
@@ -78,13 +89,17 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const left = dashboard ? 30 : widePreview ? 110 : menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
   // Keep a separate band for the unit and maximum-value labels. The plot's
   // height stays bounded in menu cards instead of scaling with the full page.
-  const top = dashboard ? 40 : overview || compact ? 42 : 46, height = dashboard ? 134 : widePreview ? 170 : menu ? 165 : compact ? 128 : 204, width = dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;
-  const axisSize = dashboard ? 14 : widePreview ? 16 : overview || compact ? 13 : 11;
+  const top = dashboard ? 40 : overview || compact ? 42 : 46;
+  const height = dashboard ? 134 : widePreview ? 170 : menu ? 165 : compact ? 128 : 204;
+  const frameWidth = plot.type === "line" && lineWidth ? lineWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
+  const frameHeight = dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
+  const width = plot.type === "line" && lineWidth ? Math.max(80, frameWidth - left - 18) : dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;
+  const axisSize = dashboard ? 14 : widePreview ? 16 : plot.type === "line" || overview || compact ? 13 : 11;
   const band = width / plot.categories.length;
   const timeline = lineAxis(plot.categories, width - band, axisSize);
   const x = (i: number) => plot.type === "line" ? left + band / 2 + (width - band) * timeline.positions[i] : left + band * (i + .5);
   const y = (v: number) => top + height - v / max * height;
-  return <><div className={`${styles.plotScroll} ${dashboard ? styles.dashboardPlot : ""}`}><svg viewBox={dashboard ? "0 0 320 194" : widePreview ? "0 0 960 276" : menu ? "0 0 560 276" : compact ? "0 0 420 232" : "0 0 720 345"} data-visual-type={plot.type} data-dashboard-preview={dashboard || undefined} data-wide-preview={widePreview || undefined} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize={axisSize} fill="#64748b">{plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={!widePreview && (compact || overview) && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{format(max * t / 4)}</text></g>)}
+  return <><div ref={lineContainer} className={`${styles.plotScroll} ${dashboard ? styles.dashboardPlot : ""}`}><svg viewBox={`0 0 ${frameWidth} ${frameHeight}`} data-visual-type={plot.type} data-dashboard-preview={dashboard || undefined} data-wide-preview={widePreview || undefined} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize={axisSize} fill="#64748b">{plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={plot.type !== "line" && !widePreview && (compact || overview) && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{format(max * t / 4)}</text></g>)}
     {!dashboard && plot.categories.map((cat, i) => {
       if (plot.type === "line") {
         const tick = timeline.ticks.find(tick => tick.index === i);

@@ -17,6 +17,7 @@
 .card button:focus-visible, .slicer select:focus-visible { outline: 2px solid #119cd9; outline-offset: -2px; }
 .plotScroll { max-width: 100%; overflow: auto; }
 .plot { display: block; width: 100%; min-width: 440px; height: auto; }
+.plot[data-visual-type="line"] { min-width: 0; }
 .preview .plot { min-width: 0; max-height: 220px; }
 .preview .plot[data-wide-preview="true"] { width: min(100%, 1100px); max-height: none; margin-inline: auto; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card { padding: 12px 12px 0; }

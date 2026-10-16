@@ -22,6 +22,7 @@
 .preview .plot[data-wide-preview="true"] { width: min(100%, 1100px); max-height: none; margin-inline: auto; }
 .plotScroll:has(> .plot[data-exact-amounts="true"]) { overflow-x: auto; overscroll-behavior-x: contain; }
 .plot[data-exact-amounts="true"], .preview .plot[data-exact-amounts="true"] { max-width: none; max-height: none; margin-inline: 0; font-variant-numeric: tabular-nums; }
+.plot[data-single-amount="true"], .preview .plot[data-single-amount="true"] { margin-inline: auto; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card { padding: 12px 12px 0; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card header { min-height: 44px; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card h3 { font-size: 14px; }

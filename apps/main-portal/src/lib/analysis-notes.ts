@@ -60,6 +60,7 @@ const spartaNotes: Record<string, string> = {
 
 export function sourceDataNote(source: Record<string, string | number>, group = ""): string {
   const view = String(source.view), metric = String(source.metric ?? ""), id = String(source.chartId ?? "");
+  if (view === "services" && metric === "request-outcomes") return "Satu baris adalah satu ID pendaftaran kalibrasi. Status utama mengikuti snapshot SPARTA, bukan status analitik turunan atau ukuran ketidakmampuan lab. Alasan penolakan dan pembatalan memakai catatan sumber masing-masing; alasan kosong tetap belum tersedia. Kelompok alasan masih sementara dan dapat bertumpang tindih. Tahun/rentang tanggal mengikuti pendaftaran. Tanggal konfirmasi dan pembatalan lab/pelanggan terpisah pada Rincian; tanggal kejadian terakhir bukan cutoff resmi. Aktor keputusan belum dapat dibuktikan dari staf, penyelia atau pengirim pesan. Export data mengambil seluruh cakupan tahun/lab; Ekspor terpilih mengikuti filter atau centang.";
   if (view === "mrb") return mrbNotes[metric] ?? "Grafik merangkum catatan dalam laporan MRB. Rincian menunjukkan data yang ikut dihitung; isian kosong berarti data belum tersedia.";
   if (view === "sparta") return spartaNotes[id] ?? "Grafik merangkum sertifikat 2026 yang sudah masuk ke aplikasi. Rincian sertifikat tersedia melalui Lihat data.";
   if (view === "survey") {

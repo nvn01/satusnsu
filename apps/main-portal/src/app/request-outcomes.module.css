@@ -1,0 +1,39 @@
+.explorer { min-width: 0; padding: 8px 0 28px; margin-bottom: 26px; border-bottom: 1px solid #d7e4ed; }
+.heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.heading h2 { margin: 0; font-size: 21px; line-height: 1.4; }
+.intro { margin: 10px 0 20px; color: #526c7d; font-size: 14px; line-height: 1.65; }
+.detailLink { display: inline-flex; align-items: center; gap: 8px; color: #056992; font-size: 14px; text-decoration: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 18px; }
+.controls label { display: grid; gap: 7px; color: #34556a; font-size: 13px; }
+.controls select { max-width: 100%; min-height: 42px; padding: 8px 32px 8px 12px; border: 1px solid #c9dce8; border-radius: 8px; background: white; color: #173d52; font: inherit; }
+.chart { container-type: inline-size; width: 100%; min-width: 0; color: #173d52; font-variant-numeric: tabular-nums; }
+.axis, .barRow { display: grid; grid-template-columns: minmax(225px, 1fr) minmax(120px, 1.5fr) 68px; gap: 18px; align-items: center; }
+.axis { margin-bottom: 9px; padding: 8px 0 14px; border-bottom: 1px solid #d7e3eb; color: #64748b; font-size: 12px; line-height: 1.5; }
+.axis > div { position: relative; height: 20px; }
+.axis > div > span { position: absolute; top: 0; transform: translateX(-50%); }
+.axis > div > span[data-tick="0"] { transform: none; }
+.axis > div > span[data-tick="1"] { transform: translateX(-100%); }
+.axis > span:last-child, .barRow strong { text-align: right; }
+.barRow { width: 100%; min-width: 0; min-height: 62px; padding: 14px 0; border: 0; border-bottom: 1px solid #e8eff3; background: transparent; color: inherit; text-align: left; font: inherit; }
+button.barRow { cursor: pointer; }
+button.barRow:hover { background: #f4f9fc; }
+button.barRow:focus-visible { outline: 2px solid #119cd9; outline-offset: 2px; }
+.label, .barRow strong { min-width: 0; font-size: 13px; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; }
+.track { position: relative; display: block; align-self: stretch; min-width: 0; min-height: 22px; }
+.track b { position: absolute; top: -14px; bottom: -14px; width: 1px; background: #e2e8f0; }
+.track b:first-child { background: #b7c7d1; }
+.track i { position: absolute; left: 0; top: 50%; height: 18px; transform: translateY(-50%); border-radius: 2px; background: #056992; }
+.chartNote { margin: 16px 0 0; font-size: 13px; line-height: 1.65; color: #64748b; }
+@container (max-width: 560px) {
+  .axis, .barRow { grid-template-columns: minmax(0, 1fr) 52px; gap: 9px 12px; }
+  .axis > span:first-child { display: none; }
+  .axis > div > span[data-tick="0.5"] { display: none; }
+  .label { grid-column: 1 / -1; }
+  .track { height: 22px; }
+  .track b { top: 0; bottom: 0; }
+}
+@media (max-width: 620px) {
+  .controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .controls select { width: 100%; }
+  .heading h2 { font-size: 19px; }
+}

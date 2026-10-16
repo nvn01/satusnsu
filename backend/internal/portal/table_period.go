@@ -69,6 +69,15 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		p.Label = "Antrean pada snapshot · " + p.Label
 		p.Basis = "Tahun pendaftaran; status mengikuti data tersimpan"
 	}
+	if isOutcomeQuery(q) {
+		p.Label = "Snapshot · tahun pendaftaran"
+		if year != "" && year != "0" {
+			p.Label += " " + year
+		} else if len(list) > 0 {
+			p.Label += " " + strings.Join([]string{list[0], list[len(list)-1]}, "–")
+		}
+		p.Basis = "Tanggal daftar; status pada snapshot. Cutoff resmi belum tersedia, bukan tahun lengkap."
+	}
 	if view == "mrb" && (metric == "pnbp" || metric == "pnbp-monthly") && years["2026"] {
 		p.Basis = "Laporan PNBP 2026 sampai 6 Agustus; bukan tahun penuh"
 	}
@@ -109,6 +118,8 @@ func configureTableMeaning(data *tableData, q url.Values) {
 			label = "Jumlah alat dengan tanggal pengukuran"
 		case "locations":
 			label = "Jumlah permohonan kalibrasi"
+		case "request-outcomes":
+			label = "Jumlah pendaftaran"
 		case "materials":
 			label = "Jumlah rincian pesanan bahan acuan"
 		}

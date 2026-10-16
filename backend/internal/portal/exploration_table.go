@@ -136,6 +136,12 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := q.Get("metric")
+	if metric == "request-outcomes" {
+		if q.Get("value") == "amount" || q.Get("kind") != "" && q.Get("kind") != "kalibrasi" {
+			return nil, 400, errors.New("Analisis ini menghitung pendaftaran kalibrasi")
+		}
+		return api.requestOutcomeTable(r)
+	}
 	if metric == "materials" {
 		data, err := api.materialTable(r.Context(), year, field)
 		if err != nil {
@@ -307,6 +313,10 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 
 func configureExplorationChart(data *tableData, q url.Values) {
 	configureTableMeaning(data, q)
+	if isOutcomeQuery(q) {
+		configureOutcomeChart(data)
+		return
+	}
 	if q.Get("view") == "survey" {
 		configureSurveyChart(data, q.Get("metric"))
 		return

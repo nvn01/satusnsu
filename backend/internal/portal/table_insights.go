@@ -7,6 +7,9 @@ import (
 )
 
 func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
+	if isOutcomeQuery(q) {
+		return outcomeMetrics(data)
+	}
 	view, metric := q.Get("view"), q.Get("metric")
 	metrics := []tableMetric{}
 	add := func(label string, value float64) { metrics = append(metrics, tableMetric{Label: label, Value: value}) }

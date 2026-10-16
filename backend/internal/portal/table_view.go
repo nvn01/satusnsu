@@ -40,13 +40,14 @@ type tableColumn struct {
 }
 
 type tableRow struct {
-	ID          string            `json:"id"`
-	Cells       []any             `json:"cells"`
-	Details     []mrqField        `json:"details"`
-	SourceTable string            `json:"sourceTable"`
-	SourceID    string            `json:"sourceId"`
-	Date        string            `json:"-"`
-	Groups      map[string]string `json:"-"`
+	ID          string              `json:"id"`
+	Cells       []any               `json:"cells"`
+	Details     []mrqField          `json:"details"`
+	SourceTable string              `json:"sourceTable"`
+	SourceID    string              `json:"sourceId"`
+	Date        string              `json:"-"`
+	Groups      map[string]string   `json:"-"`
+	MultiGroups map[string][]string `json:"-"`
 }
 
 type tableMetric struct {
@@ -72,48 +73,51 @@ type tableSeries struct {
 }
 
 type tableChart struct {
-	Title       string                `json:"title"`
-	Group       string                `json:"group"`
-	GroupLabel  string                `json:"groupLabel"`
-	ValueLabel  string                `json:"valueLabel"`
-	Type        string                `json:"type"`
-	Currency    bool                  `json:"currency"`
-	Points      []tablePoint          `json:"points"`
-	Series      []tableSeries         `json:"series,omitempty"`
-	SeriesGroup string                `json:"seriesGroup,omitempty"`
-	RecordCount int                   `json:"recordCount,omitempty"`
-	Percentage  bool                  `json:"percentage,omitempty"`
-	MonthOfYear bool                  `json:"-"`
-	Scores      []surveyQuestionScore `json:"scores,omitempty"`
+	Title           string                `json:"title"`
+	Group           string                `json:"group"`
+	GroupLabel      string                `json:"groupLabel"`
+	ValueLabel      string                `json:"valueLabel"`
+	Type            string                `json:"type"`
+	Currency        bool                  `json:"currency"`
+	Points          []tablePoint          `json:"points"`
+	Series          []tableSeries         `json:"series,omitempty"`
+	SeriesGroup     string                `json:"seriesGroup,omitempty"`
+	RecordCount     int                   `json:"recordCount,omitempty"`
+	Percentage      bool                  `json:"percentage,omitempty"`
+	MonthOfYear     bool                  `json:"-"`
+	RequestOutcomes bool                  `json:"requestOutcomes,omitempty"`
+	Overlapping     bool                  `json:"overlapping,omitempty"`
+	Scores          []surveyQuestionScore `json:"scores,omitempty"`
 }
 
 type tableData struct {
-	Title           string               `json:"title"`
-	SourceLabel     string               `json:"sourceLabel,omitempty"`
-	GrainNote       string               `json:"grainNote,omitempty"`
-	Period          *tablePeriod         `json:"period,omitempty"`
-	DateLabel       string               `json:"dateLabel"`
-	Columns         []tableColumn        `json:"columns"`
-	Records         []tableRow           `json:"records"`
-	Total           int                  `json:"total"`
-	SourceTotal     int                  `json:"sourceTotal"`
-	Page            int                  `json:"page"`
-	PageSize        int                  `json:"pageSize"`
-	Metrics         []tableMetric        `json:"metrics"`
-	Chart           tableChart           `json:"chart"`
-	NativeChartType string               `json:"nativeChartType,omitempty"`
-	Presentations   []tablePresentation  `json:"presentations,omitempty"`
-	Groups          []string             `json:"groups"`
-	Undated         int                  `json:"undated"`
-	AmountCol       int                  `json:"-"`
-	WeightCol       *int                 `json:"-"`
-	DateCol         int                  `json:"-"`
-	Query           url.Values           `json:"-"`
-	CategoryFilter  *tableCategoryFilter `json:"categoryFilter,omitempty"`
-	Facets          []tableFacet         `json:"facets"`
-	NumericFilters  []tableNumericFilter `json:"numericFilters"`
-	FacetLabels     []string             `json:"-"`
-	NumericLabels   []string             `json:"-"`
+	Title           string                 `json:"title"`
+	SourceLabel     string                 `json:"sourceLabel,omitempty"`
+	GrainNote       string                 `json:"grainNote,omitempty"`
+	Period          *tablePeriod           `json:"period,omitempty"`
+	DateLabel       string                 `json:"dateLabel"`
+	Columns         []tableColumn          `json:"columns"`
+	Records         []tableRow             `json:"records"`
+	Total           int                    `json:"total"`
+	SourceTotal     int                    `json:"sourceTotal"`
+	Page            int                    `json:"page"`
+	PageSize        int                    `json:"pageSize"`
+	Metrics         []tableMetric          `json:"metrics"`
+	Chart           tableChart             `json:"chart"`
+	NativeChartType string                 `json:"nativeChartType,omitempty"`
+	Presentations   []tablePresentation    `json:"presentations,omitempty"`
+	Groups          []string               `json:"groups"`
+	Undated         int                    `json:"undated"`
+	AmountCol       int                    `json:"-"`
+	WeightCol       *int                   `json:"-"`
+	DateCol         int                    `json:"-"`
+	Query           url.Values             `json:"-"`
+	CategoryFilter  *tableCategoryFilter   `json:"categoryFilter,omitempty"`
+	Facets          []tableFacet           `json:"facets"`
+	NumericFilters  []tableNumericFilter   `json:"numericFilters"`
+	FacetLabels     []string               `json:"-"`
+	NumericLabels   []string               `json:"-"`
+	OutcomeContext  *requestOutcomeContext `json:"outcomeContext,omitempty"`
 }
 
 type tableSourceResponse struct {

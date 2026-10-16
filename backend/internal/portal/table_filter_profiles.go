@@ -50,6 +50,8 @@ func configureTableFilters(data *tableData, q url.Values) {
 	case "services":
 		labels = []string{"Jenis Order", "Bidang", "Jenis Layanan", "Status Analitik", "Alat / Skema", "Tahun Sumber"}
 		switch metric {
+		case "request-outcomes":
+			labels = []string{"Bidang", outcomeStatusGroup, outcomeReasonGroup, "Alasan utama", "Kelengkapan alasan", "Konflik status", "Tahun Pendaftaran"}
 		case "queue":
 			labels = []string{"Jenis Order", "Bidang", "Kelompok Umur", "Alat / Skema", "Tahun Sumber"}
 			numeric = []string{"Umur Permohonan (hari)"}

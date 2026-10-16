@@ -100,6 +100,9 @@ func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, erro
 	data.NativeChartType = source.Chart.Type
 	configureTableMeaning(data, r.URL.Query())
 	data.Presentations = chartPresentations(source.Chart)
+	if isOutcomeQuery(r.URL.Query()) {
+		data.Presentations = []tablePresentation{{"bar", "Batang horizontal"}, {"column", "Kolom"}}
+	}
 	if !chartHasTimeAxis(source.Chart, r.URL.Query()) {
 		options := make([]tablePresentation, 0, len(data.Presentations))
 		for _, option := range data.Presentations {

@@ -11,6 +11,8 @@ import TableFilters, { type Facet, type NumericFilter, type FilterValues, type B
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 import MrbVisual from "./MrbVisual";
 import MaintenanceEstimateChart from "./MaintenanceEstimateChart";
+import RequestOutcomeChart from "./RequestOutcomeChart";
+import type { RequestOutcomeContext } from "../lib/request-outcomes";
 import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
 import SurveyScoreChart, { type QuestionScore } from "./SurveyScoreChart";
@@ -23,7 +25,7 @@ import { chartPointSelection } from "../lib/chart-selection";
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean; attention?: string };
-export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean; scores?: QuestionScore[]; exactCurrencyLabels?: boolean; maintenanceEstimates?: boolean };
+export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean; scores?: QuestionScore[]; exactCurrencyLabels?: boolean; maintenanceEstimates?: boolean; requestOutcomes?: boolean; overlapping?: boolean };
 type ChartSelection = { category: string; series?: string };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
@@ -36,6 +38,7 @@ type TableData = {
   numericFilters: NumericFilter[];
   sourceLabel?: string; grainNote?: string;
   period?: AnalysisPeriodData;
+  outcomeContext?: RequestOutcomeContext;
 };
 type Range = { from: string; to: string };
 type Selection = { all: boolean; ids: Set<string> };
@@ -145,6 +148,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
   });
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
   if (chart.maintenanceEstimates && chart.type === "bar") return <MaintenanceEstimateChart title={chart.title} categoryLabel={chart.group === "Kategori" ? "Pekerjaan pemeliharaan" : chart.groupLabel || chart.group} points={points} onPoint={onPoint} selection={selection} />;
+  if (chart.requestOutcomes && chart.type === "bar") return <RequestOutcomeChart title={chart.title} categoryLabel={chart.groupLabel || chart.group} points={points} overlapping={chart.overlapping} onPoint={onPoint} selection={selection} />;
   if (chart.type === "likert") return <SurveyScoreChart scores={chart.scores ?? []} onPoint={onPoint} />;
   if (["pie", "line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual onPoint={onPoint} selection={selection} exactCurrencyLabels={chart.exactCurrencyLabels} plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: points.map(p => p.color), categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
@@ -293,7 +297,8 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range; executorName?: string; eventSort?: string }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void }) {
+export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange, onOutcomeContextChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range; executorName?: string; eventSort?: string }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void; onOutcomeContextChange?: (context?: RequestOutcomeContext) => void }) {
+  const requestOutcomes = source.view === "services" && source.metric === "request-outcomes";
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState(initialSelection?.search ?? "");
   const [executorName, setExecutorName] = useState(initialSelection?.executorName ?? "");
@@ -353,6 +358,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
           if (controller.signal.aborted) return;
           setData(body);
           onPeriodChange?.(body.period);
+          onOutcomeContextChange?.(body.outcomeContext);
           // Replace comparison context only when the new query has settled.
           if (!hasChartSelection) setChartContext(null);
         })
@@ -360,7 +366,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, debounceSearch ? 250 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [queryString, hasChartSelection, onPeriodChange]);
+  }, [queryString, hasChartSelection, onPeriodChange, onOutcomeContextChange]);
   useEffect(() => {
     if (!exportOpen) return;
     const node = (exportOpen === "all" ? allExportRef : selectedExportRef).current;
@@ -458,7 +464,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const currentPage = data?.page ?? page;
   const selectedRow = data?.records.find(row => row.id === expanded);
-  const serviceWidths = data?.columns.some(column => column.label === "Parameter") ? data.columns.map(serviceColumnWidth) : undefined;
+  const serviceWidths = requestOutcomes ? data?.columns.map(column => column.label === "Alasan utama" ? 360 : column.label === "Kelompok alasan sementara" ? 260 : column.label === "Konflik status" ? 220 : column.label === "ID Pendaftaran" ? 112 : serviceColumnWidth(column)) : data?.columns.some(column => column.label === "Parameter") ? data.columns.map(serviceColumnWidth) : undefined;
   const contextChart = chartContext ?? data?.chart;
   const reportedPnbp = source.view === "mrb" && source.metric === "pnbp";
   const maintenanceEstimates = source.view === "mrb" && source.metric === "maintenance-estimates";
@@ -471,6 +477,11 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     </div>;
   }
   return <div className={styles.tableView}>
+    {requestOutcomes && <div className={styles.outcomeContext}>
+      <p><strong>Snapshot tersimpan · tahun pendaftaran {source.year === "0" ? "yang tersedia" : source.year}.</strong> Cutoff resmi sumber belum tersedia; ini bukan pembaruan langsung atau cakupan tahun penuh.</p>
+      {data?.outcomeContext && <p>Cakupan tahun/lab: {count(data.outcomeContext.population)} pendaftaran kalibrasi aktif. Grafik dan tabel di bawah menampilkan penolakan/pembatalan sesuai filter.</p>}
+      <p>Kelompok alasan merupakan pengelompokan awal dan dapat bertumpang tindih. Alasan asli menjadi acuan. Aktor keputusan: belum tersedia di sumber.</p>
+    </div>}
     <details className={styles.sourceNote}><summary>Catatan data</summary><p>{sourceDataNote(source, group)}</p></details>
     <div className={styles.chartToolbar}>
     {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
@@ -514,7 +525,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
         <table className={serviceWidths ? styles.serviceTable : undefined} style={serviceWidths ? { minWidth: serviceWidths.reduce((sum, width) => sum + width, 42 + 108) } : undefined}>
           {serviceWidths && <colgroup><col style={{ width: 42 }} />{serviceWidths.map((width, index) => <col key={data!.columns[index].label} style={{ width }} />)}<col style={{ width: 108 }} /></colgroup>}
           <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col" data-column-type={column.type}>{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
-          <tbody>{data?.records.map(row => <tr key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index} data-column-type={data.columns[index].type}>{index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
+          <tbody>{data?.records.map(row => <tr key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index} data-column-type={data.columns[index].type}>{index === 0 && requestOutcomes ? <button type="button" className={styles.rowAction} disabled={loading} aria-label={`Rincian pendaftaran ${row.sourceId}`} aria-haspopup="dialog" aria-expanded={expanded === row.id} onClick={() => setExpanded(row.id)}>{formatCell(cell, data.columns[index])}</button> : index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
         </table>
         {!loading && data?.total === 0 && <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p>}
       </div>

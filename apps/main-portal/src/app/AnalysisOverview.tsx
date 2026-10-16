@@ -11,6 +11,7 @@ import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
 import PostponementExplorer from "./PostponementExplorer";
+import RequestOutcomes from "./RequestOutcomes";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
@@ -168,6 +169,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>
+        {page.slug === "operations" && <RequestOutcomes scope={scope} initialLab={initialLab} initialYear={initialYear} initialForm={initialForm} />}
         {page.labFilter && <div className={styles.controls}>
           <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
           {focused && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => { setYear(event.target.value); const query = new URLSearchParams({ year: event.target.value }); if (lab) query.set("lab", lab); if (page.slug === "satisfaction-score") query.set("form", form); router.replace(analysisPath(page) + "?" + query, { scroll: false }); }}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}

@@ -30,7 +30,7 @@ func chartStageColor(label string) string {
 }
 
 func chartCanShowComposition(chart tableChart) bool {
-	if len(chart.Series) != 0 || len(chart.Points) == 0 || len(chart.Points) > 5 || chart.Percentage {
+	if len(chart.Series) != 0 || len(chart.Points) == 0 || len(chart.Points) > 5 || chart.Percentage || chart.Overlapping {
 		return false
 	}
 	total := 0.0

@@ -61,6 +61,13 @@ func tableFacetValue(data *tableData, row tableRow, label string) string {
 	return row.Groups[label]
 }
 
+func tableFacetValues(data *tableData, row tableRow, label string) []string {
+	if values, ok := row.MultiGroups[label]; ok {
+		return values
+	}
+	return []string{tableFacetValue(data, row, label)}
+}
+
 // Shared chart-click filters include empty calendar months and duration bands,
 // so zero bars can open an empty table and still offer the complete source.
 func buildSpartaChartFacets(data *tableData) {
@@ -145,7 +152,9 @@ func buildTableFilterOptions(data *tableData) {
 		}
 		counts := map[string]int{}
 		for _, row := range data.Records {
-			counts[tableFacetValue(data, row, label)]++
+			for _, value := range tableFacetValues(data, row, label) {
+				counts[value]++
+			}
 		}
 		// Calendar marks can include zero months or quarters. Their filters are
 		// still valid and select an empty table within the opened source.
@@ -260,7 +269,11 @@ func filterTableFacets(data *tableData, query url.Values) error {
 rowLoop:
 	for _, row := range data.Records {
 		for label, values := range selected {
-			if !values[tableFacetValue(data, row, label)] {
+			matched := false
+			for _, value := range tableFacetValues(data, row, label) {
+				matched = matched || values[value]
+			}
+			if !matched {
 				continue rowLoop
 			}
 		}

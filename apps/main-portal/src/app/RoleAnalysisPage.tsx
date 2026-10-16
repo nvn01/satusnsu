@@ -5,6 +5,8 @@ import { pagesForProfile, scopeLabel, type Directorate } from "../lib/executive-
 import { usePortalAccount } from "./PortalAccount";
 import AnalysisDetail from "./AnalysisDetail";
 import AnalysisOverview from "./AnalysisOverview";
+import RequestOutcomes from "./RequestOutcomes";
+import { REQUEST_OUTCOME_CHART } from "../lib/request-outcomes";
 import ExecutiveDashboard from "./ExecutiveDashboard";
 import styles from "./analysis-detail.module.css";
 
@@ -26,6 +28,6 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
       query.set("snapshot", initial.snapshot);
       router.replace(`/${section}/${slug}?${query}`, { scroll: false });
     }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
-    {page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
+    {page.slug === "operations" && initial.chart === REQUEST_OUTCOME_CHART ? <RequestOutcomes key={key} scope={scope} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} detail /> : page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
   </>;
 }

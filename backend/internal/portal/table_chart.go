@@ -14,6 +14,9 @@ func configureTableChart(data *tableData, query url.Values) error {
 	if kind == "" {
 		kind = data.Chart.Type
 	}
+	if isOutcomeQuery(query) && kind != "bar" && kind != "column" {
+		return errors.New("Analisis pendaftaran memakai batang atau kolom; kelompok alasan dapat bertumpang tindih")
+	}
 	switch kind {
 	case "likert":
 		if query.Get("view") != "survey" || query.Get("metric") != "scores" || data.Chart.Group != "Pertanyaan" {

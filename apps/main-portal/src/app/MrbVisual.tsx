@@ -90,7 +90,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const max = integral && maxValue <= 10 ? Math.ceil(maxValue / 4) * 4 : Math.ceil(maxValue / Math.pow(10, Math.floor(Math.log10(maxValue)))) * Math.pow(10, Math.floor(Math.log10(maxValue)));
   const menu = overview && !compact;
   const dashboard = dashboardPreview && compact;
-  const left = exactAmounts ? 84 : dashboard ? 30 : widePreview ? 110 : menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
+  const left = exactAmounts ? singleAmount ? 68 : 84 : dashboard ? 30 : widePreview ? 110 : menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
   // Keep a separate band for the unit and maximum-value labels. The plot's
   // height stays bounded in menu cards instead of scaling with the full page.
   const top = exactAmounts ? 44 : dashboard ? 40 : overview || compact ? 42 : 46;
@@ -98,7 +98,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   // Keep full rupiah labels at a readable physical size, including narrow previews.
   const amountBand = exactAmounts ? Math.max(176, ...series.flatMap(s => s.values.map(value => value === null ? 0 : Math.ceil((formatAmount(value).length * 6.5 + 12) / .66)))) : 0;
   // A single year needs a focused comparison, not two bars across the full page.
-  const frameWidth = exactAmounts ? singleAmount ? Math.max(360, Math.min(plotWidth ?? 680, 680)) : Math.max(360, left + plot.categories.length * amountBand + 24, plotWidth ?? 0) : plot.type === "line" && plotWidth ? plotWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
+  const frameWidth = exactAmounts ? singleAmount ? Math.max(300, Math.min(plotWidth ?? 680, 680)) : Math.max(360, left + plot.categories.length * amountBand + 24, plotWidth ?? 0) : plot.type === "line" && plotWidth ? plotWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
   const frameHeight = exactAmounts ? 320 : dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
   const width = exactAmounts ? frameWidth - left - 24 : plot.type === "line" && plotWidth ? Math.max(80, frameWidth - left - 18) : dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;
   const axisSize = exactAmounts ? 12 : dashboard ? 14 : widePreview ? 16 : plot.type === "line" || overview || compact ? 13 : 11;
@@ -107,7 +107,11 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const x = (i: number) => plot.type === "line" ? left + band / 2 + (width - band) * timeline.positions[i] : left + band * (i + .5);
   const y = (v: number) => top + height - v / max * height;
   const amountLabelY = (value: number, index: number, seriesIndex: number) => {
-    if (singleAmount) return y(value) - 10;
+    if (singleAmount) {
+      const crowded = band / Math.max(2, series.length) < Math.max(...series.map(s => s.values[index] === null ? 0 : formatAmount(s.values[index]!).length * 6.5 + 12));
+      const lower = series.flatMap((s, si) => { const other = s.values[index]; return other !== null && (other < value || other === value && si > seriesIndex) && Math.abs(y(other) - y(value)) < 20 ? [y(other) - 30] : []; });
+      return crowded && lower.length ? Math.min(y(value) - 10, ...lower) : y(value) - 10;
+    }
     // Full amounts can extend across the neighboring bar. Keep both text rows
     // above the pair; thin guides associate a raised label with its own bar.
     const highest = Math.max(value, ...series.map(s => s.values[index] ?? 0));

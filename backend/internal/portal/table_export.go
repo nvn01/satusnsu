@@ -147,6 +147,12 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}
 		columns = append(columns, tableColumn{"Kode Seri Diagram", "number"})
 	}
+	tagStart := len(columns)
+	if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+		for _, point := range data.Chart.Points {
+			columns = append(columns, tableColumn{"Keanggotaan · " + point.Label, "number"})
+		}
+	}
 	groupLetter, err := excelize.ColumnNumberToName(groupCol + 1)
 	check(err)
 	codeLetter, err := excelize.ColumnNumberToName(codeCol + 1)
@@ -206,6 +212,17 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 					}
 				}
 				values = append(values, seriesCode)
+			}
+			if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+				for _, point := range data.Chart.Points {
+					member := 0
+					for _, tag := range tableFacetValues(data, data.Records[rowIndex], data.Chart.Group) {
+						if tag == point.Label {
+							member = 1
+						}
+					}
+					values = append(values, member)
+				}
 			}
 		}
 		for colIndex, column := range columns {
@@ -281,6 +298,17 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}
 		codeCell := fmt.Sprintf("%s%d", codeLetter, rowNumber)
 		setFormula("Data", codeCell, codeFormula, textValue(values[codeCol]), true)
+		if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+			// Literal, delimited membership keeps overlapping groups in separate
+			// helper columns without duplicating a source registration. FIND is
+			// case-sensitive and does not interpret wildcard characters.
+			for i := range data.Chart.Points {
+				cell, err := excelize.CoordinatesToCellName(tagStart+i+1, rowNumber)
+				check(err)
+				formula := fmt.Sprintf(`IF(ISNUMBER(FIND(";"&'Diagram'!$A$%d&";",";"&SUBSTITUTE(%s,"; ",";")&";")),1,0)`, i+pointStart, groupCell)
+				setFormula("Data", cell, formula, textValue(values[tagStart+i]), true)
+			}
+		}
 		if len(data.Chart.Series) > 0 {
 			seriesCell, err := excelize.CoordinatesToCellName(originalSeriesCol+1, rowNumber)
 			check(err)
@@ -300,6 +328,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	check(workbook.SetColVisible("Data", groupLetter, false))
 	check(workbook.SetColVisible("Data", codeLetter, false))
+	if data.Chart.RequestOutcomes && data.Chart.Overlapping && len(data.Chart.Points) > 0 {
+		start, err := excelize.ColumnNumberToName(tagStart + 1)
+		check(err)
+		check(workbook.SetColVisible("Data", start+":"+lastLetter, false))
+	}
 	if feedbackWeightCol >= 0 {
 		letter, err := excelize.ColumnNumberToName(feedbackWeightCol + 1)
 		check(err)
@@ -400,6 +433,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			continue
 		}
 		formula := fmt.Sprintf("COUNTIF(%s,%d)", groupRange, i+1)
+		if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+			letter, err := excelize.ColumnNumberToName(tagStart + i + 1)
+			check(err)
+			formula = fmt.Sprintf("SUM('Data'!$%s$2:$%s$%d)", letter, letter, endRow)
+		}
 		if data.Chart.Type == "likert" {
 			for index, column := range data.Columns {
 				if column.Label == "Nilai Jawaban" {
@@ -580,6 +618,35 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}))
 	} else if data.Chart.Type != "summary-table" {
 		check(workbook.SetCellValue("Diagram", "A2", "Tidak ada data sesuai filter."))
+	}
+	if data.Chart.RequestOutcomes {
+		_, err := workbook.NewSheet("Catatan data")
+		check(err)
+		notes := [][2]string{{"Sumber", data.SourceLabel}, {"Makna dan batas data", data.GrainNote}, {"Pendaftaran dalam ekspor", strconv.Itoa(len(data.Records))}, {"Pengelompokan diagram", data.Chart.GroupLabel}}
+		lab := "Semua laboratorium sesuai akses"
+		if field := data.Query.Get("field"); field != "" {
+			lab = explorationLabName(field)
+		}
+		notes = append(notes, [2]string{"Laboratorium", lab})
+		if data.OutcomeContext != nil {
+			notes = append(notes, [2]string{"Pendaftaran aktif dalam cakupan tahun/lab", strconv.Itoa(data.OutcomeContext.Population)})
+		}
+		if data.Period != nil {
+			notes = append(notes, [2]string{"Periode", data.Period.Label}, [2]string{"Dasar tanggal", data.Period.Basis})
+		}
+		if data.Chart.Overlapping {
+			notes = append(notes, [2]string{"Kelompok alasan sementara", "Satu ID dapat masuk beberapa kelompok; jangan menjumlahkan angka antarbatang sebagai total pendaftaran."})
+		}
+		for i, note := range notes {
+			check(workbook.SetCellValue("Catatan data", fmt.Sprintf("A%d", i+1), note[0]))
+			check(workbook.SetCellValue("Catatan data", fmt.Sprintf("B%d", i+1), note[1]))
+			check(workbook.SetCellStyle("Catatan data", fmt.Sprintf("A%d", i+1), fmt.Sprintf("A%d", i+1), headerStyle))
+		}
+		wrap, err := workbook.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: 11}, Alignment: &excelize.Alignment{WrapText: true, Vertical: "top"}})
+		check(err)
+		check(workbook.SetCellStyle("Catatan data", "B1", fmt.Sprintf("B%d", len(notes)), wrap))
+		check(workbook.SetColWidth("Catatan data", "A", "A", 30))
+		check(workbook.SetColWidth("Catatan data", "B", "B", 105))
 	}
 	calcMode, enabled := "auto", true
 	check(workbook.SetCalcProps(&excelize.CalcPropsOptions{CalcMode: &calcMode, FullCalcOnLoad: &enabled, ForceFullCalc: &enabled}))

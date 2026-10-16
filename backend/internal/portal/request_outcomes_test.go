@@ -1,10 +1,50 @@
 package portal
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
 )
+
+func TestRequestOutcomeWorkbookRecalculatesOverlappingMembership(t *testing.T) {
+	multi := outcomeFixture("multi", "Order dibatalkan Lab")
+	multi.CancellationReason = "Standar rusak sehingga lab tidak memiliki kemampuan"
+	single := outcomeFixture("single", "Pendaftaran ditolak")
+	single.AcceptanceReason = "Di luar rentang ukur"
+	data := buildRequestOutcomes([]requestOutcome{multi, single}, "SNSU_MRB", 2026, "")
+	data.Query = url.Values{"view": {"services"}, "metric": {"request-outcomes"}}
+	data.Total = len(data.Records)
+	data.Chart = buildTableChart(data, outcomeReasonGroup)
+	configureOutcomeChart(data)
+	workbook, err := excelTableWorkbook(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbook.Close()
+	rows, err := workbook.GetRows("Data")
+	if err != nil || len(rows) != 3 || rows[1][0] == rows[2][0] {
+		t.Fatal("workbook expanded a multi-tag source registration")
+	}
+	for i, point := range data.Chart.Points {
+		cell := fmt.Sprintf("B%d", i+2)
+		formula, _ := workbook.GetCellFormula("Diagram", cell)
+		value, err := workbook.CalcCellValue("Diagram", cell)
+		if err != nil || value != fmt.Sprint(point.Value) || !strings.HasPrefix(formula, "SUM(") {
+			t.Fatalf("overlapping chart recalculation differs: %s %s %v want %v", formula, value, err, point.Value)
+		}
+	}
+	// Editing one row's group membership must change the dependent count.
+	if err := workbook.SetCellValue("Data", "G2", "Alat / standar sementara"); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := workbook.CalcCellValue("Diagram", "B2"); err != nil || value != "1" {
+		t.Fatalf("membership formula is a frozen cached count: %s %v", value, err)
+	}
+	if note, err := workbook.GetCellValue("Catatan data", "B2"); err != nil || !strings.Contains(note, "Cutoff resmi sumber belum tersedia") || !strings.Contains(note, "Aktor keputusan belum tersedia") {
+		t.Fatal("export lost source/cutoff/actor limitations")
+	}
+}
 
 func outcomeFixture(id, status string) requestOutcome {
 	return requestOutcome{ID: id, SourceID: "source-" + id, Directorate: "SNSU_MRB", Field: "massa", Registered: "2026-02-03", Status: status, Order: "SAME-ORDER", Instrument: "Fixture instrument", SourceFile: "fixture.sql"}

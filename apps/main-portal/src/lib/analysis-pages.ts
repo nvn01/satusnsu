@@ -181,7 +181,6 @@ const recap2026Charts: Record<string, readonly string[]> = {
   operations: ["services-requests-Bidang-count-", "services-requests-Status Analitik-count-kalibrasi"],
   performance: ["mrb-iku"],
   budget: ["mrb-budget"],
-  pnbp: ["mrb-pnbp", "mrb-pnbp-monthly"],
   maintenance: ["mrb-maintenance"],
 };
 

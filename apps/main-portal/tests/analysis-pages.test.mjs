@@ -65,8 +65,9 @@ test("exploration root cohorts include calibration-only status and UP charts", (
 });
 
 test("PNBP keeps official reports and legacy Massa billing links remain scoped", () => {
-  const pnbp = analysisGroups(findAnalysisPage("financial", "pnbp"));
+  const pnbp = analysisOverviewGroups(findAnalysisPage("financial", "pnbp"));
   assert.equal(pnbp.length, 1);
+  assert.equal(pnbp[0].year, "0");
   assert.equal(pnbp[0].charts.length, 2);
   assert.ok(pnbp[0].charts.every(chart => chart.source.view === "mrb"));
   const labPage = findAnalysisPage("services", "laboratories");
@@ -190,7 +191,7 @@ test("overview recaps open the 2026 cohort while retaining every historical indi
     const groups = analysisOverviewGroups(page);
     const visible = analysisGroups(page).flatMap(group => group.charts);
     assert.deepEqual([...new Set(groups.flatMap(group => group.charts.map(chart => chart.id)))].sort(), visible.map(chart => chart.id).sort(), page.slug);
-    if (visible.some(chart => chart.years)) assert.equal(groups[0].year, "2026", page.slug);
+    if (visible.some(chart => chart.years)) assert.equal(groups[0].year, page.slug === "pnbp" ? "0" : "2026", page.slug);
     for (const group of groups) for (const chart of group.charts) {
       const source = analysisSource(chart, "panjang", group.year);
       const href = new URL(analysisDetailPath(page, chart, "panjang", group.year), "https://portal.test");

@@ -125,7 +125,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
  FROM permohonan_layanan p JOIN batch_impor b ON b.id=p.batch_impor_id
  LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
  LEFT JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id AND r.lembar_sumber=p.tabel_sumber
- AND r.nomor_baris_sumber::text=p.id_sumber AND r.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
+ AND r.nomor_baris_sumber=p.id_sumber::int AND r.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
  WHERE p.sumber='SPARTA' AND p.jenis_layanan='kalibrasi' AND p.tabel_sumber='tb_pendaftarankalibrasi'
  AND NOT p.dihapus_di_sumber AND COALESCE(r.data_mentah->>'attr_hapus','')<>'hapus'
  AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id_sumber::bigint`, directorateScope(ctx))

@@ -95,7 +95,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const top = exactAmounts ? 64 : dashboard ? 40 : overview || compact ? 42 : 46;
   const height = exactAmounts ? 230 : dashboard ? 134 : widePreview ? 170 : menu ? 165 : compact ? 128 : 204;
   // Keep full rupiah labels at a readable physical size, including narrow previews.
-  const amountBand = exactAmounts ? Math.max(200, ...series.flatMap(s => s.values.map(value => value === null ? 0 : Math.ceil((formatAmount(value).length * 7 + 12) / .66)))) : 0;
+  const amountBand = exactAmounts ? Math.max(176, ...series.flatMap(s => s.values.map(value => value === null ? 0 : Math.ceil((formatAmount(value).length * 6.5 + 12) / .66)))) : 0;
   const frameWidth = exactAmounts ? Math.max(360, left + plot.categories.length * amountBand + 24) : plot.type === "line" && lineWidth ? lineWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
   const frameHeight = exactAmounts ? 336 : dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
   const width = exactAmounts ? frameWidth - left - 24 : plot.type === "line" && lineWidth ? Math.max(80, frameWidth - left - 18) : dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;

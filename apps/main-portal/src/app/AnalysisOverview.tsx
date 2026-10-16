@@ -120,7 +120,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores]);
   useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
-  const chart = result.chart ? { ...result.chart, title, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
+  const chart = result.chart ? { ...result.chart, title, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const empty = !!chart && (result.total === 0 || !chart.points.length);
   const metric = !!chart && (singleValuePreview(chart) || incompletePeriodPreview(chart));
   const reason = option.source.view === "deadlines" && option.group === "Alasan";

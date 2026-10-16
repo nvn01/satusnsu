@@ -83,7 +83,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
     const rupiah = (number: number) => "Rp " + number.toLocaleString("id-ID", { maximumFractionDigits: 0 });
     return <div className={styles.summaryPreview}><p>Total tagihan bertanggal bayar ({count(chart.recordCount ?? 0)} tagihan)<strong>{rupiah(total)}</strong></p><table><thead><tr><th>Sublingkup</th><th>Porsi</th><th>Nilai PNBP</th></tr></thead><tbody>{chart.points.map(point => <tr key={point.label}><th scope="row">{point.label}</th><td>{count(total ? point.value / total * 100 : 0)}%</td><td>{rupiah(point.value)}</td></tr>)}</tbody></table></div>;
   }
-  if (["pie", "line", "column", "grouped-column", "stacked-column", "heatmap", "bullet"].includes(chart.type)) return <MrbVisual overview compact={compact} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: chart.points.map(point => point.color), categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
+  if (["pie", "line", "column", "grouped-column", "stacked-column", "heatmap", "bullet"].includes(chart.type)) return <MrbVisual overview compact={compact} exactCurrencyLabels={chart.exactCurrencyLabels} plot={{ id: "overview", title: chart.title, note: "", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: chart.points.map(point => point.color), categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "056992", values: chart.points.map(point => point.missing ? null : point.value) }] }} />;
   return <Diagram chart={chart} />;
 }
 
@@ -120,7 +120,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores]);
   useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
-  const chart = result.chart ? { ...result.chart, title, ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
+  const chart = result.chart ? { ...result.chart, title, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const empty = !!chart && (result.total === 0 || !chart.points.length);
   const metric = !!chart && (singleValuePreview(chart) || incompletePeriodPreview(chart));
   const reason = option.source.view === "deadlines" && option.group === "Alasan";

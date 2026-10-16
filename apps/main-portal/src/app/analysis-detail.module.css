@@ -38,6 +38,7 @@
 .feedbackTopics{display:block;margin-top:7px;color:#557187;font-size:12px;overflow-wrap:anywhere}
 .overviewVisual{flex:1;min-height:176px;padding:12px 18px 16px}
 .overviewVisual svg{display:block;width:100%;min-width:0;max-width:560px;height:auto;max-height:276px;margin:auto}
+.overviewCard[data-chart="mrb-pnbp-monthly"] .overviewVisual svg{max-width:none}
 .overviewVisual>div{max-height:none;overflow:visible}
 .overviewVisual:has([class*="dots"]){max-height:420px;overflow-y:auto;overscroll-behavior:contain}
 .overviewVisual button:disabled{opacity:1;cursor:inherit;pointer-events:none}

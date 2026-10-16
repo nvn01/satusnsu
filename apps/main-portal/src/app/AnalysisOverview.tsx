@@ -126,7 +126,8 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const heatmap = chart?.type === "heatmap" || option.source.chartType === "heatmap";
   const wideHeatmap = heatmap && (!chart || (chart.series?.length ?? 1) > 3 || chart.points.length > 8);
-  const wide = scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
+  const pnbpReporting = page.slug === "pnbp" && option.source.view === "mrb" && ["pnbp", "pnbp-monthly"].includes(String(option.source.metric));
+  const wide = pnbpReporting || scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
   return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
     {result.metrics && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}

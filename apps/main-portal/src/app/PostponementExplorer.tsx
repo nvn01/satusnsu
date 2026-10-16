@@ -120,13 +120,6 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       </div>
       {(applied.executor || applied.reason) && <div className={styles.chartFilters} aria-label="Pilihan dari grafik">{(["executor", "reason"] as const).filter(key => applied[key]).map(key => <button type="button" key={key} aria-label={"Hapus pilihan " + (key === "executor" ? "pelaksana" : "alasan")} onClick={() => choose({ ...applied, [key]: "" })}>{key === "executor" ? "Pelaksana: " : "Alasan: "}{applied[key] === unrecordedExecutor ? "Tidak tercatat" : applied[key]}<X size={14} aria-hidden="true" /></button>)}</div>}
     </form>
-    <article className={styles.card + " " + styles.lead} data-chart={registerOption.id} data-visual-type="register" aria-busy={busy}>
-      <h3>{analysisPeriodTitle(registerOption.title, cohortData?.period, year)}</h3>
-      <div className={styles.register} aria-busy={busy} inert={busy}>{listData ? <PostponementRegister key={data ? recordQuery : result.key} rows={listData.records} total={listData.total} start={(listData.page - 1) * listData.pageSize} /> : <p role={current?.error ? "alert" : "status"}>{current?.error ?? "Memuat daftar kejadian…"}</p>}</div>
-      {pagination}
-      {cohortData?.period?.lastDate && <p className={styles.note}>Sumber: SPARTA · tanggal perubahan terakhir {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(cohortData.period.lastDate + "T00:00:00Z"))}.</p>}
-      {footer(executorGroup)}
-    </article>
     <div aria-live="polite" aria-atomic="true"><dl className={styles.metrics}>{(cohortData?.metrics ?? [{ label: "Kejadian pengunduran target" }, { label: "Alat terdampak" }, { label: "Alasan belum rinci" }, { label: "Alasan umum" }]).map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{"value" in metric ? count(metric.value as number) : "…"}</dd></div>)}</dl><p className={styles.selectionNote}>{cohortData ? hasPostponementFilters(applied) ? count(cohortData.total) + " dari " + count(cohortData.sourceTotal) + " kejadian sesuai filter. Grafik dan daftar menggunakan pilihan yang sama." : "Klik bar untuk menyaring kejadian, atau gunakan filter di atas." : current?.error ?? "Memuat kejadian…"}</p></div>
     {current?.error && <p role="alert" className={styles.notice}>{current.error} <button type="button" onClick={() => { setResult({ key: "" }); setComparisons({ key: "" }); setRevision(revision + 1); }}>Coba lagi</button></p>}
     <div className={styles.grid}>
@@ -134,5 +127,12 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       {card("Kelompok Alasan", "Kelompok alasan pengunduran target (olahan)", charts?.data?.[1], charts?.error)}
       {card(executorGroup, "Pengunduran target menurut pelaksana terkait alat", cohortData, current?.error)}
     </div>
+    <article className={styles.card + " " + styles.lead} data-chart={registerOption.id} data-visual-type="register" aria-busy={busy}>
+      <h3>{analysisPeriodTitle(registerOption.title, cohortData?.period, year)}</h3>
+      <div className={styles.register} aria-busy={busy} inert={busy}>{listData ? <PostponementRegister key={data ? recordQuery : result.key} rows={listData.records} total={listData.total} start={(listData.page - 1) * listData.pageSize} /> : <p role={current?.error ? "alert" : "status"}>{current?.error ?? "Memuat daftar kejadian…"}</p>}</div>
+      {pagination}
+      {cohortData?.period?.lastDate && <p className={styles.note}>Sumber: SPARTA · tanggal perubahan terakhir {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(cohortData.period.lastDate + "T00:00:00Z"))}.</p>}
+      {footer(executorGroup)}
+    </article>
   </section>;
 }

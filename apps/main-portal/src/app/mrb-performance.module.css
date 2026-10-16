@@ -21,7 +21,7 @@
 .preview .plot { min-width: 0; max-height: 220px; }
 .preview .plot[data-wide-preview="true"] { width: min(100%, 1100px); max-height: none; margin-inline: auto; }
 .plotScroll:has(> .plot[data-exact-amounts="true"]) { overflow-x: auto; overscroll-behavior-x: contain; }
-.plot[data-exact-amounts="true"], .preview .plot[data-exact-amounts="true"] { width: 100%; max-width: none; max-height: none; margin-inline: 0; font-variant-numeric: tabular-nums; }
+.plot[data-exact-amounts="true"], .preview .plot[data-exact-amounts="true"] { max-width: none; max-height: none; margin-inline: 0; font-variant-numeric: tabular-nums; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card { padding: 12px 12px 0; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card header { min-height: 44px; }
 .grid:is([data-layout="people"], [data-layout="scientific"]) .card h3 { font-size: 14px; }
@@ -127,7 +127,7 @@
 @container (min-width: 1150px) {
   .preview .bullets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@container (min-width: 1200px) {
+@container (min-width: 1050px) {
   .grid:is([data-layout="people"], [data-layout="scientific"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (max-width: 540px) {

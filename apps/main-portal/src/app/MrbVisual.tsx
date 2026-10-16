@@ -22,18 +22,18 @@ const lines = (label: string, limit: number) => {
 };
 
 export default function MrbVisual({ plot, onPoint, compact = false, overview = false, widePreview = false, dashboardPreview = false, exactCurrencyLabels = false, selection }: { plot: MrbPlot; onPoint?: (category: string, series?: string) => void; compact?: boolean; overview?: boolean; widePreview?: boolean; dashboardPreview?: boolean; exactCurrencyLabels?: boolean; selection?: { category: string; series?: string } | null }) {
-  const lineContainer = useRef<HTMLDivElement>(null);
-  const [lineWidth, setLineWidth] = useState<number>();
+  const exactAmounts = plot.unit === "IDR" && plot.type === "grouped-column" && (exactCurrencyLabels || plot.id === "pnbp");
+  const plotContainer = useRef<HTMLDivElement>(null);
+  const [plotWidth, setPlotWidth] = useState<number>();
   useEffect(() => {
-    if (plot.type !== "line" || !lineContainer.current) return;
+    if ((plot.type !== "line" && !exactAmounts) || !plotContainer.current) return;
     const observer = new ResizeObserver(entries => {
       const width = Math.round(entries[0].contentRect.width);
-      if (width > 0) setLineWidth(width);
+      if (width > 0) setPlotWidth(width);
     });
-    observer.observe(lineContainer.current);
+    observer.observe(plotContainer.current);
     return () => observer.disconnect();
-  }, [plot.type, plot.categories.length]);
-  const exactAmounts = plot.unit === "IDR" && plot.type === "grouped-column" && (exactCurrencyLabels || plot.id === "pnbp");
+  }, [plot.type, plot.categories.length, exactAmounts]);
   // Match the forming table's whole-rupiah presentation; formula values stay intact.
   const formatAmount = (n: number) => `Rp ${n.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
   const format = (n: number) => plot.unit === "IDR" ? exactAmounts ? formatAmount(n) : amount(n) : `${number(n)}${plot.unit === "% target" ? "%" : ""}`;
@@ -92,13 +92,13 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const left = exactAmounts ? 84 : dashboard ? 30 : widePreview ? 110 : menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
   // Keep a separate band for the unit and maximum-value labels. The plot's
   // height stays bounded in menu cards instead of scaling with the full page.
-  const top = exactAmounts ? 64 : dashboard ? 40 : overview || compact ? 42 : 46;
+  const top = exactAmounts ? 44 : dashboard ? 40 : overview || compact ? 42 : 46;
   const height = exactAmounts ? 230 : dashboard ? 134 : widePreview ? 170 : menu ? 165 : compact ? 128 : 204;
   // Keep full rupiah labels at a readable physical size, including narrow previews.
   const amountBand = exactAmounts ? Math.max(176, ...series.flatMap(s => s.values.map(value => value === null ? 0 : Math.ceil((formatAmount(value).length * 6.5 + 12) / .66)))) : 0;
-  const frameWidth = exactAmounts ? Math.max(360, left + plot.categories.length * amountBand + 24) : plot.type === "line" && lineWidth ? lineWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
-  const frameHeight = exactAmounts ? 336 : dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
-  const width = exactAmounts ? frameWidth - left - 24 : plot.type === "line" && lineWidth ? Math.max(80, frameWidth - left - 18) : dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;
+  const frameWidth = exactAmounts ? Math.max(360, left + plot.categories.length * amountBand + 24, plotWidth ?? 0) : plot.type === "line" && plotWidth ? plotWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
+  const frameHeight = exactAmounts ? 320 : dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
+  const width = exactAmounts ? frameWidth - left - 24 : plot.type === "line" && plotWidth ? Math.max(80, frameWidth - left - 18) : dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;
   const axisSize = exactAmounts ? 12 : dashboard ? 14 : widePreview ? 16 : plot.type === "line" || overview || compact ? 13 : 11;
   const band = width / plot.categories.length;
   const timeline = lineAxis(plot.categories, width - band, axisSize);
@@ -110,7 +110,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
     const highest = Math.max(value, ...series.map(s => s.values[index] ?? 0));
     return y(highest) - 8 - (series.length - 1 - seriesIndex) * 20;
   };
-  return <><div ref={lineContainer} className={`${styles.plotScroll} ${dashboard ? styles.dashboardPlot : ""}`} tabIndex={exactAmounts ? 0 : undefined} role={exactAmounts ? "region" : undefined} aria-label={exactAmounts ? `${plot.title}. Geser mendatar untuk melihat semua tahun.` : undefined}><svg viewBox={`0 0 ${frameWidth} ${frameHeight}`} data-visual-type={plot.type} data-dashboard-preview={dashboard || undefined} data-wide-preview={widePreview || undefined} data-exact-amounts={exactAmounts || undefined} style={exactAmounts ? { minWidth: frameWidth } : undefined} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize={axisSize} fill="#64748b">{exactAmounts ? "Rupiah (label dibulatkan ke Rp 1)" : plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={plot.type !== "line" && !widePreview && (compact || overview) && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{exactAmounts ? amount(max * t / 4) : format(max * t / 4)}</text></g>)}
+  return <><div ref={plotContainer} className={`${styles.plotScroll} ${dashboard ? styles.dashboardPlot : ""}`} tabIndex={exactAmounts ? 0 : undefined} role={exactAmounts ? "region" : undefined} aria-label={exactAmounts ? `${plot.title}. Geser mendatar untuk melihat semua tahun.` : undefined}><svg viewBox={`0 0 ${frameWidth} ${frameHeight}`} data-visual-type={plot.type} data-dashboard-preview={dashboard || undefined} data-wide-preview={widePreview || undefined} data-exact-amounts={exactAmounts || undefined} style={exactAmounts ? { width: frameWidth, minWidth: frameWidth, height: frameHeight } : undefined} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc>{!exactAmounts && <text x={left} y="14" fontSize={axisSize} fill="#64748b">{plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>}{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={plot.type !== "line" && !widePreview && (compact || overview) && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{exactAmounts ? amount(max * t / 4) : format(max * t / 4)}</text></g>)}
     {!dashboard && plot.categories.map((cat, i) => {
       if (plot.type === "line") {
         const tick = timeline.ticks.find(tick => tick.index === i);
@@ -122,6 +122,6 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
       const valueLabels = lineValueLabelIndices(s.values.map(value => value === null || !Number.isFinite(value) ? null : format(value)), timeline.positions, width - band, axisSize);
       return <g key={s.label}>{lineSegments(s.values).filter(segment => segment.length > 1).map(segment => <path key={segment[0]} data-line-segment d={segment.map((i, n) => `${n ? "L" : "M"}${x(i)},${y(s.values[i]!)}`).join(" ")} data-selected={selection ? false : undefined} stroke={`#${s.color}`} strokeWidth="2.5" strokeDasharray={si ? "6 4" : undefined} fill="none" />)}{s.values.map((v, i) => v === null || !Number.isFinite(v) ? null : <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><circle cx={x(i)} cy={y(v)} r="5" fill={si ? "white" : pointColor(i, s.color)} stroke={si ? `#${s.color}` : "white"} strokeWidth={si ? "2" : "1.5"} /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{series.length === 1 && valueLabels.includes(i) && <text x={x(i)} y={y(v) - 10} textAnchor="middle" fontSize={axisSize} fill="#334155">{format(v)}</text>}</g>)}</g>;
     }
-      return <g key={s.label}>{s.values.map((v, i) => { if (v === null) return null; const below = stacked ? series.slice(0, si).reduce((sum, previous) => sum + (previous.values[i] ?? 0), 0) : 0; const barWidth = stacked ? band * .58 : band * (exactAmounts ? .52 : .68) / Math.max(1, series.length); const start = stacked ? x(i) - barWidth / 2 : left + band * i + band * (exactAmounts ? .24 : .16) + si * barWidth; const center = start + Math.max(2, barWidth - (stacked ? 0 : 2)) / 2; const labelY = exactAmounts ? amountLabelY(v, i, si) : y(v) - 7; return <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><rect x={start} y={y(v + below)} width={Math.max(2, barWidth - (stacked ? 0 : 2))} height={v / max * height} fill={pointColor(i, s.color)} rx="1" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{exactAmounts && labelY < y(v) - 10 && <line x1={center} x2={center} y1={labelY + 3} y2={y(v) - 2} stroke="#64748b" strokeWidth=".75" />}{(exactAmounts || series.length === 1) && <text data-exact-amount={exactAmounts || undefined} x={exactAmounts ? center : x(i)} y={labelY} textAnchor="middle" fontSize={axisSize} fill="#334155">{format(v)}</text>}</g>; })}</g>;
+      return <g key={s.label}>{s.values.map((v, i) => { if (v === null) return null; const below = stacked ? series.slice(0, si).reduce((sum, previous) => sum + (previous.values[i] ?? 0), 0) : 0; const barWidth = stacked ? band * .58 : exactAmounts ? Math.min(44, band * .52 / Math.max(1, series.length)) : band * .68 / Math.max(1, series.length); const start = stacked ? x(i) - barWidth / 2 : exactAmounts ? x(i) - barWidth * series.length / 2 + si * barWidth : left + band * i + band * .16 + si * barWidth; const center = start + Math.max(2, barWidth - (stacked ? 0 : 2)) / 2; const labelY = exactAmounts ? amountLabelY(v, i, si) : y(v) - 7; return <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><rect x={start} y={y(v + below)} width={Math.max(2, barWidth - (stacked ? 0 : 2))} height={v / max * height} fill={pointColor(i, s.color)} rx="1" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{exactAmounts && labelY < y(v) - 10 && <line x1={center} x2={center} y1={labelY + 3} y2={y(v) - 2} stroke="#64748b" strokeWidth=".75" />}{(exactAmounts || series.length === 1) && <text data-exact-amount={exactAmounts || undefined} x={exactAmounts ? center : x(i)} y={labelY} textAnchor="middle" fontSize={axisSize} fill="#334155">{format(v)}</text>}</g>; })}</g>;
     })}</svg>{dashboard && <div className={styles.dashboardAxis} style={{ paddingLeft: `${left / 320 * 100}%`, paddingRight: `${(320 - left - width) / 320 * 100}%`, gridTemplateColumns: `repeat(${plot.categories.length}, minmax(0, 1fr))` }}>{plot.categories.map(cat => <span key={cat} title={cat}>{cat === "Direktur MRB" ? "Dir." : cat === "Akustik dan Vibrasi" ? "A&V" : short(cat)}</span>)}</div>}</div>{(!compact && !overview || series.length > 1) && <ul className={styles.legend}>{series.map((s, i) => <li key={s.label}><i style={plot.type === "line" ? { background: "none", width: 18, height: 0, borderTop: `2.5px ${i ? "dashed" : "solid"} #${s.color}` } : { background: `#${s.color}` }} />{s.label}</li>)}</ul>}</>;
 }

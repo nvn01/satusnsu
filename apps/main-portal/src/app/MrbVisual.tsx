@@ -92,12 +92,12 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const left = exactAmounts ? 84 : dashboard ? 30 : widePreview ? 110 : menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
   // Keep a separate band for the unit and maximum-value labels. The plot's
   // height stays bounded in menu cards instead of scaling with the full page.
-  const top = exactAmounts ? 54 : dashboard ? 40 : overview || compact ? 42 : 46;
+  const top = exactAmounts ? 64 : dashboard ? 40 : overview || compact ? 42 : 46;
   const height = exactAmounts ? 230 : dashboard ? 134 : widePreview ? 170 : menu ? 165 : compact ? 128 : 204;
   // Keep full rupiah labels at a readable physical size, including narrow previews.
   const amountBand = exactAmounts ? Math.max(200, ...series.flatMap(s => s.values.map(value => value === null ? 0 : Math.ceil((formatAmount(value).length * 7 + 12) / .66)))) : 0;
   const frameWidth = exactAmounts ? Math.max(360, left + plot.categories.length * amountBand + 24) : plot.type === "line" && lineWidth ? lineWidth : dashboard ? 320 : widePreview ? 960 : menu ? 560 : compact ? 420 : 720;
-  const frameHeight = exactAmounts ? 326 : dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
+  const frameHeight = exactAmounts ? 336 : dashboard ? 194 : widePreview || menu ? 276 : compact ? 232 : 345;
   const width = exactAmounts ? frameWidth - left - 24 : plot.type === "line" && lineWidth ? Math.max(80, frameWidth - left - 18) : dashboard ? 278 : widePreview ? 940 - left : menu ? 542 - left : compact ? 402 - left : 610;
   const axisSize = exactAmounts ? 12 : dashboard ? 14 : widePreview ? 16 : plot.type === "line" || overview || compact ? 13 : 11;
   const band = width / plot.categories.length;
@@ -105,10 +105,10 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const x = (i: number) => plot.type === "line" ? left + band / 2 + (width - band) * timeline.positions[i] : left + band * (i + .5);
   const y = (v: number) => top + height - v / max * height;
   const amountLabelY = (value: number, index: number, seriesIndex: number) => {
-    const natural = y(value) - 8;
-    const other = series[1]?.values[index];
-    // Lift Target only when the two labels would share the same text band.
-    return seriesIndex === 0 && other != null && Math.abs(y(value) - y(other)) < 20 ? Math.min(natural, y(other) - 8) - 20 : natural;
+    // Full amounts can extend across the neighboring bar. Keep both text rows
+    // above the pair; thin guides associate a raised label with its own bar.
+    const highest = Math.max(value, ...series.map(s => s.values[index] ?? 0));
+    return y(highest) - 8 - (series.length - 1 - seriesIndex) * 20;
   };
   return <><div ref={lineContainer} className={`${styles.plotScroll} ${dashboard ? styles.dashboardPlot : ""}`} tabIndex={exactAmounts ? 0 : undefined} role={exactAmounts ? "region" : undefined} aria-label={exactAmounts ? `${plot.title}. Geser mendatar untuk melihat semua tahun.` : undefined}><svg viewBox={`0 0 ${frameWidth} ${frameHeight}`} data-visual-type={plot.type} data-dashboard-preview={dashboard || undefined} data-wide-preview={widePreview || undefined} data-exact-amounts={exactAmounts || undefined} style={exactAmounts ? { minWidth: frameWidth } : undefined} className={styles.plot} role="img" aria-label={plot.title}><title>{plot.title}</title><desc>{plot.note} Nilai kosong tidak digambar sebagai nol.</desc><text x={left} y="14" fontSize={axisSize} fill="#64748b">{exactAmounts ? "Rupiah (label dibulatkan ke Rp 1)" : plot.unit === "IDR" ? "Rupiah" : plot.unit}</text>{[0, 1, 2, 3, 4].map(t => <g key={t}><line x1={left} x2={left + width} y1={y(max * t / 4)} y2={y(max * t / 4)} stroke="#e2e8f0" /><text x={left - 9} y={y(max * t / 4) + 4} textAnchor="end" fontSize={plot.type !== "line" && !widePreview && (compact || overview) && plot.unit === "IDR" ? 11 : axisSize} fill="#64748b">{exactAmounts ? amount(max * t / 4) : format(max * t / 4)}</text></g>)}
     {!dashboard && plot.categories.map((cat, i) => {

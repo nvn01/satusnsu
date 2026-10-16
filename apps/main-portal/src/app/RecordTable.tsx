@@ -10,6 +10,7 @@ import styles from "./record-table.module.css";
 import TableFilters, { type Facet, type NumericFilter, type FilterValues, type BoundsValues } from "./TableFilters";
 import { INDONESIA_PROVINCE_PATHS, MAP_WIDTH, MAP_HEIGHT, NEIGHBOR_PATHS, PROVINCE_COORDS } from "./indonesiaMapTemplate";
 import MrbVisual from "./MrbVisual";
+import MaintenanceEstimateChart from "./MaintenanceEstimateChart";
 import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
 import SurveyScoreChart, { type QuestionScore } from "./SurveyScoreChart";
@@ -22,7 +23,7 @@ import { chartPointSelection } from "../lib/chart-selection";
 type Column = { label: string; type: "text" | "date" | "number" | "currency" };
 type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean; attention?: string };
-export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean; scores?: QuestionScore[]; exactCurrencyLabels?: boolean };
+export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean; scores?: QuestionScore[]; exactCurrencyLabels?: boolean; maintenanceEstimates?: boolean };
 type ChartSelection = { category: string; series?: string };
 type TableData = {
   title: string; dateLabel: string; columns: Column[]; records: Row[];
@@ -143,6 +144,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
     } : {}),
   });
   if (!points.length) return <p>Tidak ada data sesuai filter.</p>;
+  if (chart.maintenanceEstimates && chart.type === "bar") return <MaintenanceEstimateChart title={chart.title} categoryLabel={chart.group === "Kategori" ? "Pekerjaan pemeliharaan" : chart.groupLabel || chart.group} points={points} onPoint={onPoint} selection={selection} />;
   if (chart.type === "likert") return <SurveyScoreChart scores={chart.scores ?? []} onPoint={onPoint} />;
   if (["pie", "line", "grouped-column", "bullet", "dot", "heatmap"].includes(chart.type) || chart.type === "column" && points.some(point => point.missing)) return <MrbVisual onPoint={onPoint} selection={selection} exactCurrencyLabels={chart.exactCurrencyLabels} plot={{ id: "drilldown", title: chart.title, note: "Observasi sumber sesuai filter. Nilai kosong bukan nol.", unit: chart.currency ? "IDR" : chart.percentage ? "% target" : chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: points.map(p => p.color), categories: points.map(p => p.label), series: chart.series?.map(s => ({ ...s, values: s.values.map((v, i) => s.missing?.[i] ? null : v) })) ?? [{ label: chart.valueLabel, color: "056992", values: points.map(p => p.missing ? null : p.value) }] }} />;
   if (chart.type === "grouped-bar") {
@@ -431,7 +433,9 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
         const previewResponse = await apiFetch(`/api/table-view?${exportQuery}`, request());
         const preview = await previewResponse.json();
         if (!previewResponse.ok) throw new Error(preview.error ?? "Diagram belum dapat dimuat.");
-        flushSync(() => setCapture({ data: preview as TableData, scope }));
+        const exportPreview = preview as TableData;
+        if (source.view === "mrb" && source.metric === "maintenance-estimates") exportPreview.chart = { ...exportPreview.chart, maintenanceEstimates: true, ...(!presentation ? { type: "bar" } : {}) };
+        flushSync(() => setCapture({ data: exportPreview, scope }));
         if (!captureRef.current) throw new Error("Gambar diagram belum berhasil dibuat.");
         const { toBlob } = await import("html-to-image");
         const image = await toBlob(captureRef.current, { backgroundColor: "#ffffff", pixelRatio: Math.max(2, 1800 / Math.max(captureRef.current.clientWidth, 1)), skipFonts: true });
@@ -457,8 +461,9 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const serviceWidths = data?.columns.some(column => column.label === "Parameter") ? data.columns.map(serviceColumnWidth) : undefined;
   const contextChart = chartContext ?? data?.chart;
   const reportedPnbp = source.view === "mrb" && source.metric === "pnbp";
+  const maintenanceEstimates = source.view === "mrb" && source.metric === "maintenance-estimates";
   // Match the root comparison without changing API queries or a chosen shape.
-  const visibleChart = contextChart ? { ...contextChart, title: analysisPeriodTitle(contextChart.title, data?.period, String(source.year ?? "0")), exactCurrencyLabels: reportedPnbp, ...(!presentation && reportedPnbp ? { type: "grouped-column" } : {}), ...(!presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
+  const visibleChart = contextChart ? { ...contextChart, title: analysisPeriodTitle(contextChart.title, data?.period, String(source.year ?? "0")), maintenanceEstimates, exactCurrencyLabels: reportedPnbp, ...(!presentation && maintenanceEstimates ? { type: "bar" } : {}), ...(!presentation && reportedPnbp ? { type: "grouped-column" } : {}), ...(!presentation && source.view === "mrb" && source.metric === "papers" && contextChart.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   function exportControl(scope: ExportScope) {
     return <div className={styles.export} ref={scope === "all" ? allExportRef : selectedExportRef}>
       <button type="button" data-export={scope} className={`${styles.controlButton} ${scope === "selected" ? styles.selectedExport : ""}`} disabled={disabled || (scope === "all" ? !data?.sourceTotal : !exportCount)} aria-haspopup="menu" aria-expanded={exportOpen === scope} title={scope === "all" ? "Ekspor seluruh data tabel, tanpa filter atau centang tambahan" : "Ekspor baris yang dicentang, atau seluruh hasil filter"} onClick={() => setExportOpen(exportOpen === scope ? null : scope)}><Download aria-hidden="true" />{busy.startsWith(`${scope}-`) ? "Mengekspor…" : scope === "all" ? "Export data" : "Ekspor terpilih"}{exportOpen === scope ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}</button>
@@ -468,9 +473,9 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   return <div className={styles.tableView}>
     <details className={styles.sourceNote}><summary>Catatan data</summary><p>{sourceDataNote(source, group)}</p></details>
     <div className={styles.chartToolbar}>
-    {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
+    {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);
-      if (chartSelection) setChartContext(previous => ({ ...(previous ?? data!.chart), type: next || data!.nativeChartType || data!.chart.type }));
+      if (chartSelection) setChartContext(previous => ({ ...(previous ?? data!.chart), type: next || (maintenanceEstimates ? "bar" : data!.nativeChartType || data!.chart.type) }));
       changed(false, chartSelection);
     }} />}
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {

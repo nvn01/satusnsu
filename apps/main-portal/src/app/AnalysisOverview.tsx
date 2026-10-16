@@ -48,6 +48,7 @@ function incompletePeriodPreview(chart: Chart) {
 
 function OverviewVisual({ chart }: { chart: Chart }) {
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverCompactSnapshot);
+  if (chart.maintenanceEstimates && chart.type === "bar") return <Diagram chart={chart} />;
   if (chart.type === "likert") return <SurveyScoreChart scores={chart.scores ?? []} />;
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
   if (singleValuePreview(chart)) {
@@ -120,14 +121,15 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady 
   }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores]);
   useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? option.title, result.period, String(analysisSource(option, lab, year).year ?? year));
-  const chart = result.chart ? { ...result.chart, title, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
+  const maintenanceEstimates = option.source.view === "mrb" && option.source.metric === "maintenance-estimates";
+  const chart = result.chart ? { ...result.chart, title, maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
   const empty = !!chart && (result.total === 0 || !chart.points.length);
   const metric = !!chart && (singleValuePreview(chart) || incompletePeriodPreview(chart));
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const heatmap = chart?.type === "heatmap" || option.source.chartType === "heatmap";
   const wideHeatmap = heatmap && (!chart || (chart.series?.length ?? 1) > 3 || chart.points.length > 8);
   const pnbpReporting = page.slug === "pnbp" && option.source.view === "mrb" && ["pnbp", "pnbp-monthly"].includes(String(option.source.metric));
-  const wide = pnbpReporting || scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
+  const wide = page.slug === "maintenance" || pnbpReporting || scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
   return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
     {result.metrics && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}

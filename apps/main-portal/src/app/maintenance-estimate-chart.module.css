@@ -1,0 +1,30 @@
+.chart { container-type: inline-size; width: 100%; min-width: 0; color: #173d52; font-variant-numeric: tabular-nums; }
+.axis, .row { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(180px, 1.45fr) 132px; column-gap: 18px; align-items: center; }
+.axis { padding: 4px 0 12px; border-bottom: 1px solid #d5e2eb; color: #64748b; font-size: 12px; line-height: 1.5; }
+.amountHeading { text-align: right; }
+.scale { position: relative; min-width: 0; height: 20px; font-size: 11px; }
+.scale > span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.scale > span[data-position="0"] { transform: none; }
+.scale > span[data-position="1"] { transform: translateX(-100%); }
+.rows { display: grid; }
+.row { width: 100%; min-width: 0; min-height: 62px; padding: 12px 0; border: 0; border-bottom: 1px solid #e8eff3; background: transparent; color: inherit; text-align: left; font: inherit; }
+button.row { cursor: pointer; }
+button.row:hover { background: #f5fafc; }
+button.row:focus-visible { outline: 2px solid #119cd9; outline-offset: 2px; }
+.label { min-width: 0; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; white-space: normal; }
+.track { position: relative; display: block; align-self: stretch; min-width: 0; min-height: 22px; }
+.gridline { position: absolute; top: -12px; bottom: -12px; width: 1px; background: #e2e8f0; }
+.gridline[data-baseline] { background: #b7c7d1; }
+.bar { position: absolute; left: 0; top: 50%; height: 18px; transform: translateY(-50%); border-radius: 2px; background: #056992; }
+.amount { min-width: 0; text-align: right; font-size: 13px; line-height: 1.5; font-weight: 600; white-space: nowrap; }
+.row[data-value-state="missing"] .amount { color: #64748b; font-weight: 400; }
+.note { margin: 14px 0 0; color: #64748b; font-size: 12px; line-height: 1.6; }
+@container (max-width: 620px) {
+  .axis, .row { grid-template-columns: minmax(0, 1fr) 128px; column-gap: 12px; }
+  .categoryHeading { display: none; }
+  .scale > span[data-position="0.5"] { display: none; }
+  .row { min-height: 0; row-gap: 9px; padding: 14px 0; }
+  .label { grid-column: 1 / -1; }
+  .track { height: 22px; }
+  .gridline { top: 0; bottom: 0; }
+}

@@ -3,8 +3,8 @@ package portal
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
-	"time"
 )
 
 type deadlineEvent struct {
@@ -13,6 +13,8 @@ type deadlineEvent struct {
 	Executors, Supervisors                                                    string
 	MeasurementStart, MeasurementEnd                                          string
 	Registration, InstrumentSourceID                                          string
+	OldRaw, NewRaw, DayRaw                                                    string
+	History                                                                   *deadlineHistory
 }
 
 // A change belongs to an instrument request, not necessarily to a certificate
@@ -40,10 +42,13 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		COALESCE(a.alasan,''),COALESCE(p.target_selesai::text,''),COALESCE(c.numbers,''),COALESCE(c.authorized::text,''),
 		COALESCE(staff.executors,''),COALESCE(staff.supervisors,''),
 		COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
-		COALESCE(p.nomor_registrasi,''),COALESCE(p.id_sumber,'')
+		COALESCE(p.nomor_registrasi,''),COALESCE(p.id_sumber,''),
+		COALESCE(raw.data_mentah->>'attr_target_old',''),COALESCE(raw.data_mentah->>'attr_target',''),COALESCE(raw.data_mentah->>'attr_perubahan','')
 		FROM aktivitas_layanan a
 		JOIN permohonan_layanan p ON p.id=a.permohonan_id
 		JOIN laboratorium l ON l.id=p.laboratorium_id
+		LEFT JOIN baris_impor raw ON a.jenis='target_selesai' AND raw.batch_impor_id=a.batch_impor_id AND raw.lembar_sumber=a.tabel_sumber
+		AND raw.nomor_baris_sumber=CASE WHEN a.id_sumber~'^[0-9]+$' THEN a.id_sumber::int END
 		LEFT JOIN LATERAL (SELECT string_agg(DISTINCT f.nomor_sertifikat,', ' ORDER BY f.nomor_sertifikat) numbers,
 			max(f.tanggal_pengesahan) authorized FROM fakta_sertifikat f WHERE f.permohonan_id=p.id) c ON true
 		LEFT JOIN LATERAL (
@@ -53,8 +58,7 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		) staff ON true
 		WHERE a.jenis=$1 AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 		AND ($2='' OR l.kode_direktorat::text=$2)
-		AND ($3=0 OR EXTRACT(year FROM a.tanggal_kejadian)::int=$3)
-		ORDER BY a.tanggal_kejadian NULLS LAST,a.tabel_sumber,a.id_sumber`, kind, directorateScope(r.Context()), year)
+		ORDER BY a.tanggal_kejadian NULLS LAST,a.tabel_sumber,a.id_sumber`, kind, directorateScope(r.Context()))
 	if err != nil {
 		return nil, 503, errors.New("Riwayat perubahan target belum dapat dimuat")
 	}
@@ -62,19 +66,32 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	items := []deadlineEvent{}
 	for rows.Next() {
 		var item deadlineEvent
-		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd, &item.Registration, &item.InstrumentSourceID); err != nil {
+		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd, &item.Registration, &item.InstrumentSourceID, &item.OldRaw, &item.NewRaw, &item.DayRaw); err != nil {
 			return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
-		_, change := targetDifference(item.OldTarget, item.NewTarget)
-		if (field == "" || item.Field == field) && (direction == "" || change == "Dimundurkan") {
+		if field == "" || item.Field == field {
 			items = append(items, item)
 		}
 	}
 	if rows.Err() != nil {
 		return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
 	}
-	data := buildDeadlineTable(items, kind)
+	histories := map[string]deadlineHistory{}
+	if kind == "target_selesai" {
+		histories = deadlineHistories(items)
+	}
+	selected := []deadlineEvent{}
+	for _, item := range items {
+		_, change := targetDifference(item.OldTarget, item.NewTarget)
+		if (year == 0 || strings.HasPrefix(item.Day, strconv.Itoa(year)+"-")) && (direction == "" || change == "Dimundurkan") {
+			if history, ok := histories[item.RequestID]; ok {
+				item.History = &history
+			}
+			selected = append(selected, item)
+		}
+	}
+	data := buildDeadlineTable(selected, kind)
 	if direction == "postponed" {
 		data.Title = "Kejadian pengunduran tenggat selesai alat"
 	}
@@ -82,10 +99,13 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 }
 
 func targetDifference(old, next string) (any, string) {
-	a, e1 := time.Parse("2006-01-02", old)
-	b, e2 := time.Parse("2006-01-02", next)
-	if e1 != nil || e2 != nil {
+	if old == "" || next == "" {
 		return nil, "Tanggal target belum lengkap"
+	}
+	a, validA := reviewTargetDay(old)
+	b, validB := reviewTargetDay(next)
+	if !validA || !validB {
+		return nil, "Tanggal target perlu diperiksa"
 	}
 	days := b.Sub(a).Hours() / 24
 	if days > 0 {
@@ -118,6 +138,9 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 	data.SourceLabel = "SQL SPARTA · aktivitas_layanan terkait permohonan"
 	data.GrainNote = "Satu baris menunjukkan satu kali perubahan target pada satu alat. Satu order bisa berisi beberapa alat, dan target tiap alat bisa berubah beberapa kali. Selisih hari positif berarti target menjadi lebih lambat. Pelaksana dan penyelia berasal dari kegiatan yang terhubung ke alat yang sama, bukan orang yang mengubah target atau bukti penyebab keterlambatan. Nama pengubah target tidak tersedia. Tanggal pengesahan memakai sertifikat terakhir yang terhubung di aplikasi. Alasan mengikuti isian sumber."
 	data.GrainNote += " Kelompok alasan adalah olahan kata kunci, bukan kesimpulan penyebab. Kelengkapan alasan membantu memilih catatan untuk ditinjau; alasan terisi belum berarti alasannya benar atau telah disetujui. Tanggal pengukuran berasal dari snapshot alat, bukan rekonstruksi kondisi saat target diubah."
+	if kind == "target_selesai" {
+		data.GrainNote += " Satu alat berarti satu entri alat pada satu permohonan, bukan alat fisik unik lintas pendaftaran. Selisih memakai hari kalender, bukan hari kerja atau SLA resmi. Frekuensi ringkasan mengikuti hasil filter; frekuensi riwayat pada Rincian memakai seluruh catatan tersimpan untuk ID permohonan yang sama. Cutoff resmi snapshot belum tersedia, bukan data live atau tahun penuh. Tanggal tidak wajar/tidak terpetakan tidak dihitung; literal sumber tetap tersedia."
+	}
 	for _, item := range items {
 		difference, direction := targetDifference(item.OldTarget, item.NewTarget)
 		reason := strings.TrimSpace(item.Reason)
@@ -150,10 +173,17 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 				comparison = "Sesuai kedua target"
 			}
 		}
+		extras := map[string]string{}
+		if kind == "target_selesai" {
+			extras = deadlineHistoryFields(item)
+		}
+		for label, value := range map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind, "No. Registrasi": item.Registration, "ID Alat SPARTA": item.InstrumentSourceID} {
+			extras[label] = value
+		}
 		addExplorationRow(data, "deadline:"+item.ID, item.SourceTable, item.SourceID, item.Day, []any{
 			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison, item.Executors, item.Supervisors,
 			item.MeasurementStart, item.MeasurementEnd, deadlineReasonGroup(item.Reason), deadlineReasonQuality(item.Reason), deadlineMeasurementContext(item), deadlineChangeTiming(item),
-		}, map[string]string{"ID Permohonan": item.RequestID, "ID Aktivitas": item.ID, "Jenis Perubahan": kind, "No. Registrasi": item.Registration, "ID Alat SPARTA": item.InstrumentSourceID})
+		}, extras)
 	}
 	return data
 }

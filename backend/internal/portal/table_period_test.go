@@ -21,8 +21,8 @@ func TestPeriodKeepsCohortDatesBeforeFilterAndDoesNotImplyLiveYTD(t *testing.T) 
 	}
 	current := buildDeadlineTable([]deadlineEvent{{Day: "2026-09-15"}}, "target_selesai")
 	configureTablePeriod(current, url.Values{"view": {"deadlines"}, "year": {"2026"}})
-	if current.Period.Label != "Rekap 2026 · periode berjalan" || current.Period.LastDate != "2026-09-15" {
-		t.Fatal("current-year cutoff lost")
+	if current.Period.Label != "Snapshot tersimpan · tahun tanggal perubahan 2026" || current.Period.LastDate != "2026-09-15" || !strings.Contains(current.Period.Basis, "Cutoff resmi belum tersedia") {
+		t.Fatal("snapshot coverage became a live-year claim")
 	}
 	stock := newExplorationTable("SDM", "Periode sumber", nil, nil)
 	configureTablePeriod(stock, url.Values{"view": {"mrb"}, "metric": {"personnel"}})

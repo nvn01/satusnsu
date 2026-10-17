@@ -78,6 +78,22 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		}
 		p.Basis = "Tanggal daftar; status pada snapshot. Cutoff resmi belum tersedia, bukan tahun lengkap."
 	}
+	if view == "deadlines" || view == "delays" {
+		basis := "tahun tanggal perubahan"
+		if view == "delays" {
+			basis = "tahun pengesahan terakhir"
+		}
+		p.Label = "Snapshot tersimpan · " + basis
+		if year != "" && year != "0" {
+			p.Label += " " + year
+		} else if len(list) > 0 {
+			p.Label += " " + list[0]
+			if len(list) > 1 {
+				p.Label += "–" + list[len(list)-1]
+			}
+		}
+		p.Basis = data.DateLabel + "; hari kalender. Cutoff resmi belum tersedia, bukan data live atau tahun penuh."
+	}
 	if view == "mrb" && (metric == "pnbp" || metric == "pnbp-monthly") && years["2026"] {
 		p.Basis = "Laporan PNBP 2026 sampai 6 Agustus; bukan tahun penuh"
 	}

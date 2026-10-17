@@ -307,6 +307,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	}
 	configureExplorationChart(data, q)
 	data.Metrics = tableInsightMetrics(data, q)
+	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
+		data.PostponementReview = summarizePostponements(data)
+	}
 	data.Query = q
 	return data, 200, nil
 }

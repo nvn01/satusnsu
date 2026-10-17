@@ -26,6 +26,9 @@ export default function PostponementRegister({ rows, total, start }: { rows: Rec
             <div><dt>Tanggal perubahan</dt><dd>{day(field(row, "Tanggal Perubahan"))} · {field(row, "Waktu Perubahan")}</dd></div>
             <div><dt>Pengukuran pada snapshot</dt><dd>{day(field(row, "Mulai Pengukuran (snapshot)"))} → {day(field(row, "Selesai Pengukuran (snapshot)"))}<small>{field(row, "Pengukuran vs Target Lama")}</small></dd></div>
             <div><dt>Pelaksana terkait alat</dt><dd>{field(row, "Pelaksana tercatat pada alat") || "Belum tercatat"}</dd></div>
+            {field(row, "Perubahan target alat (riwayat tersimpan)") && <div><dt>Riwayat tersimpan alat ini</dt><dd>{field(row, "Perubahan target alat (riwayat tersimpan)")} perubahan · {field(row, "Pengunduran alat (riwayat tersimpan)")} pengunduran<small>{field(row, "Rentang tanggal riwayat tersimpan")} · bukan frekuensi hasil filter</small></dd></div>}
+            {field(row, "Kualitas sambungan riwayat") && <div><dt>Kualitas riwayat</dt><dd>{field(row, "Kualitas sambungan riwayat")}<small>{field(row, "Target snapshot vs catatan terakhir")}</small></dd></div>}
+            <div><dt>Pengubah target / tahap kejadian</dt><dd>{field(row, "Pengubah target") || "Belum tersedia pada sumber"}<small>{field(row, "Tahap saat perubahan") || "Tahap tidak tercatat pada event sumber"}</small></dd></div>
           </dl>
           <p className={styles.sourceNote}>Tanggal pengukuran mengikuti snapshot alat. Alasan terisi perlu ditinjau bersama tanggalnya.</p>
           <details className={styles.sourceFields}><summary>Semua field sumber</summary><dl>{row.details.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value || "–"}</dd></div>)}</dl><p className={styles.sourceNote}>{row.sourceTable} · ID / baris {row.sourceId}</p></details>

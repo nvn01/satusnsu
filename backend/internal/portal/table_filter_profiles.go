@@ -45,7 +45,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 		}
 		numeric = []string{"Selisih Target (hari)"}
 	case "delays":
-		labels = []string{"Jenis Order", "Bidang", "Lama Keterlambatan", "Alat", "Pelanggan"}
+		labels = []string{"Jenis Order", "Bidang", "Lama Keterlambatan", "Pola tanggal snapshot", "Alat", "Pelanggan"}
 		numeric = []string{"Keterlambatan (hari)"}
 	case "services":
 		labels = []string{"Jenis Order", "Bidang", "Jenis Layanan", "Status Analitik", "Alat / Skema", "Tahun Sumber"}

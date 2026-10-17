@@ -88,6 +88,7 @@ export const analysisPages: AnalysisPage[] = [
     { ...postponed("Alasan", "Alasan asli pengunduran target"), overview: false },
     { ...sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"), overview: false },
     { ...delayed("Bidang", "Alat melewati target terakhir menurut laboratorium"), overview: false },
+    { ...delayed("Pola tanggal snapshot", "Pola tanggal pengukuran dan pengesahan pada alat terlambat"), overview: false },
     { ...deadline("Bidang", "Kejadian perubahan target menurut laboratorium"), overview: false }, { ...deadline("Alasan", "Alasan perubahan target selesai"), overview: false },
   ], note: "Riwayat target menghitung kejadian perubahan tenggat, termasuk permohonan yang belum menerbitkan sertifikat. Rincian memuat order, alat, target lama–baru, selisih hari, alasan sumber, dan pengesahan yang dapat dicocokkan. Satu order dapat memiliki beberapa alat dan perubahan; perubahan target tidak otomatis membuktikan penyebab keterlambatan. Target snapshot belum menjadi SLA resmi pada PK." },
   { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },

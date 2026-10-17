@@ -14,7 +14,7 @@ import type { Chart } from "./RecordTable";
 import type { Facet } from "./TableFilters";
 import styles from "./postponement-explorer.module.css";
 
-type Result = { records: RecordRow[]; total: number; sourceTotal: number; page: number; pageSize: number; metrics: { label: string; value: number }[]; chart: Chart; facets: Facet[]; period?: AnalysisPeriodData };
+type Result = { records: RecordRow[]; total: number; sourceTotal: number; page: number; pageSize: number; metrics: { label: string; value: number }[]; chart: Chart; facets: Facet[]; period?: AnalysisPeriodData; postponementReview?: { events: number; instruments: number; repeatedInstruments: number; frequency: { events: number; instruments: number }[] } };
 type ResponseState = { key: string; baseKey?: string; data?: Result; error?: string };
 const count = (value: number) => value.toLocaleString("id-ID");
 const executorGroup = "Pelaksana tercatat pada alat";
@@ -111,6 +111,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     {footer(group)}
   </article>;
   return <section className={styles.explorer} aria-label="Jelajahi pengunduran target selesai">
+    <p className={styles.selectionNote}>Snapshot tersimpan · tahun tanggal perubahan. Selisih memakai hari kalender; cutoff resmi belum tersedia. Filter jenis order, pelaksana dan alasan di bawah hanya menyaring kejadian pengunduran.</p>
     <form className={styles.filters} onSubmit={apply}>
       <div className={styles.mainFilters}>
         <label>Jenis order<select value={draft.orderKind} onChange={event => choose({ ...draft, orderKind: event.target.value })}><option value="">Semua order</option>{postponementOrderKinds.filter(kind => kind === draft.orderKind || options("Jenis Order").some(option => option.value === kind)).map(kind => <option key={kind} value={kind}>{kind}</option>)}</select></label>
@@ -127,11 +128,20 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       {card("Kelompok Alasan", "Kelompok alasan pengunduran target (olahan)", charts?.data?.[1], charts?.error)}
       {card(executorGroup, "Pengunduran target menurut pelaksana terkait alat", cohortData, current?.error)}
     </div>
+    {cohortData?.postponementReview && <article className={styles.card + " " + styles.lead} data-chart="postponed-frequency" aria-label="Frekuensi pengunduran per alat dalam hasil filter">
+      <h3>Frekuensi pengunduran per alat · hasil filter</h3>
+      <p className={styles.note}><strong>{count(cohortData.postponementReview.instruments)} alat pada permohonan</strong> · {count(cohortData.postponementReview.repeatedInstruments)} mengalami lebih dari satu pengunduran dalam hasil ini.</p>
+      <div className={styles.visual}><div className={styles.bars}>{cohortData.postponementReview.frequency.length ? cohortData.postponementReview.frequency.map(bin => <div className={styles.bar + " " + styles.frequencyBar} key={bin.events} title={`${bin.events} kejadian per alat: ${count(bin.instruments)} alat`}>
+        <span>{count(bin.events)} kali</span><span className={styles.track} aria-hidden="true"><i style={{ width: `${bin.instruments / Math.max(1, ...cohortData.postponementReview!.frequency.map(value => value.instruments)) * 100}%`, background: "#056992" }} /></span><strong>{count(bin.instruments)}</strong>
+      </div>) : <p>Tidak ada kejadian sesuai filter.</p>}</div></div>
+      <p className={styles.note}>Angka batang adalah jumlah entri alat pada satu permohonan, bukan alat fisik unik atau nomor order. Frekuensi mencakup semua hasil filter, termasuk halaman lain; memilih alasan/pelaksana dapat mengurangi hitungan ini. Frekuensi seluruh riwayat tersimpan tersedia terpisah pada Rincian. Penambahan target tidak dijumlahkan sebagai keterlambatan aktual.</p>
+      {footer(executorGroup)}
+    </article>}
     <article className={styles.card + " " + styles.lead} data-chart={registerOption.id} data-visual-type="register" aria-busy={busy}>
       <h3>{analysisPeriodTitle(registerOption.title, cohortData?.period, year)}</h3>
       <div className={styles.register} aria-busy={busy} inert={busy}>{listData ? <PostponementRegister key={data ? recordQuery : result.key} rows={listData.records} total={listData.total} start={(listData.page - 1) * listData.pageSize} /> : <p role={current?.error ? "alert" : "status"}>{current?.error ?? "Memuat daftar kejadian…"}</p>}</div>
       {pagination}
-      {cohortData?.period?.lastDate && <p className={styles.note}>Sumber: SPARTA · tanggal perubahan terakhir {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(cohortData.period.lastDate + "T00:00:00Z"))}.</p>}
+      {cohortData?.period?.lastDate && <p className={styles.note}>Sumber: snapshot SPARTA · tanggal perubahan terakhir yang teramati {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(cohortData.period.lastDate + "T00:00:00Z"))}; bukan cutoff resmi sumber.</p>}
       {footer(executorGroup)}
     </article>
   </section>;

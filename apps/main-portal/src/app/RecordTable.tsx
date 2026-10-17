@@ -548,6 +548,6 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     </div>
     {selectedRow && data && <RecordDrawer row={{ ...selectedRow, details: completeRecordDetails(data.columns, selectedRow, formatCell) }} personnelRecord={source.view === "mrb" && source.metric === "positions"} onClose={closeRow} />}
     {/* Downloads render their exact export selection in a separate canvas. */}
-    {capture && <ExportDiagram data={capture.data} chartRef={captureRef} caption={capture.scope === "all" ? "BARIS" : "BARIS TERPILIH"} note={capture.scope === "all" ? capture.data.dateLabel : `${capture.data.dateLabel} · Ekspor terpilih`}/>}
+    {capture && <ExportDiagram data={capture.data} chartRef={captureRef} caption={capture.scope === "all" ? "BARIS" : "BARIS TERPILIH"} note={(capture.scope === "all" ? capture.data.dateLabel : `${capture.data.dateLabel} · Ekspor terpilih`) + (["deadlines", "delays"].includes(String(source.view)) ? ` · Snapshot SPARTA; cutoff resmi belum tersedia, bukan tahun penuh. ${source.view === "deadlines" ? "Satu baris adalah satu kejadian perubahan target, bukan jumlah alat terlambat." : "Satu baris adalah satu entri alat pada satu permohonan dengan sertifikat terakhir melewati target terakhir."} Selisih memakai hari kalender; aktor dan sebab keterlambatan belum dapat dibuktikan dari snapshot.` : "")}/>}
   </div>;
 }

@@ -619,10 +619,16 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	} else if data.Chart.Type != "summary-table" {
 		check(workbook.SetCellValue("Diagram", "A2", "Tidak ada data sesuai filter."))
 	}
-	if data.Chart.RequestOutcomes {
+	if data.Chart.RequestOutcomes || data.Query.Get("view") == "deadlines" || data.Query.Get("view") == "delays" {
 		_, err := workbook.NewSheet("Catatan data")
 		check(err)
 		notes := [][2]string{{"Sumber", data.SourceLabel}, {"Makna dan batas data", data.GrainNote}, {"Pendaftaran dalam ekspor", strconv.Itoa(len(data.Records))}, {"Pengelompokan diagram", data.Chart.GroupLabel}}
+		if !data.Chart.RequestOutcomes {
+			notes[2][0] = "Baris pembentuk dalam ekspor"
+		}
+		if data.PostponementReview != nil {
+			notes = append(notes, [2]string{"Frekuensi hasil filter", "Mencakup semua hasil filter, termasuk halaman lain; bukan frekuensi seluruh riwayat"}, [2]string{"Alat pada permohonan dalam hasil", strconv.Itoa(data.PostponementReview.Instruments)}, [2]string{"Alat dengan pengunduran berulang dalam hasil", strconv.Itoa(data.PostponementReview.RepeatedInstruments)})
+		}
 		lab := "Semua laboratorium sesuai akses"
 		if field := data.Query.Get("field"); field != "" {
 			lab = explorationLabName(field)

@@ -30,6 +30,8 @@ const vocabulary = [
   ["target", "tenggat", "deadline", "tenggatnya"],
   ["perubahan", "berubah", "diubah", "change", "pergeseran", "reschedule"],
   ["alasan", "alasannya", "kendala", "penyebab", "reason", "cause"],
+  ["penolakan", "ditolak", "rejection", "rejected"],
+  ["pembatalan", "dibatalkan", "batal", "cancellation", "cancelled", "canceled"],
   ["revisi", "revision", "revisions", "koreksi", "ralat", "direvisi", "diperbaiki", "kesalahan", "accuracy"],
   ["permohonan", "permintaan", "pendaftaran", "request", "requests", "order", "pesanan"],
   ["pelanggan", "customer", "customers", "klien", "client", "pemilik"],
@@ -69,6 +71,7 @@ function tokens(value: string) {
 
 function meaning(chart: AnalysisOption): [string, string] {
   const s = chart.source, metric = String(s.metric ?? ""), view = s.view;
+  if (view === "services" && metric === "request-outcomes") return ["Status sumber, penolakan, pembatalan dan alasan asli tiap pendaftaran kalibrasi.", "penolakan pembatalan ditolak dibatalkan rejection cancellation alasan kalibrasi"];
   if (view === "delays") return ["Alat yang melewati target terakhir; jumlah dan lama keterlambatan.", "alat telat terlambat lewat tenggat overdue keterlambatan"];
   if (view === "deadlines" && chart.preview === "postponement-register") return ["Alasan pengunduran, pelaksana terkait alat, dan tanggal pengukuran untuk peninjauan.", "target mundur diundur alasan pelaksana petugas peninjauan pengukuran kenapa"];
   if (view === "deadlines") return s.direction === "postponed"

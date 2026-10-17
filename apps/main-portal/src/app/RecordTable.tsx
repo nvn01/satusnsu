@@ -21,8 +21,9 @@ import ChartLabel, { chartLabelLines } from "./ChartLabel";
 import { sourceDataNote } from "../lib/analysis-notes";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { chartPointSelection } from "../lib/chart-selection";
+import { completeRecordDetails, recordTableColumns, type RecordTableColumn } from "../lib/record-table-layout";
 
-type Column = { label: string; type: "text" | "date" | "number" | "currency" };
+type Column = RecordTableColumn;
 type Row = RecordRow;
 type Point = { label: string; value: number; remainder?: boolean; color?: string; missing?: boolean; attention?: string };
 export type Chart = { title: string; group: string; groupLabel: string; valueLabel: string; type: string; currency: boolean; points: Point[]; series?: { label: string; color: string; values: number[]; missing?: boolean[] }[]; seriesGroup?: string; recordCount?: number; percentage?: boolean; scores?: QuestionScore[]; exactCurrencyLabels?: boolean; maintenanceEstimates?: boolean; requestOutcomes?: boolean; overlapping?: boolean };
@@ -54,18 +55,6 @@ const formatCell = (value: string | number | null, column: Column) => {
   if (column.type === "number") return count(Number(value));
   if (column.type === "date") return dateLabel(String(value));
   return String(value);
-};
-
-// Reserve room for request descriptions instead of sizing columns by their headers.
-const serviceColumnWidth = (column: Column) => {
-  if (column.label === "Parameter") return 320;
-  if (column.label === "Nama pada permohonan (sumber)") return 220;
-  if (["Alat / Skema", "Status SPARTA"].includes(column.label)) return 180;
-  if (["Bidang", "Status Analitik"].includes(column.label)) return 150;
-  if (column.type === "number") return 104;
-  if (column.type === "date") return 124;
-  if (column.label === "Tahun Sumber") return 90;
-  return 116;
 };
 
 function CalendarCaption({ id, displayMonth }: CaptionProps) {
@@ -464,7 +453,8 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const currentPage = data?.page ?? page;
   const selectedRow = data?.records.find(row => row.id === expanded);
-  const serviceWidths = requestOutcomes ? data?.columns.map(column => column.label === "Alasan utama" ? 360 : column.label === "Kelompok alasan sementara" ? 260 : column.label === "Konflik status" ? 220 : column.label === "ID Pendaftaran" ? 112 : serviceColumnWidth(column)) : data?.columns.some(column => column.label === "Parameter") ? data.columns.map(serviceColumnWidth) : undefined;
+  const summaryColumns = data ? recordTableColumns(source, data.columns) : [];
+  const columnWeight = summaryColumns.reduce((sum, column) => sum + column.weight, 0);
   const contextChart = chartContext ?? data?.chart;
   const reportedPnbp = source.view === "mrb" && source.metric === "pnbp";
   const maintenanceEstimates = source.view === "mrb" && source.metric === "maintenance-estimates";
@@ -522,10 +512,14 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     <div className={styles.tableShell} aria-busy={loading}>
       <div className={styles.tableContent} data-loading={loading}>
       <div className={styles.tableScroll}>
-        <table className={serviceWidths ? styles.serviceTable : undefined} style={serviceWidths ? { minWidth: serviceWidths.reduce((sum, width) => sum + width, 42 + 108) } : undefined}>
-          {serviceWidths && <colgroup><col style={{ width: 42 }} />{serviceWidths.map((width, index) => <col key={data!.columns[index].label} style={{ width }} />)}<col style={{ width: 108 }} /></colgroup>}
-          <thead><tr><th scope="col" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{data?.columns.map(column => <th key={column.label} scope="col" data-column-type={column.type}>{column.label}</th>)}<th scope="col">Tindakan</th></tr></thead>
-          <tbody>{data?.records.map(row => <tr key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{row.cells.map((cell, index) => <td key={index} data-column-type={data.columns[index].type}>{index === 0 && requestOutcomes ? <button type="button" className={styles.rowAction} disabled={loading} aria-label={`Rincian pendaftaran ${row.sourceId}`} aria-haspopup="dialog" aria-expanded={expanded === row.id} onClick={() => setExpanded(row.id)}>{formatCell(cell, data.columns[index])}</button> : index === 0 ? <strong>{formatCell(cell, data.columns[index])}</strong> : formatCell(cell, data.columns[index])}</td>)}<td><button type="button" className={styles.rowAction} disabled={loading} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
+        <table className={styles.compactTable} role="table" aria-label={data?.title ?? "Data sumber"}>
+          <caption className={styles.tableCaption}>Ringkasan data. Buka Rincian untuk seluruh field; ekspor memuat semua kolom.</caption>
+          <colgroup><col style={{ width: 42 }} />{summaryColumns.map(column => <col key={column.index} style={{ width: `calc(${column.weight / columnWeight * 100}% - ${134 * column.weight / columnWeight}px)` }} />)}<col style={{ width: 92 }} /></colgroup>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{summaryColumns.map(column => <th key={column.index} scope="col" role="columnheader" data-column-type={column.type}>{column.label}</th>)}<th scope="col" role="columnheader">Aksi</th></tr></thead>
+          <tbody role="rowgroup">{data?.records.map(row => <tr role="row" key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td role="cell" data-label="Pilih baris" className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{summaryColumns.map((column, position) => {
+            const text = formatCell(row.cells[column.index] ?? null, column);
+            return <td role="cell" key={column.index} data-label={column.label} data-column-type={column.type}><span title={text} className={`${styles.cellText} ${position === 0 ? styles.primaryCell : ""} ${column.status ? styles.statusCell : ""}`}>{text}</span>{column.secondary !== undefined && <small className={styles.cellSecondary}>{formatCell(row.cells[column.secondary] ?? null, data.columns[column.secondary])}</small>}</td>;
+          })}<td role="cell" data-label="Aksi"><button type="button" className={styles.rowAction} disabled={loading} aria-label={`Rincian ${row.cells[summaryColumns[0]?.index ?? 0] ?? "data"} (${row.sourceTable} ${row.sourceId})`} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
         </table>
         {!loading && data?.total === 0 && <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p>}
       </div>
@@ -543,7 +537,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
         </nav>
       </div>
     </div>
-    {selectedRow && <RecordDrawer row={selectedRow} personnelRecord={source.view === "mrb" && source.metric === "positions"} onClose={closeRow} />}
+    {selectedRow && data && <RecordDrawer row={{ ...selectedRow, details: completeRecordDetails(data.columns, selectedRow, formatCell) }} personnelRecord={source.view === "mrb" && source.metric === "positions"} onClose={closeRow} />}
     {/* Downloads render their exact export selection in a separate canvas. */}
     {capture && <ExportDiagram data={capture.data} chartRef={captureRef} caption={capture.scope === "all" ? "BARIS" : "BARIS TERPILIH"} note={capture.scope === "all" ? capture.data.dateLabel : `${capture.data.dateLabel} · Ekspor terpilih`}/>}
   </div>;

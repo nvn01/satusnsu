@@ -25,9 +25,12 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
       query.set("directorate", event.target.value);
       if (initial.chart) query.set("chart", initial.chart);
       if (initial.year) query.set("year", initial.year);
+      if (initial.lab) query.set("lab", initial.lab);
+      if (initial.form) query.set("form", initial.form);
+      if (initial.explore) query.set("explore", initial.explore);
       query.set("snapshot", initial.snapshot);
       router.replace(`/${section}/${slug}?${query}`, { scroll: false });
     }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
-    {page.slug === "operations" && initial.chart === REQUEST_OUTCOME_CHART ? <RequestOutcomes key={key} scope={scope} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} detail /> : page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
+    {page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} detail={initial.chart === REQUEST_OUTCOME_CHART} /> : page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
   </>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./mrb-performance.module.css";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import ChartLabel from "./ChartLabel";
 import { lineAxis, lineSegments, lineValueLabelIndices } from "../lib/time-series";
 
@@ -25,6 +25,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const exactAmounts = plot.unit === "IDR" && plot.type === "grouped-column" && (exactCurrencyLabels || plot.id === "pnbp");
   const singleAmount = exactAmounts && plot.categories.length === 1;
   const plotContainer = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
   const [plotWidth, setPlotWidth] = useState<number>();
   useEffect(() => {
     if ((plot.type !== "line" && !exactAmounts) || !plotContainer.current) return;
@@ -44,6 +45,24 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const pointState = (category: string, series?: string) => ({ "data-chart-category": category, "data-chart-series": series, "data-selected": selection ? selection.category === category && (!selection.series || !series || selection.series === series) : undefined });
   const interactive = (category: string, series?: string) => ({ ...pointState(category, series), ...(onPoint ? { role: "button", tabIndex: 0, onClick: click(category, series), onKeyDown: key(category, series), className: styles.svgPoint } : {}) });
   if (!plot.categories.length) return <p className={styles.empty}>Belum ada catatan sumber.</p>;
+
+  if (dashboardPreview && compact && ["personnel", "gender"].includes(plot.id)) {
+    const max = Math.max(1, ...plot.series.flatMap(series => series.values.map(value => value ?? 0)));
+    return <div className={styles.teamChart} data-dashboard-team-chart={plot.id} role="group" aria-label={plot.title} aria-describedby={descriptionId}>
+      <p id={descriptionId} className={styles.teamNote}>{plot.note} Nilai kosong tidak digambar sebagai nol.</p>
+      <span className={styles.dashboardUnit}>{plot.unit}</span>
+      {plot.categories.map((category, index) => <div className={styles.teamRow} key={category}>
+        <span className={styles.teamLabel}>{category}</span>
+        <div className={styles.teamSeries}>{plot.series.map(series => {
+          const value = series.values[index];
+          return <button type="button" key={series.label} {...pointState(category, series.label)} disabled={!onPoint || value === null} onClick={click(category, series.label)} aria-label={`${category}, ${series.label}: ${value === null ? "belum tercatat" : format(value)}`} title={`${category} · ${series.label}`}>
+            <span className={styles.teamTrack}>{value !== null && <i style={{ width: `${value / max * 100}%`, background: `#${series.color}` }} />}</span><strong>{value === null ? "–" : format(value)}</strong>
+          </button>;
+        })}</div>
+      </div>)}
+      {plot.series.length > 1 && <ul className={`${styles.legend} ${styles.teamLegend}`}>{plot.series.map(series => <li key={series.label}><i style={{ background: `#${series.color}` }} />{series.label}</li>)}</ul>}
+    </div>;
+  }
 
   // Long categorical labels need their own rows in a four-card overview.
   // This presentation is root-only; the full source chart remains unchanged.

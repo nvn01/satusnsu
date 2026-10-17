@@ -35,6 +35,17 @@
 .preview .dashboardPlot .plot { max-height: none; }
 .dashboardAxis { display: grid; margin-top: -8px; gap: 0; color: #475569; font-size: 11px; line-height: 1.4; text-align: center; }
 .dashboardAxis span { min-width: 0; white-space: nowrap; }
+.teamChart { display: grid; align-content: start; width: 100%; gap: 6px; padding-block: 7px; }
+.teamNote { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.teamRow { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.4fr); gap: 10px; align-items: center; min-height: 36px; }
+.teamLabel { color: #475569; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.teamSeries { display: grid; min-width: 0; gap: 2px; }
+.teamSeries button { display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; gap: 6px; min-height: 17px; width: 100%; border: 0; padding: 0; background: transparent; color: #173d52; font: inherit; font-size: 12px; text-align: right; cursor: pointer; }
+.teamSeries button:focus-visible { outline: 2px solid #168bd2; outline-offset: 2px; border-radius: 3px; }
+.teamSeries strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.teamTrack { height: 8px; min-width: 0; background: #edf3f7; border-radius: 2px; }
+.teamTrack i { display: block; height: 100%; border-radius: inherit; }
+.teamChart .teamLegend { justify-content: start; font-size: 12px; margin: 7px 0 0; }
 .dashboardBars { display: grid; gap: 5px; padding-block: 7px; }
 .dashboardUnit { color: #64748b; font-size: 11px; }
 .dashboardBarRow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 24px; align-items: center; gap: 8px; min-height: 24px; padding: 0; border: 0; background: transparent; color: #475569; font: inherit; font-size: 11px; line-height: 1.35; text-align: left; cursor: pointer; }

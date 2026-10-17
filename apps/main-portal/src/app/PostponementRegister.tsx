@@ -28,6 +28,7 @@ export default function PostponementRegister({ rows, total, start }: { rows: Rec
             <div><dt>Pelaksana terkait alat</dt><dd>{field(row, "Pelaksana tercatat pada alat") || "Belum tercatat"}</dd></div>
           </dl>
           <p className={styles.sourceNote}>Tanggal pengukuran mengikuti snapshot alat. Alasan terisi perlu ditinjau bersama tanggalnya.</p>
+          <details className={styles.sourceFields}><summary>Semua field sumber</summary><dl>{row.details.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value || "–"}</dd></div>)}</dl><p className={styles.sourceNote}>{row.sourceTable} · ID / baris {row.sourceId}</p></details>
         </div>
       </details>
     </li>)}</ol>

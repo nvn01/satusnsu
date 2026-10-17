@@ -311,6 +311,8 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const [capture, setCapture] = useState<{ data: TableData; scope: ExportScope } | null>(null);
   const [busy, setBusy] = useState("");
   const captureRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const [tableWidth, setTableWidth] = useState(0);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const allExportRef = useRef<HTMLDivElement>(null);
   const selectedExportRef = useRef<HTMLDivElement>(null);
@@ -334,6 +336,12 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const selectedCount = selection.all ? Math.max(0, (data?.total ?? 0) - selection.ids.size) : selection.ids.size;
   const allSelected = !!data?.total && selectedCount === data.total;
   const exportCount = selectedCount || (hasFilters ? data?.total ?? 0 : 0);
+  useEffect(() => {
+    if (!tableRef.current) return;
+    const observer = new ResizeObserver(entries => setTableWidth(Math.floor(entries[0].contentRect.width)));
+    observer.observe(tableRef.current);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     const requestedSearch = new URLSearchParams(queryString).get("q") ?? "";
@@ -509,12 +517,13 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
-    <div className={styles.tableShell} aria-busy={loading}>
+    <div ref={tableRef} className={styles.tableShell} aria-busy={loading}>
       <div className={styles.tableContent} data-loading={loading}>
       <div className={styles.tableScroll}>
         <table className={styles.compactTable} role="table" aria-label={data?.title ?? "Data sumber"}>
           <caption className={styles.tableCaption}>Ringkasan data. Buka Rincian untuk seluruh field; ekspor memuat semua kolom.</caption>
-          <colgroup><col style={{ width: 42 }} />{summaryColumns.map(column => <col key={column.index} style={{ width: `calc(${column.weight / columnWeight * 100}% - ${134 * column.weight / columnWeight}px)` }} />)}<col style={{ width: 92 }} /></colgroup>
+          {/* Table-column sizing ignores mixed percentage/pixel calc() in Chromium. */}
+          <colgroup><col style={{ width: 42 }} />{summaryColumns.map(column => <col key={column.index} style={{ width: tableWidth ? Math.max(0, tableWidth - 134) * column.weight / columnWeight : undefined }} />)}<col style={{ width: 92 }} /></colgroup>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{summaryColumns.map(column => <th key={column.index} scope="col" role="columnheader" data-column-type={column.type}>{column.label}</th>)}<th scope="col" role="columnheader">Aksi</th></tr></thead>
           <tbody role="rowgroup">{data?.records.map(row => <tr role="row" key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td role="cell" data-label="Pilih baris" className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{summaryColumns.map((column, position) => {
             const text = formatCell(row.cells[column.index] ?? null, column);

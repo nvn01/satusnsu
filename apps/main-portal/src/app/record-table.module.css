@@ -78,6 +78,7 @@ button.horizontalBar:focus-visible{outline:2px solid #168bd2;outline-offset:3px;
 .compactTable .rowAction:focus-visible { outline: 2px solid #168bd2; outline-offset: 3px; }
 @container (max-width: 720px) {
   .compactTable, .compactTable thead, .compactTable tbody { display: block; }
+  .compactTable .tableCaption { display: block; width: 100%; box-sizing: border-box; }
   .compactTable colgroup { display: none; }
   .compactTable thead tr { display: flex; position: relative; }
   .tableShell .compactTable thead th:not(.checkboxCell) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; }

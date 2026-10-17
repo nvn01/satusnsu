@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./mrb-performance.module.css";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import ChartLabel from "./ChartLabel";
 import { lineAxis, lineSegments, lineValueLabelIndices } from "../lib/time-series";
 
@@ -25,7 +25,6 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const exactAmounts = plot.unit === "IDR" && plot.type === "grouped-column" && (exactCurrencyLabels || plot.id === "pnbp");
   const singleAmount = exactAmounts && plot.categories.length === 1;
   const plotContainer = useRef<HTMLDivElement>(null);
-  const descriptionId = useId();
   const [plotWidth, setPlotWidth] = useState<number>();
   useEffect(() => {
     if ((plot.type !== "line" && !exactAmounts) || !plotContainer.current) return;
@@ -45,24 +44,6 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const pointState = (category: string, series?: string) => ({ "data-chart-category": category, "data-chart-series": series, "data-selected": selection ? selection.category === category && (!selection.series || !series || selection.series === series) : undefined });
   const interactive = (category: string, series?: string) => ({ ...pointState(category, series), ...(onPoint ? { role: "button", tabIndex: 0, onClick: click(category, series), onKeyDown: key(category, series), className: styles.svgPoint } : {}) });
   if (!plot.categories.length) return <p className={styles.empty}>Belum ada catatan sumber.</p>;
-
-  if (dashboardPreview && compact && ["personnel", "gender"].includes(plot.id)) {
-    const max = Math.max(1, ...plot.series.flatMap(series => series.values.map(value => value ?? 0)));
-    return <div className={styles.teamChart} data-dashboard-team-chart={plot.id} role="group" aria-label={plot.title} aria-describedby={descriptionId}>
-      <p id={descriptionId} className={styles.teamNote}>{plot.note} Nilai kosong tidak digambar sebagai nol.</p>
-      <span className={styles.dashboardUnit}>{plot.unit}</span>
-      {plot.categories.map((category, index) => <div className={styles.teamRow} key={category}>
-        <span className={styles.teamLabel}>{category}</span>
-        <div className={styles.teamSeries}>{plot.series.map(series => {
-          const value = series.values[index];
-          return <button type="button" key={series.label} {...pointState(category, series.label)} disabled={!onPoint || value === null} onClick={click(category, series.label)} aria-label={`${category}, ${series.label}: ${value === null ? "belum tercatat" : format(value)}`} title={`${category} · ${series.label}`}>
-            <span className={styles.teamTrack}>{value !== null && <i style={{ width: `${value / max * 100}%`, background: `#${series.color}` }} />}</span><strong>{value === null ? "–" : format(value)}</strong>
-          </button>;
-        })}</div>
-      </div>)}
-      {plot.series.length > 1 && <ul className={`${styles.legend} ${styles.teamLegend}`}>{plot.series.map(series => <li key={series.label}><i style={{ background: `#${series.color}` }} />{series.label}</li>)}</ul>}
-    </div>;
-  }
 
   // Long categorical labels need their own rows in a four-card overview.
   // This presentation is root-only; the full source chart remains unchanged.
@@ -109,6 +90,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
   const max = integral && maxValue <= 10 ? Math.ceil(maxValue / 4) * 4 : Math.ceil(maxValue / Math.pow(10, Math.floor(Math.log10(maxValue)))) * Math.pow(10, Math.floor(Math.log10(maxValue)));
   const menu = overview && !compact;
   const dashboard = dashboardPreview && compact;
+  const dashboardTeamAxis = dashboard && ["personnel", "gender"].includes(plot.id);
   const left = exactAmounts ? singleAmount ? 68 : 84 : dashboard ? 30 : widePreview ? 110 : menu ? plot.unit === "IDR" ? 86 : 56 : compact ? plot.unit === "IDR" ? 72 : 42 : 70;
   // Keep a separate band for the unit and maximum-value labels. The plot's
   // height stays bounded in menu cards instead of scaling with the full page.
@@ -149,5 +131,5 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
       return <g key={s.label}>{lineSegments(s.values).filter(segment => segment.length > 1).map(segment => <path key={segment[0]} data-line-segment d={segment.map((i, n) => `${n ? "L" : "M"}${x(i)},${y(s.values[i]!)}`).join(" ")} data-selected={selection ? false : undefined} stroke={`#${s.color}`} strokeWidth="2.5" strokeDasharray={si ? "6 4" : undefined} fill="none" />)}{s.values.map((v, i) => v === null || !Number.isFinite(v) ? null : <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><circle cx={x(i)} cy={y(v)} r="5" fill={si ? "white" : pointColor(i, s.color)} stroke={si ? `#${s.color}` : "white"} strokeWidth={si ? "2" : "1.5"} /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{series.length === 1 && valueLabels.includes(i) && <text x={x(i)} y={y(v) - 10} textAnchor="middle" fontSize={axisSize} fill="#334155">{format(v)}</text>}</g>)}</g>;
     }
       return <g key={s.label}>{s.values.map((v, i) => { if (v === null) return null; const below = stacked ? series.slice(0, si).reduce((sum, previous) => sum + (previous.values[i] ?? 0), 0) : 0; const barWidth = stacked ? band * .58 : exactAmounts ? Math.min(singleAmount ? 64 : 44, band * (singleAmount ? .44 : .52) / Math.max(1, series.length)) : band * .68 / Math.max(1, series.length); const barGap = exactAmounts ? singleAmount ? Math.max(16, band / Math.max(2, series.length) - barWidth) : 16 : 0; const start = stacked ? x(i) - barWidth / 2 : exactAmounts ? x(i) - (barWidth * series.length + barGap * (series.length - 1)) / 2 + si * (barWidth + barGap) : left + band * i + band * .16 + si * barWidth; const center = start + Math.max(2, barWidth - (stacked ? 0 : 2)) / 2; const labelY = exactAmounts ? amountLabelY(v, i, si) : y(v) - 7; return <g key={plot.categories[i]} {...interactive(plot.categories[i], s.label)} aria-label={`${plot.categories[i]}, ${s.label}: ${format(v)}`}><rect x={start} y={y(v + below)} width={Math.max(2, barWidth - (stacked ? 0 : 2))} height={v / max * height} fill={pointColor(i, s.color)} rx="1" /><title>{plot.categories[i]} · {s.label}: {format(v)}</title>{exactAmounts && labelY < y(v) - 10 && <line x1={center} x2={center} y1={labelY + 3} y2={y(v) - 2} stroke="#64748b" strokeWidth=".75" />}{(exactAmounts || series.length === 1) && <text data-exact-amount={exactAmounts || undefined} x={exactAmounts ? center : x(i)} y={labelY} textAnchor="middle" fontSize={axisSize} fill="#334155">{format(v)}</text>}</g>; })}</g>;
-    })}</svg>{dashboard && <div className={styles.dashboardAxis} style={{ paddingLeft: `${left / 320 * 100}%`, paddingRight: `${(320 - left - width) / 320 * 100}%`, gridTemplateColumns: `repeat(${plot.categories.length}, minmax(0, 1fr))` }}>{plot.categories.map(cat => <span key={cat} title={cat}>{cat === "Direktur MRB" ? "Dir." : cat === "Akustik dan Vibrasi" ? "A&V" : short(cat)}</span>)}</div>}</div>{(!compact && !overview || series.length > 1) && <ul className={styles.legend}>{series.map((s, i) => <li key={s.label}><i style={plot.type === "line" ? { background: "none", width: 18, height: 0, borderTop: `2.5px ${i ? "dashed" : "solid"} #${s.color}` } : { background: `#${s.color}` }} />{s.label}</li>)}</ul>}</>;
+    })}</svg>{dashboard && <div className={styles.dashboardAxis} data-angled={dashboardTeamAxis || undefined} style={{ paddingLeft: `${left / 320 * 100}%`, paddingRight: `${(320 - left - width) / 320 * 100}%`, gridTemplateColumns: `repeat(${plot.categories.length}, minmax(0, 1fr))` }}>{plot.categories.map(cat => <span key={cat} title={cat}>{cat === "Direktur MRB" ? "Dir." : cat === "Akustik dan Vibrasi" ? "A&V" : short(cat)}</span>)}</div>}</div>{(!compact && !overview || series.length > 1) && <ul className={styles.legend}>{series.map((s, i) => <li key={s.label}><i style={plot.type === "line" ? { background: "none", width: 18, height: 0, borderTop: `2.5px ${i ? "dashed" : "solid"} #${s.color}` } : { background: `#${s.color}` }} />{s.label}</li>)}</ul>}</>;
 }

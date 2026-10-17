@@ -37,6 +37,7 @@
 .dashboardAxis span { min-width: 0; white-space: nowrap; }
 .dashboardAxis[data-angled="true"] { min-height: 48px; margin-top: 4px; align-items: start; font-size: 12px; }
 .dashboardAxis[data-angled="true"] span { width: max-content; justify-self: center; transform: rotate(-40deg); transform-origin: 50% 0; }
+.dashboardPlot:has(> .dashboardAxis[data-angled="true"]) { overflow: visible; }
 .dashboardBars { display: grid; gap: 5px; padding-block: 7px; }
 .dashboardUnit { color: #64748b; font-size: 11px; }
 .dashboardBarRow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 24px; align-items: center; gap: 8px; min-height: 24px; padding: 0; border: 0; background: transparent; color: #475569; font: inherit; font-size: 11px; line-height: 1.35; text-align: left; cursor: pointer; }

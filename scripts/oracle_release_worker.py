@@ -142,12 +142,12 @@ def build(folder, source, receipt):
          '--tag', receipt['candidate'], str(context)], log=folder / 'image-build.log')
     built = image(receipt['candidate'])
     metadata = json.loads((folder / 'build-metadata.json').read_text())
-    config_digest = metadata['containerimage.config.digest']
-    if not DIGEST.fullmatch(config_digest):
-        raise RuntimeError('Build did not return an image config digest.')
-    # Docker29's containerd store can use a manifest/index as .Id, whereas older
-    # stores used the config digest. Runtime ID and config identity are separate.
-    receipt.update(imageId=built['Id'], imageConfigDigest=config_digest,
+    manifest_digest = metadata['containerimage.digest']
+    if not DIGEST.fullmatch(manifest_digest) or built.get('Descriptor', {}).get('digest') != manifest_digest:
+        raise RuntimeError('Loaded image descriptor differs from the completed build manifest.')
+    # OCI --load metadata does not always include a config digest. Compare the
+    # complete manifest, which binds the config and every layer, instead.
+    receipt.update(imageId=built['Id'], buildManifestDigest=manifest_digest,
                    checks=checks, checksPassed=True, state='built', builtAt=now())
     require_image(receipt)
     promote_local(receipt)
@@ -170,10 +170,8 @@ def publish(folder, receipt):
     promote_local(receipt)
     existing = manifest(receipt['target'], optional=True)
     if existing:
-        # Also handles a connection drop after a successful push: compare the
-        # remote image config with the exact checked local image, never source alone.
-        raw = json.loads(run(['docker', 'buildx', 'imagetools', 'inspect', '--raw', receipt['target']]))
-        if raw.get('config', {}).get('digest') != receipt['imageConfigDigest']:
+        # Compare full content identity, not source labels or store-dependent IDs.
+        if existing != receipt.get('registryDigest', receipt['buildManifestDigest']):
             raise RuntimeError('Existing immutable version contains a different image.')
         digest = existing
     else:

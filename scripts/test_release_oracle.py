@@ -27,7 +27,7 @@ class OracleReleaseTests(unittest.TestCase):
     def receipt(self):
         return dict(application='main-portal', version='0.10.60', source=SHA,
                     candidate='candidate', target='version', checksPassed=True,
-                    imageId=IMAGE, imageConfigDigest=IMAGE, registryDigest=DIGEST, state='published')
+                    imageId=IMAGE, buildManifestDigest=DIGEST, registryDigest=DIGEST, state='published')
 
     def test_client_rejects_shell_and_mutable_inputs(self):
         base = dict(version='0.10.60', source=SHA, host='100.100.20.2', user='root')
@@ -78,7 +78,7 @@ class OracleReleaseTests(unittest.TestCase):
 
     @patch.object(worker, 'promote_local')
     @patch.object(worker, 'require_image')
-    @patch.object(worker, 'manifest', return_value=DIGEST)
+    @patch.object(worker, 'manifest', return_value='sha256:' + 'd' * 64)
     @patch.object(worker, 'run', return_value=json.dumps({'config': {'digest': 'sha256:' + 'd' * 64}}))
     def test_publication_refuses_overwriting_another_image(self, run, manifest, require, promote):
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(RuntimeError):
@@ -90,10 +90,9 @@ class OracleReleaseTests(unittest.TestCase):
     @patch.object(worker, 'manifest', return_value=DIGEST)
     @patch.object(worker, 'run')
     def test_publication_resumes_identical_config_without_push(self, run, manifest, require, promote):
-        config = 'sha256:' + 'd' * 64
-        run.return_value = json.dumps({'config': {'digest': config}})
+        run.return_value = ''
         with tempfile.TemporaryDirectory() as directory:
-            receipt = self.receipt() | {'state': 'built', 'imageConfigDigest': config}
+            receipt = self.receipt() | {'state': 'built'}
             worker.publish(Path(directory), receipt)
             self.assertEqual(receipt['state'], 'published')
         self.assertFalse(any(command[0][0][1] == 'push' for command in run.call_args_list))

@@ -90,12 +90,25 @@ class OracleReleaseTests(unittest.TestCase):
     @patch.object(worker, 'manifest', return_value=DIGEST)
     @patch.object(worker, 'run')
     def test_publication_resumes_identical_config_without_push(self, run, manifest, require, promote):
-        run.return_value = json.dumps({'config': {'digest': IMAGE}})
+        config = 'sha256:' + 'd' * 64
+        run.return_value = json.dumps({'config': {'digest': config}})
         with tempfile.TemporaryDirectory() as directory:
-            receipt = self.receipt() | {'state': 'built'}
+            receipt = self.receipt() | {'state': 'built', 'imageConfigDigest': config}
             worker.publish(Path(directory), receipt)
             self.assertEqual(receipt['state'], 'published')
         self.assertFalse(any(command[0][0][1] == 'push' for command in run.call_args_list))
+
+    @patch.object(worker, 'promote_local')
+    @patch.object(worker, 'require_image')
+    @patch.object(worker, 'manifest', return_value=DIGEST)
+    @patch.object(worker, 'run', return_value=json.dumps({'config': {'digest': IMAGE}}))
+    def test_backup_retry_preserves_deployed_state_and_clears_old_error(self, run, manifest, require, promote):
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = self.receipt() | {'registryBackupError': 'old timeout'}
+            worker.publish(Path(directory), receipt)
+            self.assertEqual(receipt['state'], 'deployed')
+            self.assertEqual(receipt['registryBackup'], 'published')
+            self.assertNotIn('registryBackupError', receipt)
 
     @patch.object(worker, 'require_image')
     @patch.object(worker, 'manifest', return_value=DIGEST)

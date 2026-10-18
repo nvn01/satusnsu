@@ -322,6 +322,22 @@ func mrbInsightMetrics(data *tableData, plot *mrbPlot) []tableMetric {
 			}
 			add(label, years[year], plot.Unit)
 		}
+	case "maintenance-estimates":
+		add("Pekerjaan pemeliharaan", float64(len(data.Records)), "")
+		if known := float64(len(data.Records)) - missing; known > 0 {
+			total := 0.0
+			for _, n := range series {
+				total += n
+			}
+			add("Estimasi diketahui", total, "IDR")
+		} else {
+			// No observations is not an observed Rp 0. Keep the distinction on
+			// filtered detail pages and in the export's summary as well.
+			add("Estimasi terisi", 0, "")
+		}
+		if n := insightDistinct(data, "Laboratorium"); n > 1 {
+			add("Kelompok pada sumber", float64(n), "")
+		}
 	default:
 		total := 0.0
 		for _, n := range series {

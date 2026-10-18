@@ -72,3 +72,39 @@ func TestMaintenanceReviewFiltersAndUnknownVersusObservedZero(t *testing.T) {
 		t.Fatal("empty cohort has stale values", r)
 	}
 }
+
+func TestMaintenanceDetailMetricsDoNotPresentUnknownEstimatesAsRupiahZero(t *testing.T) {
+	for _, spec := range []struct {
+		name     string
+		indices  []int
+		currency bool
+		amount   float64
+	}{{"all unknown", []int{0, 4}, false, 0}, {"observed zero", []int{2}, true, 0}, {"positive and unknown", []int{0, 1}, true, 217560000}, {"empty", nil, false, 0}} {
+		t.Run(spec.name, func(t *testing.T) {
+			data := maintenanceFixture()
+			rows := []tableRow{}
+			for _, i := range spec.indices {
+				rows = append(rows, data.Records[i])
+			}
+			data.Records = rows
+			metrics := mrbInsightMetrics(data, &mrbPlot{ID: "maintenance-estimates", Unit: "IDR"})
+			if len(metrics) < 2 || metrics[0].Label != "Pekerjaan pemeliharaan" || metrics[0].Value != float64(len(rows)) {
+				t.Fatal("work denominator lost", metrics)
+			}
+			if spec.currency {
+				if metrics[1].Unit != "IDR" || metrics[1].Value != spec.amount {
+					t.Fatal("observed amount lost", metrics)
+				}
+			} else {
+				for _, metric := range metrics {
+					if metric.Unit == "IDR" {
+						t.Fatal("unknown estimate shown as zero rupiah", metrics)
+					}
+				}
+				if metrics[1].Label != "Estimasi terisi" || metrics[1].Value != 0 {
+					t.Fatal("known count missing", metrics)
+				}
+			}
+		})
+	}
+}

@@ -121,6 +121,7 @@ type tableData struct {
 	OutcomeContext        *requestOutcomeContext    `json:"outcomeContext,omitempty"`
 	PostponementReview    *postponementReview       `json:"postponementReview,omitempty"`
 	PostponementExecutors []postponementPersonCount `json:"postponementExecutors,omitempty"`
+	MaintenanceReview     *maintenanceReview        `json:"maintenanceReview,omitempty"`
 }
 
 type tableSourceResponse struct {

@@ -7,6 +7,7 @@ import { type AnalysisPage, analysisPath, analysisSource, analysisYears } from "
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { hasPostponementSelection, postponementTableSelection, readPostponementSelection } from "../lib/postponement-selection";
+import { readMaintenanceFilters } from "../lib/maintenance-insights";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
 
@@ -36,6 +37,6 @@ export default function AnalysisDetail({ page, initial }: { page: AnalysisPage; 
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => { setPeriod(undefined); setSnapshot(event.target.value); }}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>}
-    <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} initialSelection={page.slug === "turnaround-time" && chart.source.direction === "postponed" ? postponementTableSelection(selection) : undefined} description={chart.title} onPeriodChange={setPeriod} explorable />
+    <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} initialSelection={page.slug === "turnaround-time" && chart.source.direction === "postponed" ? postponementTableSelection(selection) : page.slug === "maintenance" && chart.source.metric === "maintenance-estimates" ? { search: "", filters: readMaintenanceFilters(initial.explore), bounds: {}, range: { from: "", to: "" } } : undefined} description={chart.title} onPeriodChange={setPeriod} explorable />
   </section>;
 }

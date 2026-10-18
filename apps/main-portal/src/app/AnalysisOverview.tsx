@@ -11,6 +11,7 @@ import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
 import PostponementExplorer from "./PostponementExplorer";
+import MaintenanceInsights from "./MaintenanceInsights";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
@@ -168,6 +169,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     router.replace(analysisPath(page) + (query.size ? "?" + query : ""), { scroll: false });
   };
   if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}><PostponementExplorer page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
+  if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
@@ -179,7 +181,6 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         </div>}
         {page.slug === "satisfaction-score" && <p className={styles.focusNote}>Skor 1 terendah, 4 tertinggi. Setiap pola isian ditampilkan tersendiri; gunakan Tahun dan Pola isian untuk meninjau periode lain.</p>}
         {page.slug === "turnaround-time" && <p className={styles.focusNote}>Telusuri kejadian target dimundurkan per pelaksana dan indikasi tahapnya. Tanggal pada snapshot memberi petunjuk tahap; belum membuktikan pihak penyebab atau status keterlambatan resmi.</p>}
-        {page.slug === "maintenance" && <p className={styles.focusNote}>Pilih 2025 atau 2026 untuk meninjau status dan estimasi. Sumber berupa catatan tahunan; rincian bulanan dan tanggal pembaruan belum tersedia. Estimasi belum menjadi realisasi pengeluaran.</p>}
         {page.slug === "budget" && <p className={styles.focusNote}>Anggaran bersumber PNBP, sesuai rekap tahunan 2022–2026. Pilih tahun untuk melihat pagu dan penggunaan yang tersedia. Nilai belum diisi tetap kosong; rincian bulanan belum tersedia.</p>}
         {page.slug === "certificate-issued" && <p className={styles.focusNote}>Tahun mengatur rincian bulanan dan laboratorium; grafik tahunan tetap menampilkan seluruh riwayat. Catatan 2020 terbatas dan 2026 masih parsial. Rekap Biologi dan ekspor 2026 tersedia tersendiri pada rincian sumber.</p>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}

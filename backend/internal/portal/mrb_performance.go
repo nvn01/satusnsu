@@ -531,6 +531,10 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			value = *o.Value
 		}
 		extra := map[string]string{"Lembar sumber": o.Sheet, "Baris sumber": strconv.Itoa(o.Row), "Sel sumber": o.Cell, "Catatan indikator": plot.Note, "Asal data": "Rekap Excel pelaporan MRB"}
+		if plot.ID == "maintenance-estimates" {
+			extra[maintenanceStatusGroup] = mrbStage(o.Status, "Pemeliharaan")
+			extra[maintenanceEstimateGroup] = maintenanceEstimateState(value)
+		}
 		day := ""
 		if o.Sheet == "tb_pendaftarankalibrasi" {
 			extra["Asal data"] = "SQL SPARTA · snapshot db_sparta_230926.sql"
@@ -622,6 +626,9 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		configureILCComparison(data)
 	}
 	data.Metrics = mrbInsightMetrics(data, plot)
+	if plot.ID == "maintenance-estimates" {
+		data.MaintenanceReview = summarizeMaintenance(data)
+	}
 	data.Query = q
 	return data, 200, nil
 }

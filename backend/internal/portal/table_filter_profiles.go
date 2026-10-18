@@ -94,6 +94,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 		}
 	case "mrb":
 		labels = []string{"Laboratorium", "Tahun Sumber", "Kategori", "Seri", "Status / Keterangan"}
+		if metric == "maintenance-estimates" {
+			labels = append(labels, maintenanceStatusGroup, maintenanceEstimateGroup)
+		}
 		switch metric {
 		case "personnel", "gender", "cmc-profile", "cmc-count", "guidelines", "papers":
 			// These categories already represent the laboratory or team.

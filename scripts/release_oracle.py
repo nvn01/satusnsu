@@ -75,7 +75,7 @@ def main():
               '--property', f'StandardOutput=append:{folder}/runner.log',
               '--property', f'StandardError=append:{folder}/runner.log', *worker]
     command = (f'set -e; cd {folder} && '
-               f'echo {checksum}\\ source-upload.tar.gz | sha256sum -c - && '
+               f"printf '%s\\n' '{checksum}  source-upload.tar.gz' | sha256sum -c - && "
                'mkdir -p source && tar -xzf source-upload.tar.gz --no-same-owner -C source && '
                f'if systemctl is-active --quiet {unit}; then echo "Joining active Oracle release"; '
                f'else {shlex.join(launch)}; fi; '

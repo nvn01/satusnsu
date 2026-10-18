@@ -65,6 +65,7 @@ func buildDelayedServiceTable(items []lateServiceRequest) *tableData {
 	data.SourceLabel = "SPARTA · permohonan kalibrasi dan sertifikat terhubung"
 	data.GrainNote = "Satu baris adalah satu alat yang sertifikat terakhirnya disahkan setelah target selesai terakhir yang tersimpan di SPARTA. Satu order bisa berisi beberapa alat. Pengelompokan memakai laboratorium; sublingkup belum tersedia sebagai data yang terhubung ke permohonan. Perubahan target sebelumnya dapat dilihat pada Tracking perubahan tenggat order."
 	data.GrainNote += " Alat berarti entri alat pada satu permohonan, bukan alat fisik unik lintas pendaftaran. Tahun mengikuti pengesahan terakhir, berbeda dari tahun kejadian perubahan target. Selisih adalah hari kalender, bukan hari kerja/SLA resmi. Pola tanggal pengukuran memakai snapshot, bukan riwayat tahap atau bukti sebab/PIC keterlambatan. Selisih selesai ukur ke pengesahan hanya tersedia bila urutan tanggal valid, bukan durasi tahap pengesahan resmi. Permohonan tanpa sertifikat tidak otomatis sedang terbuka/terlambat dan tidak masuk kohort ini. Cutoff resmi snapshot belum tersedia; bukan pembaruan langsung atau cakupan tahun penuh."
+	data.GrainNote += " Target selesai SPARTA adalah batas pengesahan sertifikat."
 	for _, item := range items {
 		difference, _ := targetDifference(item.Target, item.Authorized)
 		if difference == nil || difference.(float64) <= 0 {

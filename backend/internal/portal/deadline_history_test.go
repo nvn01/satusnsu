@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
 )
 
 func TestDeadlineHistoryDoesNotInventOrderForSameDayOrUndatedEvents(t *testing.T) {
@@ -102,9 +104,17 @@ func TestTargetDatesPreserveLiteralsAndDoNotComputeImpossibleDurations(t *testin
 		t.Fatal("snapshot/grain notes missing from real workbook")
 	}
 	columns, exported := tableExportRows(data)
+	literals := map[string]string{"Target Lama (literal sumber)": "04-03-2022", "Target Baru (literal sumber)": "2022-03-09", "Tanggal Perubahan (literal sumber)": "2022-03-07"}
 	for i, col := range columns {
-		if col.Label == "Target Lama (literal sumber)" && exported[0][i] != "04-03-2022" {
-			t.Fatal("literal lost in export")
+		if want, literal := literals[col.Label]; literal {
+			cell, err := excelize.CoordinatesToCellName(i+1, 2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := book.GetCellValue("Data", cell)
+			if err != nil || col.Type != "text" || exported[0][i] != want || value != want {
+				t.Fatalf("literal changed by XLSX date formatting: %s = %q, want %q (%v)", col.Label, value, want, err)
+			}
 		}
 	}
 }

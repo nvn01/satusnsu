@@ -24,7 +24,11 @@ func tableExportRows(data *tableData) ([]tableColumn, [][]any) {
 	for _, row := range data.Records {
 		for _, field := range row.Details {
 			if !known[field.Label] {
-				columns = append(columns, tableColumn{field.Label, tableColumnType(field.Label)})
+				kind := tableColumnType(field.Label)
+				if strings.HasSuffix(field.Label, "(literal sumber)") {
+					kind = "text"
+				}
+				columns = append(columns, tableColumn{field.Label, kind})
 				known[field.Label] = true
 			}
 		}

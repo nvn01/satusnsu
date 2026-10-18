@@ -346,6 +346,8 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 	switch view {
 	case "history":
 		data.Title, data.DateLabel = "Sertifikat tahun "+query.Get("year"), "Tanggal pengesahan"
+		data.SourceLabel = "Riwayat sertifikat database · rekap historis dan ekspor SPARTA"
+		data.GrainNote = "Satu baris per nomor sertifikat yang tersimpan di fakta_sertifikat. Cakupan berbeda dari rekap Biologi dan snapshot SQL SPARTA; total sumber tersebut tidak dijumlahkan. Bulan tanpa catatan bukan bukti nihil layanan."
 		if query.Get("year") == "0" {
 			data.Title = "Riwayat sertifikat seluruh tahun"
 		}

@@ -44,7 +44,7 @@ const mrbNotes: Record<string, string> = {
   iku: "Membandingkan capaian tiap indikator dengan targetnya. Garis 100% berarti tepat mencapai target; angka di atasnya berarti target terlampaui. Capaian 2026 yang belum diisi tetap kosong.",
   budget: "Membandingkan pagu dan penggunaan anggaran yang bersumber dari PNBP. Angka mengikuti laporan MRB, belum seluruh sumber anggaran direktorat.",
   maintenance: "Menghitung kegiatan pemeliharaan pada 2025–2026 menurut status pekerjaannya. Status selesai mengikuti laporan pekerjaan dan belum membuktikan pembayaran sudah dilakukan.",
-  "maintenance-estimates": "Membandingkan perkiraan biaya setiap pekerjaan pemeliharaan pada 2026. Nama lengkap pekerjaan tersedia pada rincian. Nilai yang belum diisi dibiarkan kosong; ini belum realisasi pembayaran.",
+  "maintenance-estimates": "Membandingkan perkiraan biaya pekerjaan pemeliharaan pada 2025–2026. Pilih tahun untuk meninjau catatan sebelumnya. Sumber masih tahunan; rincian bulan belum tersedia. Nilai yang belum diisi tetap kosong; ini belum realisasi pembayaran.",
 };
 
 const spartaNotes: Record<string, string> = {

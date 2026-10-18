@@ -202,12 +202,33 @@ test("overview recaps open the 2026 cohort while retaining every historical indi
       if (chart.labs) assert.equal(source.field, "panjang", chart.id);
       assert.equal(source.directorate, "mrb", chart.id);
     }
-    for (const chart of visible.filter(chart => ["sparta", "validated"].includes(chart.source.view) || ["cmc-count", "maintenance-estimates"].includes(chart.source.metric))) {
+    for (const chart of visible.filter(chart => ["sparta", "validated"].includes(chart.source.view) || chart.source.metric === "cmc-count")) {
       const placements = groups.filter(group => group.charts.includes(chart));
       assert.equal(placements.length, 1, chart.id);
       assert.equal(placements[0].year, "2026", chart.id);
     }
   }
+});
+
+test("P09 period selection reaches historical data and keeps fixed exports separate", () => {
+  for (const [section, slug] of [["financial", "maintenance"], ["financial", "budget"], ["services", "certificate-issued"]]) {
+    const page = findAnalysisPage(section, slug);
+    assert.ok(page.periodYears.includes("2025"));
+    const groups = analysisOverviewGroups(page, "massa", "2025");
+    assert.equal(groups[0].year, "2025");
+    for (const chart of groups[0].charts) {
+      assert.equal(analysisSource(chart, "massa", groups[0].year).year, "2025");
+      assert.equal(new URL(analysisDetailPath(page, chart, "massa", groups[0].year), "https://portal.test").searchParams.get("year"), "2025");
+    }
+    assert.equal(new Set(groups.flatMap(group => group.charts.map(chart => chart.id))).size, groups.flatMap(group => group.charts).length);
+  }
+  const certificates = findAnalysisPage("services", "certificate-issued");
+  const groups = analysisOverviewGroups(certificates, "panjang", "2025");
+  assert.equal(groups[1].year, "0");
+  assert.deepEqual(groups[0].charts.map(chart => chart.group), ["Bulan", "Bidang"]);
+  assert.ok(certificates.charts.filter(chart => chart.source.view === "sparta").every(chart => chart.overview === false && !chart.years));
+  assert.deepEqual(analysisYears(findAnalysisPage("financial", "maintenance").charts[1]), ["2026", "2025"]);
+  assert.equal(analysisYears(findAnalysisPage("financial", "budget").charts[0]).at(-1), "2022");
 });
 
 test("automatic recap preserves survey versions, postponed events and undated sources", () => {

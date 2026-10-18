@@ -24,6 +24,7 @@ export type AnalysisPage = {
   pending?: string;
   labEntry?: boolean;
   labFilter?: boolean;
+  periodYears?: string[];
   related?: { label: string; href: string };
 };
 export const mrbLaboratories = [
@@ -80,7 +81,7 @@ export const analysisPages: AnalysisPage[] = [
   { section: "qms", slug: "compliance", label: "Compliance", charts: [], pending: "Sumber QMS compliance belum memuat hasil penilaian. Persentase compliance belum dapat dihitung." },
   { section: "qms", slug: "human-resources", label: "Human Resources", charts: [mrb("personnel", "Jumlah personel per tim", "column"), mrb("gender", "Gender per tim", "grouped-column"), mrb("education", "Kualifikasi pendidikan", "pie"), mrb("positions", "Jabatan fungsional", "column", false), mrb("training", "Pengembangan kompetensi SDM", "column", false)] },
   { section: "services", slug: "laboratories", label: "Laboratorium", labEntry: true, charts: laboratoryCharts, note: "Permohonan dan lokasi memakai seluruh tahun sumber SPARTA; sertifikat bulanan memakai ekspor 2026. Riwayat sertifikat dan nilai tagihan memakai sumber serta cutoff masing-masing, yang dapat diperiksa lewat Lihat data. Nilai tagihan belum otomatis menjadi penerimaan kas. Data yang belum tersedia tidak diganti dengan angka perkiraan." },
-  { section: "services", slug: "certificate-issued", label: "Certificate Issued", charts: [mrb("certificates", "Sertifikat yang dilaporkan MRB", "grouped-column"), { id: "history-year-issued", title: "Riwayat sertifikat database", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true }, sparta("sparta-months", "Sertifikat disahkan per bulan · 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan"), sparta("sparta-status", "Status pada sertifikat")] },
+  { section: "services", slug: "certificate-issued", label: "Certificate Issued", labFilter: true, periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"], charts: [{ id: "history-month-issued", title: "Sertifikat disahkan per bulan", source: { view: "history", chartType: "line" }, group: "Bulan", labs: true, years: true }, { id: "history-labs-issued", title: "Sertifikat menurut laboratorium", source: { view: "history", chartType: "bar" }, group: "Bidang", labs: true, years: true }, { id: "history-year-issued", title: "Riwayat sertifikat database", source: { view: "history", chartId: "history-year", year: 0 }, group: "Tahun", labs: true, years: true }, { ...mrb("certificates", "Sertifikat yang dilaporkan MRB · 2021–2025", "grouped-column"), overview: false }, ...[sparta("sparta-months", "Sertifikat disahkan per bulan · ekspor 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · ekspor 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan · ekspor 2026"), sparta("sparta-status", "Status pada sertifikat · ekspor 2026")].map(chart => ({ ...chart, overview: false }))] },
   { section: "services", slug: "turnaround-time", label: "Turnaround Time", labFilter: true, charts: [
     postponed("Pelaksana individu", "Kejadian pengunduran target per pelaksana individu"),
     postponed("Indikasi tahap saat pengunduran", "Indikasi tahap saat target dimundurkan"),
@@ -115,10 +116,10 @@ export const analysisPages: AnalysisPage[] = [
   { section: "cooperation", slug: "national-cooperation", label: "National Cooperation", charts: [], pending: "Sumber baru menyebut Pusarpedal sebagai mitra; rincian kerja sama nasional belum tersedia." },
   { section: "cooperation", slug: "international-cooperation", label: "Int’l Cooperation", charts: [], pending: "Sumber baru menyebut UNIDO dan IAEA; rincian kegiatan kerja sama internasional belum tersedia." },
   { section: "financial", slug: "performance", label: "Perjanjian Kinerja & IKU", charts: [mrb("iku", "Capaian IKU terhadap target", "bullet", false)], note: "Target dan realisasi mengikuti enam indikator pada Renstra & IKU. Pemetaan lima IKU PK yang diminta Pak Ian masih perlu konfirmasi; nilai yang belum diisi tetap kosong." },
-  { section: "financial", slug: "budget", label: "Budget", charts: [mrb("budget", "Anggaran PNBP MRB · pagu dan penggunaan", "grouped-column", false)], note: "Pagu dan penggunaan pada rekap PNBP adalah anggaran bersumber PNBP. Angka ini belum mewakili seluruh anggaran direktorat." },
+  { section: "financial", slug: "budget", label: "Budget", periodYears: ["2026", "2025", "2024", "2023", "2022"], charts: [mrb("budget", "Anggaran PNBP MRB · pagu dan penggunaan", "grouped-column", false)], note: "Pagu dan penggunaan pada rekap PNBP adalah anggaran bersumber PNBP. Angka ini belum mewakili seluruh anggaran direktorat." },
   { section: "financial", slug: "pnbp", label: "PNBP", charts: [mrb("pnbp", "PNBP dilaporkan · target dan capaian", "grouped-column", false), mrb("pnbp-monthly", "PNBP MRB per bulan", "line", false)], note: "Rekap ini mencakup Direktorat MRB. Capaian bulanan menjumlahkan Massa, Panjang, Akustik dan Vibrasi, Radiasi Pengion, serta Biologi. Tagihan SPARTA belum otomatis menjadi penerimaan kas." },
   { section: "financial", slug: "grant", label: "Grant", charts: [], pending: "Data hibah MRB belum tersedia dalam sumber yang diimpor." },
-  { section: "financial", slug: "maintenance", label: "Maintenance", charts: [mrb("maintenance", "Status pemeliharaan sarana dan prasarana", "stacked-column", false), mrb("maintenance-estimates", "Estimasi biaya pemeliharaan · 2026", "bar", false)] },
+  { section: "financial", slug: "maintenance", label: "Maintenance", periodYears: ["2026", "2025"], charts: [mrb("maintenance", "Status pemeliharaan sarana dan prasarana", "stacked-column", false), mrb("maintenance-estimates", "Estimasi biaya pemeliharaan", "bar", false)] },
 ].map(page => ({ ...page, note: pageDataNotes[page.slug] ?? page.note }));
 
 export const navigationGroups = [
@@ -132,6 +133,9 @@ export const analysisPath = (page: AnalysisPage) => "/" + page.section + "/" + p
 export const findAnalysisPage = (section: string, slug: string) => analysisPages.find(page => page.section === section && page.slug === slug);
 
 export function analysisYears(chart: AnalysisOption) {
+  if (chart.source.view === "mrb" && ["maintenance", "maintenance-estimates"].includes(String(chart.source.metric))) return ["2026", "2025"];
+  if (chart.source.view === "mrb" && chart.source.metric === "budget") return ["2026", "2025", "2024", "2023", "2022"];
+  if (["history-month-issued", "history-labs-issued", "history-year-issued"].includes(chart.id)) return ["2026", "2025", "2024", "2023", "2022", "2021", "2020"];
   const minimum = chart.source.view === "survey" || chart.source.view === "recap" ? 2021 : chart.source.view === "mrb" ? 2020 : 2017;
   return Array.from({ length: 2026 - minimum + 1 }, (_, index) => String(2026 - index));
 }
@@ -197,6 +201,11 @@ function fixed2026Chart(chart: AnalysisOption) {
 }
 
 export function analysisOverviewGroups(page: AnalysisPage, lab = "", year = "2026", form = "p19") {
+  if (page.slug === "certificate-issued") return [
+    { label: "Sertifikat dalam database", year, charts: page.charts.filter(chart => chart.overview !== false && chart.group !== "Tahun") },
+    { label: "Perbandingan tahunan", year: "0", charts: page.charts.filter(chart => chart.overview !== false && chart.group === "Tahun") },
+  ];
+  if (page.periodYears) return [{ label: page.label, year, charts: page.charts.filter(chart => chart.overview !== false) }];
   if (page.slug === "satisfaction-score") return [{ label: "Penilaian tiap pertanyaan", year, charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
   if (page.slug === "turnaround-time") return [{ label: "Pengunduran target selesai", year, charts: page.charts.filter(chart => chart.overview !== false) }];
   const groups = analysisGroups(page, lab);

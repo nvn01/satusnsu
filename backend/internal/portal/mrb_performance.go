@@ -400,7 +400,7 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 	}
 	push(sni)
 	maintenance := mrbNewPlot("maintenance", "Pemeliharaan sarpras · status catatan", "stacked-column", "Catatan pemeliharaan 2025/2026. Selesai adalah status pekerjaan, bukan bukti pembayaran; penerimaan sebagian unit tetap mengikuti keterangan asli.", "kegiatan")
-	estimates := mrbNewPlot("maintenance-estimates", "Estimasi biaya pemeliharaan · 2026", "dot", "Estimasi pada sumber, bukan realisasi pengeluaran. Angka nol dan tanda '-' tidak membuktikan kebutuhan tanpa biaya; nilai yang belum diisi tetap kosong. Nama lengkap pekerjaan dan status tersedia di tabel.", "IDR")
+	estimates := mrbNewPlot("maintenance-estimates", "Estimasi biaya pemeliharaan", "bar", "Estimasi tahunan 2025–2026 pada sumber, bukan realisasi pengeluaran. Rincian bulanan dan cutoff resmi belum tersedia. Angka nol dan tanda '-' tidak membuktikan kebutuhan tanpa biaya; nilai yang belum diisi tetap kosong. Nama lengkap pekerjaan dan status tersedia di tabel.", "IDR")
 	year = 0
 	for r := 6; r <= 41; r++ {
 		row := book["Pemeliharaan SARPRAS"][r]
@@ -414,13 +414,11 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 		}
 		status := mrbString(row, "F")
 		maintenance.add(book, "Pemeliharaan SARPRAS", r, "D", strconv.Itoa(year), mrbStage(status, "Pemeliharaan"), strconv.Itoa(year), lab, "kegiatan", mrbPointer(1), status, title)
-		if year == 2026 {
-			n := book.number("Pemeliharaan SARPRAS", fmt.Sprintf("E%d", r))
-			if mrbString(row, "E") == "-" {
-				n = nil
-			}
-			estimates.add(book, "Pemeliharaan SARPRAS", r, "E", fmt.Sprintf("%02d · %s", r-25, title), "Estimasi", "2026", lab, "IDR", n, status, title)
+		n := book.number("Pemeliharaan SARPRAS", fmt.Sprintf("E%d", r))
+		if mrbString(row, "E") == "-" {
+			n = nil
 		}
+		estimates.add(book, "Pemeliharaan SARPRAS", r, "E", fmt.Sprintf("%d · %s · %s", year, mrbString(row, "B"), title), "Estimasi", strconv.Itoa(year), lab, "IDR", n, status, title)
 	}
 	push(maintenance)
 	push(estimates)

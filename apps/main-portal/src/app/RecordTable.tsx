@@ -22,7 +22,7 @@ import { sourceDataNote } from "../lib/analysis-notes";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { chartPointSelection } from "../lib/chart-selection";
 import { completeRecordDetails, recordTableColumns, type RecordTableColumn } from "../lib/record-table-layout";
-import type { PostponementPersonCount } from "../lib/postponement-types";
+import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 
 type Column = RecordTableColumn;
 type Row = RecordRow;
@@ -42,6 +42,7 @@ type TableData = {
   period?: AnalysisPeriodData;
   outcomeContext?: RequestOutcomeContext;
   postponementExecutors?: PostponementPersonCount[];
+  postponementReview?: PostponementReview;
 };
 type Range = { from: string; to: string };
 type Selection = { all: boolean; ids: Set<string> };
@@ -276,7 +277,9 @@ function downloadBlob(blob: Blob, filename: string) {
 
 function ExportDiagram({ data, note, caption, chartRef }: { data: TableData; note: string; caption: string; chartRef: RefObject<HTMLDivElement | null> }) {
   const chart = { ...data.chart, title: analysisPeriodTitle(data.chart.title, data.period) };
-  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{chart.title}</h3><p>{note}</p></header><Diagram chart={chart}/>{data.chart.points.some(point => point.remainder) && <small>{data.chart.points.filter(point => !point.remainder).length} kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
+  const review = data.postponementReview;
+  const context = chart.group === "Pelaksana individu" ? `${review ? `${count(review.sharedEvents)} kejadian bersama; ${count(review.personEventPairs)} pasangan kejadian–pelaksana. ` : ""}Satu kejadian dihitung sekali per ID pelaksana; jumlah antarbatang tidak aditif.` : chart.group === "Indikasi tahap saat pengunduran" ? "Indikasi dari interval ketat dua milestone bertetangga pada snapshot. Tanggal sama, kosong/tidak urut dan rentang sebelum lab tetap belum pasti; bukan status telat resmi." : "";
+  return <div className={styles.exportCanvas} aria-hidden="true" inert><div className={styles.diagram} ref={chartRef}><header><span>SATU SNSU · {count(data.total)} {caption}</span><h3>{chart.title}</h3><p>{note}{context && <> {context}</>}</p></header><Diagram chart={chart}/>{data.chart.points.some(point => point.remainder) && <small>{data.chart.points.filter(point => !point.remainder).length} kelompok terbesar; kelompok lain digabung. Sheet Data tetap memuat semua baris yang diekspor.</small>}</div></div>;
 }
 
 function blobBase64(blob: Blob): Promise<string> {

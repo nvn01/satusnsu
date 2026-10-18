@@ -104,7 +104,7 @@ class OracleReleaseTests(unittest.TestCase):
     @patch.object(worker, 'run', return_value=json.dumps({'config': {'digest': IMAGE}}))
     def test_backup_retry_preserves_deployed_state_and_clears_old_error(self, run, manifest, require, promote):
         with tempfile.TemporaryDirectory() as directory:
-            receipt = self.receipt() | {'registryBackupError': 'old timeout'}
+            receipt = self.receipt() | {'state': 'deployed', 'registryBackupError': 'old timeout'}
             worker.publish(Path(directory), receipt)
             self.assertEqual(receipt['state'], 'deployed')
             self.assertEqual(receipt['registryBackup'], 'published')

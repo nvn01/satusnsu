@@ -59,6 +59,9 @@ func configureTableVisual(data *tableData, q url.Values) {
 			status := buildTableChart(data, "Seri")
 			if chartCanShowComposition(status) {
 				status.Type, status.Title, status.ValueLabel, status.GroupLabel = "pie", chart.Title, chart.ValueLabel, "Status catatan"
+				if metric == "maintenance" {
+					status.Type = "bar"
+				}
 				data.Chart = status
 				chart, group = &data.Chart, "Seri"
 			}
@@ -68,6 +71,9 @@ func configureTableVisual(data *tableData, q url.Values) {
 	if view == "mrb" && group == "Kategori" && annual && (len(chart.Points) >= 3 || metric == "training" && len(chart.Points) >= 2) && chartHasTimeAxis(*chart, q) {
 		chart.Type = "line"
 		sortChartPoints(chart, func(label string) string { return label })
+	}
+	if view == "mrb" && metric == "budget" && group == "Kategori" && (q.Get("chartType") == "" || q.Get("chartType") == "grouped-column") {
+		chart.Type = "grouped-column"
 	}
 	if view == "history" && group == "Tahun" || view == "services" && (group == "Tahun Sumber" || group == "Bulan") {
 		if chartHasTimeAxis(*chart, q) && len(chart.Points) > 1 {

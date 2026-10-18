@@ -1,6 +1,9 @@
 package portal
 
-import "testing"
+import (
+	"net/url"
+	"testing"
+)
 
 func TestMaintenanceHistoryPreservesYearsFormulaMissingZeroAndSourceIdentity(t *testing.T) {
 	book := mrbBook{"Pemeliharaan SARPRAS": {
@@ -33,4 +36,27 @@ func TestMaintenanceHistoryPreservesYearsFormulaMissingZeroAndSourceIdentity(t *
 		return
 	}
 	t.Fatal("maintenance estimates missing")
+}
+
+func TestP09StatusBarsAndBudgetComparisonsRetainObservedValues(t *testing.T) {
+	status := &tableData{AmountCol: -1, Records: []tableRow{
+		{Groups: map[string]string{"Seri": "Selesai tercatat"}},
+		{Groups: map[string]string{"Seri": "Selesai tercatat"}},
+		{Groups: map[string]string{"Seri": "Proses / rencana lainnya"}},
+	}, Chart: tableChart{Group: "Kategori", Points: []tablePoint{{Label: "2026", Value: 3}}, ValueLabel: "kegiatan"}}
+	configureTableVisual(status, url.Values{"view": {"mrb"}, "metric": {"maintenance"}, "year": {"2026"}})
+	if status.Chart.Type != "bar" || len(status.Chart.Points) != 2 || status.Chart.Points[0].Value != 2 || status.Chart.Points[1].Value != 1 {
+		t.Fatal("maintenance status partition changed", status.Chart)
+	}
+	budget := &tableData{Chart: tableChart{Group: "Kategori", Type: "line", Currency: true,
+		Points: []tablePoint{{Label: "2023", Missing: true}, {Label: "2024", Value: 10}, {Label: "2025", Value: 14}},
+		Series: []tableSeries{{Label: "Pagu", Values: []float64{0, 10, 14}, Missing: []bool{true, false, false}}, {Label: "Penggunaan", Values: []float64{0, 0, 0}, Missing: []bool{true, true, false}}}}}
+	configureTableVisual(budget, url.Values{"view": {"mrb"}, "metric": {"budget"}, "chartType": {"grouped-column"}})
+	if budget.Chart.Type != "grouped-column" || !budget.Chart.Points[0].Missing || budget.Chart.Series[1].Missing[2] || budget.Chart.Series[1].Values[2] != 0 {
+		t.Fatal("budget bars changed a missing or observed zero", budget.Chart)
+	}
+	configureTableVisual(budget, url.Values{"view": {"mrb"}, "metric": {"budget"}, "chartType": {"line"}})
+	if budget.Chart.Type != "line" {
+		t.Fatal("explicit alternative presentation lost", budget.Chart)
+	}
 }

@@ -27,7 +27,7 @@ class OracleReleaseTests(unittest.TestCase):
     def receipt(self):
         return dict(application='main-portal', version='0.10.60', source=SHA,
                     candidate='candidate', target='version', checksPassed=True,
-                    imageId=IMAGE, registryDigest=DIGEST, state='published')
+                    imageId=IMAGE, imageConfigDigest=IMAGE, registryDigest=DIGEST, state='published')
 
     def test_client_rejects_shell_and_mutable_inputs(self):
         base = dict(version='0.10.60', source=SHA, host='100.100.20.2', user='root')

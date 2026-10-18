@@ -141,7 +141,14 @@ def build(folder, source, receipt):
          '--metadata-file', str(folder / 'build-metadata.json'),
          '--tag', receipt['candidate'], str(context)], log=folder / 'image-build.log')
     built = image(receipt['candidate'])
-    receipt.update(imageId=built['Id'], checks=checks, checksPassed=True, state='built', builtAt=now())
+    metadata = json.loads((folder / 'build-metadata.json').read_text())
+    config_digest = metadata['containerimage.config.digest']
+    if not DIGEST.fullmatch(config_digest):
+        raise RuntimeError('Build did not return an image config digest.')
+    # Docker29's containerd store can use a manifest/index as .Id, whereas older
+    # stores used the config digest. Runtime ID and config identity are separate.
+    receipt.update(imageId=built['Id'], imageConfigDigest=config_digest,
+                   checks=checks, checksPassed=True, state='built', builtAt=now())
     require_image(receipt)
     promote_local(receipt)
     save(folder, receipt)
@@ -166,7 +173,7 @@ def publish(folder, receipt):
         # Also handles a connection drop after a successful push: compare the
         # remote image config with the exact checked local image, never source alone.
         raw = json.loads(run(['docker', 'buildx', 'imagetools', 'inspect', '--raw', receipt['target']]))
-        if raw.get('config', {}).get('digest') != receipt['imageId']:
+        if raw.get('config', {}).get('digest') != receipt['imageConfigDigest']:
             raise RuntimeError('Existing immutable version contains a different image.')
         digest = existing
     else:

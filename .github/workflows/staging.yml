@@ -1,9 +1,8 @@
-name: Build Candidate Images
+name: Build Candidate Images (manual fallback)
 
 on:
-  push:
-    branches:
-      - main
+  # Builds now run locally; do not consume hosted runner minutes on every push.
+  # Retain this workflow as an explicitly dispatched fallback.
   workflow_dispatch:
     inputs:
       application:

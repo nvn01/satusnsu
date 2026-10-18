@@ -97,6 +97,9 @@ func configureTablePeriod(data *tableData, q url.Values) {
 	if view == "mrb" && (metric == "pnbp" || metric == "pnbp-monthly") && years["2026"] {
 		p.Basis = "Laporan PNBP 2026 sampai 6 Agustus; bukan tahun penuh"
 	}
+	if view == "mrb" && (metric == "maintenance" || metric == "maintenance-estimates" || metric == "budget") {
+		p.Basis = "Rekap tahunan; rincian bulanan dan cutoff resmi belum tersedia"
+	}
 	data.Period = p
 }
 

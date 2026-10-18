@@ -160,6 +160,7 @@ def promote_local(receipt):
 
 def publish(folder, receipt):
     require_image(receipt)
+    promote_local(receipt)
     existing = manifest(receipt['target'], optional=True)
     if existing:
         # Also handles a connection drop after a successful push: compare the
@@ -190,6 +191,7 @@ def publish(folder, receipt):
     run(['docker', 'tag', receipt['candidate'], receipt['target']])
     receipt.update(state='deployed' if receipt['state'] == 'deployed' else 'published',
                    registryBackup='published', publishedAt=now())
+    receipt.pop('registryBackupError', None)
     save(folder, receipt)
 
 

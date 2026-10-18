@@ -76,18 +76,20 @@ class OracleReleaseTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             worker.require_image(self.receipt() | {'checksPassed': False})
 
+    @patch.object(worker, 'promote_local')
     @patch.object(worker, 'require_image')
     @patch.object(worker, 'manifest', return_value=DIGEST)
     @patch.object(worker, 'run', return_value=json.dumps({'config': {'digest': 'sha256:' + 'd' * 64}}))
-    def test_publication_refuses_overwriting_another_image(self, run, manifest, require):
+    def test_publication_refuses_overwriting_another_image(self, run, manifest, require, promote):
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(RuntimeError):
             worker.publish(Path(directory), self.receipt())
         self.assertFalse(any(command[0][0][1] in ('push', 'tag') for command in run.call_args_list))
 
+    @patch.object(worker, 'promote_local')
     @patch.object(worker, 'require_image')
     @patch.object(worker, 'manifest', return_value=DIGEST)
     @patch.object(worker, 'run')
-    def test_publication_resumes_identical_config_without_push(self, run, manifest, require):
+    def test_publication_resumes_identical_config_without_push(self, run, manifest, require, promote):
         run.return_value = json.dumps({'config': {'digest': IMAGE}})
         with tempfile.TemporaryDirectory() as directory:
             receipt = self.receipt() | {'state': 'built'}

@@ -1,0 +1,55 @@
+# Oracle-native releases
+
+The current release path, selected on18 October2026, is:
+
+```text
+reviewed clean Git commit -> small source archive sent by SSH/SCP
+-> Oracle check containers -> native ARM64 image build
+-> immutable Docker Hub version backup -> same local image deployed -> live QA
+```
+
+GitHub Actions has no push trigger and consumes no hosted minutes in this path. No application build, dependency installation or Docker runtime is needed on the laptop. GitHub still stores source. There is no Debian step or second production build.
+
+## Release commands
+
+From the application checkout, commit reviewed changes and choose the next unused version for that component:
+
+```powershell
+python scripts/release_oracle.py plan --application main-portal --version X.Y.Z
+python scripts/release_oracle.py release --application main-portal --version X.Y.Z
+```
+
+Components: `main-portal`, `backend`, `lab-massa`. `plan` is read-only. `build`, `publish` and `deploy` can be run separately for review, using identical application/version/source. `release` performs all three. No database or full-stack mode exists; migrations require their separately reviewed procedure.
+
+The laptop needs Python3, Git, OpenSSH and SCP. Oracle needs Python3.10+, Docker/Compose/Buildx, systemd, curl and its existing authenticated private Docker Hub access. No GitHub token, laptop Docker login or production environment file is sent to a build.
+
+## Server isolation and capacity
+
+Oracle is `root@100.100.20.2` (`ubserver3`), ARM64. The active Compose project remains `satusnsu-preview` in `/docker/satusnsu-preview`. An archived Git commit is uploaded to a component/version/source-specific folder under `releases/`; its SHA256 is checked before extraction and again by the worker. `git archive` excludes untracked local configuration.
+
+A transient systemd service owns the release. Closing the laptop or losing SSH does not terminate the server job. Checks run in disposable Node22.15.0 or Go1.27.1 containers without production environment/network mounts. Frontend runs `npm ci` and `npm run check`; backend runs `go test ./...` and `go vet ./...` with one Go worker. The production Dockerfile builds the application.
+
+Checks and the dedicated `satusnsu-oracle` BuildKit builder are capped at0.7 CPU /3 GiB memory, run sequentially and stop afterward. The builder has one parallel build step and cache GC targeting3 GB with8 GB free disk. No Docker daemon configuration or other project's builder is changed. Resource options follow [Docker's container driver](https://docs.docker.com/build/builders/drivers/docker-container/) and [BuildKit configuration](https://docs.docker.com/build/buildkit/toml-configuration/).
+
+Before a build, the worker requires8 GiB free disk and3500 MiB available memory. It stops before deployment if capacity is insufficient. It does not automatically prune images, volumes or application data. On this1 CPU host, native builds avoid ARM emulation and laptop load; completion time still depends on workload and cache.
+
+## Publication and deployment
+
+Checks must succeed before publication. An immutable `novn01/satusnsu:<component>-X.Y.Z` tag is published from the exact checked local image. An existing version is accepted only if its remote image config digest equals that image ID; a different image fails. Registry manifest, source SHA, archive SHA256, platform and image ID are recorded separately.
+
+Deployment validates the registry version and local image, snapshots the previous env/Compose, updates the selected version and recreates **only that service** using `--no-deps --pull never`. There is no registry download or rebuild at this step. Image ID, health, API readiness, auth boundaries and other Satu SNSU container identities are verified. The shared `.local-release.lock` also excludes historical local release jobs.
+
+If deployment fails, env/Compose and the previous local component image are restored and health checked. Failure is still returned. The receipt records whether restoration succeeded. Runtime data, migrations, PostgreSQL volumes and other applications are outside this command's mutation scope.
+
+## Progress, receipts and recovery
+
+```powershell
+python scripts/release_oracle.py status --application main-portal --version X.Y.Z
+# If HEAD changed, add --source <original full40-character Git SHA>.
+```
+
+Server receipts/logs: `/docker/satusnsu-preview/releases/oracle-<application>-<version>-<sha12>/` (`release.json`, `runner.log`, `checks.log`, `image-build.log`, `publication.log`, `build-metadata.json`, `rollback/`). Inspect `runner.log` during a job; successful build alone is not successful deployment.
+
+A receipt copy defaults to `%LOCALAPPDATA%\SatuSNSU\oracle-releases\...`; `--evidence-dir` chooses a task folder outside this checkout. Retry an identical command after interruption: an active job is joined, a checked local image is reused, an identical published version is verified, and a completed deployment is checked again. No candidate is trusted solely because its source SHA matches. Preserve the previous image/config for rollback.
+
+Finish the feature's authenticated API/data reconciliation and browser QA separately. Release health checks establish the deployment, not design acceptance or correctness of every page.

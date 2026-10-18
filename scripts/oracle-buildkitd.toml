@@ -1,0 +1,7 @@
+# Dedicated builder only; never changes the Docker daemon or other projects.
+[worker.oci]
+  max-parallelism = 1
+  gc = true
+  reservedSpace = "512MB"
+  maxUsedSpace = "3GB"
+  minFreeSpace = "8GB"

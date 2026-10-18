@@ -1,7 +1,7 @@
 name: Build Candidate Images (manual fallback)
 
 on:
-  # Builds now run locally; do not consume hosted runner minutes on every push.
+  # Builds now run on Oracle; do not consume hosted runner minutes on every push.
   # Retain this workflow as an explicitly dispatched fallback.
   workflow_dispatch:
     inputs:

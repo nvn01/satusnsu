@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLICATIONS = {
@@ -52,6 +53,19 @@ def manifest_digest(reference, optional=False):
 def require_same_digest(expected, actual, context):
     if not DIGEST.fullmatch(expected or '') or actual != expected:
         raise RuntimeError(f'{context}: manifest differs from the verified build.')
+
+
+def wait_for_digest(reference, expected):
+    # Registry tag publication can lag behind a successful push. Only retry
+    # absence; authentication, transport errors and wrong digests still fail.
+    for attempt in range(20):
+        actual = manifest_digest(reference, optional=True)
+        if actual is not None:
+            require_same_digest(expected, actual, 'Published manifest')
+            return
+        if attempt < 19:
+            time.sleep(3)
+    raise RuntimeError(f'Published tag did not become visible: {reference}.')
 
 
 def save_receipt(path, receipt):
@@ -122,7 +136,7 @@ def build(args, receipt, receipt_path, evidence):
                    '--metadata-file', str(metadata), '--push', str(context)]
         run_logged(command, snapshot, evidence / 'image-build.log')
         digest = json.loads(metadata.read_text(encoding='utf-8'))['containerimage.digest']
-        require_same_digest(digest, manifest_digest(receipt['candidate']), 'Published candidate')
+        wait_for_digest(receipt['candidate'], digest)
         receipt.update(digest=digest, checks=checks, checksPassed=True, state='built',
                        builtAt=dt.datetime.now(dt.timezone.utc).isoformat())
         save_receipt(receipt_path, receipt)
@@ -144,7 +158,7 @@ def promote(receipt, receipt_path, evidence):
     else:
         run_logged(['docker', 'buildx', 'imagetools', 'create', '--tag', receipt['target'],
                     f'{REPOSITORY}@{digest}'], ROOT, evidence / 'promotion.log')
-    require_same_digest(digest, manifest_digest(receipt['target']), 'Production version')
+    wait_for_digest(receipt['target'], digest)
     receipt.update(state='promoted', promotedAt=dt.datetime.now(dt.timezone.utc).isoformat())
     save_receipt(receipt_path, receipt)
 
@@ -217,6 +231,9 @@ def main():
         receipt = old
     else:
         save_receipt(receipt_path, receipt)
+    receipt['releaseToolSource'] = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
+                                                 capture_output=True, text=True, check=True).stdout.strip()
+    save_receipt(receipt_path, receipt)
     print(f'Release receipt: {receipt_path}', flush=True)
     if args.mode in ('build', 'release'):
         build(args, receipt, receipt_path, evidence)

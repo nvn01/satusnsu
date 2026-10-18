@@ -50,6 +50,30 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             release.promote(dict(digest='sha256:' + 'a' * 64), None, None)
 
+    @patch.object(release.time, 'sleep')
+    @patch.object(release, 'manifest_digest')
+    def test_newly_published_tag_can_become_visible(self, digest, sleep):
+        expected = 'sha256:' + 'a' * 64
+        digest.side_effect = [None, expected]
+        release.wait_for_digest('new-tag', expected)
+        sleep.assert_called_once_with(3)
+
+    @patch.object(release.time, 'sleep')
+    @patch.object(release, 'manifest_digest')
+    def test_published_digest_mismatch_is_not_retried(self, digest, sleep):
+        digest.return_value = 'sha256:' + 'b' * 64
+        with self.assertRaises(RuntimeError):
+            release.wait_for_digest('new-tag', 'sha256:' + 'a' * 64)
+        sleep.assert_not_called()
+
+    @patch.object(release.time, 'sleep')
+    @patch.object(release, 'manifest_digest', return_value=None)
+    def test_missing_published_tag_has_bounded_wait(self, digest, sleep):
+        with self.assertRaises(RuntimeError):
+            release.wait_for_digest('new-tag', 'sha256:' + 'a' * 64)
+        self.assertEqual(digest.call_count, 20)
+        self.assertEqual(sleep.call_count, 19)
+
 
 if __name__ == '__main__':
     unittest.main()

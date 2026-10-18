@@ -22,6 +22,8 @@ Use the next unused component version. Supported components are `main-portal`, `
 
 `plan` is read-only. `release` runs the complete path. To review between steps, use `build`, `promote`, then `deploy` with the same application/version/source/evidence directory. A successful receipt allows resuming after a connection interruption; candidates without successful local verification receipts are not silently trusted.
 
+A newly pushed tag may briefly be absent at the registry edge. Publication verification waits up to57 seconds for absence only; wrong digests and authentication/transport failures stop immediately. A receipt records the image source separately from `releaseToolSource`, so a client-script repair can resume an older verified candidate without rebuilding it. Pass the original `--source` when resuming after another commit.
+
 Node/npm, Go (for backend), Python3.12+, Docker Desktop/Buildx, Git, SSH and SCP must be available. Docker's existing local credential store and the Oracle host's existing registry login are reused; no token is copied into the build context. Frontend checks run `npm ci` and `npm run check` on the archived source. Docker performs the production Next.js build; backend checks run `go test ./...` and `go vet ./...` before cross-compilation in its Dockerfile.
 
 Oracle is ARM64, so `linux/arm64` is the default. Docker Desktop's emulation handles ARM frontend build stages. `--platform linux/amd64,linux/arm64` is available when both architectures are needed. The candidate's exact manifest is promoted without rebuilding; an existing production version with a different digest is rejected.

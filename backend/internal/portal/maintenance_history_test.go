@@ -60,3 +60,20 @@ func TestP09StatusBarsAndBudgetComparisonsRetainObservedValues(t *testing.T) {
 		t.Fatal("explicit alternative presentation lost", budget.Chart)
 	}
 }
+
+func TestHistoricalCertificateLinesRequireTemporalGrouping(t *testing.T) {
+	for _, group := range []string{"Bulan", "Triwulan", "Tahun"} {
+		data := &tableData{Chart: tableChart{Group: group, Points: []tablePoint{{Label: "2025-01", Value: 7}, {Label: "2025-03", Value: 0}}}, Records: []tableRow{{ID: "one"}}}
+		if err := configureTableChart(data, url.Values{"view": {"history"}, "chartType": {"line"}}); err != nil {
+			t.Fatal(group, err)
+		}
+		if data.Chart.Type != "line" || len(data.Chart.Points) != 2 || data.Chart.Points[1].Value != 0 || data.Records[0].ID != "one" {
+			t.Fatal("temporal presentation changed forming rows or zero", data.Chart)
+		}
+	}
+	for _, query := range []url.Values{{"view": {"history"}, "chartType": {"line"}}, {"view": {"services"}, "chartType": {"line"}}} {
+		if err := configureTableChart(&tableData{Chart: tableChart{Group: "Bidang"}}, query); err == nil {
+			t.Fatal("line accepted for a categorical or unsupported source")
+		}
+	}
+}

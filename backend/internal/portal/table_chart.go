@@ -26,7 +26,11 @@ func configureTableChart(data *tableData, query url.Values) error {
 			return errors.New("Skor survei membutuhkan jawaban per pertanyaan dalam satu pola isian")
 		}
 	case "bar", "column", "doughnut", "pie":
-	case "line", "grouped-column", "bullet", "dot", "heatmap":
+	case "line":
+		if query.Get("view") != "mrb" && !(query.Get("view") == "history" && (data.Chart.Group == "Bulan" || data.Chart.Group == "Triwulan" || data.Chart.Group == "Tahun")) {
+			return errors.New("Diagram garis membutuhkan rekap MRB atau riwayat sertifikat menurut waktu")
+		}
+	case "grouped-column", "bullet", "dot", "heatmap":
 		if query.Get("view") != "mrb" {
 			return errors.New("Diagram membutuhkan sumber rekap MRB")
 		}

@@ -25,6 +25,7 @@ APPLICATIONS = {
     'lab-massa': ('apps/lab-massa', 'lab-massa-web', 'labmassa-web', 'LAB_MASSA_WEB_VERSION'),
 }
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
+NODE_IMAGE = 'public.ecr.aws/docker/library/node@sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd'
 
 
 def now():
@@ -124,7 +125,7 @@ def build(folder, source, receipt):
                           'sh', '-ec', 'go test ./... && go vet ./...']
         checks = ['go test ./...', 'go vet ./...']
     else:
-        command = base + ['-e', 'NEXT_TELEMETRY_DISABLED=1', 'node:22.15.0-alpine',
+        command = base + ['-e', 'NEXT_TELEMETRY_DISABLED=1', NODE_IMAGE,
                           'sh', '-ec', 'npm ci --no-audit --no-fund && npm run check']
         checks = ['npm ci', 'npm run check (lint/typecheck/tests as configured)']
     try:
@@ -142,7 +143,19 @@ def build(folder, source, receipt):
     built = image(receipt['candidate'])
     receipt.update(imageId=built['Id'], checks=checks, checksPassed=True, state='built', builtAt=now())
     require_image(receipt)
+    promote_local(receipt)
     save(folder, receipt)
+
+
+def promote_local(receipt):
+    """Assign a server-owned fixed version without trusting a remote mutable tag."""
+    result = subprocess.run(['docker', 'image', 'inspect', receipt['target']], capture_output=True, text=True)
+    if result.returncode == 0:
+        if json.loads(result.stdout)[0]['Id'] != receipt['imageId']:
+            raise RuntimeError('Existing immutable Oracle version contains a different image.')
+    elif 'No such image' not in result.stderr:
+        raise RuntimeError('Cannot inspect the local production version: ' + result.stderr.strip())
+    run(['docker', 'tag', receipt['candidate'], receipt['target']])
 
 
 def publish(folder, receipt):
@@ -175,7 +188,8 @@ def publish(folder, receipt):
         time.sleep(3)
     # Ensure the local version tag exists even when publication was resumed.
     run(['docker', 'tag', receipt['candidate'], receipt['target']])
-    receipt.update(state='published', publishedAt=now())
+    receipt.update(state='deployed' if receipt['state'] == 'deployed' else 'published',
+                   registryBackup='published', publishedAt=now())
     save(folder, receipt)
 
 
@@ -207,10 +221,9 @@ def verify_runtime(service, image_id):
 
 def deploy(folder, source, receipt):
     require_image(receipt)
-    if receipt.get('state') not in ('published', 'deployed') or not receipt.get('registryDigest'):
-        raise RuntimeError('Deploy requires publication of the verified image.')
-    if manifest(receipt['target']) != receipt['registryDigest']:
-        raise RuntimeError('Registry version changed since publication.')
+    if receipt.get('state') not in ('built', 'published', 'deployed'):
+        raise RuntimeError('Deploy requires a checked native image.')
+    promote_local(receipt)
     if image(receipt['target'])['Id'] != receipt['imageId']:
         raise RuntimeError('Local production tag differs from the checked image.')
     _, _, service, key = APPLICATIONS[receipt['application']]
@@ -228,7 +241,7 @@ def deploy(folder, source, receipt):
     save(folder, receipt)
     try:
         shutil.copyfile(source / 'compose.ui-preview.yml', STACK / 'compose.yml')
-        run(['bash', str(source / 'scripts/update-version.sh'), str(STACK / '.env'), key, receipt['version']])
+        run(['bash', str(source / 'scripts/update-version.sh'), str(STACK / '.env'), key, 'oracle-' + receipt['version']])
         # The built and published local image is used directly: no registry pull,
         # no rebuild, no dependency recreation and no migration profile.
         print('Updating only ' + service + ' from the verified local image.', flush=True)
@@ -284,7 +297,7 @@ def main():
     receipt = dict(application=args.application, version=args.version, source=args.source,
                    archiveSha256=args.archive_sha256, platform='linux/arm64', buildHost=platform.node(),
                    candidate=f'{REPOSITORY}:{component}-oracle-{args.version}-{args.source[:12]}',
-                   target=f'{REPOSITORY}:{component}-{args.version}', state='planned', startedAt=now())
+                   target=f'{REPOSITORY}:{component}-oracle-{args.version}', state='planned', startedAt=now())
     if (folder / 'release.json').exists():
         old = json.loads((folder / 'release.json').read_text())
         for key in ('application', 'version', 'source', 'archiveSha256', 'platform', 'candidate', 'target'):
@@ -296,10 +309,19 @@ def main():
     try:
         if args.mode in ('build', 'release'):
             build(folder, source, receipt)
-        if args.mode in ('publish', 'release') and receipt['state'] != 'deployed':
+        if args.mode == 'publish':
             publish(folder, receipt)
         if args.mode in ('deploy', 'release'):
             deploy(folder, source, receipt)
+        if args.mode == 'release':
+            # Registry backup is useful but a registry outage must not prevent
+            # using the checked image already built on this production server.
+            try:
+                publish(folder, receipt)
+            except Exception as error:
+                receipt.update(registryBackup='pending', registryBackupError=str(error))
+                save(folder, receipt)
+                print('registry_backup=pending (deployment is healthy; retry publish later)', flush=True)
     except Exception as error:
         receipt.update(lastError=str(error), failedAt=now())
         save(folder, receipt)

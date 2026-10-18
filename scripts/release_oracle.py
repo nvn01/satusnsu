@@ -44,7 +44,7 @@ def main():
     folder = f'/docker/satusnsu-preview/releases/oracle-{args.application}-{args.version}-{source[:12]}'
     plan = dict(application=args.application, version=args.version, source=source,
                 buildHost=args.host, platform='linux/arm64', remoteFolder=folder,
-                flow='Oracle checks -> native build -> registry backup -> same local image deploy')
+                flow='Oracle checks -> native build -> same local image deploy -> registry backup')
     if args.mode == 'plan':
         print(json.dumps(plan, indent=2))
         return

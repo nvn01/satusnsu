@@ -98,7 +98,8 @@ class OracleReleaseTests(unittest.TestCase):
     @patch.object(worker, 'require_image')
     @patch.object(worker, 'manifest', return_value=DIGEST)
     @patch.object(worker, 'image', return_value={'Id': IMAGE})
-    def test_deploy_failure_restores_config_and_previous_component(self, inspect, manifest, require):
+    @patch.object(worker, 'promote_local')
+    def test_deploy_failure_restores_config_and_previous_component(self, promote, inspect, manifest, require):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             stack = folder / 'stack'
@@ -124,9 +125,15 @@ class OracleReleaseTests(unittest.TestCase):
                     self.assertEqual(call.args, ('up', '-d', '--no-deps', '--force-recreate', '--pull', 'never', 'data-web'))
 
     @patch.object(worker, 'require_image')
-    def test_deploy_refuses_unpublished_build(self, require):
+    def test_deploy_refuses_unchecked_plan(self, require):
         with self.assertRaises(RuntimeError):
-            worker.deploy(None, None, self.receipt() | {'state': 'built'})
+            worker.deploy(None, None, self.receipt() | {'state': 'planned'})
+
+    @patch.object(worker.subprocess, 'run')
+    def test_local_promotion_refuses_overwriting_other_image(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0, json.dumps([{'Id': 'different'}]), '')
+        with self.assertRaises(RuntimeError):
+            worker.promote_local(self.receipt())
 
 
 if __name__ == '__main__':

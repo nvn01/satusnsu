@@ -14,7 +14,7 @@ case "$key" in
     ;;
 esac
 
-if ! printf '%s\n' "$value" | grep -Eq '^([0-9]+\.[0-9]+\.[0-9]+|git-[0-9a-f]{40})$'; then
+if ! printf '%s\n' "$value" | grep -Eq '^((oracle-)?[0-9]+\.[0-9]+\.[0-9]+|git-[0-9a-f]{40})$'; then
   echo "Invalid image version: $value" >&2
   exit 1
 fi

@@ -1,4 +1,7 @@
 # Dedicated builder only; never changes the Docker daemon or other projects.
+[registry."docker.io"]
+  mirrors = ["public.ecr.aws/docker"]
+
 [worker.oci]
   max-parallelism = 1
   gc = true

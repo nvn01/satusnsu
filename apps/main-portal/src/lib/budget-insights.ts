@@ -7,6 +7,16 @@ export type BudgetYear = {
   paguChange: number | null; paguChangePercent: number | null; paguSources: BudgetCell[]; usageSources: BudgetCell[];
 };
 export type BudgetReview = { years: BudgetYear[]; observations: number; knownPagu: number; knownUsage: number; completePairs: number };
+export type BudgetOutput = {
+  id: string; batchId: string; file: string; sheet: string; row: number;
+  year: number; roNumber: number; label: string; officialCode: string | null;
+  pagu: number | null; blocked: number | null; targetCount: number | null; outputUnit: string;
+  absorptionPercent: number | null; actualCount: number | null; outputPercent: number | null;
+  cutoff: string | null; absorptionDenominator: string | null; yearBasis: string;
+  sourceKind: string; sourceLabel: string; forwardedMessageDate: string; imageSha256: string;
+  raw: Record<string, string>;
+};
+export type BudgetOutputs = { rows: BudgetOutput[] };
 export const budgetColors = { pagu: "#176d8e", usage: "#ba7442" };
 export const budgetNumber = (value: number, decimals = 0) => value.toLocaleString("id-ID", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 export const budgetMoney = (value: number | null) => value === null ? "Belum diisi" : "Rp " + budgetNumber(value);

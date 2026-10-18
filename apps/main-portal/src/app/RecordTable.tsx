@@ -22,6 +22,7 @@ import { sourceDataNote } from "../lib/analysis-notes";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { chartPointSelection } from "../lib/chart-selection";
 import { completeRecordDetails, recordTableColumns, type RecordTableColumn } from "../lib/record-table-layout";
+import type { PostponementPersonCount } from "../lib/postponement-types";
 
 type Column = RecordTableColumn;
 type Row = RecordRow;
@@ -40,6 +41,7 @@ type TableData = {
   sourceLabel?: string; grainNote?: string;
   period?: AnalysisPeriodData;
   outcomeContext?: RequestOutcomeContext;
+  postponementExecutors?: PostponementPersonCount[];
 };
 type Range = { from: string; to: string };
 type Selection = { all: boolean; ids: Set<string> };
@@ -286,11 +288,13 @@ function blobBase64(blob: Blob): Promise<string> {
   });
 }
 
-export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange, onOutcomeContextChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range; executorName?: string; eventSort?: string }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void; onOutcomeContextChange?: (context?: RequestOutcomeContext) => void }) {
+export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange, onOutcomeContextChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range; executorName?: string; executorId?: string; stage?: string; eventSort?: string }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void; onOutcomeContextChange?: (context?: RequestOutcomeContext) => void }) {
   const requestOutcomes = source.view === "services" && source.metric === "request-outcomes";
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState(initialSelection?.search ?? "");
   const [executorName, setExecutorName] = useState(initialSelection?.executorName ?? "");
+  const [executorId, setExecutorId] = useState(initialSelection?.executorId ?? "");
+  const [stage, setStage] = useState(initialSelection?.stage ?? "");
   const [filters, setFilters] = useState<FilterValues>(() => initialSelection?.filters ?? (typeof source.filters === "string" ? JSON.parse(source.filters) as FilterValues : {}));
   const [bounds, setBounds] = useState<BoundsValues>(initialSelection?.bounds ?? {});
   const [range, setRange] = useState<Range>(initialSelection?.range ?? { from: "", to: "" });
@@ -323,6 +327,8 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   const query = new URLSearchParams(baseQuery);
   query.set("q", search.trim()); query.set("page", String(page)); query.set("pageSize", String(pageSize));
   if (executorName) query.set("executorName", executorName);
+  if (executorId) query.set("executorId", executorId);
+  if (stage) query.set("stage", stage);
   if (initialSelection?.eventSort) query.set("eventSort", initialSelection.eventSort);
   if (range.from) query.set("from", range.from);
   if (range.to) query.set("to", range.to);
@@ -332,7 +338,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   if (presentation) query.set("presentation", presentation);
   if (query.get("chartType") === "map" && group && group !== "Provinsi") query.set("chartType", group === "Bulan" || group === "Triwulan" ? "column" : "bar");
   const queryString = query.toString();
-  const hasFilters = !!(search.trim() || executorName || range.from || range.to || Object.keys(filters).length || Object.keys(bounds).length);
+  const hasFilters = !!(search.trim() || executorName || executorId || stage || range.from || range.to || Object.keys(filters).length || Object.keys(bounds).length);
   const selectedCount = selection.all ? Math.max(0, (data?.total ?? 0) - selection.ids.size) : selection.ids.size;
   const allSelected = !!data?.total && selectedCount === data.total;
   const exportCount = selectedCount || (hasFilters ? data?.total ?? 0 : 0);
@@ -389,7 +395,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     if (clearSelection) setSelection({ all: false, ids: new Set() });
   }
   function resetFilters() {
-    setSearch(""); setExecutorName(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" });
+    setSearch(""); setExecutorName(""); setExecutorId(""); setStage(""); setFilters({}); setBounds({}); setRange({ from: "", to: "" });
     changed(true);
     if (!hasFilters && page === 1) { setChartContext(null); setLoading(false); }
   }
@@ -511,7 +517,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
         {exportControl("all")}
       </div>
     </div>
-    {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${data?.facets.find(facet => facet.label === label)?.displayLabel ?? label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(executorName ? [`Nama pelaksana: ${executorName}`] : [], Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min === "" ? "tanpa batas" : limit.min} – ${limit.max === "" ? "tanpa batas" : limit.max}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}
+    {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${data?.facets.find(facet => facet.label === label)?.displayLabel ?? label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(executorName ? [`Nama pelaksana: ${executorName}`] : [], executorId ? [`Pelaksana: ${data?.postponementExecutors?.find(person => person.id === executorId)?.name ?? (executorId === "__unrecorded__" ? "Identitas belum tersedia" : "ID " + executorId)}`] : [], stage ? [`Indikasi tahap: ${data?.records[0]?.postponement?.stage.label ?? stage}`] : [], Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min === "" ? "tanpa batas" : limit.min} – ${limit.max === "" ? "tanpa batas" : limit.max}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}
     {(selectedCount > 0 || hasFilters) && <div className={styles.selectionBar}>
       <div id={selectionNoteId} role="status"><ListChecks size={18} aria-hidden="true" /><span>{loading ? "Menghitung hasil…" : selectedCount ? <><strong>{count(selectedCount)} baris dipilih</strong> untuk ekspor</> : <><strong>{count(data?.total ?? 0)} baris hasil filter</strong> untuk ekspor</>}<small>Termasuk baris di halaman lain</small></span></div>
       <div className={styles.selectionActions}>{exportControl("selected")}{selectedCount > 0 && <button type="button" className={styles.clearSelection} disabled={!!busy} onClick={() => { setSelection({ all: false, ids: new Set() }); setExportOpen(null); }}><X size={15} aria-hidden="true" />Hapus pilihan</button>}</div>

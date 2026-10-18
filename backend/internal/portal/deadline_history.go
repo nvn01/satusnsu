@@ -10,6 +10,7 @@ type deadlineHistory struct {
 	Changes, Postponements int
 	First, Last            string
 	Quality, Snapshot      string
+	Events                 []deadlineChange
 }
 
 // Context uses every stored change for the same canonical registration/item,
@@ -27,6 +28,7 @@ func deadlineHistories(items []deadlineEvent) map[string]deadlineHistory {
 		h := deadlineHistory{Changes: len(events)}
 		missing, sameDay, gap := false, false, false
 		for i, item := range events {
+			h.Events = append(h.Events, deadlineChange{item.SourceID, item.Day, item.OldTarget, item.NewTarget, strings.TrimSpace(item.Reason)})
 			_, dayOK := reviewTargetDay(item.Day)
 			_, oldOK := reviewTargetDay(item.OldTarget)
 			_, newOK := reviewTargetDay(item.NewTarget)
@@ -114,10 +116,30 @@ type postponementFrequency struct {
 	Instruments int `json:"instruments"`
 }
 type postponementReview struct {
-	Events              int                     `json:"events"`
-	Instruments         int                     `json:"instruments"`
-	RepeatedInstruments int                     `json:"repeatedInstruments"`
-	Frequency           []postponementFrequency `json:"frequency"`
+	Events              int                       `json:"events"`
+	Instruments         int                       `json:"instruments"`
+	RepeatedInstruments int                       `json:"repeatedInstruments"`
+	Frequency           []postponementFrequency   `json:"frequency"`
+	Executors           []postponementPersonCount `json:"executors"`
+	Stages              []postponementStageCount  `json:"stages"`
+	PersonEventPairs    int                       `json:"personEventPairs"`
+	SharedEvents        int                       `json:"sharedEvents"`
+	UnidentifiedEvents  int                       `json:"unidentifiedEvents"`
+	BoundedStageEvents  int                       `json:"boundedStageEvents"`
+}
+
+type postponementPersonCount struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Events      int    `json:"events"`
+	Instruments int    `json:"instruments"`
+}
+
+type postponementStageCount struct {
+	Code    string `json:"code"`
+	Label   string `json:"label"`
+	Certain bool   `json:"certain"`
+	Events  int    `json:"events"`
 }
 
 // Called after every active filter/selection and before paging. No grouping by
@@ -130,6 +152,54 @@ func summarizePostponements(data *tableData) *postponementReview {
 		}
 	}
 	review := &postponementReview{Events: len(data.Records), Instruments: len(counts), Frequency: []postponementFrequency{}}
+	review.Executors, review.Stages = []postponementPersonCount{}, []postponementStageCount{}
+	people := map[string]*postponementPersonCount{}
+	personRequests := map[string]map[string]bool{}
+	stageCounts := map[string]int{}
+	for _, row := range data.Records {
+		if row.Postponement == nil {
+			continue
+		}
+		context := row.Postponement
+		stageCounts[context.Stage.Code]++
+		if context.Stage.Certain {
+			review.BoundedStageEvents++
+		}
+		if len(context.Executors) == 0 {
+			review.UnidentifiedEvents++
+		}
+		if len(context.Executors) > 1 {
+			review.SharedEvents++
+		}
+		for _, person := range context.Executors {
+			if people[person.ID] == nil {
+				people[person.ID] = &postponementPersonCount{ID: person.ID, Name: person.Name}
+				personRequests[person.ID] = map[string]bool{}
+			}
+			people[person.ID].Events++
+			personRequests[person.ID][row.Groups["ID Permohonan"]] = true
+			review.PersonEventPairs++
+		}
+	}
+	for id, person := range people {
+		person.Instruments = len(personRequests[id])
+		review.Executors = append(review.Executors, *person)
+	}
+	sort.Slice(review.Executors, func(i, j int) bool {
+		a, b := review.Executors[i], review.Executors[j]
+		if a.Events != b.Events {
+			return a.Events > b.Events
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.ID < b.ID
+	})
+	for _, stage := range postponementStages {
+		if stage.Certain || stageCounts[stage.Code] > 0 {
+			review.Stages = append(review.Stages, postponementStageCount{stage.Code, stage.Label, stage.Certain, stageCounts[stage.Code]})
+		}
+	}
 	bins := map[int]int{}
 	for _, count := range counts {
 		bins[count]++

@@ -152,7 +152,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		columns = append(columns, tableColumn{"Kode Seri Diagram", "number"})
 	}
 	tagStart := len(columns)
-	if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+	if data.Chart.Overlapping {
 		for _, point := range data.Chart.Points {
 			columns = append(columns, tableColumn{"Keanggotaan · " + point.Label, "number"})
 		}
@@ -217,7 +217,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 				}
 				values = append(values, seriesCode)
 			}
-			if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+			if data.Chart.Overlapping {
 				for _, point := range data.Chart.Points {
 					member := 0
 					for _, tag := range tableFacetValues(data, data.Records[rowIndex], data.Chart.Group) {
@@ -302,7 +302,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}
 		codeCell := fmt.Sprintf("%s%d", codeLetter, rowNumber)
 		setFormula("Data", codeCell, codeFormula, textValue(values[codeCol]), true)
-		if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+		if data.Chart.Overlapping {
 			// Literal, delimited membership keeps overlapping groups in separate
 			// helper columns without duplicating a source registration. FIND is
 			// case-sensitive and does not interpret wildcard characters.
@@ -332,7 +332,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	check(workbook.SetColVisible("Data", groupLetter, false))
 	check(workbook.SetColVisible("Data", codeLetter, false))
-	if data.Chart.RequestOutcomes && data.Chart.Overlapping && len(data.Chart.Points) > 0 {
+	if data.Chart.Overlapping && len(data.Chart.Points) > 0 {
 		start, err := excelize.ColumnNumberToName(tagStart + 1)
 		check(err)
 		check(workbook.SetColVisible("Data", start+":"+lastLetter, false))
@@ -437,7 +437,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			continue
 		}
 		formula := fmt.Sprintf("COUNTIF(%s,%d)", groupRange, i+1)
-		if data.Chart.RequestOutcomes && data.Chart.Overlapping {
+		if data.Chart.Overlapping {
 			letter, err := excelize.ColumnNumberToName(tagStart + i + 1)
 			check(err)
 			formula = fmt.Sprintf("SUM('Data'!$%s$2:$%s$%d)", letter, letter, endRow)
@@ -632,6 +632,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		}
 		if data.PostponementReview != nil {
 			notes = append(notes, [2]string{"Frekuensi hasil filter", "Mencakup semua hasil filter, termasuk halaman lain; bukan frekuensi seluruh riwayat"}, [2]string{"Alat pada permohonan dalam hasil", strconv.Itoa(data.PostponementReview.Instruments)}, [2]string{"Alat dengan pengunduran berulang dalam hasil", strconv.Itoa(data.PostponementReview.RepeatedInstruments)})
+			notes = append(notes, [2]string{"Kejadian bersama", strconv.Itoa(data.PostponementReview.SharedEvents)}, [2]string{"Pasangan kejadian/pelaksana (tidak aditif)", strconv.Itoa(data.PostponementReview.PersonEventPairs)}, [2]string{"Indikasi tahap", "Interval ketat dua milestone bertetangga pada tanggal perubahan; tanggal sama/kosong/tidak urut dan rentang awal luas tetap belum pasti. Bukan SLA atau atribusi penyebab."})
 		}
 		lab := "Semua laboratorium sesuai akses"
 		if field := data.Query.Get("field"); field != "" {
@@ -644,8 +645,11 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if data.Period != nil {
 			notes = append(notes, [2]string{"Periode", data.Period.Label}, [2]string{"Dasar tanggal", data.Period.Basis})
 		}
-		if data.Chart.Overlapping {
+		if data.Chart.Overlapping && data.Chart.RequestOutcomes {
 			notes = append(notes, [2]string{"Kelompok alasan sementara", "Satu ID dapat masuk beberapa kelompok; jangan menjumlahkan angka antarbatang sebagai total pendaftaran."})
+		}
+		if data.Chart.Overlapping && data.Chart.Group == postponementPersonGroup {
+			notes = append(notes, [2]string{"Pelaksana individu", "Satu kejadian terkait beberapa orang dihitung sekali untuk tiap ID pelaksana. Jumlah antarbatang tidak sama dengan kejadian unik. Penugasan snapshot bukan bukti pengubah target/penyebab."})
 		}
 		for i, note := range notes {
 			check(workbook.SetCellValue("Catatan data", fmt.Sprintf("A%d", i+1), note[0]))

@@ -11,7 +11,7 @@ import (
 func presentationSourceRequest(r *http.Request) (*http.Request, bool) {
 	q := r.URL.Query()
 	filtered := false
-	for _, key := range []string{"q", "executorName", "from", "to", "category", "filters", "bounds"} {
+	for _, key := range []string{"q", "executorName", "executorId", "stage", "from", "to", "category", "filters", "bounds"} {
 		filtered = filtered || q.Get(key) != ""
 		q.Del(key)
 	}
@@ -102,6 +102,9 @@ func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, erro
 	data.Presentations = chartPresentations(source.Chart)
 	if isOutcomeQuery(r.URL.Query()) {
 		data.Presentations = []tablePresentation{{"bar", "Batang horizontal"}, {"column", "Kolom"}}
+	}
+	if source.Chart.Group == postponementPersonGroup || source.Chart.Group == postponementStageGroup {
+		data.Presentations = []tablePresentation{{"bar", "Batang horizontal"}}
 	}
 	if !chartHasTimeAxis(source.Chart, r.URL.Query()) {
 		options := make([]tablePresentation, 0, len(data.Presentations))

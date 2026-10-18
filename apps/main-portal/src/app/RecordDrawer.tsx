@@ -4,8 +4,9 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import styles from "./record-drawer.module.css";
+import type { PostponementEvent } from "../lib/postponement-types";
 
-export type RecordRow = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string };
+export type RecordRow = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string; postponement?: PostponementEvent };
 
 export default function RecordDrawer({ row, personnelRecord = false, onClose }: { row: RecordRow; personnelRecord?: boolean; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);

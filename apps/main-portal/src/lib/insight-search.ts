@@ -73,6 +73,8 @@ function meaning(chart: AnalysisOption): [string, string] {
   const s = chart.source, metric = String(s.metric ?? ""), view = s.view;
   if (view === "services" && metric === "request-outcomes") return ["Status sumber, penolakan, pembatalan dan alasan asli tiap pendaftaran kalibrasi.", "penolakan pembatalan ditolak dibatalkan rejection cancellation alasan kalibrasi"];
   if (view === "delays") return ["Alat yang melewati target terakhir; jumlah dan lama keterlambatan.", "alat telat terlambat lewat tenggat overdue keterlambatan"];
+  if (view === "deadlines" && chart.group === "Pelaksana individu") return ["Jumlah kejadian target dimundurkan pada pekerjaan terkait setiap pelaksana individu; event bersama tetap unik.", "pelaksana individu orang frekuensi berapa kali kejadian pengunduran target mundur"];
+  if (view === "deadlines" && chart.group === "Indikasi tahap saat pengunduran") return ["Indikasi tahap pada tanggal target dimundurkan, dengan kasus tanggal yang belum pasti tetap terlihat.", "tahap verifikasi persetujuan pengesahan penyelia kepala lab direktur belum acc pengunduran target"];
   if (view === "deadlines" && chart.preview === "postponement-register") return ["Alasan pengunduran, pelaksana terkait alat, dan tanggal pengukuran untuk peninjauan.", "target mundur diundur alasan pelaksana petugas peninjauan pengukuran kenapa"];
   if (view === "deadlines") return s.direction === "postponed"
     ? ["Kejadian target selesai dimundurkan, menurut lab atau alasan yang dicatat.", "target mundur diundur jadwal molor alasan pengunduran"]

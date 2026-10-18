@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -8,13 +9,15 @@ import (
 )
 
 type deadlineEvent struct {
-	ID, SourceTable, SourceID, RequestID, Order, Field, Instrument            string
-	Day, OldTarget, NewTarget, Reason, CurrentTarget, Certificate, Authorized string
-	Executors, Supervisors                                                    string
-	MeasurementStart, MeasurementEnd                                          string
-	Registration, InstrumentSourceID                                          string
-	OldRaw, NewRaw, DayRaw                                                    string
-	History                                                                   *deadlineHistory
+	ID, SourceTable, SourceID, RequestID, Order, Field, Instrument                                                    string
+	Day, OldTarget, NewTarget, Reason, CurrentTarget, Certificate, Authorized                                         string
+	Executors, Supervisors                                                                                            string
+	MeasurementStart, MeasurementEnd                                                                                  string
+	Registration, InstrumentSourceID                                                                                  string
+	OldRaw, NewRaw, DayRaw                                                                                            string
+	History                                                                                                           *deadlineHistory
+	Registered, ReceivedUPK, ReceivedLab, ReportEnd, Verified, Approval, SourceAuthorized, StatusDetail, Confirmation string
+	ExecutorPeople, SupervisorPeople                                                                                  []deadlinePerson
 }
 
 // A change belongs to an instrument request, not necessarily to a certificate
@@ -43,17 +46,25 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		COALESCE(staff.executors,''),COALESCE(staff.supervisors,''),
 		COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
 		COALESCE(p.nomor_registrasi,''),COALESCE(p.id_sumber,''),
-		COALESCE(raw.data_mentah->>'attr_target_old',''),COALESCE(raw.data_mentah->>'attr_target',''),COALESCE(raw.data_mentah->>'attr_perubahan','')
+		COALESCE(raw.data_mentah->>'attr_target_old',''),COALESCE(raw.data_mentah->>'attr_target',''),COALESCE(raw.data_mentah->>'attr_perubahan',''),
+		COALESCE(p.tanggal_daftar::text,''),COALESCE(p.tanggal_terima_upk::text,''),COALESCE(p.tanggal_terima_lab::text,''),
+		COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(request_raw.data_mentah->>'attr_persetujuan',''),
+		COALESCE(p.tanggal_pengesahan_sumber::text,''),COALESCE(request_raw.data_mentah->>'attr_status_detail',''),COALESCE(request_raw.data_mentah->>'attr_konfirmasi',''),
+		COALESCE(staff.executor_people,'[]'::jsonb),COALESCE(staff.supervisor_people,'[]'::jsonb)
 		FROM aktivitas_layanan a
 		JOIN permohonan_layanan p ON p.id=a.permohonan_id
 		JOIN laboratorium l ON l.id=p.laboratorium_id
 		LEFT JOIN baris_impor raw ON a.jenis='target_selesai' AND raw.batch_impor_id=a.batch_impor_id AND raw.lembar_sumber=a.tabel_sumber
 		AND raw.nomor_baris_sumber=CASE WHEN a.id_sumber~'^[0-9]+$' THEN a.id_sumber::int END
+		LEFT JOIN baris_impor request_raw ON request_raw.batch_impor_id=p.batch_impor_id AND request_raw.lembar_sumber=p.tabel_sumber
+		AND request_raw.nomor_baris_sumber=CASE WHEN p.id_sumber~'^[0-9]+$' THEN p.id_sumber::int END
 		LEFT JOIN LATERAL (SELECT string_agg(DISTINCT f.nomor_sertifikat,', ' ORDER BY f.nomor_sertifikat) numbers,
 			max(f.tanggal_pengesahan) authorized FROM fakta_sertifikat f WHERE f.permohonan_id=p.id) c ON true
 		LEFT JOIN LATERAL (
 		 SELECT string_agg(DISTINCT btrim(s.nama_aktor),', ' ORDER BY btrim(s.nama_aktor)) FILTER(WHERE s.jenis='pelaksana') executors,
-		        string_agg(DISTINCT btrim(s.nama_aktor),', ' ORDER BY btrim(s.nama_aktor)) FILTER(WHERE s.jenis='penyelia') supervisors
+		        string_agg(DISTINCT btrim(s.nama_aktor),', ' ORDER BY btrim(s.nama_aktor)) FILTER(WHERE s.jenis='penyelia') supervisors,
+		        jsonb_agg(DISTINCT jsonb_build_object('id',s.id_aktor_sumber,'name',btrim(s.nama_aktor))) FILTER(WHERE s.jenis='pelaksana') executor_people,
+		        jsonb_agg(DISTINCT jsonb_build_object('id',s.id_aktor_sumber,'name',btrim(s.nama_aktor))) FILTER(WHERE s.jenis='penyelia') supervisor_people
 		 FROM aktivitas_layanan s WHERE s.permohonan_id=p.id AND NOT s.dihapus_di_sumber AND NULLIF(btrim(s.nama_aktor),'') IS NOT NULL
 		) staff ON true
 		WHERE a.jenis=$1 AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
@@ -66,8 +77,12 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	items := []deadlineEvent{}
 	for rows.Next() {
 		var item deadlineEvent
-		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd, &item.Registration, &item.InstrumentSourceID, &item.OldRaw, &item.NewRaw, &item.DayRaw); err != nil {
+		var executorJSON, supervisorJSON []byte
+		if err := rows.Scan(&item.ID, &item.SourceTable, &item.SourceID, &item.RequestID, &item.Order, &item.Field, &item.Instrument, &item.Day, &item.OldTarget, &item.NewTarget, &item.Reason, &item.CurrentTarget, &item.Certificate, &item.Authorized, &item.Executors, &item.Supervisors, &item.MeasurementStart, &item.MeasurementEnd, &item.Registration, &item.InstrumentSourceID, &item.OldRaw, &item.NewRaw, &item.DayRaw, &item.Registered, &item.ReceivedUPK, &item.ReceivedLab, &item.ReportEnd, &item.Verified, &item.Approval, &item.SourceAuthorized, &item.StatusDetail, &item.Confirmation, &executorJSON, &supervisorJSON); err != nil {
 			return nil, 503, errors.New("Riwayat perubahan target belum dapat dibaca")
+		}
+		if json.Unmarshal(executorJSON, &item.ExecutorPeople) != nil || json.Unmarshal(supervisorJSON, &item.SupervisorPeople) != nil {
+			return nil, 503, errors.New("Penugasan sumber belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
 		if field == "" || item.Field == field {
@@ -91,7 +106,7 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 			selected = append(selected, item)
 		}
 	}
-	data := buildDeadlineTable(selected, kind)
+	data := buildDeadlineTable(selected, kind, direction == "postponed")
 	if direction == "postponed" {
 		data.Title = "Kejadian pengunduran tenggat selesai alat"
 	}
@@ -117,7 +132,8 @@ func targetDifference(old, next string) (any, string) {
 	return days, "Tanggal tetap"
 }
 
-func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
+func buildDeadlineTable(items []deadlineEvent, kind string, directorView ...bool) *tableData {
+	director := kind == "target_selesai" && len(directorView) > 0 && directorView[0]
 	title := "Kejadian perubahan tenggat selesai alat"
 	if kind == "target_terima_alat" {
 		title = "Tracking perubahan target terima alat"
@@ -141,7 +157,26 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 	if kind == "target_selesai" {
 		data.GrainNote += " Satu alat berarti satu entri alat pada satu permohonan, bukan alat fisik unik lintas pendaftaran. Selisih memakai hari kalender, bukan hari kerja atau SLA resmi. Frekuensi ringkasan mengikuti hasil filter; frekuensi riwayat pada Rincian memakai seluruh catatan tersimpan untuk ID permohonan yang sama. Cutoff resmi snapshot belum tersedia, bukan data live atau tahun penuh. Tanggal tidak wajar/tidak terpetakan tidak dihitung; literal sumber tetap tersedia."
 	}
+	canonicalNames := map[string]string{}
+	if director {
+		data.Groups = append(data.Groups, postponementPersonGroup, postponementStageGroup)
+		data.GrainNote += " Grafik pelaksana individu memakai ID sumber dan menghitung tiap pasangan kejadian/pelaksana sekali. Event bersama dapat muncul pada beberapa orang; total bar individu tidak aditif. Indikasi tahap memakai interval ketat antara dua milestone bertetangga pada tanggal perubahan, bukan status telat resmi atau bukti penyebab. Tanggal transisi sama, tanggal tidak urut/kosong dan rentang awal yang luas dipertahankan sebagai belum pasti. Persetujuan terpisah dari verifikasi dan pengesahan sumber; snapshot status bukan riwayat tahap."
+		for _, item := range items {
+			for _, person := range uniqueDeadlinePeople(item.ExecutorPeople) {
+				if name, ok := canonicalNames[person.ID]; !ok || person.Name < name {
+					canonicalNames[person.ID] = person.Name
+				}
+			}
+		}
+	}
 	for _, item := range items {
+		if director {
+			people := uniqueDeadlinePeople(item.ExecutorPeople)
+			for i := range people {
+				people[i].Name = canonicalNames[people[i].ID]
+			}
+			item.ExecutorPeople = people
+		}
 		difference, direction := targetDifference(item.OldTarget, item.NewTarget)
 		reason := strings.TrimSpace(item.Reason)
 		if reason == "" {
@@ -184,6 +219,9 @@ func buildDeadlineTable(items []deadlineEvent, kind string) *tableData {
 			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison, item.Executors, item.Supervisors,
 			item.MeasurementStart, item.MeasurementEnd, deadlineReasonGroup(item.Reason), deadlineReasonQuality(item.Reason), deadlineMeasurementContext(item), deadlineChangeTiming(item),
 		}, extras)
+		if director {
+			enrichPostponementRow(data, item)
+		}
 	}
 	return data
 }

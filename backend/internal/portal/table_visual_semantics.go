@@ -95,6 +95,11 @@ func configureTableVisual(data *tableData, q url.Values) {
 	}
 	for i := range chart.Points {
 		point := &chart.Points[i]
+		if view == "deadlines" && q.Get("direction") == "postponed" && (group == postponementPersonGroup || group == postponementStageGroup) {
+			// Director charts describe associations/date indications, not blame or
+			// an official late-status warning. Keep unknown date evidence neutral.
+			continue
+		}
 		if chart.Type == "pie" || chart.Type == "doughnut" {
 			point.Color = chartCompositionColors[i%len(chartCompositionColors)]
 		}

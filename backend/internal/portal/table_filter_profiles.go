@@ -41,7 +41,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 	case "deadlines":
 		labels = []string{"Jenis Order", "Arah Perubahan", "Bidang", "Alasan"}
 		if q.Get("direction") == "postponed" {
-			labels = append(labels, "Kelompok Alasan", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat")
+			labels = append(labels, "Kelompok Alasan", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat", postponementPersonGroup, postponementStageGroup)
 		}
 		numeric = []string{"Selisih Target (hari)"}
 	case "delays":

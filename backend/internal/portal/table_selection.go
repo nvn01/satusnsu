@@ -82,6 +82,8 @@ func prepareTableRequest(w http.ResponseWriter, r *http.Request, allowImage bool
 		// Only the additional table search, category and date limits are bypassed.
 		query.Del("q")
 		query.Del("executorName")
+		query.Del("executorId")
+		query.Del("stage")
 		query.Del("from")
 		query.Del("to")
 		query.Del("category")

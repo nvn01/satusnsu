@@ -3,16 +3,26 @@ package portal
 import (
 	"errors"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 )
 
-// Match only recorded instrument executors, preserving each source event and
-// combined executor group. Sort the complete result before pagination/export.
+var postponementPersonID = regexp.MustCompile(`^[0-9]{1,40}$`)
+
+// Individual selection uses source IDs; legacy name/group links remain valid.
+// Sort and filter the complete event set before pagination/export.
 func selectPostponementEvents(data *tableData, q url.Values) error {
 	name, order := strings.TrimSpace(q.Get("executorName")), q.Get("eventSort")
-	if name == "" && order == "" {
+	personID, stage := q.Get("executorId"), q.Get("stage")
+	if name == "" && order == "" && personID == "" && stage == "" {
 		return nil
+	}
+	if personID != "" && personID != "__unrecorded__" && !postponementPersonID.MatchString(personID) {
+		return errors.New("ID pelaksana tidak valid")
+	}
+	if stage != "" && stageIndication(stage, "").Code == "" {
+		return errors.New("Indikasi tahap tidak valid")
 	}
 	if q.Get("view") != "deadlines" || q.Get("direction") != "postponed" || len(name) > 120 {
 		return errors.New("Pilihan kejadian pengunduran tidak valid")
@@ -21,6 +31,23 @@ func selectPostponementEvents(data *tableData, q url.Values) error {
 	case "", "newest", "oldest", "days-desc", "days-asc", "name-asc", "name-desc":
 	default:
 		return errors.New("Urutan kejadian tidak valid")
+	}
+	if personID != "" || stage != "" {
+		selected := []tableRow{}
+		for _, row := range data.Records {
+			context := row.Postponement
+			if context == nil {
+				continue
+			}
+			matches := personID == "" || personID == "__unrecorded__" && len(context.Executors) == 0
+			for _, person := range context.Executors {
+				matches = matches || person.ID == personID
+			}
+			if matches && (stage == "" || context.Stage.Code == stage) {
+				selected = append(selected, row)
+			}
+		}
+		data.Records = selected
 	}
 	words := strings.Fields(strings.ToLower(name))
 	if len(words) > 0 {

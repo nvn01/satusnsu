@@ -39,3 +39,16 @@ test("sorting is shared URL state without counting as an active data filter", ()
   }
   assert.deepEqual(postponementTableSelection(readPostponementSelection('{"orderKind":"Belum terklasifikasi"}')).filters, { "Jenis Order": ["Belum terklasifikasi"] });
 });
+
+test("individual and stage links preserve the exact event cohort in detail and export", () => {
+  const selection = readPostponementSelection(JSON.stringify({ person:"1152", stage:"verification", query:"source detail" }));
+  const query = postponementQuery(selection), table = postponementTableSelection(selection);
+  assert.equal(query.get("executorId"), "1152");
+  assert.equal(query.get("stage"), "verification");
+  assert.equal(query.get("q"), "source detail");
+  assert.equal(table.executorId, query.get("executorId"));
+  assert.equal(table.stage, query.get("stage"));
+  assert.equal(table.search, query.get("q"));
+  assert.deepEqual(readPostponementSelection('{"person":"Maharani","stage":"director-is-cause"}'),emptyPostponementSelection);
+  assert.equal(postponementQuery({ ...emptyPostponementSelection, person:unrecordedExecutor }).get("executorId"),unrecordedExecutor);
+});

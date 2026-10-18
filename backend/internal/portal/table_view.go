@@ -122,6 +122,7 @@ type tableData struct {
 	PostponementReview    *postponementReview       `json:"postponementReview,omitempty"`
 	PostponementExecutors []postponementPersonCount `json:"postponementExecutors,omitempty"`
 	MaintenanceReview     *maintenanceReview        `json:"maintenanceReview,omitempty"`
+	BudgetReview          *budgetReview             `json:"budgetReview,omitempty"`
 }
 
 type tableSourceResponse struct {

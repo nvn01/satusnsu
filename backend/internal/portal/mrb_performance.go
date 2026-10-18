@@ -629,6 +629,9 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 	if plot.ID == "maintenance-estimates" {
 		data.MaintenanceReview = summarizeMaintenance(data)
 	}
+	if plot.ID == "budget" {
+		data.BudgetReview = summarizeBudget(data)
+	}
 	data.Query = q
 	return data, 200, nil
 }

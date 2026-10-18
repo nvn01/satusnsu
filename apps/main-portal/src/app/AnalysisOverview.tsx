@@ -12,6 +12,7 @@ import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
 import PostponementExplorer from "./PostponementExplorer";
 import MaintenanceInsights from "./MaintenanceInsights";
+import BudgetInsights from "./BudgetInsights";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
@@ -170,6 +171,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
   };
   if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}><PostponementExplorer page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} /></section>;
+  if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}

@@ -1,0 +1,45 @@
+import type { AnalysisPage } from "./analysis-pages";
+
+export type BudgetCell = { id: string; sourceId: string; sourceTable: string; sheet: string; row: string; cell: string; value: number | null };
+export type BudgetYear = {
+  year: string; pagu: number | null; usage: number | null; remainder: number | null; usagePercent: number | null;
+  pairState: "complete" | "missing" | "ambiguous" | "invalid-pagu"; previousYear: string;
+  paguChange: number | null; paguChangePercent: number | null; paguSources: BudgetCell[]; usageSources: BudgetCell[];
+};
+export type BudgetReview = { years: BudgetYear[]; observations: number; knownPagu: number; knownUsage: number; completePairs: number };
+export const budgetColors = { pagu: "#176d8e", usage: "#ba7442" };
+export const budgetNumber = (value: number, decimals = 0) => value.toLocaleString("id-ID", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+export const budgetMoney = (value: number | null) => value === null ? "Belum diisi" : "Rp " + budgetNumber(value);
+export const budgetPercent = (value: number) => budgetNumber(value, 2) + "%";
+export const budgetSignedMoney = (value: number) => (value > 0 ? "+" : value < 0 ? "−" : "") + budgetMoney(Math.abs(value));
+export const budgetSignedPercent = (value: number) => (value > 0 ? "+" : value < 0 ? "−" : "") + budgetPercent(Math.abs(value));
+
+// All-years is context, never a sum of annual budgets. Show the last complete
+// pair when available, explicitly labeled with its own year by the component.
+export function budgetFocus(review: BudgetReview, year: string) {
+  if (year !== "0") return review.years.find(row => row.year === year);
+  return review.years.filter(row => row.pairState === "complete").at(-1);
+}
+
+export function readBudgetFilters(raw = ""): Record<string, string[]> {
+  if (!raw || raw.length > 8192) return {};
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Array.isArray(value.Seri) && value.Seri.length <= 2 && value.Seri.every((item: unknown) => item === "Pagu" || item === "Penggunaan") ? { Seri: value.Seri } : {};
+  } catch { return {}; }
+}
+
+export function budgetDetailHref(page: AnalysisPage, year: string, series?: "Pagu" | "Penggunaan") {
+  const query = new URLSearchParams({ chart: "mrb-budget", year });
+  if (page.charts[0]?.source.directorate !== undefined) query.set("directorate", String(page.charts[0].source.directorate));
+  if (series) query.set("explore", JSON.stringify({ Seri: [series] }));
+  return `/${page.section}/${page.slug}?${query}`;
+}
+
+export function budgetAxis(maximum: number) {
+  if (maximum <= 0) return [0, 1e9];
+  const raw = maximum / 4, magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= raw) ?? 10) * magnitude;
+  return Array.from({ length: Math.ceil(maximum / step) + 1 }, (_, i) => i * step);
+}

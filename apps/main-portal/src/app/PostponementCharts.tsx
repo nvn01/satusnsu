@@ -27,13 +27,13 @@ function PlotSvg({ width, height, label, children, interactive = false }: { widt
 }
 
 function YAxis({ ticks, left, right, top, bottom, y }: { ticks: number[]; left: number; right: number; top: number; bottom: number; y: (value: number) => number }) {
-  return <g className={styles.axes} data-axis="count"><text x={left} y={top - 12}>Kejadian</text>{ticks.map(tick => <g key={tick}><line x1={left} x2={right} y1={y(tick)} y2={y(tick)} /><text x={left - 9} y={y(tick) + 4} textAnchor="end">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /></g>;
+  return <g className={styles.axes} data-axis="count"><text x={left} y={top - 36}>Kejadian</text>{ticks.map(tick => <g key={tick}><line x1={left} x2={right} y1={y(tick)} y2={y(tick)} /><text x={left - 9} y={y(tick) + 4} textAnchor="end">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /></g>;
 }
 
 export function StagePlot({ stages, selected, onChoose }: { stages: PostponementReview["stages"]; selected: string; onChoose: (code: string) => void }) {
   const { ref, width } = usePlotWidth();
   const rows = stages.filter(stage => stage.certain), ticks = axisTicks(Math.max(0, ...rows.map(row => row.events))), maximum = ticks[ticks.length - 1];
-  const narrow = width < 440, left = narrow ? 145 : 43, right = width - (narrow ? 36 : 10), top = 30;
+  const narrow = width < 440, left = narrow ? 145 : 43, right = width - (narrow ? 36 : 10), top = narrow ? 30 : 54;
   const bottom = narrow ? top + rows.length * 52 : 250, height = bottom + (narrow ? 46 : 66);
   const y = (value: number) => bottom - value / maximum * (bottom - top);
   const x = (value: number) => left + value / maximum * (right - left);
@@ -89,7 +89,7 @@ export function PeoplePlot({ people, selected, onChoose }: { people: Postponemen
 export function MonthlyPlot({ review }: { review: PostponementReview }) {
   const { ref, width } = usePlotWidth(), rows = review.monthly;
   const chartWidth = width;
-  const left = 40, right = chartWidth - 15, top = 30, bottom = 240;
+  const left = 40, right = chartWidth - 15, top = 54, bottom = 240;
   const ticks = axisTicks(Math.max(0, ...rows.map(row => row.events))), maximum = ticks[ticks.length - 1];
   const x = (index: number) => left + (rows.length === 1 ? .5 : index / (rows.length - 1)) * (right - left);
   const y = (value: number) => bottom - value / maximum * (bottom - top);
@@ -114,7 +114,7 @@ export function MonthlyPlot({ review }: { review: PostponementReview }) {
 
 export function ExtensionPlot({ review }: { review: PostponementReview }) {
   const { ref, width } = usePlotWidth(), rows = review.extensionBins;
-  const left = 40, right = width - 10, top = 30, bottom = 240, height = 280;
+  const left = 40, right = width - 10, top = 54, bottom = 240, height = 280;
   const ticks = axisTicks(Math.max(0, ...rows.map(row => row.events))), maximum = ticks[ticks.length - 1];
   const y = (value: number) => bottom - value / maximum * (bottom - top);
   return <div ref={ref} className={styles.plot}>{width > 0 && <PlotSvg width={width} height={height} label="Jumlah kejadian per kelompok rentang tambahan hari kalender, bukan durasi layanan atau pelanggaran SLA.">

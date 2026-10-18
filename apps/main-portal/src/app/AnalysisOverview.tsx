@@ -49,6 +49,7 @@ function incompletePeriodPreview(chart: Chart) {
 function OverviewVisual({ chart }: { chart: Chart }) {
   const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, serverCompactSnapshot);
   if (chart.maintenanceEstimates && chart.type === "bar") return <Diagram chart={chart} />;
+  if (chart.type === "bar" && chart.group === "Pola tanggal snapshot") return <Diagram chart={chart} />;
   if (chart.type === "likert") return <SurveyScoreChart scores={chart.scores ?? []} />;
   const value = (n: number) => chart.currency ? "Rp " + (n >= 1e6 ? count(n / 1e6) + " jt" : count(n)) : count(n);
   if (singleValuePreview(chart)) {
@@ -180,7 +181,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         {page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register") ? <>
           <section className={styles.overviewGroup}><h2>Pengunduran target selesai</h2><PostponementExplorer key={lab + year} page={page} lab={lab} year={year} initialSelection={initialSelection} onChooseLab={chooseLab} /></section>
           <section className={styles.overviewGroup} aria-label="Keterlambatan sampai pengesahan"><h2>Keterlambatan sampai pengesahan · tahun pengesahan</h2>
-            <p className={styles.focusNote}>Satu baris adalah satu entri alat pada satu permohonan dengan pengesahan terakhir melewati target terakhir. Tahun dan lab di atas berlaku; filter alasan/pelaksana pengunduran tidak berlaku pada bagian ini. Selisih memakai hari kalender. Permohonan tanpa sertifikat tidak otomatis dianggap masih terbuka atau terlambat.</p>
+            <p className={styles.focusNote}>Target selesai SPARTA adalah batas pengesahan sertifikat. Satu baris adalah satu entri alat pada satu permohonan dengan pengesahan terakhir melewati target terakhir. Tahun dan lab di atas berlaku; filter alasan/pelaksana pengunduran tidak berlaku pada bagian ini. Selisih memakai hari kalender. Permohonan tanpa sertifikat tidak otomatis dianggap masih terbuka atau terlambat.</p>
             <div className={styles.overviewGrid + " " + styles.smallGrid}>{page.charts.filter(option => option.source.view === "delays").map(option => <OverviewChart key={option.id + lab + year} page={page} option={option} lab={lab} year={year} />)}</div>
             <p className={styles.focusNote}>Pola tanggal menunjukkan tanggal pengukuran pada snapshot, bukan sebab keterlambatan atau target resmi per tahap. Pengukuran yang selesai sebelum target dan pengesahan sesudahnya merupakan petunjuk untuk ditinjau; tidak membuktikan tim pengesahan sebagai penyebab. Cutoff resmi belum tersedia.</p>
           </section>

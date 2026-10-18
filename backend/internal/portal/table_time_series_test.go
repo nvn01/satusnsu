@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestAnnualLineDefaultsKeepSeriesAndSourceRows(t *testing.T) {
+func TestAnnualDefaultsKeepSeriesAndSourceRows(t *testing.T) {
 	for _, metric := range []string{"training", "budget"} {
 		points := []tablePoint{{Label: "2026", Value: 4}, {Label: "2025", Value: 8}}
 		if metric == "budget" {
@@ -20,8 +20,12 @@ func TestAnnualLineDefaultsKeepSeriesAndSourceRows(t *testing.T) {
 		}
 		data := &tableData{Chart: tableChart{Type: "grouped-column", Group: "Kategori", Points: points, Series: []tableSeries{{Label: "Program / pagu", Values: values, Missing: missing}}}, Records: []tableRow{{ID: "source:one"}, {ID: "source:two"}}}
 		configureTableVisual(data, url.Values{"view": {"mrb"}, "metric": {metric}})
-		if data.Chart.Type != "line" || data.Chart.Points[len(points)-1].Label != "2026" || len(data.Records) != 2 || data.Records[0].ID != "source:one" {
-			t.Fatal("line conversion changed observations or chronology", metric, data.Chart)
+		wantType := "line"
+		if metric == "budget" {
+			wantType = "grouped-column"
+		}
+		if data.Chart.Type != wantType || data.Chart.Points[len(points)-1].Label != "2026" || len(data.Records) != 2 || data.Records[0].ID != "source:one" {
+			t.Fatal("annual presentation changed observations or chronology", metric, data.Chart)
 		}
 		if metric == "training" && !reflect.DeepEqual(data.Chart.Series[0].Values, []float64{8, 4}) {
 			t.Fatal("training periods were separated from their values", data.Chart)

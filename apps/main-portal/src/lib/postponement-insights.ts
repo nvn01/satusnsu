@@ -33,8 +33,13 @@ export function stageInsight(review?: PostponementReview) {
 }
 
 export function personInsight(people: PostponementPersonCount[]) {
-  const top = leaders(people);
-  return !top.length ? "Belum ada pelaksana teridentifikasi" : top.length === 1 ? `${top[0].name} terkait ${insightNumber(top[0].events)} pengunduran` : `${insightNumber(top.length)} pelaksana masing-masing terkait ${insightNumber(top[0].events)} pengunduran`;
+  return people.some(person => person.events > 0) ? "Kejadian pengunduran per pelaksana" : "Belum ada pelaksana teridentifikasi";
+}
+
+export function monthTickIndices(length: number, plotWidth: number) {
+  if (length <= 12) return Array.from({ length }, (_, i) => i);
+  const count = Math.min(6, Math.max(2, Math.floor(plotWidth / 48)));
+  return Array.from({ length: count }, (_, i) => Math.round(i * (length - 1) / (count - 1)));
 }
 
 export function monthLabel(month: string, long = false, withYear = false) {

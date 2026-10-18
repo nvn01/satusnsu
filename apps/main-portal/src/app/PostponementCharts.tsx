@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { axisTicks, insightNumber as count, monthLabel, wrapInsightLabel } from "../lib/postponement-insights";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { axisTicks, insightNumber as count, monthLabel, monthTickIndices, wrapInsightLabel } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import styles from "./postponement-explorer.module.css";
 
@@ -56,13 +56,10 @@ export function StagePlot({ stages, selected, onChoose }: { stages: Postponement
   </PlotSvg>}</div>;
 }
 
-export function StageComposition({ review }: { review: PostponementReview }) {
-  const pattern = useId().replace(/:/g, ""), known = review.boundedStageEvents, unknown = review.events - known, percent = review.events ? known / review.events * 100 : 0;
+export function StageCoverage({ review }: { review: PostponementReview }) {
+  const known = review.boundedStageEvents, unknown = review.events - known, percent = review.events ? known / review.events * 100 : 0;
   if (!review.events) return null;
-  return <div className={styles.composition} data-known={known} data-unknown={unknown}>
-    <svg role="img" aria-label={`${count(known)} tahap terindikasi, ${count(unknown)} belum terpetakan dari ${count(review.events)} kejadian`} width="100%" height="14" preserveAspectRatio="none" viewBox="0 0 100 14"><defs><pattern id={pattern} width="3" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="8" fill="#edf0f2" /><line x1="0" x2="0" y1="0" y2="8" stroke="#8c9ca6" strokeWidth=".8" /></pattern></defs><rect width={percent} height="14" fill="#176f95" /><rect x={percent} width={100 - percent} height="14" fill={`url(#${pattern})`} /></svg>
-    <div><span>{count(known)} terindikasi ({count(percent)}%)</span><span>{count(unknown)} belum terpetakan ({count(100 - percent)}%)</span></div>
-  </div>;
+  return <p className={styles.coverage} data-known={known} data-unknown={unknown}><span>{count(known)} terindikasi ({count(percent)}%)</span><span>{count(unknown)} belum terpetakan ({count(100 - percent)}%)</span></p>;
 }
 
 export function PeoplePlot({ people, selected, onChoose }: { people: PostponementPersonCount[]; selected: string; onChoose: (id: string) => void }) {
@@ -92,15 +89,16 @@ export function PeoplePlot({ people, selected, onChoose }: { people: Postponemen
 export function MonthlyPlot({ review }: { review: PostponementReview }) {
   const { ref, width } = usePlotWidth(), rows = review.monthly;
   const chartWidth = width;
-  const left = 40, right = chartWidth - 15, top = 30, bottom = 240, height = 288;
+  const left = 40, right = chartWidth - 15, top = 30, bottom = 240;
   const ticks = axisTicks(Math.max(0, ...rows.map(row => row.events))), maximum = ticks[ticks.length - 1];
   const x = (index: number) => left + (rows.length === 1 ? .5 : index / (rows.length - 1)) * (right - left);
   const y = (value: number) => bottom - value / maximum * (bottom - top);
   const full = review.lastMonthPartial ? rows.slice(0, -1) : rows;
-  const tickCount = Math.min(rows.length, 6, Math.max(2, Math.floor((right - left) / 48)));
-  const tickIndices = new Set(Array.from({ length: tickCount }, (_, i) => Math.round(i * (rows.length - 1) / Math.max(1, tickCount - 1))));
+  const tickIndices = new Set(monthTickIndices(rows.length, right - left));
   const peak = Math.max(...rows.map(row => row.events)), peakIndex = rows.findIndex(row => row.events === peak);
   const multipleYears = new Set(rows.map(row => row.month.slice(0, 4))).size > 1;
+  const staggerLabels = rows.length <= 12 && (right - left) / Math.max(1, rows.length - 1) < 38;
+  const height = bottom + (multipleYears && staggerLabels ? 84 : 58);
   return <div ref={ref} className={styles.plot}><div className={styles.timelineViewport}>{width > 0 && <PlotSvg width={chartWidth} height={height} label="Jumlah kejadian menurut bulan tanggal perubahan. Marker terbuka dan garis putus-putus menandai bulan terakhir yang belum lengkap.">
     <YAxis ticks={ticks} left={left} right={right} top={top} bottom={bottom} y={y} />
     <polyline className={styles.trend} style={{ strokeWidth: rows.length > 12 ? 1.5 : 2.5 }} points={full.map((row, i) => `${x(i)},${y(row.events)}`).join(" ")} />
@@ -109,7 +107,7 @@ export function MonthlyPlot({ review }: { review: PostponementReview }) {
       <title>{monthLabel(row.month, true, true)}: {count(row.events)} kejadian{i === rows.length - 1 && review.lastMonthPartial ? "; catatan bulan belum lengkap" : ""}</title>
       <circle className={i === rows.length - 1 && review.lastMonthPartial ? styles.openMarker : styles.blue} cx={x(i)} cy={y(row.events)} r={rows.length > 12 ? "2.5" : "4.5"} />
       {(rows.length <= 12 || i === peakIndex || i === rows.length - 1) && <text className={styles.value} x={x(i)} y={y(row.events) - 11} textAnchor="middle">{count(row.events)}</text>}
-      {tickIndices.has(i) && <text className={styles.category} x={x(i)} y={bottom + 23} textAnchor="middle">{monthLabel(row.month)}{multipleYears && <tspan x={x(i)} dy="16">{row.month.slice(0, 4)}</tspan>}</text>}
+      {tickIndices.has(i) && <text className={styles.category} data-month-label={row.month} x={x(i)} y={bottom + 23 + (staggerLabels && i % 2 ? multipleYears ? 36 : 20 : 0)} textAnchor="middle">{monthLabel(row.month)}{multipleYears && <tspan x={x(i)} dy="16">{row.month.slice(0, 4)}</tspan>}</text>}
     </g>)}
   </PlotSvg>}</div></div>;
 }

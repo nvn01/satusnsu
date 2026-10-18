@@ -1,12 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { axisTicks, medianInsight, monthlyInsight, personInsight, stageInsight, wrapInsightLabel } from "../src/lib/postponement-insights.ts";
+import { axisTicks, medianInsight, monthlyInsight, monthTickIndices, personInsight, stageInsight, wrapInsightLabel } from "../src/lib/postponement-insights.ts";
 
 test("findings follow the current cohort and do not invent a unique leader on ties", () => {
   assert.equal(stageInsight({ events: 2, stages: [{ label: "Verifikasi", certain: true, events: 2 }, { label: "Pengukuran", certain: true, events: 0 }] }), "Verifikasi paling sering terindikasi");
   assert.equal(stageInsight({ events: 2, stages: [{ label: "A", certain: true, events: 1 }, { label: "B", certain: true, events: 1 }] }), "2 tahap sama sering terindikasi");
-  assert.equal(personInsight([{ name: "A", events: 2 }, { name: "B", events: 2 }]), "2 pelaksana masing-masing terkait 2 pengunduran");
   assert.equal(monthlyInsight({ monthly: [{ month: "2026-03", events: 3 }, { month: "2026-04", events: 3 }] }), "2 bulan mencatat puncak 3 pengunduran");
+});
+
+test("executor findings remain neutral for one leader and tied counts", () => {
+  for (const people of [[{ name: "Ahmad Badrus Soleh", events: 78 }], [{ name: "A", events: 2 }, { name: "B", events: 2 }]]) {
+    assert.equal(personInsight(people), "Kejadian pengunduran per pelaksana");
+  }
+});
+
+test("a year of monthly labels is complete while long timelines retain bounded ticks and endpoints", () => {
+  for (const length of [0, 1, 9, 12]) {
+    assert.deepEqual(monthTickIndices(length, 240), Array.from({ length }, (_, i) => i));
+  }
+  for (const width of [240, 600, 1200]) {
+    const indices = monthTickIndices(73, width);
+    assert.equal(indices[0], 0);
+    assert.equal(indices.at(-1), 72);
+    assert.ok(indices.length <= 6);
+    assert.equal(new Set(indices).size, indices.length);
+  }
 });
 
 test("monthly findings distinguish years and describe observed counts, never a partial-month decline", () => {

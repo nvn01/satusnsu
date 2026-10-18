@@ -116,16 +116,24 @@ type postponementFrequency struct {
 	Instruments int `json:"instruments"`
 }
 type postponementReview struct {
-	Events              int                       `json:"events"`
-	Instruments         int                       `json:"instruments"`
-	RepeatedInstruments int                       `json:"repeatedInstruments"`
-	Frequency           []postponementFrequency   `json:"frequency"`
-	Executors           []postponementPersonCount `json:"executors"`
-	Stages              []postponementStageCount  `json:"stages"`
-	PersonEventPairs    int                       `json:"personEventPairs"`
-	SharedEvents        int                       `json:"sharedEvents"`
-	UnidentifiedEvents  int                       `json:"unidentifiedEvents"`
-	BoundedStageEvents  int                       `json:"boundedStageEvents"`
+	Events              int                        `json:"events"`
+	Instruments         int                        `json:"instruments"`
+	RepeatedInstruments int                        `json:"repeatedInstruments"`
+	Frequency           []postponementFrequency    `json:"frequency"`
+	Executors           []postponementPersonCount  `json:"executors"`
+	Stages              []postponementStageCount   `json:"stages"`
+	PersonEventPairs    int                        `json:"personEventPairs"`
+	SharedEvents        int                        `json:"sharedEvents"`
+	UnidentifiedEvents  int                        `json:"unidentifiedEvents"`
+	BoundedStageEvents  int                        `json:"boundedStageEvents"`
+	Monthly             []postponementMonthCount   `json:"monthly"`
+	ExtensionBins       []postponementExtensionBin `json:"extensionBins"`
+	MedianExtensionDays *float64                   `json:"medianExtensionDays"`
+	ExtensionEvents     int                        `json:"extensionEvents"`
+	UndatedEvents       int                        `json:"undatedEvents"`
+	FirstDate           string                     `json:"firstDate"`
+	LastDate            string                     `json:"lastDate"`
+	LastMonthPartial    bool                       `json:"lastMonthPartial"`
 }
 
 type postponementPersonCount struct {
@@ -211,5 +219,6 @@ func summarizePostponements(data *tableData) *postponementReview {
 		review.Frequency = append(review.Frequency, postponementFrequency{count, tools})
 	}
 	sort.Slice(review.Frequency, func(i, j int) bool { return review.Frequency[i].Events < review.Frequency[j].Events })
+	addPostponementInsights(review, data)
 	return review
 }

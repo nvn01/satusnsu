@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyPostponementSelection, hasPostponementFilters, hasPostponementSelection, postponementQuery, postponementSorts, postponementTableSelection, readPostponementSelection, unrecordedExecutor } from "../src/lib/postponement-selection.ts";
+import { emptyPostponementSelection, hasPostponementFilters, hasPostponementSelection, postponementFilterChips, postponementQuery, postponementSorts, postponementTableSelection, readPostponementSelection, unrecordedExecutor } from "../src/lib/postponement-selection.ts";
 
 test("shared overview selections retain the same source filters in the detail table", () => {
   const selection = readPostponementSelection(JSON.stringify({ ...emptyPostponementSelection, name: " Ratna ", orderKind: "Internal (I)", sort: "days-desc" }));
@@ -51,4 +51,12 @@ test("individual and stage links preserve the exact event cohort in detail and e
   assert.equal(table.search, query.get("q"));
   assert.deepEqual(readPostponementSelection('{"person":"Maharani","stage":"director-is-cause"}'),emptyPostponementSelection);
   assert.equal(postponementQuery({ ...emptyPostponementSelection, person:unrecordedExecutor }).get("executorId"),unrecordedExecutor);
+});
+
+test("every retained legacy selection is exposed as a removable overview chip", () => {
+  const selection = readPostponementSelection(JSON.stringify({ person: "1152", stage: "insufficient", name: "Ratna", orderKind: "Internal (I)", executor: "Legacy group", reason: "Alasan umum", query: "source ID", sort: "days-desc" }));
+  const chips = postponementFilterChips(selection, "Name", "Tanggal belum cukup");
+  assert.deepEqual(chips.map(chip => chip.key).sort(), Object.keys(selection).sort());
+  assert.ok(chips.every(chip => chip.label.includes(": ")));
+  assert.deepEqual(postponementFilterChips(emptyPostponementSelection, "", ""), []);
 });

@@ -14,4 +14,8 @@ export type PostponementReview = {
   executors: PostponementPersonCount[];
   stages: (Omit<PostponementStage, "evidence"> & { events: number })[];
   personEventPairs: number; sharedEvents: number; unidentifiedEvents: number; boundedStageEvents: number;
+  monthly: { month: string; events: number }[];
+  extensionBins: { label: string; events: number }[];
+  medianExtensionDays: number | null; extensionEvents: number; undatedEvents: number;
+  firstDate: string; lastDate: string; lastMonthPartial: boolean;
 };

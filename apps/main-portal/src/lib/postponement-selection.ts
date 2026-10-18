@@ -53,3 +53,14 @@ export function postponementQuery(selection: PostponementSelection) {
 
 export const hasPostponementFilters = (selection: PostponementSelection) => !!(selection.name || selection.orderKind || selection.executor || selection.reason || selection.person || selection.stage || selection.query);
 export const hasPostponementSelection = (selection: PostponementSelection) => hasPostponementFilters(selection) || selection.sort !== "newest";
+
+export function postponementFilterChips(selection: PostponementSelection, personName: string, stageName: string) {
+  const chips: { key: keyof PostponementSelection; label: string }[] = [];
+  if (selection.person) chips.push({ key: "person", label: "Pelaksana: " + (selection.person === unrecordedExecutor ? "Identitas belum tersedia" : personName || "ID " + selection.person) });
+  if (selection.stage) chips.push({ key: "stage", label: "Tahap: " + (stageName || selection.stage) });
+  for (const [key, label] of [["name", "Nama"], ["orderKind", "Jenis order"], ["executor", "Kelompok pelaksana lama"], ["reason", "Alasan"], ["query", "Pencarian"]] as const) {
+    if (selection[key]) chips.push({ key, label: label + ": " + (selection[key] === unrecordedExecutor ? "Belum tersedia" : selection[key]) });
+  }
+  if (selection.sort !== "newest") chips.push({ key: "sort", label: "Urutan: " + (postponementSorts.find(sort => sort.value === selection.sort)?.label ?? selection.sort) });
+  return chips;
+}

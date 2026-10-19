@@ -1,8 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calibrationDue, duePrecision, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref } from "../src/lib/sistu.ts";
+import { calibrationDue, defaultSistuLab, duePrecision, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref } from "../src/lib/sistu.ts";
 
 const filter = { q: "", state: "", field: "", kind: "", due: "" };
+test("default laboratory respects PIC membership and the TK directorate", () => {
+  assert.equal(defaultSistuLab("lab", [{ id: "authorized-lab" }]), "authorized-lab");
+  assert.equal(defaultSistuLab("tk"), "SNSU-SUHU");
+  assert.equal(defaultSistuLab("mrb"), "SNSU-MASSA");
+  assert.equal(defaultSistuLab("deputy"), "SNSU-MASSA");
+});
 const rows = [
   { id: "year-only", name: "Komparator", assetCode: "A1", manufacturer: "M", model: "XP", serial: "001", location: "R.051", fields: ["Massa"], state: "DRAFT", latest: { dueAt: "", dueYear: 2027 } },
   { id: "unknown", name: "Thermometer", assetCode: "A2", manufacturer: "M", model: "T", serial: "002", location: "R.051", fields: ["Massa"], state: "RECORDED", latest: { dueAt: "", dueYear: 0, dueText: "–" } },

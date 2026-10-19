@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { assetDuePrecisions, assetSchedules, calibrationDue, conditionLabels, documentKinds, duePrecision, eventLabels, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion, type LabAsset, type SistuCatalog, type SistuEvent, type SistuFilter } from "../lib/sistu";
+import { assetDuePrecisions, assetSchedules, calibrationDue, conditionLabels, defaultSistuLab, documentKinds, duePrecision, eventLabels, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion, type LabAsset, type SistuCatalog, type SistuEvent, type SistuFilter } from "../lib/sistu";
 import { usePortalAccount } from "./PortalAccount";
 import SistuEditor, { type SistuForm } from "./SistuEditor";
 import styles from "./sistu.module.css";
@@ -49,7 +49,7 @@ export default function SistuWorkspace({ module = "overview" }: { module?: strin
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const lab = params.get("lab") || user?.laboratories?.[0]?.id || "SNSU-MASSA";
+  const lab = params.get("lab") || defaultSistuLab(user?.profile, user?.laboratories);
   const [refresh, setRefresh] = useState(0);
   const [form, setForm] = useState<SistuForm | null>(null);
   const [notice, setNotice] = useState("");

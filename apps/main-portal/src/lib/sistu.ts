@@ -14,6 +14,9 @@ export const conditionLabels: Record<string, string> = { ACTIVE: "Aktif", OUT_OF
 export const documentKinds: Record<string, string> = { TEMPLATE: "Template", RECORD: "Rekaman", REFERENCE: "Referensi teknis", REPORT: "Laporan", APPROVAL: "Bukti pengesahan" };
 export const eventLabels: Record<string, string> = { SOURCE_IMPORTED: "Draf sumber diimpor", ASSET_CREATED: "Alat ditambahkan", ASSET_UPDATED: "Rekaman alat diperbarui", CALIBRATION_RECORDED: "Kalibrasi dicatat", DOCUMENT_CREATED: "Dokumen ditambahkan", DOCUMENT_UPDATED: "Identitas dokumen diperbarui", VERSION_ADDED: "Versi baru ditambahkan", DOCUMENT_LINKED: "Dokumen ditautkan" };
 export const massaFields = ["Massa", "Volume & Densitas", "Tekanan", "Gaya & Torsi", "Aliran"];
+export function defaultSistuLab(profile: string | undefined, laboratories?: { id: string }[]): string {
+  return laboratories?.[0]?.id || (profile === "tk" ? "SNSU-SUHU" : "SNSU-MASSA");
+}
 export function sourceHref(value: string): string | undefined {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : undefined; } catch { return undefined; }
 }

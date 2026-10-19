@@ -11,7 +11,8 @@ test("PNBP chart follows the selected year, while all-years preserves the source
 });
 
 test("PNBP estimate uses only matching 2026 RO1/RO2 and never replaces reported usage", () => {
-  const annual = { year: "2026", pagu: 1968127000, usage: null, paguSources: [{ id: "21591" }], usageSources: [] };
+  // Actual API keeps cell lineage even when the imported value is NULL.
+  const annual = { year: "2026", pagu: 1968127000, usage: null, pairState: "missing", paguSources: [{ id: "21591:budget:E", sourceId: "21591", sheet: "Rekap PNBP", row: "11", cell: "E11", value: 1968127000 }], usageSources: [{ id: "21591:budget:F", sourceId: "21591", sheet: "Rekap PNBP", row: "11", cell: "F11", value: null }] };
   const rows = [
     { id: "335088", batchId: "snapshot", year: 2026, roNumber: 3, pagu: 4700000000, absorptionPercent: 100 },
     { id: "335087", batchId: "snapshot", year: 2026, roNumber: 2, pagu: 1377689000, absorptionPercent: 72.65 },
@@ -24,6 +25,8 @@ test("PNBP estimate uses only matching 2026 RO1/RO2 and never replaces reported 
   assert.deepEqual(estimate.items.map(item => item.sourceId), ["335086", "335087"]);
   assert.deepEqual({ annual, rows }, original);
   assert.equal(budgetRoUsageEstimate({ ...annual, usage: 0, usageSources: [{ id: "known-zero" }] }, rows), null);
+  assert.equal(budgetRoUsageEstimate({ ...annual, usageSources: [{ ...annual.usageSources[0], value: 0 }] }, rows), null);
+  assert.equal(budgetRoUsageEstimate({ ...annual, usageSources: [annual.usageSources[0], annual.usageSources[0]] }, rows), null);
   assert.equal(budgetRoUsageEstimate({ ...annual, year: "2025" }, rows), null);
   assert.equal(budgetRoUsageEstimate({ ...annual, pagu: annual.pagu + 1 }, rows), null);
   assert.equal(budgetRoUsageEstimate({ ...annual, paguSources: [{}, {}] }, rows), null);

@@ -43,7 +43,7 @@ export function budgetVisibleYears(rows: BudgetYear[], year: string) {
 // User's 19 October assumption: RO1/RO2 are PNBP and absorption uses full pagu.
 // Rounded source percentages produce an estimate, never an imported usage fact.
 export function budgetRoUsageEstimate(annual: BudgetYear | undefined, rows: BudgetOutput[]): BudgetUsageEstimate | null {
-  if (!annual || annual.year !== "2026" || annual.usage !== null || annual.usageSources.length || annual.paguSources.length !== 1 || annual.pagu === null || !Number.isFinite(annual.pagu) || annual.pagu <= 0) return null;
+  if (!annual || annual.year !== "2026" || annual.usage !== null || annual.usageSources.length > 1 || annual.usageSources.some(cell => cell.value !== null) || annual.paguSources.length !== 1 || annual.pagu === null || !Number.isFinite(annual.pagu) || annual.pagu <= 0) return null;
   const selected = rows.filter(row => String(row.year) === annual.year && (row.roNumber === 1 || row.roNumber === 2));
   if (selected.length !== 2 || new Set(selected.map(row => row.roNumber)).size !== 2 || new Set(selected.map(row => row.batchId)).size !== 1) return null;
   if (selected.some(row => row.pagu === null || !Number.isFinite(row.pagu) || row.pagu < 0 || row.absorptionPercent === null || !Number.isFinite(row.absorptionPercent) || row.absorptionPercent < 0 || row.absorptionPercent > 100)) return null;

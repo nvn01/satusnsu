@@ -2,7 +2,7 @@ import { budgetAxis, budgetMoney, budgetNumber, budgetReportedPercent, type Budg
 import styles from "./budget-insights.module.css";
 
 function Axis({ ticks, maximum, percent = false }: { ticks: number[]; maximum: number; percent?: boolean }) {
-  return <div className={styles.axis} aria-hidden="true">{ticks.map((tick, index) => <span key={tick} style={{ left: tick / maximum * 100 + "%", transform: index === 0 ? "none" : index === ticks.length - 1 ? "translateX(-100%)" : "translateX(-50%)" }}>{percent ? tick + "%" : tick === 0 ? "Rp 0" : "Rp " + budgetNumber(tick / 1e9, Number.isInteger(tick / 1e9) ? 0 : 1) + " M"}</span>)}</div>;
+  return <div className={styles.axis} aria-hidden="true">{ticks.map((tick, index) => <span key={tick} style={{ left: tick / maximum * 100 + "%", transform: index === 0 ? "none" : index === ticks.length - 1 ? "translateX(-100%)" : "translateX(-50%)" }}>{percent ? tick + "%" : tick === 0 ? "Rp 0" : "Rp " + budgetNumber(tick / 1e9, Number.isInteger(tick / 1e9) ? 0 : 1) + " miliar"}</span>)}</div>;
 }
 
 function Marks({ first, second, maximum, ticks, label, secondKind = "line", percent = false }: { first: number | null; second: number | null; maximum: number; ticks: number[]; label: string; secondKind?: "line" | "dot" | "bar"; percent?: boolean }) {
@@ -10,9 +10,9 @@ function Marks({ first, second, maximum, ticks, label, secondKind = "line", perc
   return <svg className={styles.marks} role="img" aria-label={label} width="100%" height="56" viewBox="0 0 600 56" preserveAspectRatio="none" data-baseline="0" data-maximum={maximum}>
     <title>{label}</title>
     {ticks.map(tick => <line key={tick} className={styles.grid} x1={x(tick)} x2={x(tick)} y1="0" y2="56" />)}
-    {first !== null && <g data-series={percent ? "serapan" : "pagu"} data-value={first}>{percent ? <><line className={styles.blueLine} x1="8" x2={x(first)} y1="14" y2="14" /><circle className={styles.blue} cx={x(first)} cy="14" r="5" /></> : <rect className={styles.blue} x="8" y="6" width={x(first) - 8} height="16" />}</g>}
+    {first !== null && <g data-series={percent ? "serapan" : "pagu"} data-value={first}>{percent ? <><line className={styles.blueLine} x1="8" x2={x(first)} y1="14" y2="14" /><line className={styles.bluePoint} x1={x(first)} x2={x(first)} y1="14" y2="14" /></> : <rect className={styles.blue} x="8" y="6" width={x(first) - 8} height="16" />}</g>}
     {second !== null && <g data-series={percent ? "output" : secondKind === "bar" ? "penggunaan" : "blokir"} data-value={second}>
-      {secondKind === "bar" ? <rect className={styles.usage} x="8" y="34" width={x(second) - 8} height="14" /> : <><line className={percent ? styles.outputLine : styles.blockedLine} x1="8" x2={x(second)} y1="41" y2="41" />{secondKind === "dot" ? <rect className={styles.output} x={x(second) - 4.5} y="36.5" width="9" height="9" /> : <rect className={styles.blocked} x={x(second) - 3} y="37" width="6" height="8" />}</>}
+      {secondKind === "bar" ? <rect className={styles.usage} x="8" y="34" width={x(second) - 8} height="14" /> : <><line className={percent ? styles.outputLine : styles.blockedLine} x1="8" x2={x(second)} y1="41" y2="41" />{secondKind === "dot" ? <line className={styles.outputPoint} x1={x(second)} x2={x(second)} y1="41" y2="41" /> : <rect className={styles.blocked} x={x(second) - 3} y="37" width="6" height="8" />}</>}
     </g>}
   </svg>;
 }

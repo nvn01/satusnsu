@@ -1,6 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetAxis, budgetDetailHref, budgetFocus, budgetMoney, budgetOutputFocus, budgetOutputSummary, budgetPercent, budgetReportedPercent, budgetSignedMoney, readBudgetFilters } from "../src/lib/budget-insights.ts";
+import { budgetAxis, budgetDetailHref, budgetFocus, budgetMoney, budgetOutputFocus, budgetOutputSummary, budgetPercent, budgetReportedPercent, budgetRoUsageEstimate, budgetSignedMoney, budgetVisibleYears, readBudgetFilters } from "../src/lib/budget-insights.ts";
+
+test("PNBP chart follows the selected year, while all-years preserves the source rows", () => {
+  const years = [{ year: "2025", usage: 1851379475 }, { year: "2026", usage: null }];
+  assert.deepEqual(budgetVisibleYears(years, "2026"), [years[1]]);
+  assert.deepEqual(budgetVisibleYears(years, "2023"), []);
+  assert.deepEqual(budgetVisibleYears(years, "0"), years);
+  assert.notEqual(budgetVisibleYears(years, "0"), years);
+});
+
+test("PNBP estimate uses only matching 2026 RO1/RO2 and never replaces reported usage", () => {
+  const annual = { year: "2026", pagu: 1968127000, usage: null, paguSources: [{ id: "21591" }], usageSources: [] };
+  const rows = [
+    { id: "335088", batchId: "snapshot", year: 2026, roNumber: 3, pagu: 4700000000, absorptionPercent: 100 },
+    { id: "335087", batchId: "snapshot", year: 2026, roNumber: 2, pagu: 1377689000, absorptionPercent: 72.65 },
+    { id: "335086", batchId: "snapshot", year: 2026, roNumber: 1, pagu: 590438000, absorptionPercent: 44.34 },
+  ];
+  const original = structuredClone({ annual, rows });
+  const estimate = budgetRoUsageEstimate(annual, rows);
+  assert.equal(Math.round(estimate.usage), 1262691268);
+  assert.equal(budgetPercent(estimate.usagePercent), "64,16%");
+  assert.deepEqual(estimate.items.map(item => item.sourceId), ["335086", "335087"]);
+  assert.deepEqual({ annual, rows }, original);
+  assert.equal(budgetRoUsageEstimate({ ...annual, usage: 0, usageSources: [{ id: "known-zero" }] }, rows), null);
+  assert.equal(budgetRoUsageEstimate({ ...annual, year: "2025" }, rows), null);
+  assert.equal(budgetRoUsageEstimate({ ...annual, pagu: annual.pagu + 1 }, rows), null);
+  assert.equal(budgetRoUsageEstimate({ ...annual, paguSources: [{}, {}] }, rows), null);
+  assert.equal(budgetRoUsageEstimate(annual, rows.slice(0, 2)), null);
+  assert.equal(budgetRoUsageEstimate(annual, [...rows, rows[1]]), null);
+  for (const value of [null, -1, 101, NaN]) assert.equal(budgetRoUsageEstimate(annual, rows.map(row => row.roNumber === 1 ? { ...row, absorptionPercent: value } : row)), null);
+  assert.equal(budgetRoUsageEstimate(annual, rows.map(row => row.roNumber === 1 ? { ...row, year: 2025 } : row)), null);
+  assert.equal(budgetRoUsageEstimate(annual, rows.map(row => row.roNumber === 1 ? { ...row, batchId: "other" } : row)), null);
+  const zero = budgetRoUsageEstimate(annual, rows.map(row => ({ ...row, absorptionPercent: 0 })));
+  assert.equal(zero.usage, 0);
+  assert.equal(zero.usagePercent, 0);
+});
 
 test("Budget labels preserve unknown, measured zero, precision and negative differences", () => {
   assert.equal(budgetMoney(null), "Belum diisi");

@@ -17,6 +17,10 @@ export type BudgetOutput = {
   raw: Record<string, string>;
 };
 export type BudgetOutputs = { rows: BudgetOutput[] };
+export type BudgetUsageEstimate = {
+  year: string; pagu: number; usage: number; usagePercent: number;
+  items: { roNumber: number; sourceId: string; pagu: number; percent: number; usage: number }[];
+};
 export const budgetColors = { pagu: "#176d8e", usage: "#ba7442" };
 export const budgetNumber = (value: number, decimals = 0) => value.toLocaleString("id-ID", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 export const budgetMoney = (value: number | null) => value === null ? "Belum diisi" : "Rp " + budgetNumber(value);
@@ -30,6 +34,24 @@ export const budgetSignedPercent = (value: number) => (value > 0 ? "+" : value <
 export function budgetFocus(review: BudgetReview, year: string) {
   if (year !== "0") return review.years.find(row => row.year === year);
   return review.years.filter(row => row.pairState === "complete").at(-1);
+}
+
+export function budgetVisibleYears(rows: BudgetYear[], year: string) {
+  return year === "0" ? rows.slice() : rows.filter(row => row.year === year);
+}
+
+// User's 19 October assumption: RO1/RO2 are PNBP and absorption uses full pagu.
+// Rounded source percentages produce an estimate, never an imported usage fact.
+export function budgetRoUsageEstimate(annual: BudgetYear | undefined, rows: BudgetOutput[]): BudgetUsageEstimate | null {
+  if (!annual || annual.year !== "2026" || annual.usage !== null || annual.usageSources.length || annual.paguSources.length !== 1 || annual.pagu === null || !Number.isFinite(annual.pagu) || annual.pagu <= 0) return null;
+  const selected = rows.filter(row => String(row.year) === annual.year && (row.roNumber === 1 || row.roNumber === 2));
+  if (selected.length !== 2 || new Set(selected.map(row => row.roNumber)).size !== 2 || new Set(selected.map(row => row.batchId)).size !== 1) return null;
+  if (selected.some(row => row.pagu === null || !Number.isFinite(row.pagu) || row.pagu < 0 || row.absorptionPercent === null || !Number.isFinite(row.absorptionPercent) || row.absorptionPercent < 0 || row.absorptionPercent > 100)) return null;
+  const pagu = selected.reduce((sum, row) => sum + row.pagu!, 0);
+  if (Math.abs(pagu - annual.pagu) > .01) return null;
+  const items = selected.sort((a, b) => a.roNumber - b.roNumber).map(row => ({ roNumber: row.roNumber, sourceId: row.id, pagu: row.pagu!, percent: row.absorptionPercent!, usage: row.pagu! * row.absorptionPercent! / 100 }));
+  const usage = items.reduce((sum, item) => sum + item.usage, 0);
+  return { year: annual.year, pagu, usage, usagePercent: usage / pagu * 100, items };
 }
 
 export function readBudgetFilters(raw = ""): Record<string, string[]> {

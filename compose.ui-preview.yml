@@ -39,7 +39,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [data, main-portal, lab-massa]
+    networks: [data, main-portal]
 
   data-web:
     image: novn01/satusnsu:main-portal-web-${MAIN_PORTAL_WEB_VERSION:-${MAIN_PORTAL_VERSION:-0.0.3}}
@@ -54,22 +54,7 @@ services:
     networks:
       main-portal:
       recon-tunnel:
-        aliases: [satusnsu-data]
-
-  labmassa-web:
-    image: novn01/satusnsu:lab-massa-web-${LAB_MASSA_WEB_VERSION:-${LAB_MASSA_VERSION:-0.0.3}}
-    restart: unless-stopped
-    environment:
-      API_INTERNAL_URL: http://satusnsu-api:8080
-    ports:
-      - "127.0.0.1:3120:3000"
-    depends_on:
-      satusnsu-api:
-        condition: service_healthy
-    networks:
-      lab-massa:
-      recon-tunnel:
-        aliases: [satusnsu-labmassa]
+        aliases: [satusnsu-data, satusnsu-labmassa]
 
 volumes:
   postgres-data:
@@ -79,7 +64,6 @@ networks:
     internal: true
   tableplus-access:
   main-portal:
-  lab-massa:
   recon-tunnel:
     external: true
     name: recon-production_internal

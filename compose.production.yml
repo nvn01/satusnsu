@@ -43,7 +43,7 @@ services:
   satusnsu-api:
     <<: *api-common
     image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:backend-${BACKEND_VERSION:-0.2.0}
-    networks: [main-portal, lab-panjang, lab-massa, lab-akustik-vibrasi, lab-suhu, lab-kimia, data]
+    networks: [main-portal, lab-panjang, lab-akustik-vibrasi, lab-suhu, lab-kimia, data]
 
   main-portal-web:
     <<: *web-common
@@ -68,18 +68,6 @@ services:
       satusnsu-api:
         condition: service_healthy
     networks: [lab-panjang]
-
-  lab-massa-web:
-    <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-massa-web-${LAB_MASSA_WEB_VERSION:-${LAB_MASSA_VERSION:-0.1.0}}
-    environment:
-      API_INTERNAL_URL: http://satusnsu-api:8080
-    ports:
-      - "${PRODUCTION_BIND_IP:-127.0.0.1}:3120:3000"
-    depends_on:
-      satusnsu-api:
-        condition: service_healthy
-    networks: [lab-massa]
 
   lab-akustik-vibrasi-web:
     <<: *web-common
@@ -123,7 +111,6 @@ volumes:
 networks:
   main-portal:
   lab-panjang:
-  lab-massa:
   lab-akustik-vibrasi:
   lab-suhu:
   lab-kimia:

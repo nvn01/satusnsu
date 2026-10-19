@@ -19,7 +19,7 @@ python scripts/release_oracle.py plan --application main-portal --version X.Y.Z
 python scripts/release_oracle.py release --application main-portal --version X.Y.Z
 ```
 
-Components: `main-portal`, `backend`, `lab-massa`. `plan` is read-only. `build` and `deploy` can be run separately for review, using identical application/version/source. `release` builds, deploys and attempts a registry backup. `publish` retries that backup independently. No database or full-stack mode exists; migrations require their separately reviewed procedure.
+Components: `main-portal`, `backend`. The separate Lab Massa app was retired in favor of the same portal for PIC, CMC and future Sistu. `plan` is read-only. `build` and `deploy` can be run separately for review, using identical application/version/source. `release` builds, deploys and attempts a registry backup. `publish` retries that backup independently. No database or full-stack mode exists; migrations require their separately reviewed procedure.
 
 The laptop needs Python3, Git, OpenSSH and SCP. Oracle needs Python3.10+, Docker/Compose/Buildx, systemd, curl and its existing authenticated private Docker Hub access. No GitHub token, laptop Docker login or production environment file is sent to a build.
 

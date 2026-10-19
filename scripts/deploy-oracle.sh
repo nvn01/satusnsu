@@ -39,13 +39,10 @@ fi
 if [[ "$application" = full-stack || "$application" = main-portal ]]; then
   scripts/update-version.sh .env MAIN_PORTAL_WEB_VERSION "$version"
 fi
-if [[ "$application" = full-stack || "$application" = lab-massa ]]; then
-  scripts/update-version.sh .env LAB_MASSA_WEB_VERSION "$version"
-fi
 
 case "$application" in
   full-stack)
-    compose pull satusnsu-api data-web labmassa-web
+    compose pull satusnsu-api data-web
     compose up -d --remove-orphans
     ;;
   backend)
@@ -55,10 +52,6 @@ case "$application" in
   main-portal)
     compose pull data-web
     compose up -d --no-deps --force-recreate data-web
-    ;;
-  lab-massa)
-    compose pull labmassa-web
-    compose up -d --no-deps --force-recreate labmassa-web
     ;;
   database)
     ;;
@@ -71,8 +64,7 @@ esac
 if [[ "$application" != database ]]; then
   for attempt in $(seq 1 30); do
     if compose exec -T satusnsu-api wget -qO- http://127.0.0.1:8080/readyz >/dev/null 2>&1 &&
-       curl --max-time 5 -fsS http://127.0.0.1:3100/healthz >/dev/null &&
-       curl --max-time 5 -fsS http://127.0.0.1:3120/healthz >/dev/null; then
+       curl --max-time 5 -fsS http://127.0.0.1:3100/healthz >/dev/null; then
       break
     fi
     if [[ "$attempt" = 30 ]]; then
@@ -82,7 +74,6 @@ if [[ "$application" != database ]]; then
     sleep 3
   done
   test "$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/api/auth/me)" = 401
-  test "$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3120/api/auth/me)" = 401
 fi
 compose ps
 printf 'deployed=%s version=%s rollback=rollback/env-%s\n' "$application" "$version" "$stamp"

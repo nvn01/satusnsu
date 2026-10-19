@@ -22,7 +22,6 @@ REPOSITORY = 'novn01/satusnsu'
 APPLICATIONS = {
     'main-portal': ('apps/main-portal', 'main-portal-web', 'data-web', 'MAIN_PORTAL_WEB_VERSION'),
     'backend': ('backend', 'backend', 'satusnsu-api', 'BACKEND_VERSION'),
-    'lab-massa': ('apps/lab-massa', 'lab-massa-web', 'labmassa-web', 'LAB_MASSA_WEB_VERSION'),
 }
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 NODE_IMAGE = 'public.ecr.aws/docker/library/node@sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd'
@@ -219,7 +218,7 @@ def verify_runtime(service, image_id):
             raise RuntimeError('Selected component did not become healthy.')
         time.sleep(3)
     run(['docker', 'exec', 'satusnsu-preview-satusnsu-api-1', 'wget', '-qO-', 'http://127.0.0.1:8080/readyz'])
-    for port in (3100, 3120):
+    for port in (3100,):
         run(['curl', '--max-time', '10', '-fsS', f'http://127.0.0.1:{port}/healthz'])
         status = run(['curl', '--max-time', '10', '-s', '-o', '/dev/null', '-w', '%{http_code}', f'http://127.0.0.1:{port}/api/auth/me'])
         if status != '401':
@@ -238,7 +237,7 @@ def deploy(folder, source, receipt):
         verify_runtime(service, receipt['imageId'])
         return
     previous = container(service)['Image']
-    protected = {name: container(name)['Id'] for name in ('postgres', 'data-web', 'satusnsu-api', 'labmassa-web') if name != service}
+    protected = {name: container(name)['Id'] for name in ('postgres', 'data-web', 'satusnsu-api') if name != service}
     rollback = folder / 'rollback'
     rollback.mkdir(mode=0o700, exist_ok=True)
     shutil.copyfile(STACK / '.env', rollback / 'env')

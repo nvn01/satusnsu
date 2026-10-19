@@ -11,7 +11,6 @@ source_sha="${4:?source SHA required}"
 case "$application" in
   main-portal) component=main-portal-web; service=data-web; container=satusnsu-preview-data-web-1 ;;
   backend) component=backend; service=satusnsu-api; container=satusnsu-preview-satusnsu-api-1 ;;
-  lab-massa) component=lab-massa-web; service=labmassa-web; container=satusnsu-preview-labmassa-web-1 ;;
   *) echo 'Local release does not run database/full-stack migrations.' >&2; exit 1 ;;
 esac
 upload="$(cd "$(dirname "$0")" && pwd)"

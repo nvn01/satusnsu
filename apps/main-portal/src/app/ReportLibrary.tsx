@@ -77,5 +77,6 @@ function MrbReportLibrary() {
 export default function ReportLibrary() {
   const { user } = usePortalAccount();
   if (!user) return null;
+  if (user.profile === "lab") return <section className="account-loading"><h2>Pelaporan direktorat tidak tersedia untuk akun PIC</h2><p>Gunakan menu Pengajuan CMC untuk membuka data laboratorium Anda.</p></section>;
   return user.profile === "mrb" ? <MrbReportLibrary /> : <ExecutiveDashboard profile={user.profile} coverage />;
 }

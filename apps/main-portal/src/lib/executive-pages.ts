@@ -1,6 +1,6 @@
 import { analysisPages, mrbLaboratories, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
 
-export type PortalProfile = "mrb" | "tk" | "deputy";
+export type PortalProfile = "mrb" | "tk" | "deputy" | "lab";
 export type Directorate = "" | "mrb" | "tk";
 export const tkLaboratories = [
   { field: "pr", label: "Fotometri dan Radiometri" },
@@ -10,7 +10,7 @@ export const tkLaboratories = [
   { field: "metkim", label: "Kimia" },
 ];
 export const scopeLabel = (scope: Directorate) => scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : "SNSU · MRB dan TK";
-export const profileLabel = (profile: PortalProfile) => profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
+export const profileLabel = (profile: PortalProfile) => profile === "lab" ? "PIC laboratorium" : profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
 export function laboratoriesFor(scope: Directorate) {
   return scope === "mrb" ? mrbLaboratories : scope === "tk" ? tkLaboratories : [...mrbLaboratories, ...tkLaboratories];
 }
@@ -31,11 +31,13 @@ const executivePages: AnalysisPage[] = [
   { section: "reports", slug: "coverage", label: "Rekap & cakupan data", charts: [], note: "Format laporan mengikuti template Pak Kris. Rekap5/6 tidak tersedia pada berkas sumber; tambahan data diberi nama jelas dan tidak menebak isi lembar yang hilang." },
 ];
 export function pagesForProfile(profile: PortalProfile, scope: Directorate = profile === "tk" ? "tk" : profile === "mrb" ? "mrb" : ""): AnalysisPage[] {
+  if (profile === "lab") return [{ section: "scientific", slug: "cmc", label: "Pengajuan CMC", charts: [] }];
   if (profile === "mrb") return analysisPages;
   return executivePages.filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, charts: page.charts.map(chart => ({ ...chart, source: { ...chart.source, directorate: scope } })) }));
 }
 type NavigationGroup = { label: string; section: string; icon: "science" | "qms" | "service" | "cooperation" | "financial" | "reports"; href?: string };
 export function navigationForProfile(profile: PortalProfile): readonly NavigationGroup[] {
+  if (profile === "lab") return [{ label: "Pengajuan CMC", section: "scientific", icon: "science", href: "/scientific/cmc" }];
   return profile === "mrb" ? [...navigationGroups, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }] : [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
     { label: "Layanan", section: "services", icon: "service" as const },

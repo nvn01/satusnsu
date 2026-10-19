@@ -27,22 +27,52 @@ type spartaAPI struct {
 }
 
 type signedInUser struct {
-	ID               string    `json:"-"`
-	Username         string    `json:"username"`
-	DisplayName      string    `json:"displayName"`
-	JobTitle         string    `json:"jobTitle"`
-	Role             string    `json:"role"`
-	Profile          string    `json:"profile"`
-	SessionExpiresAt time.Time `json:"-"`
+	ID               string              `json:"-"`
+	Username         string              `json:"username"`
+	DisplayName      string              `json:"displayName"`
+	JobTitle         string              `json:"jobTitle"`
+	Role             string              `json:"role"`
+	Profile          string              `json:"profile"`
+	Laboratories     []accountLaboratory `json:"laboratories,omitempty"`
+	SessionExpiresAt time.Time           `json:"-"`
+}
+
+type accountLaboratory struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+func (api *spartaAPI) loadLaboratories(ctx context.Context, user *signedInUser) error {
+	if user.Profile != "lab" {
+		return nil
+	}
+	rows, err := api.db.Query(ctx, `SELECT l.id::text,l.kode,l.nama FROM keanggotaan_laboratorium m
+JOIN laboratorium l ON l.id=m.laboratorium_id WHERE m.pengguna_id=$1::uuid AND l.aktif
+AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date)
+AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) ORDER BY l.nama`, user.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var lab accountLaboratory
+		if err = rows.Scan(&lab.ID, &lab.Code, &lab.Name); err != nil {
+			return err
+		}
+		user.Laboratories = append(user.Laboratories, lab)
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	if len(user.Laboratories) == 0 {
+		return errors.New("no current laboratory membership")
+	}
+	return nil
 }
 
 func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) {
 	api := &spartaAPI{db: db, application: "main-portal", cookieName: "satusnsu_main_session"}
-	if service == "lab-massa" {
-		api.application = "lab-massa"
-		api.cookieName = "satusnsu_massa_session"
-		api.division = "massa"
-	}
 	cmc.Register(mux, db, api.application)
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
@@ -133,6 +163,11 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Akun, sandi, atau akses aplikasi tidak cocok"})
 		return
 	}
+	user.Profile = portalProfile(user.Role)
+	if user.Profile == "" || api.loadLaboratories(r.Context(), &user) != nil {
+		writeJSON(w, 403, map[string]string{"error": "Akses atau keanggotaan laboratorium belum tersedia"})
+		return
+	}
 	token := make([]byte, 32)
 	if _, err := rand.Read(token); err != nil {
 		writeJSON(w, 500, map[string]string{"error": "Gagal membuat sesi"})
@@ -188,6 +223,12 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
 		hex.EncodeToString(digest[:]), api.application).
 		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt, &user.Role)
 	user.Profile = portalProfile(user.Role)
+	if err == nil {
+		if user.Profile == "" {
+			return user, errors.New("unsupported portal role")
+		}
+		err = api.loadLaboratories(ctx, &user)
+	}
 	return user, err
 }
 

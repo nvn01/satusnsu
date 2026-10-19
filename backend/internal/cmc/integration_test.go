@@ -68,9 +68,6 @@ func testUser(t *testing.T, db *pgxpool.Pool, application, role, lab string, exp
 		t.Fatal(err)
 	}
 	name := "satusnsu_main_session"
-	if application == "lab-massa" {
-		name = "satusnsu_massa_session"
-	}
 	user.cookie = &http.Cookie{Name: name, Value: value}
 	return user
 }
@@ -125,13 +122,12 @@ func TestIsolatedCMCJourneys(t *testing.T) {
 	director := testUser(t, db, "main-portal", "snsu_mrb_director", "", false)
 	tk := testUser(t, db, "main-portal", "snsu_tk_director", "", false)
 	deputy := testUser(t, db, "main-portal", "snsu_deputy", "", false)
-	staff := testUser(t, db, "lab-massa", "lab_staff", mass, false)
-	expired := testUser(t, db, "lab-massa", "lab_staff", mass, true)
-	wrongMembership := testUser(t, db, "lab-massa", "lab_staff", akustik, false)
+	staff := testUser(t, db, "main-portal", "lab_staff", mass, false)
+	expired := testUser(t, db, "main-portal", "lab_staff", mass, true)
+	wrongMembership := testUser(t, db, "main-portal", "lab_staff", "", false)
 	portal := http.NewServeMux()
 	Register(portal, db, "main-portal")
-	lab := http.NewServeMux()
-	Register(lab, db, "lab-massa")
+	lab := portal
 	var seed result
 	var akustikID string
 	t.Run("source coverage preserves stock and unknown dates", func(t *testing.T) {

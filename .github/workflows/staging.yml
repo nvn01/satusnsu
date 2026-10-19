@@ -14,7 +14,6 @@ on:
           - all
           - main-portal
           - lab-panjang
-          - lab-massa
           - lab-akustik-vibrasi
           - lab-suhu
           - lab-kimia
@@ -60,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          applications=(main-portal lab-panjang lab-massa lab-akustik-vibrasi lab-suhu lab-kimia)
+          applications=(main-portal lab-panjang lab-akustik-vibrasi lab-suhu lab-kimia)
           selected=()
           database_changed=false
           backend_changed=false
@@ -79,7 +78,7 @@ jobs:
             fi
           else
             if [[ -z "${BEFORE_SHA:-}" || "$BEFORE_SHA" =~ ^0+$ ]]; then
-              selected=(main-portal lab-massa)
+              selected=(main-portal)
               database_changed=true
               backend_changed=true
             else

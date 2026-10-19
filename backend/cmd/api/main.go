@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/nvn01/satusnsu/backend/internal/massa"
 	"github.com/nvn01/satusnsu/backend/internal/portal"
 )
 
@@ -30,7 +29,6 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/main-portal/", http.StripPrefix("/main-portal", portal.New("main-portal", pool)))
-	mux.Handle("/lab-massa/", http.StripPrefix("/lab-massa", massa.New("lab-massa", pool)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok","service":"satusnsu-api"}`))

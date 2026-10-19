@@ -7,7 +7,7 @@ on:
         description: "Component to promote, or coordinated schema and API release"
         required: true
         type: choice
-        options: [full-stack, backend, main-portal, lab-massa, database]
+        options: [full-stack, backend, main-portal, database]
       version:
         description: "Immutable semantic version"
         required: true
@@ -59,10 +59,9 @@ jobs:
         run: |
           set -euo pipefail
           case "$APPLICATION" in
-            full-stack) components=(database backend main-portal-web lab-massa-web) ;;
+            full-stack) components=(database backend main-portal-web) ;;
             backend) components=(backend) ;;
             main-portal) components=(main-portal-web) ;;
-            lab-massa) components=(lab-massa-web) ;;
             database) components=(database) ;;
             *) exit 1 ;;
           esac

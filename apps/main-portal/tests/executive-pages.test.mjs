@@ -23,3 +23,9 @@ test("executive catalogues use available cohorts without exposing MRB-specific s
   assert.ok(link.includes("directorate=tk"));
   assert.ok(link.includes("lab=suhu"));
 });
+
+test("lab PIC navigation uses the same portal and only its operational CMC workspace", () => {
+  const pages = pagesForProfile("lab");
+  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["scientific", "cmc", 0]]);
+  assert.deepEqual(navigationForProfile("lab").map(group => group.href), ["/scientific/cmc"]);
+});

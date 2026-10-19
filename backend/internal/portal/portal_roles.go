@@ -17,6 +17,8 @@ func portalProfile(role string) string {
 		return "tk"
 	case "snsu_mrb_director", "director_viewer":
 		return "mrb"
+	case "lab_staff", "lab_head":
+		return "lab"
 	default:
 		return ""
 	}
@@ -86,9 +88,6 @@ func (api *spartaAPI) scoped(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		profile := user.Profile
-		if api.application != "main-portal" {
-			profile = "mrb"
-		}
 		scope, status, err := resolvePortalScope(profile, r.URL.Query())
 		if err != nil {
 			writeJSON(w, status, map[string]string{"error": err.Error()})

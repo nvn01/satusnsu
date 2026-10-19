@@ -14,9 +14,13 @@ The initial migration uses eight titled rows from the already imported CMC Submi
 
 ## PIC access and API
 
-The user selected **a PIC per laboratory**. Directors/deputy retain read access within their established directorate scope. Writes require an active operational grant (`lab_staff` or `lab_head`) and a current membership of the affected laboratory. A laboratory application's grant is limited to that application's laboratory. No accounts, grants or memberships are automatically added by this feature. The existing Massa application exposes the operator workspace at `/cmc`; other laboratory workspaces require their own authorized application onboarding.
+The user selected **a PIC per laboratory**, all using **one portal at `data.satusnsu.site`**. CMC and future Sistu share this application and login. Directors/deputy retain read access within their established directorate scope. Writes require an active main-portal operational grant (`lab_staff` or `lab_head`) and a current membership of the affected laboratory. PIC accounts use the `lab` portal profile; they cannot read directorate analytics by changing URL parameters.
 
-Authenticated endpoints, registered separately for each existing application:
+The authorized access migration moves the existing Massa PIC username `00200` to main-portal, changes its display name to **Ian Rizky Ramadhan**, disables its old generic director-viewer grant, and retains the existing username/password state and lab membership. The separate Lab Massa application and its sessions/grants are disabled, its code/API mount/runtime removed, and old domain bookmarks redirect to the portal. No laboratory or business history is deleted. Other PIC onboarding should use main-portal grants and current memberships, never a new laboratory application.
+
+The same `/scientific/cmc` register gives directors read access and PICs a create/update form according to API authority. Search existing records before creating one. Updates append evidence to the stable identity; conflicts offer the existing record or a refresh. No production test entries are created during QA.
+
+Authenticated endpoints in the main portal:
 
 - `GET /api/cmc`: submission-year/lab/status/search filters, page size50, evidence coverage.
 - `GET /api/cmc/{id}`: record, source evidence, timeline and related authorized versions.

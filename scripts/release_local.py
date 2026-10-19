@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 APPLICATIONS = {
     'main-portal': ('apps/main-portal', 'main-portal-web'),
     'backend': ('backend', 'backend'),
-    'lab-massa': ('apps/lab-massa', 'lab-massa-web'),
 }
 REPOSITORY = 'novn01/satusnsu'
 DIGEST = re.compile(r'^sha256:[0-9a-f]{64}$')

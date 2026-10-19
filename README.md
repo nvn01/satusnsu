@@ -1,26 +1,23 @@
 # Satu SNSU
 
-Satu SNSU is an internal data and reporting platform. The active Oracle stack serves
-`data.satusnsu.site` and `labmassa.satusnsu.site`. The other laboratory frontends
-are prepared in this repository but are not yet published.
+Satu SNSU is an internal data and reporting platform. Directors and laboratory
+PICs use one application and login at `data.satusnsu.site`. CMC and future Sistu
+modules belong to that application. The separate Lab Massa app is retired;
+its old domain redirects to the portal. Laboratory data and history are retained.
 
 ## Structure
 
 ```text
-apps/<application>/            Independent Next.js UI for each application
+apps/main-portal/               Active Next.js UI for all portal roles
 backend/                       One Go HTTP API and PostgreSQL connection pool
 database/                      Prisma physical schema and immutable migrations
 scripts/                       Oracle deployment and backup verification
 ```
 
-The shared API has application-scoped internal routes:
-
-- `/main-portal/api/*` for the directorate portal;
-- `/lab-massa/api/*` for Lab Massa.
-
-Each frontend rewrites its public `/api/*` path to its own internal prefix.
-The browser never connects to Oracle's public IP. Authorization remains based
-on the application's grant, not solely on the route prefix.
+The frontend rewrites public `/api/*` requests to `/main-portal/api/*` on the
+internal Go API. The browser never connects to Oracle's public IP. Operational
+PIC access requires a main-portal grant and current laboratory membership.
+Directorate read scope is separate; PICs cannot expand it through URL filters.
 
 ## Data
 
@@ -71,13 +68,12 @@ province chart that remains connected to `Data`.
 
 ## Release
 
-Pushes to `main` trigger GitHub Actions checks and candidate image builds.
-No Debian deployment or local application/API test is part of this release path.
-The `Promote Production` workflow retags the exact candidate manifests and,
-when selected, deploys to the active Oracle project at
-`/docker/satusnsu-preview`. The coordinated `full-stack` option is used when
-database, API, and both published frontends must change together. It saves and
-restore-checks a PostgreSQL backup before applying migrations.
+Send a clean Git archive to Oracle for isolated checks, a native ARM64 build,
+deployment of the same local image with `--pull never`, and registry backup.
+GitHub Actions remains a manually dispatched fallback. No staging deployment,
+Debian step or laptop application build is part of this path. Database changes
+use separately reviewed immutable migrations and a verified private backup.
+See [Oracle releases](docs/oracle-release.md).
 
 Production image tags:
 
@@ -85,7 +81,6 @@ Production image tags:
 novn01/satusnsu:database-<version>
 novn01/satusnsu:backend-<version>
 novn01/satusnsu:main-portal-web-<version>
-novn01/satusnsu:lab-massa-web-<version>
 ```
 
 The production Compose project is `satusnsu-preview` and uses its existing

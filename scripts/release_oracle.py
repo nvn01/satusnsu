@@ -11,7 +11,7 @@ import shlex
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-APPLICATIONS = ('main-portal', 'backend', 'lab-massa')
+APPLICATIONS = ('main-portal', 'backend')
 
 
 def validate(args):

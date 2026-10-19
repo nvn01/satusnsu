@@ -53,9 +53,7 @@ func respondError(w http.ResponseWriter, err error) {
 // It does not create or broaden grants, and never trusts a lab from the client.
 func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	api := &API{db: db, application: application, cookie: "satusnsu_main_session"}
-	if application == "lab-massa" {
-		api.cookie = "satusnsu_massa_session"
-	} else if application != "main-portal" {
+	if application != "main-portal" {
 		panic("unsupported CMC application")
 	}
 	mux.HandleFunc("GET /api/cmc", api.list)
@@ -98,11 +96,10 @@ func (api *API) authorize(ctx context.Context, r *http.Request, db querier) (acc
   LEFT JOIN keanggotaan_laboratorium m ON m.laboratorium_id=l.id AND m.pengguna_id=g.pengguna_id
     AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date) AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date)
   WHERE l.aktif AND (
-    (a.kode='main-portal' AND (
+    a.kode='main-portal' AND (
       p.kode='snsu_deputy' OR p.kode IN ('snsu_mrb_director','director_viewer') AND l.kode_direktorat='SNSU_MRB'
       OR p.kode IN ('snsu_tk_director','snsu_tk_viewer') AND l.kode_direktorat='SNSU_TK'
       OR p.kode IN ('lab_staff','lab_head') AND m.pengguna_id IS NOT NULL))
-    OR a.kode<>'main-portal' AND a.laboratorium_id=l.id AND m.pengguna_id IS NOT NULL)
   GROUP BY l.id,l.kode,l.nama,l.kode_direktorat ORDER BY l.nama`, authority.userID, api.application)
 	if err != nil {
 		return authority, err

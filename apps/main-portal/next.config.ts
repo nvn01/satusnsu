@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
   // Full database workbooks may exceed the rewrite proxy's 30-second default.
   // Ordinary API handlers retain their own 15-second response deadline.
   experimental: { proxyTimeout: 95_000 },
+  async redirects() {
+    // Compatibility for old bookmarks, served by the same portal container.
+    return [
+      { source: "/cmc", has: [{ type: "host", value: "labmassa.satusnsu.site" }], destination: "https://data.satusnsu.site/scientific/cmc", permanent: true },
+      { source: "/:path*", has: [{ type: "host", value: "labmassa.satusnsu.site" }], destination: "https://data.satusnsu.site/", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {

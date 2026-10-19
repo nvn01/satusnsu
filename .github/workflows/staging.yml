@@ -13,10 +13,6 @@ on:
         options:
           - all
           - main-portal
-          - lab-panjang
-          - lab-akustik-vibrasi
-          - lab-suhu
-          - lab-kimia
           - database
           - backend
 permissions:
@@ -59,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          applications=(main-portal lab-panjang lab-akustik-vibrasi lab-suhu lab-kimia)
+          applications=(main-portal)
           selected=()
           database_changed=false
           backend_changed=false

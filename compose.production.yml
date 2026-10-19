@@ -43,7 +43,7 @@ services:
   satusnsu-api:
     <<: *api-common
     image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:backend-${BACKEND_VERSION:-0.2.0}
-    networks: [main-portal, lab-panjang, lab-akustik-vibrasi, lab-suhu, lab-kimia, data]
+    networks: [main-portal, data]
 
   main-portal-web:
     <<: *web-common
@@ -57,62 +57,10 @@ services:
         condition: service_healthy
     networks: [main-portal]
 
-  lab-panjang-web:
-    <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-panjang-web-${LAB_PANJANG_WEB_VERSION:-${LAB_PANJANG_VERSION:-0.1.0}}
-    environment:
-      API_INTERNAL_URL: http://satusnsu-api:8080
-    ports:
-      - "${PRODUCTION_BIND_IP:-127.0.0.1}:3110:3000"
-    depends_on:
-      satusnsu-api:
-        condition: service_healthy
-    networks: [lab-panjang]
-
-  lab-akustik-vibrasi-web:
-    <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-akustik-vibrasi-web-${LAB_AKUSTIK_VIBRASI_WEB_VERSION:-${LAB_AKUSTIK_VIBRASI_VERSION:-0.1.0}}
-    environment:
-      API_INTERNAL_URL: http://satusnsu-api:8080
-    ports:
-      - "${PRODUCTION_BIND_IP:-127.0.0.1}:3130:3000"
-    depends_on:
-      satusnsu-api:
-        condition: service_healthy
-    networks: [lab-akustik-vibrasi]
-
-  lab-suhu-web:
-    <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-suhu-web-${LAB_SUHU_WEB_VERSION:-${LAB_SUHU_VERSION:-0.1.0}}
-    environment:
-      API_INTERNAL_URL: http://satusnsu-api:8080
-    ports:
-      - "${PRODUCTION_BIND_IP:-127.0.0.1}:3140:3000"
-    depends_on:
-      satusnsu-api:
-        condition: service_healthy
-    networks: [lab-suhu]
-
-  lab-kimia-web:
-    <<: *web-common
-    image: ${DOCKERHUB_REPOSITORY:-novn01/satusnsu}:lab-kimia-web-${LAB_KIMIA_WEB_VERSION:-${LAB_KIMIA_VERSION:-0.1.0}}
-    environment:
-      API_INTERNAL_URL: http://satusnsu-api:8080
-    ports:
-      - "${PRODUCTION_BIND_IP:-127.0.0.1}:3150:3000"
-    depends_on:
-      satusnsu-api:
-        condition: service_healthy
-    networks: [lab-kimia]
-
 volumes:
   postgres-data:
 
 networks:
   main-portal:
-  lab-panjang:
-  lab-akustik-vibrasi:
-  lab-suhu:
-  lab-kimia:
   data:
     internal: true

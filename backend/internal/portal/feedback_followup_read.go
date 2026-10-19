@@ -156,11 +156,10 @@ func loadFeedbackItems(ctx context.Context, db feedbackDB, a feedbackAccess) ([]
 		if stored.key != "" {
 			key = stored.key
 		}
-		if i, ok := index[key]; ok {
-			for _, v := range group {
-				result[i].Sources = append(result[i].Sources, feedbackSource{v.SourceID, v.ID})
-			}
-			continue
+		if _, ok := index[key]; ok {
+			// Previously identical source rows now disagree. Do not silently pick
+			// one comment/year/order or apply its saved handling to the other.
+			return nil, fmt.Errorf("feedback source rows have diverged")
 		}
 		item := feedbackItem{Key: key, CaseID: stored.id, LabID: first.LabID, Lab: names[first.LabID], Field: first.Field, Directorate: first.Directorate, Year: first.Year, Date: first.Date, Registration: first.Registration, Order: first.Order, Comment: first.Comment, Status: "UNTRACKED", Revision: stored.revision, Sources: []feedbackSource{}}
 		for _, v := range group {

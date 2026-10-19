@@ -297,6 +297,15 @@ func TestIsolatedFeedbackFollowupJourneys(t *testing.T) {
 		if got.Total != 57 {
 			t.Fatal("logical duplicates inflated cohort")
 		}
+		_, err = db.Exec(ctx, `UPDATE baris_impor SET data_mentah=jsonb_set(data_mentah,'{attr_kritiksaran}',to_jsonb('Different corrected comment'::text)) WHERE lembar_sumber='tb_umpanbalik' AND data_mentah->>'id_umpanbalik'=$1`, native)
+		if err != nil {
+			t.Fatal(err)
+		}
+		feedbackExpect(t, feedbackTestCall(h, service, "GET", "/api/feedback-followup/"+key, nil), 503)
+		_, err = db.Exec(ctx, `UPDATE baris_impor SET data_mentah=jsonb_set(data_mentah,'{attr_kritiksaran}',to_jsonb('=2+3'::text)) WHERE lembar_sumber='tb_umpanbalik' AND data_mentah->>'id_umpanbalik'=$1`, native)
+		if err != nil {
+			t.Fatal(err)
+		}
 	})
 	t.Run("real XLSX contains selected source text and immutable history as plain strings", func(t *testing.T) {
 		w := feedbackTestCall(h, lab, "GET", "/api/feedback-followup/export?year=2026&field=massa&q=%3D2%2B3", nil)

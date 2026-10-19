@@ -865,7 +865,7 @@ model CmcStatusEvent {
   actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@unique([capabilityId, revision])
-  @@index([capabilityId, setsCurrent, revision])
+  @@index([capabilityId, setsCurrent, revision], map: "cmc_history_current_revision_idx")
   @@map("riwayat_status_cmc")
 }
 

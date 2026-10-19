@@ -829,7 +829,7 @@ model CmcCapability {
   revision           Int                 @default(0) @map("revisi_catatan")
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
-  sourceRow ImportRow? @relation(fields: [sourceRowId], references: [id], onDelete: Restrict)
+  sourceRow ImportRow? @relation(fields: [sourceRowId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   events CmcStatusEvent[]
 
   @@unique([laboratoryId, capabilityCode])
@@ -861,8 +861,8 @@ model CmcStatusEvent {
   requestId       String?  @unique @map("id_permintaan") @db.Uuid
   requestHash     String?  @map("hash_permintaan") @db.VarChar(64)
 
-  capability CmcCapability @relation(fields: [capabilityId], references: [id], onDelete: Restrict)
-  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  capability CmcCapability @relation(fields: [capabilityId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([capabilityId, revision])
   @@index([capabilityId, setsCurrent, revision], map: "cmc_history_current_revision_idx")

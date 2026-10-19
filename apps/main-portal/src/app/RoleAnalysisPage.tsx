@@ -9,15 +9,17 @@ import RequestOutcomes from "./RequestOutcomes";
 import { REQUEST_OUTCOME_CHART } from "../lib/request-outcomes";
 import ExecutiveDashboard from "./ExecutiveDashboard";
 import CmcInsights from "./CmcInsights";
+import FeedbackFollowup from "./FeedbackFollowup";
 import styles from "./analysis-detail.module.css";
 
-export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; status?: string; q?: string; p?: string } }) {
+export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; feedback?: string; status?: string; q?: string; p?: string } }) {
   const { user } = usePortalAccount();
   const router = useRouter();
   if (!user) return null;
-  const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" ? "mrb" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
+  const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
   const page = pagesForProfile(user.profile, scope).find(item => item.section === section && item.slug === slug);
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
+  if (page.slug === "feedback-followup") return <FeedbackFollowup key={JSON.stringify([scope, initial])} scope={scope} initial={initial} />;
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
   const key = JSON.stringify([section, slug, initial, user.profile]);
   return <>

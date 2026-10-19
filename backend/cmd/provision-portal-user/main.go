@@ -1,4 +1,4 @@
-// Provision only the two migrated executive accounts whose password is still
+// Provision only the reviewed migrated accounts whose password is still
 // unset. Input arrives on stdin and is never logged or passed as a CLI argument.
 package main
 
@@ -35,8 +35,11 @@ func run() error {
 	case "00130":
 		role = "snsu_deputy"
 		name = "Y. Kristianto Widiwardono"
+	case "00400":
+		role = "service_followup_mrb"
+		name = "PIC Tim Layanan MRB (sementara)"
 	default:
-		return fmt.Errorf("account is outside the executive migration")
+		return fmt.Errorf("account is outside the reviewed provisioning scope")
 	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {

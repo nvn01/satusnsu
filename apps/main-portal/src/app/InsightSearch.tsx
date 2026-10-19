@@ -8,7 +8,7 @@ import { laboratoriesFor, navigationForProfile, pagesForProfile, type PortalProf
 import { buildInsightCatalogue, searchInsights } from "../lib/insight-search";
 import styles from "./insight-search.module.css";
 
-function SearchPanel({ profile, close }: { profile: Exclude<PortalProfile, "lab">; close: () => void }) {
+function SearchPanel({ profile, close }: { profile: Exclude<PortalProfile, "lab" | "service">; close: () => void }) {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,7 +65,7 @@ function SearchPanel({ profile, close }: { profile: Exclude<PortalProfile, "lab"
   </dialog>, document.body);
 }
 
-export default function InsightSearch({ profile, onOpen }: { profile: Exclude<PortalProfile, "lab">; onOpen: () => void }) {
+export default function InsightSearch({ profile, onOpen }: { profile: Exclude<PortalProfile, "lab" | "service">; onOpen: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     function handle(event: KeyboardEvent) {

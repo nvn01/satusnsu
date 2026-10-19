@@ -16,6 +16,7 @@ type surveyRequest struct {
 
 type surveyResponse struct {
 	ID, SourceID, OrderRef, Registration, Order, Field, Directorate, Date, Year string
+	LabID                                                                       string
 	Answers                                                                     [19]string
 	Comment                                                                     string
 }

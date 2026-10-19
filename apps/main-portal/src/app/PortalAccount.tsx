@@ -23,7 +23,7 @@ export default function PortalAccount({ children }: { children: ReactNode }) {
         if (!response.ok) throw new Error("Akun belum dapat diperiksa");
         const account = await response.json();
         if (controller.signal.aborted) return;
-        if (!["mrb", "tk", "deputy", "lab"].includes(account.profile)) throw new Error("Role portal belum tersedia untuk akun ini.");
+        if (!["mrb", "tk", "deputy", "lab", "service"].includes(account.profile)) throw new Error("Role portal belum tersedia untuk akun ini.");
         setUser(account);
         setError("");
         const expires = Date.parse(account.sessionExpiresAt);

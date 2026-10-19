@@ -24,8 +24,14 @@ test("executive catalogues use available cohorts without exposing MRB-specific s
   assert.ok(link.includes("lab=suhu"));
 });
 
-test("lab PIC navigation uses the same portal and only its operational CMC workspace", () => {
+test("lab PIC uses the same portal for CMC and reading service follow-up", () => {
   const pages = pagesForProfile("lab");
-  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["scientific", "cmc", 0]]);
-  assert.deepEqual(navigationForProfile("lab").map(group => group.href), ["/scientific/cmc"]);
+  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["scientific", "cmc", 0], ["services", "feedback-followup", 0]]);
+  assert.deepEqual(navigationForProfile("lab").map(group => group.href), ["/scientific/cmc", "/services/feedback-followup"]);
+});
+
+test("temporary service PIC has only the follow-up workspace", () => {
+  assert.deepEqual(pagesForProfile("service").map(p => [p.section, p.slug]), [["services", "feedback-followup"]]);
+  assert.deepEqual(navigationForProfile("service").map(g => g.href), ["/services/feedback-followup"]);
+  for (const profile of ["mrb", "tk", "deputy"]) assert.ok(pagesForProfile(profile).some(p => p.slug === "feedback-followup"));
 });

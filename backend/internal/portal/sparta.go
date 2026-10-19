@@ -77,6 +77,10 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)
+	mux.HandleFunc("GET /api/feedback-followup", api.feedbackList)
+	mux.HandleFunc("GET /api/feedback-followup/export", api.feedbackExport)
+	mux.HandleFunc("GET /api/feedback-followup/{key}", api.feedbackDetail)
+	mux.HandleFunc("POST /api/feedback-followup/{key}/events", api.feedbackAppend)
 	mux.HandleFunc("GET /api/sparta/summary", api.scoped(api.summary))
 	mux.HandleFunc("GET /api/sparta/insights", api.scoped(api.insights))
 	mux.HandleFunc("GET /api/sparta/insight-records", api.scoped(api.insightRecords))
@@ -151,7 +155,7 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
         WHERE u.nama_pengguna=$1 AND a.kode=$2 AND a.aktif=true AND g.aktif=true
           AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
         ORDER BY CASE p.kode WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
-          WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 ELSE 9 END,p.kode
+          WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 WHEN 'service_followup_mrb' THEN 4 ELSE 9 END,p.kode
         LIMIT 1`, strings.TrimSpace(input.Username), api.application).
 		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &hash, &status, &lockedUntil, &applicationID, &user.Role)
 	if err != nil || status != "ACTIVE" || (lockedUntil != nil && lockedUntil.After(time.Now())) || !verifyArgon2ID(hash, input.Password) {
@@ -219,7 +223,7 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
           AND g.aktif=true AND g.berlaku_mulai<=now()
           AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
         ORDER BY CASE p.kode WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
-          WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 ELSE 9 END,p.kode LIMIT 1`,
+          WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 WHEN 'service_followup_mrb' THEN 4 ELSE 9 END,p.kode LIMIT 1`,
 		hex.EncodeToString(digest[:]), api.application).
 		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt, &user.Role)
 	user.Profile = portalProfile(user.Role)

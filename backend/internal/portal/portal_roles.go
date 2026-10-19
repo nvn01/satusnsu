@@ -19,6 +19,8 @@ func portalProfile(role string) string {
 		return "mrb"
 	case "lab_staff", "lab_head":
 		return "lab"
+	case "service_followup_mrb":
+		return "service"
 	default:
 		return ""
 	}

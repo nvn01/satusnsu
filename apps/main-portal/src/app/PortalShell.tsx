@@ -53,6 +53,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const navigationGroups = profile ? navigationForProfile(profile) : [];
   const analysisPages = profile ? pagesForProfile(profile) : [];
   const label = profile ? profileLabel(profile) : "SNSU";
+  const sistuMode = section === "sistu" || profile === "lab" && pathname === "/";
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   useEffect(() => () => clearTimeout(scrollTimeout.current), []);
@@ -108,7 +109,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     else setMobileSidebarOpen((open) => !open);
   }
 
-  return <div className={`app-shell${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+  return <div className={`app-shell${sistuMode ? " sistu-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>

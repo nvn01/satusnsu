@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nvn01/satusnsu/backend/internal/cmc"
+	"github.com/nvn01/satusnsu/backend/internal/sistu"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -74,6 +75,7 @@ AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) ORDER BY l.nama`,
 func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) {
 	api := &spartaAPI{db: db, application: "main-portal", cookieName: "satusnsu_main_session"}
 	cmc.Register(mux, db, api.application)
+	sistu.Register(mux, db, api.application)
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)

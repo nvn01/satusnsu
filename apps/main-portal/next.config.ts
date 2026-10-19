@@ -8,7 +8,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Full database workbooks may exceed the rewrite proxy's 30-second default.
   // Ordinary API handlers retain their own 15-second response deadline.
-  experimental: { proxyTimeout: 95_000 },
+  // 8 MiB evidence is base64-encoded in the bounded JSON upload envelope.
+  experimental: { proxyTimeout: 95_000, proxyClientMaxBodySize: "12mb" },
   async redirects() {
     // Compatibility for old bookmarks, served by the same portal container.
     return [

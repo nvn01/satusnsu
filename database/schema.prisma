@@ -145,6 +145,8 @@ model Laboratory {
   applications          Application[]
   memberships           UserLabMembership[]
   labAssets             LabAsset[]
+  labDocuments          LabDocument[]
+  sistuEvents           SistuEvent[]
   importBatches         ImportBatch[]
   portalRecords         PortalRecord[]
   metricPublications    PortalMetricPublication[]
@@ -181,6 +183,7 @@ model User {
   authEvents                 AuthEvent[]
   auditEvents                AuditEvent[]
   assetCustodies             LabAsset[]
+  sistuEvents                SistuEvent[]
   portalRecordsOwned         PortalRecord[]
   metricPublicationsApproved PortalMetricPublication[]
   cmcEvents                  CmcStatusEvent[]
@@ -336,7 +339,12 @@ model LabAsset {
   unit                     String?     @db.VarChar(64) @map("satuan")
   location                 String? @map("lokasi")
   acquiredAt               DateTime?   @map("diperoleh_pada") @db.Date
-  status                   AssetStatus @default(ACTIVE)
+  status                   AssetStatus?
+  recordState              String      @default("DRAFT") @map("status_rekaman") @db.VarChar(16)
+  revision                 Int         @default(0) @map("revisi")
+  measurementFields        String[]    @default([]) @map("lingkup_penggunaan")
+  sourceReference          String?     @map("referensi_sumber")
+  sourceRecordKey          String?     @map("kunci_rekaman_sumber")
   calibrationIntervalYears Decimal?    @map("interval_kalibrasi_tahun") @db.Decimal(6, 2)
   notes                    String? @map("catatan")
   metadata                 Json        @default("{}")
@@ -348,7 +356,10 @@ model LabAsset {
   calibrations AssetCalibration[]
   maintenance  AssetMaintenance[]
   attachments  Attachment[]
+  documentLinks AssetDocumentLink[]
+  sistuEvents SistuEvent[]
 
+  @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, status])
   @@map("alat_laboratorium")
 }
@@ -356,8 +367,14 @@ model LabAsset {
 model AssetCalibration {
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   labAssetId        String    @map("alat_laboratorium_id") @db.Uuid
-  calibratedAt      DateTime  @map("dikalibrasi_pada") @db.Date
+  calibratedAt      DateTime? @map("dikalibrasi_pada") @db.Date
+  calibratedYear    Int?      @map("tahun_kalibrasi")
   nextDueAt         DateTime? @map("jatuh_tempo_berikutnya") @db.Date
+  nextDueYear       Int?      @map("tahun_jatuh_tempo")
+  nextDueText       String?   @map("teks_jadwal_sumber")
+  sourceReference   String?   @map("referensi_sumber")
+  notes             String?   @map("catatan")
+  measurementFunction String? @map("fungsi_pengukuran")
   certificateNumber String?   @map("nomor_sertifikat")
   provider          String? @map("penyedia")
   resultSummary     String?   @map("ringkasan_hasil")
@@ -411,8 +428,91 @@ model Attachment {
 
   labAsset    LabAsset?    @relation(fields: [labAssetId], references: [id], onDelete: Cascade)
   importBatch ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  sistuContent SistuFileContent?
+  documentVersions LabDocumentVersion[]
 
   @@map("lampiran")
+}
+
+model LabDocument {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  title String @map("judul")
+  documentCode String? @map("kode_dokumen")
+  kind String @map("jenis") @db.VarChar(24)
+  recordState String @default("DRAFT") @map("status_rekaman") @db.VarChar(16)
+  revision Int @default(0) @map("revisi")
+  measurementFields String[] @default([]) @map("lingkup_penggunaan")
+  sourceRecordKey String? @map("kunci_rekaman_sumber")
+  notes String? @map("catatan")
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  versions LabDocumentVersion[]
+  assetLinks AssetDocumentLink[]
+  sistuEvents SistuEvent[]
+  @@unique([laboratoryId, sourceRecordKey])
+  @@index([laboratoryId, recordState])
+  @@map("dokumen_laboratorium")
+}
+
+model LabDocumentVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId String @map("dokumen_id") @db.Uuid
+  sequence Int @map("urutan")
+  versionLabel String? @map("label_versi")
+  issuedAt DateTime? @map("tanggal_dokumen") @db.Date
+  issuedYear Int? @map("tahun_dokumen")
+  sourceUrl String? @map("url_sumber")
+  sourceReference String @map("referensi_sumber")
+  checksumSha256 String? @map("checksum_sha256") @db.Char(64)
+  fileName String? @map("nama_berkas")
+  attachmentId String? @map("lampiran_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  document LabDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+  @@unique([documentId, sequence])
+  @@map("versi_dokumen_laboratorium")
+}
+
+model SistuFileContent {
+  attachmentId String @id @map("lampiran_id") @db.Uuid
+  content Bytes @map("isi") @db.ByteA
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+  @@map("isi_berkas_sistu")
+}
+
+model AssetDocumentLink {
+  labAssetId String @map("alat_id") @db.Uuid
+  documentId String @map("dokumen_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  labAsset LabAsset @relation(fields: [labAssetId], references: [id], onDelete: Restrict)
+  document LabDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  @@id([labAssetId, documentId])
+  @@index([documentId])
+  @@map("dokumen_alat")
+}
+
+model SistuEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  labAssetId String? @map("alat_id") @db.Uuid
+  documentId String? @map("dokumen_id") @db.Uuid
+  revision Int @map("revisi")
+  kind String @map("jenis") @db.VarChar(32)
+  actorId String? @map("aktor_id") @db.Uuid
+  requestId String @unique @map("id_permintaan") @db.Uuid
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  snapshot Json @map("rekaman")
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  labAsset LabAsset? @relation(fields: [labAssetId], references: [id], onDelete: Restrict)
+  document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@unique([labAssetId, revision])
+  @@unique([documentId, revision])
+  @@index([laboratoryId, recordedAt])
+  @@map("riwayat_sistu")
 }
 
 model ImportBatch {

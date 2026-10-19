@@ -26,8 +26,9 @@ test("executive catalogues use available cohorts without exposing MRB-specific s
 
 test("lab PIC uses the same portal for CMC and reading service follow-up", () => {
   const pages = pagesForProfile("lab");
-  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["scientific", "cmc", 0], ["services", "feedback-followup", 0]]);
-  assert.deepEqual(navigationForProfile("lab").map(group => group.href), ["/scientific/cmc", "/services/feedback-followup"]);
+  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "equipment", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["services", "feedback-followup", 0]]);
+  assert.deepEqual(navigationForProfile("lab").map(group => group.href), [undefined, "/scientific/cmc", "/services/feedback-followup"]);
+  for (const profile of ["mrb", "tk", "deputy"]) assert.equal(pagesForProfile(profile).filter(p => p.section === "sistu").length, 3);
 });
 
 test("temporary service PIC has only the follow-up workspace", () => {

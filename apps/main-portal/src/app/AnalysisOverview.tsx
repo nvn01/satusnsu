@@ -34,7 +34,7 @@ function subscribeCompact(onChange: () => void) {
 }
 const pkSources = [
   ["Jumlah layanan baru", "Topik tersedia; layanan operasional dan target belum dikonfirmasi.", "/scientific/new-development?chart=mrb-development"],
-  ["Submit CMC", "Stok tersedia; data pengajuan dan target belum tersedia.", "/scientific/cmc?chart=mrb-cmc-count"],
+  ["Submit CMC", "Pengajuan, status dan riwayat tersedia; target PK belum tersedia.", "/scientific/cmc"],
   ["Jumlah sertifikat", "Rekap tersedia; target PK perlu dikonfirmasi.", "/services/certificate-issued?chart=mrb-certificates"],
   ["% ketepatan layanan", "Definisi ketepatan layanan dan target PK belum dikonfirmasi.", "/services/turnaround-time"],
   ["Serapan anggaran", "Rekap anggaran tersedia; cakupan PK perlu dikonfirmasi.", "/financial/budget?chart=mrb-budget"],

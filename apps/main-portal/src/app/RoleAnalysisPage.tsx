@@ -8,9 +8,10 @@ import AnalysisOverview from "./AnalysisOverview";
 import RequestOutcomes from "./RequestOutcomes";
 import { REQUEST_OUTCOME_CHART } from "../lib/request-outcomes";
 import ExecutiveDashboard from "./ExecutiveDashboard";
+import CmcInsights from "./CmcInsights";
 import styles from "./analysis-detail.module.css";
 
-export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string } }) {
+export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; status?: string; q?: string; p?: string } }) {
   const { user } = usePortalAccount();
   const router = useRouter();
   if (!user) return null;
@@ -28,9 +29,12 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
       if (initial.lab) query.set("lab", initial.lab);
       if (initial.form) query.set("form", initial.form);
       if (initial.explore) query.set("explore", initial.explore);
+      if (initial.cmc) query.set("cmc", initial.cmc);
+      if (initial.status) query.set("status", initial.status);
+      if (initial.q) query.set("q", initial.q);
       query.set("snapshot", initial.snapshot);
       router.replace(`/${section}/${slug}?${query}`, { scroll: false });
     }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
-    {page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} detail={initial.chart === REQUEST_OUTCOME_CHART} /> : page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
+    {page.slug === "cmc" && !initial.chart ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={initial} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} detail={initial.chart === REQUEST_OUTCOME_CHART} /> : page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
   </>;
 }

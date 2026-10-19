@@ -57,6 +57,7 @@ export default function Home() {
       <div className="content">
         <div className="page-heading"><div><span>Dasbor Laboratorium</span><h1>Laboratorium SNSU Massa</h1><p>Ringkasan sertifikat kalibrasi yang sudah tercatat.</p></div><div className="heading-actions"><Link className="secondary" href="/sertifikat"><Icon name="archive" size={18}/> Daftar sertifikat</Link></div></div>
         <CertificateSummary />
+        <p><Link className="secondary" href="/cmc">Pengajuan dan riwayat CMC · ruang PIC laboratorium</Link></p>
         <CertificateHistory />
       </div>
     </main>

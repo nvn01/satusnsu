@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/nvn01/satusnsu/backend/internal/cmc"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -42,6 +43,7 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 		api.cookieName = "satusnsu_massa_session"
 		api.division = "massa"
 	}
+	cmc.Register(mux, db, api.application)
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)

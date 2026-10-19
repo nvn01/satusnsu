@@ -8,5 +8,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const destination = legacyRequestOutcomePath(route.section, route.page, query);
   if (destination) redirect(destination);
   const initial = { chart: typeof query.chart === "string" ? query.chart : "", lab: typeof query.lab === "string" ? query.lab : "", year: typeof query.year === "string" ? query.year : "", snapshot: query.snapshot === "latest" ? "latest" : "july", directorate: typeof query.directorate === "string" ? query.directorate : "", form: typeof query.form === "string" ? query.form : "p19", explore: typeof query.explore === "string" && query.explore.length <= 8192 ? query.explore : "" };
-  return <RoleAnalysisPage section={route.section} slug={route.page} initial={initial} />;
+  const cmcInitial = { cmc: typeof query.cmc === "string" && query.cmc.length <= 40 ? query.cmc : "", status: typeof query.status === "string" ? query.status : "", q: typeof query.q === "string" && query.q.length <= 200 ? query.q : "", p: typeof query.p === "string" ? query.p : "" };
+  return <RoleAnalysisPage section={route.section} slug={route.page} initial={{ ...initial, ...cmcInitial }} />;
 }

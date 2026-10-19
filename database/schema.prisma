@@ -182,6 +182,7 @@ model User {
   assetCustodies             LabAsset[]
   portalRecordsOwned         PortalRecord[]
   metricPublicationsApproved PortalMetricPublication[]
+  cmcEvents                  CmcStatusEvent[]
 
   @@map("pengguna")
 }
@@ -460,6 +461,7 @@ model ImportRow {
   certificateFact CertificateFact?
   pihakLayanan    PihakLayanan?
   rincianLayanan  RincianLayanan?
+  cmcCapability   CmcCapability?
 
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
@@ -804,10 +806,10 @@ model ServiceScope {
 model CmcCapability {
   id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   laboratoryId       String              @map("laboratorium_id") @db.Uuid
-  capabilityCode     String?             @map("kode_kemampuan") @db.VarChar(128)
+  capabilityCode     String?             @unique @map("kode_kemampuan") @db.VarChar(128)
   title              String @map("judul")
   measurementField   String?             @map("bidang_pengukuran")
-  recognitionState   CmcRecognitionState @map("status_pengakuan")
+  recognitionState   CmcRecognitionState? @map("status_pengakuan")
   kcdbReference      String?             @map("referensi_kcdb") @db.VarChar(256)
   proposedAt         DateTime?           @map("diusulkan_pada") @db.Date
   submittedAt        DateTime?           @map("diajukan_pada") @db.Date
@@ -820,12 +822,51 @@ model CmcCapability {
   notes              String? @map("catatan")
   createdAt          DateTime            @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
   updatedAt          DateTime            @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  sourceRowId        BigInt?             @unique @map("baris_impor_id")
+  localReference     String?             @map("referensi_pengajuan_lokal") @db.VarChar(256)
+  submissionKind     String              @default("UNKNOWN") @map("jenis_pengajuan") @db.VarChar(16)
+  submissionDateText String?             @map("teks_tanggal_pengajuan")
+  revision           Int                 @default(0) @map("revisi_catatan")
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  sourceRow ImportRow? @relation(fields: [sourceRowId], references: [id], onDelete: Restrict)
+  events CmcStatusEvent[]
 
   @@unique([laboratoryId, capabilityCode])
+  @@unique([laboratoryId, localReference])
   @@index([laboratoryId, recognitionState, status])
   @@map("kemampuan_cmc")
+}
+
+// Append-only evidence. An observed report date is not the date of a transition.
+model CmcStatusEvent {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  capabilityId    String   @map("kemampuan_cmc_id") @db.Uuid
+  revision        Int      @map("revisi")
+  statusCode      String   @map("kode_status") @db.VarChar(32)
+  statusText      String   @map("teks_status")
+  setsCurrent     Boolean  @default(true) @map("menjadi_status_terakhir")
+  occurredAt      DateTime? @map("tanggal_kejadian") @db.Date
+  observedAsOf    DateTime? @map("tanggal_observasi_sumber") @db.Date
+  recordedAt      DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  verifiedAt      DateTime? @map("diverifikasi_pada") @db.Timestamptz(6)
+  verification    String?  @map("metode_verifikasi") @db.VarChar(64)
+  actorId         String?  @map("aktor_id") @db.Uuid
+  sourceKind      String   @map("jenis_sumber") @db.VarChar(32)
+  sourceReference String   @map("referensi_sumber")
+  sourceChecksum  String?  @map("checksum_sumber") @db.VarChar(64)
+  notes           String?  @map("catatan")
+  identifierBefore String? @map("identitas_sebelum") @db.VarChar(128)
+  identifierAfter  String? @map("identitas_sesudah") @db.VarChar(128)
+  requestId       String?  @unique @map("id_permintaan") @db.Uuid
+  requestHash     String?  @map("hash_permintaan") @db.VarChar(64)
+
+  capability CmcCapability @relation(fields: [capabilityId], references: [id], onDelete: Restrict)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([capabilityId, revision])
+  @@index([capabilityId, setsCurrent, revision])
+  @@map("riwayat_status_cmc")
 }
 
 model KnowledgePublication {

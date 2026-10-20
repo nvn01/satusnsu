@@ -10,6 +10,12 @@
   --topbar-height: 78px;
 }
 .dashboard-canvas { container-type: inline-size; padding: 20px 18px 30px; border-radius: 18px; }
+.lab-shell .top-header { min-height:0; border-radius:0 0 18px 18px; }
+.lab-shell .top-header::after { display:none; }
+.lab-shell .page-intro { padding-top:16px; padding-bottom:18px; }
+.lab-shell .page-intro h1 { font-size:28px; line-height:1.2; letter-spacing:-.02em; }
+.lab-shell .page-intro p { font-size:13px; }
+.lab-shell .main-nav .nav-group .nav-label { margin-top:20px; margin-bottom:12px; }
 @media print { body.sistu-print-label * { visibility:hidden!important; }body.sistu-print-label [data-sistu-label],body.sistu-print-label [data-sistu-label] * { visibility:visible!important; } }
 .page-intro { padding-top: 26px; padding-bottom: 28px; }
 @media (max-width: 760px) { .dashboard-canvas { padding: 18px 10px 26px; } }

@@ -1,7 +1,11 @@
 FROM node:22.15.0-alpine AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# Alpine needs the musl compiler, including on native ARM64 Oracle builds.
+# Fail here if an optional-package download was skipped instead of caching an
+# incomplete dependency layer and falling back to unsupported WASM Turbopack.
+RUN npm ci --include=optional --libc=musl \
+    && node -e "require('node:module').createRequire(require.resolve('next/package.json'))('@next/swc-linux-' + process.arch + '-musl')"
 
 FROM dependencies AS builder
 WORKDIR /app

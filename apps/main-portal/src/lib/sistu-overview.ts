@@ -13,18 +13,18 @@ Object.assign(changeLabels, { COMPETENCE_RECORDED: "Bukti kompetensi dicatat", E
 
 export function recentHref(r: RecentChange): string {
  const p = new URLSearchParams({ lab: r.laboratoryId });
- let module = "";
+ let section = "";
  switch (r.objectKind) {
-  case "ASSET": module = "equipment"; p.set("asset", r.objectId); break;
-  case "PERSONNEL": module = "personnel"; p.set("person", r.objectId); break;
-  case "DOCUMENT": module = "documents"; p.set("document", r.objectId); break;
-  case "ENVIRONMENT": module = "environment"; p.set("series", r.objectId); p.set("year", String(r.year)); p.set("parameter", r.parameter); p.set("room", r.room); if (r.month) p.set("month", String(r.month)); break;
-  case "INSITU": module = "equipment"; p.set("view", "insitu"); p.set("work", r.objectId); p.set("version", r.versionId); break;
-  case "IMPROVEMENT": case "CORRECTION": module = "quality"; p.set("work", r.objectId); p.set("version", r.versionId); break;
-  case "METHOD": case "ASSURANCE": case "SCOPE": module = "capabilities"; p.set("view", r.objectKind === "METHOD" ? "methods" : r.objectKind === "ASSURANCE" ? "assurance" : "scopes"); p.set("record", r.objectId); p.set("version", r.versionId); break;
+  case "ASSET": section = "equipment"; p.set("asset", r.objectId); break;
+  case "PERSONNEL": section = "personnel"; p.set("person", r.objectId); break;
+  case "DOCUMENT": section = "documents"; p.set("document", r.objectId); break;
+  case "ENVIRONMENT": section = "environment"; p.set("series", r.objectId); p.set("year", String(r.year)); p.set("parameter", r.parameter); p.set("room", r.room); if (r.month) p.set("month", String(r.month)); break;
+  case "INSITU": section = "equipment"; p.set("view", "insitu"); p.set("work", r.objectId); p.set("version", r.versionId); break;
+  case "IMPROVEMENT": case "CORRECTION": section = "quality"; p.set("work", r.objectId); p.set("version", r.versionId); break;
+  case "METHOD": case "ASSURANCE": case "SCOPE": section = "capabilities"; p.set("view", r.objectKind === "METHOD" ? "methods" : r.objectKind === "ASSURANCE" ? "assurance" : "scopes"); p.set("record", r.objectId); p.set("version", r.versionId); break;
   default: return "/sistu/overview?" + p;
  }
- return "/sistu/" + module + "?" + p;
+ return "/sistu/" + section + "?" + p;
 }
 // A room name is not globally unique. Never combine labs or measurement units.
 export function environmentRooms(rows: EnvironmentalAggregate[], labs: { id: string; name: string }[]) {

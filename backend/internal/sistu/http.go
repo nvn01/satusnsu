@@ -65,6 +65,8 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	mux.HandleFunc("GET /api/sistu", api.overview)
 	mux.HandleFunc("GET /api/sistu/workspaces", api.workspaces)
 	mux.HandleFunc("GET /api/sistu/summary", api.summary)
+	mux.HandleFunc("GET /api/sistu/workbench", api.workbench)
+	mux.HandleFunc("GET /api/sistu/report", api.exportReport)
 	mux.HandleFunc("GET /api/sistu/works", api.works)
 	mux.HandleFunc("GET /api/sistu/works/options", api.workOptions)
 	mux.HandleFunc("GET /api/sistu/works/export", api.exportWorks)

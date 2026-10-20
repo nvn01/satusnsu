@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { assetDuePrecisions, assetSchedules, calibrationDue, conditionLabels, defaultSistuLab, documentKinds, duePrecision, eventLabels, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion, type LabAsset, type SistuCatalog, type SistuEvent, type SistuFilter, type SistuSummary } from "../lib/sistu";
+import { assetSchedules, calibrationDue, conditionLabels, defaultSistuLab, documentKinds, duePrecision, eventLabels, filterAssets, filterDocuments, sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion, type LabAsset, type SistuCatalog, type SistuEvent, type SistuFilter } from "../lib/sistu";
 import { usePortalAccount } from "./PortalAccount";
 import SistuEditor, { type SistuForm } from "./SistuEditor";
 import styles from "./sistu.module.css";
@@ -13,6 +13,7 @@ import SistuPersonnel from "./SistuPersonnel";
 import SistuEnvironment from "./SistuEnvironment";
 import SistuCapabilities from "./SistuCapabilities";
 import SistuWorks from "./SistuWorks";
+import SistuOverview from "./SistuOverview";
 
 export function SourceReference({ value }: { value: string }) {
   const url = value.match(/https:\/\/[^\s]+/)?.[0];
@@ -31,6 +32,9 @@ function History({ events }: { events: SistuEvent[] }) {
 }
 
 export default function SistuWorkspace({ module = "overview" }: { module?: string }) {
+  return module === "overview" ? <SistuOverview /> : <SistuWorkspaceBody module={module} />;
+}
+function SistuWorkspaceBody({ module }: { module: string }) {
   const { user } = usePortalAccount();
   const params = useSearchParams();
   const router = useRouter();
@@ -76,7 +80,6 @@ export default function SistuWorkspace({ module = "overview" }: { module?: strin
     <div className={styles.scope}><div className={styles.breadcrumb}><Link className={styles.contextBack} href="/">Ruang kerja lab</Link><span aria-hidden="true">/</span><strong>{selectedLab?.name ?? "Memuat laboratorium…"}</strong></div>{catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => { setForm(null); navigate({ lab: e.target.value, asset: "", document: "", q: "", field: "", kind: "", due: "", state: "", p: "" }); }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}</div>
     <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
     {catalog.error ? <p className={styles.error} role="alert">{catalog.error} <button className={styles.quiet} onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p> : !catalog.data ? <p role="status">Memuat ruang kerja laboratorium…</p> : <>
-      {module === "overview" && <><WorkspaceSections lab={selectedLab?.id || lab} destination={destination} /><Overview data={catalog.data} canEdit={canEdit} destination={destination} onAdd={() => setForm({ type: "asset" })} /></>}
       {module === "personnel" && selectedLab && <SistuPersonnel key={lab} lab={selectedLab} documents={catalog.data.documents} />}
       {module === "environment" && selectedLab && <SistuEnvironment key={lab} lab={selectedLab} documents={catalog.data.documents} assets={catalog.data.assets} />}
       {module === "capabilities" && selectedLab && <SistuCapabilities key={lab} lab={selectedLab} />}
@@ -102,26 +105,12 @@ export default function SistuWorkspace({ module = "overview" }: { module?: strin
 }
 
 function Empty({ title, text }: { title: string; text: string }) { return <div className={styles.empty}><strong>{title}</strong><p>{text}</p></div>; }
-function WorkspaceSections({ lab, destination }: { lab: string; destination: (module: string) => string }) {
-  const { data } = useSistuRequest<SistuSummary>("/api/sistu/summary?lab=" + encodeURIComponent(lab));
-  const recap = data?.labs[0];
-  const sections = [{ slug: "personnel", label: "Personel", description: "Profil, evaluasi, pelatihan, dan bukti kompetensi", count: recap ? recap.personnel + " profil · " + recap.personnelDrafts + " draf" : "" }, { slug: "equipment", label: "Peralatan", description: "Identitas alat, kalibrasi per fungsi, dan riwayat", count: recap ? recap.equipment + " alat" : "" }, { slug: "environment", label: "Lingkungan", description: "Grafik pengamatan menurut ruang, sensor, dan periode", count: recap ? recap.series + " seri pengamatan" : "" }, { slug: "documents", label: "Dokumen", description: "Bukti sumber bersama dan versi yang tetap tersimpan", count: recap ? recap.documents + " dokumen" : "" }];
-  sections.splice(3, 0, { slug: "capabilities", label: "Kapabilitas & Metode", description: "Metode, jaminan hasil, pengajuan CMC, dan lingkup KAN", count: "Versi dan bukti sumber dalam satu ruang kerja" }, { slug: "quality", label: "Tindakan Mutu", description: "Rencana peningkatan, perbaikan, realisasi dan verifikasi", count: "Bukti dan riwayat tindakan" });
-  return <div className={styles.workspaceGrid}>{sections.map(s => <Link className={styles.workspaceCard} key={s.slug} href={destination(s.slug)}><h3>{s.label} →</h3><p>{s.description}</p><span className={styles.note}>{s.count}</span></Link>)}</div>;
-}
 function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) { return pages > 1 || page > 1 ? <nav className={styles.pagination} aria-label="Halaman daftar Sistu"><button className={styles.button} disabled={page <= 1} onClick={() => onChange(page - 1)}>Sebelumnya</button><span>Halaman {page} / {pages}</span><button className={styles.button} disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</button></nav> : null; }
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {
   const [query, setQuery] = useState(filter.q);
   return <form className={styles.toolbar} onSubmit={e => { e.preventDefault(); onChange({ q: query.trim() }); }}><div className={styles.filters}><label>Cari<input type="search" value={query} maxLength={200} placeholder={equipment ? "Nama, model, serial atau lokasi" : "Judul atau kode dokumen"} onChange={e => setQuery(e.target.value)} /></label><label>Status rekaman<select value={filter.state} onChange={e => onChange({ state: e.target.value })}><option value="">Semua yang belum diarsipkan</option>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>{fields.length > 0 && <label>Lingkup<select value={filter.field} onChange={e => onChange({ field: e.target.value })}><option value="">Semua lingkup</option>{fields.map(f => <option key={f}>{f}</option>)}</select></label>}{equipment ? <label>Ketelitian jadwal<select value={filter.due} onChange={e => onChange({ due: e.target.value })}><option value="">Semua jadwal</option><option value="exact">Tanggal lengkap</option><option value="year">Tahun saja</option><option value="unknown">Tanpa tanggal/tahun</option></select></label> : <label>Jenis dokumen<select value={filter.kind} onChange={e => onChange({ kind: e.target.value })}><option value="">Semua jenis</option>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}<button className={styles.button}>Cari</button>{Object.values(filter).some(Boolean) && <button className={styles.quiet} type="button" onClick={() => onChange({ q: "", state: "", field: "", due: "", kind: "" })}>Reset filter</button>}</div></form>;
 }
 
-function Overview({ data, canEdit, destination, onAdd }: { data: SistuCatalog; canEdit: boolean; destination: (module: string, patch?: Record<string, string>) => string; onAdd: () => void }) {
-  const active = data.assets.filter(a => a.state !== "ARCHIVED"); const drafts = active.filter(a => a.state === "DRAFT"); const unknown = active.filter(a => assetDuePrecisions(a).includes("unknown")); const schedule = scheduleYears(active); const max = Math.max(1, ...schedule.map(s => s.count));
-  return <>
-    <section className={styles.section}><div className={styles.sectionHead}><h3>Perlu ditinjau</h3><span className={styles.note}>{active.length} alat · {data.documents.filter(d => d.state !== "ARCHIVED").length} dokumen tercatat</span></div>{active.length ? <ul className={styles.reviewList}>{drafts.length > 0 && <li><div><strong>{drafts.length} rekaman alat masih berupa draf</strong><p>Tinjau identitas, jadwal dan sumber sebelum dipakai sebagai rekaman operasional.</p></div><Link href={destination("equipment", { state: "DRAFT" })}>Tinjau</Link></li>}{unknown.length > 0 && <li><div><strong>{unknown.length} alat tanpa tanggal/tahun jadwal</strong><p>Keterangan sumber dipertahankan; tidak dianggap terlambat atau tidak perlu kalibrasi.</p></div><Link href={destination("equipment", { due: "unknown" })}>Buka</Link></li>}<li><div><strong>Pengajuan CMC dan bukti teknis</strong><p>Lanjutkan pengajuan serta riwayat yang sudah ada.</p></div><Link href="/scientific/cmc">Buka</Link></li></ul> : <Empty title="Mulai dari rekaman peralatan dan buktinya" text={canEdit ? "Tambahkan alat dari daftar yang digunakan laboratorium, lalu hubungkan kalibrasi dan dokumennya." : "Belum ada master alat pada laboratorium ini. Rekaman akan tampil setelah dicatat oleh PIC."} />}{!active.length && canEdit && <button className={styles.primary} onClick={onAdd}>Tambah alat pertama</button>}</section>
-    <div className={styles.columns}><section className={styles.section}><div className={styles.sectionHead}><h3>Jadwal ulang yang tercatat</h3><Link href={destination("equipment")}>Lihat alat →</Link></div><p className={styles.note}>Jumlah jadwal fungsi alat per tahun · termasuk draf sumber</p>{schedule.length ? <div className={styles.barRows} role="img" aria-label={schedule.map(s => s.label + ": " + s.count + " jadwal").join("; ")}>{schedule.map(s => <div className={styles.barRow} key={s.label}><span>{s.label}</span><span className={styles.barTrack} aria-hidden="true"><i style={{ width: s.count / max * 100 + "%" }} /></span><strong>{s.count}</strong></div>)}</div> : <Empty title="Jadwal belum tersedia" text="Grafik terisi setelah tanggal atau tahun jadwal dicatat." />}<p className={styles.note}>Satu alat dapat memiliki beberapa jadwal fungsi. Tanggal lengkap dan tahun saja tersedia pada rincian.</p></section><section className={styles.section}><div className={styles.sectionHead}><h3>Dokumen dan bukti</h3><Link href={destination("documents")}>Buka katalog →</Link></div>{data.documents.length ? <ul className={styles.reviewList}>{data.documents.filter(d => d.state !== "ARCHIVED").slice(0, 4).map(d => <li key={d.id}><div><strong>{d.title}</strong><p>{documentKinds[d.kind]} · {stateLabels[d.state]}</p></div><Link href={destination("documents", { document: d.id })}>Buka</Link></li>)}</ul> : <Empty title="Simpan bukti pada objek yang digunakan" text="Dokumen dapat ditambahkan dari alat dan ditautkan kembali saat diperlukan, dengan versi sebelumnya tetap tersedia." />}</section></div>
-  </>;
-}
 
 function EquipmentDetail({ detail, back, documentHref, onEdit, onCalibration, onDocument, onLink }: { detail: AssetDetail; back: string; documentHref: (id: string) => string; onEdit: () => void; onCalibration: () => void; onDocument: () => void; onLink: () => void }) {
   const a = detail.item; const [tab, setTab] = useState("identity");

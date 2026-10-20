@@ -23,10 +23,10 @@ export default function CmcInsights({ scope, initial, workspaceLab }: { scope: D
     const controller = new AbortController();
     const get = async (url: string) => { const response = await apiFetch(url, { credentials: "same-origin", cache: "no-store", signal: controller.signal }); const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Data CMC belum dapat dimuat."); return body; };
     Promise.all([get("/api/cmc?" + queryString), detailId ? get("/api/cmc/" + encodeURIComponent(detailId)) : Promise.resolve(undefined)])
-      .then(([data, detail]) => { if (!controller.signal.aborted) setState({ query: queryString + detailId, data, detail }); })
+      .then(([data, detail]) => { if (workspaceLab && detail && detail.record.laboratoryId !== workspaceLab.id) throw new Error("Pengajuan ini berada pada laboratorium lain. Buka dari ruang kerja laboratorium yang sesuai."); if (!controller.signal.aborted) setState({ query: queryString + detailId, data, detail }); })
       .catch(cause => { if (!controller.signal.aborted) setState({ query: queryString + detailId, error: cause.message }); });
     return () => controller.abort();
-  }, [queryString, detailId, retry]);
+  }, [queryString, detailId, retry, workspaceLab]);
   const current = state?.query === queryString + detailId ? state : undefined, data = current?.data, detail = current?.detail;
   useEffect(() => { if (detail) heading.current?.focus(); }, [detail]);
   const navigate = (changes: Record<string, string>, id = "") => {

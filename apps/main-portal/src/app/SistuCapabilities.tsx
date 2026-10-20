@@ -20,8 +20,9 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
  const query = new URLSearchParams({ lab: lab.id, kind: view.kind });
  for (const key of ["q", "state", "field", "year", "p"]) if (params.get(key)) query.set(key, params.get(key)!);
  const list = useSistuRequest<Catalog>(view.kind !== "CMC" ? "/api/sistu/capabilities?" + query : null, refresh);
- const detail = useSistuRequest<CapabilityDetail>(id && view.kind !== "CMC" ? "/api/sistu/capabilities/" + id : null, refresh);
- const item = detail.data?.item, version = detail.data?.versions.find(v => v.id === params.get("version")) ?? item?.latest;
+ const detail = useSistuRequest<CapabilityDetail>(id && view.kind !== "CMC" ? "/api/sistu/capabilities/" + id + "?lab=" + lab.id : null, refresh);
+ const item = detail.data?.item, requestedVersion = params.get("version") || "", version = requestedVersion ? detail.data?.versions.find(v => v.id === requestedVersion) : item?.latest;
+ const detailError = detail.error || (item && item.kind !== view.kind ? "Rekaman ini berada pada tab yang berbeda. Kembali ke daftar untuk memilih rekaman." : detail.data && requestedVersion && !version ? "Versi yang diminta tidak ditemukan pada rekaman ini." : "");
  const href = (patch: Record<string, string>) => { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); next.set("lab", lab.id); return "/sistu/capabilities?" + next; };
  const navigate = (patch: Record<string, string>) => transition(() => router.replace(href(patch), { scroll: false }));
  async function download() { try { await sistuDownload("/api/sistu/capabilities/export?" + query, "kapabilitas-sistu.xlsx"); setNotice("Unduhan seluruh versi pada filter ini dimulai."); } catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan gagal."); } }
@@ -31,7 +32,7 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
    {notice && <p role="status" className={styles.notice}>{notice}</p>}
    {id ? <>
     <Link className={styles.back} href={href({ record: "", version: "" })}>← Daftar {view.label.toLocaleLowerCase()}</Link>
-    {detail.error ? <p className={styles.error} role="alert">{detail.error}</p> : !item || !version ? <p role="status">Memuat rekaman…</p> : <>
+    {detailError ? <p className={styles.error} role="alert">{detailError}</p> : !item || !version ? <p role="status">Memuat rekaman…</p> : <>
      <div className={styles.detailHeading}><div><p className={styles.note}>{item.code}</p><h2>{version.title}</h2><p>{version.fields.join(" · ")} <span className={styles.tag}>{stateLabels[version.state]}</span></p></div><button className={styles.primary} onClick={() => setForm(true)}>Catat versi / perbaikan</button></div>
      <div className={styles.toolbar}><label className={styles.versionPicker}>Versi tersimpan<select disabled={pending} value={version.id} onChange={e => navigate({ version: e.target.value })}>{detail.data!.versions.map(v => <option key={v.id} value={v.id}>{v.sequence} · {v.label || v.title} · {stateLabels[v.state]}</option>)}</select></label><span className={styles.note}>Urutan penyimpanan; versi berlaku mengikuti bukti pengesahan.</span></div>
      <div className={styles.tabs} role="tablist" aria-label="Rincian kapabilitas">{[["record", "Ringkasan rekaman"], ["evidence", "Bukti terkait"], ["history", "Riwayat"]].map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>
@@ -59,7 +60,7 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
      <p className={styles.sourceNote}>Kandidat arsip masih draf sampai ditinjau PIC. Versi terakhir dicatat belum tentu versi yang berlaku. Bukti dan riwayat lengkap tersedia pada Rincian.</p>
     </section>}
    </>}
-   {form && <CapabilityForm key={view.kind + (item?.id || "new")} kind={view.kind as CapabilityKind} lab={lab} item={id ? item : undefined} initial={id ? item?.latest : undefined} onClose={() => setForm(false)} onSaved={saved => { setForm(false); setRefresh(n => n + 1); setNotice("Versi tersimpan; riwayat dan bukti sebelumnya tetap tersedia."); navigate({ record: saved, version: "" }); }} />}
+   {form && !detailError && <CapabilityForm key={view.kind + (item?.id || "new") + (version?.id || "")} kind={view.kind as CapabilityKind} lab={lab} item={id ? item : undefined} initial={id ? version : undefined} onClose={() => setForm(false)} onSaved={saved => { setForm(false); setRefresh(n => n + 1); setNotice("Versi tersimpan; riwayat dan bukti sebelumnya tetap tersedia."); navigate({ record: saved, version: "" }); }} />}
   </>}
  </>;
 }

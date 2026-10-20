@@ -63,6 +63,20 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	}
 	api := &API{db: db}
 	mux.HandleFunc("GET /api/sistu", api.overview)
+	mux.HandleFunc("GET /api/sistu/workspaces", api.workspaces)
+	mux.HandleFunc("GET /api/sistu/summary", api.summary)
+	mux.HandleFunc("GET /api/sistu/personnel", api.personnel)
+	mux.HandleFunc("GET /api/sistu/personnel/export", api.exportPersonnel)
+	mux.HandleFunc("GET /api/sistu/personnel/{id}", api.personnelDetail)
+	mux.HandleFunc("POST /api/sistu/personnel", api.savePersonnel)
+	mux.HandleFunc("PUT /api/sistu/personnel/{id}", api.savePersonnel)
+	mux.HandleFunc("POST /api/sistu/personnel/{id}/competence", api.addCompetence)
+	mux.HandleFunc("GET /api/sistu/environment", api.environment)
+	mux.HandleFunc("GET /api/sistu/environment/{id}", api.environmentDetail)
+	mux.HandleFunc("GET /api/sistu/environment/{id}/export", api.exportEnvironment)
+	mux.HandleFunc("POST /api/sistu/environment/preview", api.previewEnvironment)
+	mux.HandleFunc("POST /api/sistu/environment", api.createEnvironment)
+	mux.HandleFunc("PUT /api/sistu/environment/{id}", api.updateEnvironment)
 	mux.HandleFunc("GET /api/sistu/assets", api.listAssets)
 	mux.HandleFunc("GET /api/sistu/assets/export", api.exportAssets)
 	mux.HandleFunc("GET /api/sistu/assets/{id}", api.assetDetail)
@@ -188,7 +202,7 @@ func replay(r *http.Request, tx pgx.Tx, a access, common Common, hash string) (*
 	}
 	var m Mutation
 	var actor, savedHash, lab string
-	err = tx.QueryRow(r.Context(), `SELECT COALESCE(alat_id,dokumen_id)::text,revisi,COALESCE(aktor_id::text,''),hash_permintaan,laboratorium_id::text FROM riwayat_sistu WHERE id_permintaan=$1::uuid`, common.RequestID).Scan(&m.ID, &m.Revision, &actor, &savedHash, &lab)
+	err = tx.QueryRow(r.Context(), `SELECT COALESCE(alat_id,dokumen_id,personel_id,seri_lingkungan_id)::text,revisi,COALESCE(aktor_id::text,''),hash_permintaan,laboratorium_id::text FROM riwayat_sistu WHERE id_permintaan=$1::uuid`, common.RequestID).Scan(&m.ID, &m.Revision, &actor, &savedHash, &lab)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

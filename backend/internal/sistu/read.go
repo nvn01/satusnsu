@@ -44,6 +44,12 @@ func (api *API) scope(r *http.Request) (access, []string, error) {
 	if err != nil {
 		return a, nil, err
 	}
+	// Directors use the aggregate endpoint. Operational records and evidence
+	// are scoped to current laboratory managers, including on direct URLs.
+	a.labs = slices.DeleteFunc(a.labs, func(l Lab) bool { return !l.CanEdit })
+	if len(a.labs) == 0 {
+		return a, nil, fail(403, "Akun ini melihat rekap Sistu; rincian dikelola PIC laboratorium")
+	}
 	ids, err := a.filter(r)
 	return a, ids, err
 }

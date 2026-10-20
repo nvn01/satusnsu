@@ -147,6 +147,8 @@ model Laboratory {
   labAssets             LabAsset[]
   labDocuments          LabDocument[]
   sistuEvents           SistuEvent[]
+  personnel             LabPersonnel[]
+  environmentSeries     EnvironmentSeries[]
   importBatches         ImportBatch[]
   portalRecords         PortalRecord[]
   metricPublications    PortalMetricPublication[]
@@ -358,6 +360,7 @@ model LabAsset {
   attachments  Attachment[]
   documentLinks AssetDocumentLink[]
   sistuEvents SistuEvent[]
+  environmentSeries EnvironmentSeries[]
 
   @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, status])
@@ -451,6 +454,9 @@ model LabDocument {
   versions LabDocumentVersion[]
   assetLinks AssetDocumentLink[]
   sistuEvents SistuEvent[]
+  personnelSources LabPersonnel[]
+  competenceEvidence PersonnelCompetence[]
+  environmentSources EnvironmentSeries[]
   @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, recordState])
   @@map("dokumen_laboratorium")
@@ -498,6 +504,8 @@ model SistuEvent {
   laboratoryId String @map("laboratorium_id") @db.Uuid
   labAssetId String? @map("alat_id") @db.Uuid
   documentId String? @map("dokumen_id") @db.Uuid
+  personnelId String? @map("personel_id") @db.Uuid
+  environmentSeriesId String? @map("seri_lingkungan_id") @db.Uuid
   revision Int @map("revisi")
   kind String @map("jenis") @db.VarChar(32)
   actorId String? @map("aktor_id") @db.Uuid
@@ -508,11 +516,105 @@ model SistuEvent {
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
   labAsset LabAsset? @relation(fields: [labAssetId], references: [id], onDelete: Restrict)
   document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  personnel LabPersonnel? @relation(fields: [personnelId], references: [id], onDelete: Restrict)
+  environmentSeries EnvironmentSeries? @relation(fields: [environmentSeriesId], references: [id], onDelete: Restrict)
   actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
   @@unique([labAssetId, revision])
   @@unique([documentId, revision])
+  @@unique([personnelId, revision])
+  @@unique([environmentSeriesId, revision])
   @@index([laboratoryId, recordedAt])
   @@map("riwayat_sistu")
+}
+
+model LabPersonnel {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  name String @map("nama")
+  operationalRole String? @map("peran_operasional")
+  measurementFields String[] @default([]) @map("lingkup")
+  recordState String @default("DRAFT") @map("status_rekaman") @db.VarChar(16)
+  revision Int @default(0) @map("revisi")
+  sourceYear Int? @map("tahun_sumber")
+  sourceReference String @map("referensi_sumber")
+  sourceRecordKey String? @map("kunci_rekaman_sumber")
+  documentId String? @map("dokumen_id") @db.Uuid
+  notes String? @map("catatan")
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  competence PersonnelCompetence[]
+  events SistuEvent[]
+  @@unique([laboratoryId, sourceRecordKey])
+  @@index([laboratoryId, recordState])
+  @@map("personel_laboratorium")
+}
+
+model PersonnelCompetence {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  personnelId String @map("personel_id") @db.Uuid
+  sequence Int @map("urutan")
+  kind String @map("jenis") @db.VarChar(24)
+  title String @map("judul")
+  measurementField String @map("lingkup")
+  period String? @map("periode")
+  occurredAt DateTime? @map("tanggal") @db.Date
+  occurredYear Int? @map("tahun")
+  validUntil DateTime? @map("berlaku_sampai") @db.Date
+  result String? @map("hasil_dilaporkan")
+  evaluator String? @map("penilai")
+  recordState String @default("DRAFT") @map("status_rekaman") @db.VarChar(16)
+  sourceReference String @map("referensi_sumber")
+  documentId String? @map("dokumen_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  personnel LabPersonnel @relation(fields: [personnelId], references: [id], onDelete: Restrict)
+  document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  @@unique([personnelId, sequence])
+  @@map("kompetensi_personel")
+}
+
+model EnvironmentSeries {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  room String @map("ruang")
+  parameter String @map("parameter") @db.VarChar(24)
+  unit String @map("satuan") @db.VarChar(24)
+  sensor String? @map("sensor")
+  assetId String? @map("alat_id") @db.Uuid
+  year Int @map("tahun")
+  month Int? @map("bulan")
+  timePrecision String @map("ketelitian_waktu") @db.VarChar(16)
+  lowerBound Float? @map("batas_bawah")
+  upperBound Float? @map("batas_atas")
+  criteriaReference String? @map("referensi_batas")
+  sourceReference String @map("referensi_sumber")
+  sourceRecordKey String @map("kunci_rekaman_sumber")
+  documentId String? @map("dokumen_id") @db.Uuid
+  recordState String @default("DRAFT") @map("status_rekaman") @db.VarChar(16)
+  revision Int @default(0) @map("revisi")
+  notes String? @map("catatan")
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  asset LabAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  observations EnvironmentObservation[]
+  events SistuEvent[]
+  @@unique([laboratoryId, sourceRecordKey])
+  @@index([laboratoryId, year, room])
+  @@map("seri_lingkungan")
+}
+
+model EnvironmentObservation {
+  seriesId String @map("seri_id") @db.Uuid
+  sequence Int @map("urutan")
+  observedAt DateTime? @map("diamati_pada") @db.Timestamptz(6)
+  sourceLabel String @map("label_sumber")
+  value Float? @map("nilai")
+  derived Boolean @default(false) @map("turunan")
+  sourceCell String @map("sel_sumber")
+  series EnvironmentSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  @@id([seriesId, sequence])
+  @@map("pengamatan_lingkungan")
 }
 
 model ImportBatch {

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import { ChevronDown, Menu } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { apiFetch } from "../lib/portal-api";
 import { analysisPath } from "../lib/analysis-pages";
 import { navigationForProfile, pagesForProfile, profileLabel } from "../lib/executive-pages";
@@ -12,6 +12,7 @@ import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
+import { defaultSistuLab, sistuModules } from "../lib/sistu";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial" | "reports";
 const subscribeDate = () => () => undefined;
@@ -38,6 +39,7 @@ function Icon({ name }: { name: IconName }) {
 
 export default function PortalShell({ children, title = "Dashboard Kinerja SNSU MRB", subtitle = "Rekap capaian, layanan, dan kegiatan laboratorium.", section }: { children: React.ReactNode; title?: string; subtitle?: string; section?: string }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
   const [navScrolling, setNavScrolling] = useState(false);
   const scrollTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -53,7 +55,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const navigationGroups = profile ? navigationForProfile(profile) : [];
   const analysisPages = profile ? pagesForProfile(profile) : [];
   const label = profile ? profileLabel(profile) : "SNSU";
-  const sistuMode = section === "sistu" || profile === "lab" && pathname === "/";
+  const labContext = searchParams.get("lab") || defaultSistuLab(profile, user?.laboratories);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   useEffect(() => () => clearTimeout(scrollTimeout.current), []);
@@ -109,12 +111,13 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     else setMobileSidebarOpen((open) => !open);
   }
 
-  return <div className={`app-shell${sistuMode ? " sistu-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+  return <div className={`app-shell${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
-        <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link>
+        <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link>
         {navigationGroups.map(group => {
+          if (profile === "lab" && group.section === "sistu") return <div key="sistu" className="nav-group"><p className="nav-label">Sistu · menu laboratorium</p>{sistuModules.map(item => <Link key={item.slug} className={`nav-parent${pathname === "/sistu/" + item.slug ? " active" : ""}`} href={"/sistu/" + item.slug + "?" + new URLSearchParams({ lab: labContext })} aria-current={pathname === "/sistu/" + item.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={item.slug === "environment" ? "science" : item.slug === "documents" ? "reports" : "qms"} /></span><span>{item.label}</span></Link>)}</div>;
           if (group.href) return <Link href={group.href} key={group.section} className={`nav-parent${section === group.section ? " active" : ""}`} aria-current={section === group.section ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>;
           const override = groupOverrides[group.section];
           const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;

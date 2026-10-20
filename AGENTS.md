@@ -20,7 +20,7 @@
 
 - User correction on 19 October 2026: **one application and login at `data.satusnsu.site`** for directors, laboratory PICs, CMC and future Sistu. Implement operational modules in `apps/main-portal`; do not create separate laboratory frontends or logins.
 - `lab-massa` is retired. Its app and API mount are removed; old domain bookmarks only redirect to the main portal. Other historical frontend prototypes are not the architecture for future modules.
-- The root `backend/` is one Go API. Main-portal laboratory grants and current memberships enforce PIC read/write scope; director profiles keep their established read scope. A laboratory is a data/access entity, not a separate application.
+- The root `backend/` is one Go API. Main-portal laboratory grants and current memberships enforce PIC read/write scope. User correction on 20 October 2026: within Sistu, director/deputy profiles see scoped aggregate insights only; operational records, individual personnel evidence, document downloads and editing belong to current laboratory managers. Other director analytics keep their existing scope. A laboratory is a data/access entity, not a separate application.
 - Technical measurement models remain deferred until representative laboratory workbooks are supplied.
 
 ## Delivery environments

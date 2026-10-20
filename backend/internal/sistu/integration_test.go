@@ -167,7 +167,7 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 	})
 	t.Run("isolation and condition unknown", func(t *testing.T) {
 		code(t, call(mux, foreign, "GET", path, nil), 404)
-		code(t, call(mux, director, "GET", path, nil), 200)
+		code(t, call(mux, director, "GET", path, nil), 403)
 		var state *string
 		if err = db.QueryRow(ctx, `SELECT status::text FROM alat_laboratorium WHERE id=$1::uuid`, assetID).Scan(&state); err != nil || state != nil {
 			t.Fatal("unknown condition became ACTIVE")
@@ -266,7 +266,7 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			t.Fatal("download differs from uploaded evidence")
 		}
 		code(t, call(mux, foreign, "GET", file, nil), 404)
-		code(t, call(mux, director, "GET", file, nil), 200)
+		code(t, call(mux, director, "GET", file, nil), 403)
 		var count int
 		_ = db.QueryRow(ctx, `SELECT count(*) FROM riwayat_sistu WHERE alat_id=$1::uuid AND jenis='DOCUMENT_LINKED'`, assetID).Scan(&count)
 		if count != 1 {

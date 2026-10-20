@@ -10,20 +10,6 @@
   --topbar-height: 78px;
 }
 .dashboard-canvas { container-type: inline-size; padding: 20px 18px 30px; border-radius: 18px; }
-.sistu-shell { --sidebar-width:232px; background:#f4f7f9; }
-.sistu-shell .topbar { color:#183448; background:#fff; border-bottom:1px solid #dce5ea; }
-.sistu-shell .menu-button { color:#183448; }
-.sistu-shell .menu-button:focus-visible { outline-color:#086c94; }
-.sistu-shell .top-header { min-height:0; padding:0 32px; color:#183448; background:#f4f7f9; border-radius:0; }
-.sistu-shell .top-header::after { display:none; }
-.sistu-shell .page-intro { padding-top:26px; padding-bottom:8px; }
-.sistu-shell .page-intro h1 { color:#183448; font-family:"Segoe UI",Arial,sans-serif; font-size:28px; line-height:1.25; letter-spacing:-.4px; }
-.sistu-shell .page-intro p,.sistu-shell .page-kicker { color:#5c6f7c; }
-.sistu-shell .dashboard-canvas { margin:8px 18px; padding:20px 18px 30px; background:#f4f7f9; border:0; border-radius:0; box-shadow:none; }
-.sistu-shell .account-chevron { color:#496575; }
-.sistu-shell button[aria-label="Cari insight"] { color:#496575; border-color:#bfd0da; background:#f7fafc; }
-.sistu-shell button[aria-label="Cari insight"]:focus-visible { outline-color:#086c94; }
-@media(max-width:760px) { .sistu-shell .top-header { padding:0 20px; }.sistu-shell .page-intro h1 { font-size:25px; } }
 @media print { body.sistu-print-label * { visibility:hidden!important; }body.sistu-print-label [data-sistu-label],body.sistu-print-label [data-sistu-label] * { visibility:visible!important; } }
 .page-intro { padding-top: 26px; padding-bottom: 28px; }
 @media (max-width: 760px) { .dashboard-canvas { padding: 18px 10px 26px; } }

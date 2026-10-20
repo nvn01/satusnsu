@@ -2,31 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { assetDuePrecisions, assetSchedules, calibrationDue, conditionLabels, defaultSistuLab, documentKinds, duePrecision, eventLabels, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion, type LabAsset, type SistuCatalog, type SistuEvent, type SistuFilter } from "../lib/sistu";
+import { assetDuePrecisions, assetSchedules, calibrationDue, conditionLabels, defaultSistuLab, documentKinds, duePrecision, eventLabels, filterAssets, filterDocuments, scheduleYears, sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion, type LabAsset, type SistuCatalog, type SistuEvent, type SistuFilter, type SistuSummary } from "../lib/sistu";
 import { usePortalAccount } from "./PortalAccount";
 import SistuEditor, { type SistuForm } from "./SistuEditor";
 import styles from "./sistu.module.css";
-
-function useSistuRequest<T>(url: string | null, refresh: number) {
-  const key = url + ":" + refresh;
-  const [result, setResult] = useState<{ key: string; data?: T; error?: string }>({ key: "" });
-  useEffect(() => {
-    if (!url) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await apiFetch(url, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Data belum tersedia.");
-        if (!controller.signal.aborted) setResult({ key, data: body });
-      } catch (cause) { if (!controller.signal.aborted && !(cause instanceof DOMException && cause.name === "AbortError")) setResult({ key, error: cause instanceof Error ? cause.message : "Data belum dapat dimuat." }); }
-    })();
-    return () => controller.abort();
-  }, [url, key]);
-  return result.key === key ? result : { key };
-}
+import { useSistuRequest } from "../lib/use-sistu";
+import SistuPersonnel from "./SistuPersonnel";
+import SistuEnvironment from "./SistuEnvironment";
 
 export function SourceReference({ value }: { value: string }) {
   const url = value.match(/https:\/\/[^\s]+/)?.[0];
@@ -87,10 +71,12 @@ export default function SistuWorkspace({ module = "overview" }: { module?: strin
     if (current?.type === "document" && !current.document && !current.assetId) navigate({ document: id }, "/sistu/documents");
   }
   return <section className={styles.page} aria-label="Ruang kerja Sistu">
-    <div className={styles.scope}><div><h2>{selectedLab?.name ?? "Ruang kerja laboratorium"}</h2><p>{canEdit ? "Kelola rekaman, bukti, dan riwayat laboratorium." : "Ringkasan dan bukti sesuai cakupan akun."}</p></div>{catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => { setForm(null); navigate({ lab: e.target.value, asset: "", document: "", q: "", field: "", kind: "", due: "", state: "", p: "" }); }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}</div>
+    <div className={styles.scope}><div><Link className={styles.contextBack} href="/">Ruang kerja laboratorium</Link><h2>{selectedLab?.name ?? "Memuat laboratorium…"}</h2><p>Kelola rekaman, bukti, dan riwayat Sistu.</p></div>{catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => { setForm(null); navigate({ lab: e.target.value, asset: "", document: "", q: "", field: "", kind: "", due: "", state: "", p: "" }); }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}</div>
     <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
     {catalog.error ? <p className={styles.error} role="alert">{catalog.error} <button className={styles.quiet} onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p> : !catalog.data ? <p role="status">Memuat ruang kerja laboratorium…</p> : <>
-      {module === "overview" && <Overview data={catalog.data} canEdit={canEdit} destination={destination} onAdd={() => setForm({ type: "asset" })} />}
+      {module === "overview" && <><WorkspaceSections lab={selectedLab?.id || lab} destination={destination} /><Overview data={catalog.data} canEdit={canEdit} destination={destination} onAdd={() => setForm({ type: "asset" })} /></>}
+      {module === "personnel" && selectedLab && <SistuPersonnel key={lab} lab={selectedLab} documents={catalog.data.documents} />}
+      {module === "environment" && selectedLab && <SistuEnvironment key={lab} lab={selectedLab} documents={catalog.data.documents} assets={catalog.data.assets} />}
       {module === "equipment" && (selectedAsset ? <>{assetDetail.error ? <p className={styles.error} role="alert">{assetDetail.error}</p> : !assetDetail.data ? <p role="status">Memuat rincian alat…</p> : <EquipmentDetail detail={assetDetail.data} back={destination("equipment", Object.fromEntries([...params].filter(([key]) => !["asset", "lab"].includes(key))))} documentHref={id => destination("documents", { document: id })} onEdit={() => setForm({ type: "asset", asset: assetDetail.data!.item })} onCalibration={() => setForm({ type: "calibration", asset: assetDetail.data!.item })} onDocument={() => setForm({ type: "document", assetId: assetDetail.data!.item.id })} onLink={() => setForm({ type: "link", asset: assetDetail.data!.item, linked: assetDetail.data!.documents.map(d => d.id) })} />}</> : <>
         <div className={styles.toolbar}><div><h3>Daftar peralatan</h3><span className={styles.note}>{total} alat sesuai filter</span></div><div className={styles.actions}><button className={styles.button} disabled={downloading} onClick={() => download("assets")}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "asset" })}>Tambah alat</button>}</div></div>
         <Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />
@@ -110,6 +96,12 @@ export default function SistuWorkspace({ module = "overview" }: { module?: strin
 }
 
 function Empty({ title, text }: { title: string; text: string }) { return <div className={styles.empty}><strong>{title}</strong><p>{text}</p></div>; }
+function WorkspaceSections({ lab, destination }: { lab: string; destination: (module: string) => string }) {
+  const { data } = useSistuRequest<SistuSummary>("/api/sistu/summary?lab=" + encodeURIComponent(lab));
+  const recap = data?.labs[0];
+  const sections = [{ slug: "personnel", label: "Personel", description: "Profil, evaluasi, pelatihan, dan bukti kompetensi", count: recap ? recap.personnel + " profil · " + recap.personnelDrafts + " draf" : "" }, { slug: "equipment", label: "Peralatan", description: "Identitas alat, kalibrasi per fungsi, dan riwayat", count: recap ? recap.equipment + " alat" : "" }, { slug: "environment", label: "Lingkungan", description: "Grafik pengamatan menurut ruang, sensor, dan periode", count: recap ? recap.series + " seri pengamatan" : "" }, { slug: "documents", label: "Dokumen", description: "Bukti sumber bersama dan versi yang tetap tersimpan", count: recap ? recap.documents + " dokumen" : "" }];
+  return <div className={styles.workspaceGrid}>{sections.map(s => <Link className={styles.workspaceCard} key={s.slug} href={destination(s.slug)}><h3>{s.label} →</h3><p>{s.description}</p><span className={styles.note}>{s.count}</span></Link>)}</div>;
+}
 function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) { return pages > 1 || page > 1 ? <nav className={styles.pagination} aria-label="Halaman daftar Sistu"><button className={styles.button} disabled={page <= 1} onClick={() => onChange(page - 1)}>Sebelumnya</button><span>Halaman {page} / {pages}</span><button className={styles.button} disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</button></nav> : null; }
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {
   const [query, setQuery] = useState(filter.q);

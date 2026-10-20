@@ -193,6 +193,7 @@ model User {
   cmcEvents                  CmcStatusEvent[]
   feedbackEvents             FeedbackFollowupEvent[] @relation("FeedbackActor")
   feedbackAssignments        FeedbackFollowupEvent[] @relation("FeedbackAssignee")
+  cooperationVersions        CooperationVersion[]
 
   @@map("pengguna")
 }
@@ -494,6 +495,63 @@ model SistuFileContent {
   content Bytes @map("isi") @db.ByteA
   attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
   @@map("isi_berkas_sistu")
+}
+
+// Cooperation is institution-scoped; laboratory/private Sistu grants do not apply.
+model CooperationRecord {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind String @map("jenis") @db.VarChar(20)
+  directorate String @map("cakupan") @db.VarChar(16)
+  identityKey String @map("kunci_identitas")
+  sourceKey String? @unique @map("kunci_sumber")
+  revision Int @default(0) @map("revisi")
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  versions CooperationVersion[] @relation("CooperationVersions")
+  childVersions CooperationVersion[] @relation("CooperationParent")
+  @@unique([directorate, kind, identityKey])
+  @@map("rekaman_kerja_sama")
+}
+
+model CooperationVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  sequence Int @map("urutan")
+  parentId String? @map("induk_id") @db.Uuid
+  data Json @map("data")
+  reason String @map("alasan")
+  actorId String? @map("aktor_id") @db.Uuid
+  requestId String? @unique @map("id_permintaan") @db.Uuid
+  requestHash String? @map("hash_permintaan") @db.Char(64)
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  record CooperationRecord @relation("CooperationVersions", fields: [recordId], references: [id], onDelete: Restrict)
+  parent CooperationRecord? @relation("CooperationParent", fields: [parentId], references: [id], onDelete: Restrict)
+  proofs CooperationProof[]
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@unique([recordId, sequence])
+  @@map("versi_kerja_sama")
+}
+
+model CooperationFile {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  directorate String @map("cakupan") @db.VarChar(16)
+  checksum String @map("checksum_sha256") @db.Char(64)
+  fileName String @map("nama_berkas")
+  mediaType String @map("jenis_media") @db.VarChar(128)
+  content Bytes @map("isi") @db.ByteA
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  proofs CooperationProof[]
+  @@unique([directorate, checksum])
+  @@map("berkas_kerja_sama")
+}
+
+model CooperationProof {
+  versionId String @map("versi_id") @db.Uuid
+  fileId String @map("berkas_id") @db.Uuid
+  reference String @map("referensi")
+  version CooperationVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  file CooperationFile @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  @@id([versionId, fileId])
+  @@map("bukti_kerja_sama")
 }
 
 // Shared immutable version/evidence mechanism; KAN and CMC keep their identities.

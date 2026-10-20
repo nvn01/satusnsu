@@ -21,6 +21,8 @@ func portalProfile(role string) string {
 		return "lab"
 	case "service_followup_mrb":
 		return "service"
+	case "cooperation_mrb", "cooperation_tk", "cooperation_snsu":
+		return "cooperation"
 	default:
 		return ""
 	}

@@ -13,6 +13,8 @@ import FeedbackFollowup from "./FeedbackFollowup";
 import SistuWorkspace from "./SistuWorkspace";
 import SistuInsights from "./SistuInsights";
 import SistuCmcRedirect from "./SistuCmcRedirect";
+import CooperationWorkspace from "./CooperationWorkspace";
+import CooperationInsights from "./CooperationInsights";
 import styles from "./analysis-detail.module.css";
 
 export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; feedback?: string; status?: string; q?: string; p?: string } }) {
@@ -22,6 +24,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
   const page = pagesForProfile(user.profile, scope).find(item => item.section === section && item.slug === slug);
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
+  if (section === "cooperation") return user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights slug={slug} />;
   if (section === "sistu") return user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights />;
   if (user.profile === "lab" && section === "scientific" && slug === "cmc") return <SistuCmcRedirect initial={initial} />;
   if (page.slug === "feedback-followup") return <FeedbackFollowup key={JSON.stringify([scope, initial])} scope={scope} initial={initial} />;

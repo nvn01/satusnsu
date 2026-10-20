@@ -48,7 +48,10 @@ test("lab entry and navigation expose MRB only and unknown sources remain unmapp
   assert.deepEqual(mrbLaboratories.map(lab => lab.field), ["massa", "panjang", "akustik", "radiasipengion", "biologi"]);
   for (const page of analysisPages) {
     assert.equal(new Set(page.charts.map(chart => chart.id)).size, page.charts.length, page.slug);
-    assert.ok(!page.charts.length === !!page.pending, page.slug);
+    if (page.section === "cooperation") {
+      assert.equal(page.pending, undefined, "cooperation now uses its dedicated insight API");
+      assert.equal(page.charts.length, 0);
+    } else assert.ok(!page.charts.length === !!page.pending, page.slug);
   }
   const unknown = dashboardDestination({ view: "mrb", metric: "not-imported" });
   assert.equal(unknown, undefined);

@@ -38,6 +38,9 @@ func run() error {
 	case "00400":
 		role = "service_followup_mrb"
 		name = "PIC Tim Layanan MRB (sementara)"
+	case "00500":
+		role = "cooperation_snsu"
+		name = "PIC Tim Kerja Sama SNSU (sementara)"
 	default:
 		return fmt.Errorf("account is outside the reviewed provisioning scope")
 	}

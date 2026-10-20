@@ -134,6 +134,11 @@ func TestIsolatedCooperationJourneys(t *testing.T) {
 	if !strings.HasPrefix(dbname, "p02_test") {
 		t.Fatal("Refusing fixtures outside isolated p02_test copy")
 	}
+	// A restored production copy may already contain the initial P06 import.
+	// Only these four feature tables are reset, after the isolated-name guard.
+	if _, e = db.Exec(ctx, `TRUNCATE bukti_kerja_sama,berkas_kerja_sama,versi_kerja_sama,rekaman_kerja_sama`); e != nil {
+		t.Fatal(e)
+	}
 	var massa string
 	if e = db.QueryRow(ctx, `SELECT id::text FROM laboratorium WHERE kode='SNSU-MASSA'`).Scan(&massa); e != nil {
 		t.Fatal(e)
@@ -352,6 +357,12 @@ func TestIsolatedCooperationJourneys(t *testing.T) {
 		proofs, _ := f.GetRows("Bukti")
 		if len(rows) != 2 || len(history) != 4 || len(proofs) != 4 {
 			t.Fatalf("export counts %d/%d/%d", len(rows), len(history), len(proofs))
+		}
+		for sheet, want := range map[string]string{"Rekaman": "A1:AD2", "Riwayat": "A1:AD4", "Bukti": "A1:G4", "Definisi": "A1:B9"} {
+			bounds, err := f.GetSheetDimension(sheet)
+			if err != nil || bounds != want {
+				t.Fatalf("streaming-reader bounds for %s: %s, %v", sheet, bounds, err)
+			}
 		}
 		formula, _ := f.GetCellFormula("Rekaman", "F2")
 		literal, _ := f.GetCellValue("Rekaman", "F2")

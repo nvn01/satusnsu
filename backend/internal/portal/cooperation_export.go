@@ -174,6 +174,19 @@ func (api *spartaAPI) cooperationExport(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	// Streaming readers honor the worksheet's declared used range. Excelize's
+	// default A1 dimension otherwise hides valid rows from those readers.
+	for sheet, bounds := range map[string]string{
+		"Rekaman":  "A1:AD" + strconv.Itoa(len(items)+1),
+		"Riwayat":  "A1:AD" + strconv.Itoa(rh-1),
+		"Bukti":    "A1:G" + strconv.Itoa(rp-1),
+		"Definisi": "A1:B" + strconv.Itoa(len(definitions)+1),
+	} {
+		if e = f.SetSheetDimension(sheet, bounds); e != nil {
+			coopError(w, e)
+			return
+		}
+	}
 	body, e := f.WriteToBuffer()
 	if e != nil {
 		coopError(w, e)

@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -308,7 +309,13 @@ func (api *API) download(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-func exportBook(w http.ResponseWriter, title, name string, headers []string, rows [][]string) error {
+type exportSheet struct {
+	name    string
+	headers []string
+	rows    [][]string
+}
+
+func exportBook(w http.ResponseWriter, title, name string, headers []string, rows [][]string, extra ...exportSheet) error {
 	book := excelize.NewFile()
 	defer book.Close()
 	_ = book.SetSheetName("Sheet1", "Data")
@@ -335,6 +342,28 @@ func exportBook(w http.ResponseWriter, title, name string, headers []string, row
 		_ = book.SetCellStr("Keterangan", fmt.Sprintf("A%d", i+1), text)
 	}
 	_ = book.SetColWidth("Keterangan", "A", "A", 110)
+	for _, sheet := range extra {
+		if _, err := book.NewSheet(sheet.name); err != nil {
+			return err
+		}
+		for i, h := range sheet.headers {
+			cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+			_ = book.SetCellStr(sheet.name, cell, h)
+			_ = book.SetCellStyle(sheet.name, cell, cell, style)
+		}
+		for r, row := range sheet.rows {
+			for c, value := range row {
+				cell, _ := excelize.CoordinatesToCellName(c+1, r+2)
+				_ = book.SetCellStr(sheet.name, cell, value)
+			}
+		}
+		end, _ := excelize.ColumnNumberToName(len(sheet.headers))
+		_ = book.SetColWidth(sheet.name, "A", end, 26)
+		_ = book.SetPanes(sheet.name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
+		if len(sheet.rows) > 0 {
+			_ = book.AutoFilter(sheet.name, "A1:"+end+strconv.Itoa(len(sheet.rows)+1), nil)
+		}
+	}
 	buffer, err := book.WriteToBuffer()
 	if err != nil {
 		return err

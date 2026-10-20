@@ -36,6 +36,7 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
     { section: "sistu", slug: "personnel", label: "Personel", charts: [] },
     { section: "sistu", slug: "equipment", label: "Peralatan", charts: [] },
     { section: "sistu", slug: "environment", label: "Lingkungan", charts: [] },
+    { section: "sistu", slug: "capabilities", label: "Kapabilitas & Metode", charts: [] },
     { section: "sistu", slug: "documents", label: "Dokumen", charts: [] },
   ];
   const followup: AnalysisPage = { section: "services", slug: "feedback-followup", label: "Tindak lanjut masukan", charts: [] };
@@ -50,7 +51,7 @@ export function navigationForProfile(profile: PortalProfile): readonly Navigatio
   const followup: NavigationGroup = { label: "Tindak lanjut masukan", section: "services", icon: "service", href: "/services/feedback-followup" };
   const sistu: NavigationGroup = { label: "Rekap Sistu lab", section: "sistu", icon: "qms", href: "/sistu/overview" };
   if (profile === "service") return [followup];
-  if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, { label: "Pengajuan CMC", section: "scientific", icon: "science", href: "/scientific/cmc" }, followup];
+  if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, followup];
   return profile === "mrb" ? [...navigationGroups, sistu, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }] : [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
     { label: "Layanan", section: "services", icon: "service" as const },

@@ -65,6 +65,16 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	mux.HandleFunc("GET /api/sistu", api.overview)
 	mux.HandleFunc("GET /api/sistu/workspaces", api.workspaces)
 	mux.HandleFunc("GET /api/sistu/summary", api.summary)
+	mux.HandleFunc("GET /api/sistu/capabilities", api.capabilities)
+	mux.HandleFunc("GET /api/sistu/capabilities/export", api.exportCapabilities)
+	mux.HandleFunc("GET /api/sistu/capabilities/{id}", api.capabilityDetail)
+	mux.HandleFunc("POST /api/sistu/capabilities", api.saveCapability)
+	mux.HandleFunc("PUT /api/sistu/capabilities/{id}", api.saveCapability)
+	mux.HandleFunc("GET /api/sistu/evidence/options", api.evidenceOptions)
+	mux.HandleFunc("POST /api/sistu/capabilities/{id}/evidence", api.addCapabilityEvidence)
+	mux.HandleFunc("POST /api/sistu/capabilities/{id}/evidence/{evidence}/cancel", api.cancelCapabilityEvidence)
+	mux.HandleFunc("GET /api/sistu/cmc/{id}/evidence", api.cmcEvidence)
+	mux.HandleFunc("POST /api/sistu/cmc/{id}/evidence", api.addCmcEvidence)
 	mux.HandleFunc("GET /api/sistu/personnel", api.personnel)
 	mux.HandleFunc("GET /api/sistu/personnel/export", api.exportPersonnel)
 	mux.HandleFunc("GET /api/sistu/personnel/{id}", api.personnelDetail)
@@ -202,7 +212,7 @@ func replay(r *http.Request, tx pgx.Tx, a access, common Common, hash string) (*
 	}
 	var m Mutation
 	var actor, savedHash, lab string
-	err = tx.QueryRow(r.Context(), `SELECT COALESCE(alat_id,dokumen_id,personel_id,seri_lingkungan_id)::text,revisi,COALESCE(aktor_id::text,''),hash_permintaan,laboratorium_id::text FROM riwayat_sistu WHERE id_permintaan=$1::uuid`, common.RequestID).Scan(&m.ID, &m.Revision, &actor, &savedHash, &lab)
+	err = tx.QueryRow(r.Context(), `SELECT COALESCE(alat_id,dokumen_id,personel_id,seri_lingkungan_id,kapabilitas_id)::text,revisi,COALESCE(aktor_id::text,''),hash_permintaan,laboratorium_id::text FROM riwayat_sistu WHERE id_permintaan=$1::uuid`, common.RequestID).Scan(&m.ID, &m.Revision, &actor, &savedHash, &lab)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

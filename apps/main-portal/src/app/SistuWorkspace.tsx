@@ -11,6 +11,7 @@ import styles from "./sistu.module.css";
 import { useSistuRequest } from "../lib/use-sistu";
 import SistuPersonnel from "./SistuPersonnel";
 import SistuEnvironment from "./SistuEnvironment";
+import SistuCapabilities from "./SistuCapabilities";
 
 export function SourceReference({ value }: { value: string }) {
   const url = value.match(/https:\/\/[^\s]+/)?.[0];
@@ -77,6 +78,7 @@ export default function SistuWorkspace({ module = "overview" }: { module?: strin
       {module === "overview" && <><WorkspaceSections lab={selectedLab?.id || lab} destination={destination} /><Overview data={catalog.data} canEdit={canEdit} destination={destination} onAdd={() => setForm({ type: "asset" })} /></>}
       {module === "personnel" && selectedLab && <SistuPersonnel key={lab} lab={selectedLab} documents={catalog.data.documents} />}
       {module === "environment" && selectedLab && <SistuEnvironment key={lab} lab={selectedLab} documents={catalog.data.documents} assets={catalog.data.assets} />}
+      {module === "capabilities" && selectedLab && <SistuCapabilities key={lab} lab={selectedLab} />}
       {module === "equipment" && (selectedAsset ? <>{assetDetail.error ? <p className={styles.error} role="alert">{assetDetail.error}</p> : !assetDetail.data ? <p role="status">Memuat rincian alat…</p> : <EquipmentDetail detail={assetDetail.data} back={destination("equipment", Object.fromEntries([...params].filter(([key]) => !["asset", "lab"].includes(key))))} documentHref={id => destination("documents", { document: id })} onEdit={() => setForm({ type: "asset", asset: assetDetail.data!.item })} onCalibration={() => setForm({ type: "calibration", asset: assetDetail.data!.item })} onDocument={() => setForm({ type: "document", assetId: assetDetail.data!.item.id })} onLink={() => setForm({ type: "link", asset: assetDetail.data!.item, linked: assetDetail.data!.documents.map(d => d.id) })} />}</> : <>
         <div className={styles.toolbar}><div><h3>Daftar peralatan</h3><span className={styles.note}>{total} alat sesuai filter</span></div><div className={styles.actions}><button className={styles.button} disabled={downloading} onClick={() => download("assets")}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "asset" })}>Tambah alat</button>}</div></div>
         <Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />
@@ -100,6 +102,7 @@ function WorkspaceSections({ lab, destination }: { lab: string; destination: (mo
   const { data } = useSistuRequest<SistuSummary>("/api/sistu/summary?lab=" + encodeURIComponent(lab));
   const recap = data?.labs[0];
   const sections = [{ slug: "personnel", label: "Personel", description: "Profil, evaluasi, pelatihan, dan bukti kompetensi", count: recap ? recap.personnel + " profil · " + recap.personnelDrafts + " draf" : "" }, { slug: "equipment", label: "Peralatan", description: "Identitas alat, kalibrasi per fungsi, dan riwayat", count: recap ? recap.equipment + " alat" : "" }, { slug: "environment", label: "Lingkungan", description: "Grafik pengamatan menurut ruang, sensor, dan periode", count: recap ? recap.series + " seri pengamatan" : "" }, { slug: "documents", label: "Dokumen", description: "Bukti sumber bersama dan versi yang tetap tersimpan", count: recap ? recap.documents + " dokumen" : "" }];
+  sections.splice(3, 0, { slug: "capabilities", label: "Kapabilitas & Metode", description: "Metode, jaminan hasil, pengajuan CMC, dan lingkup KAN", count: "Versi dan bukti sumber dalam satu ruang kerja" });
   return <div className={styles.workspaceGrid}>{sections.map(s => <Link className={styles.workspaceCard} key={s.slug} href={destination(s.slug)}><h3>{s.label} →</h3><p>{s.description}</p><span className={styles.note}>{s.count}</span></Link>)}</div>;
 }
 function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) { return pages > 1 || page > 1 ? <nav className={styles.pagination} aria-label="Halaman daftar Sistu"><button className={styles.button} disabled={page <= 1} onClick={() => onChange(page - 1)}>Sebelumnya</button><span>Halaman {page} / {pages}</span><button className={styles.button} disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</button></nav> : null; }

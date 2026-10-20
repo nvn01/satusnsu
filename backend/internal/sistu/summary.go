@@ -63,10 +63,15 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	years, err := loadRows[int](r.Context(), api.db, `SELECT to_jsonb(y) FROM(SELECT DISTINCT tahun y FROM seri_lingkungan WHERE laboratorium_id=ANY($1::uuid[]) UNION SELECT DISTINCT COALESCE(tahun,extract(year FROM tanggal)::int) FROM kompetensi_personel k JOIN personel_laboratorium p ON p.id=k.personel_id WHERE p.laboratorium_id=ANY($1::uuid[])) v WHERE y IS NOT NULL ORDER BY y DESC`, ids)
+	years, err := loadRows[int](r.Context(), api.db, `SELECT to_jsonb(y) FROM(SELECT DISTINCT tahun y FROM seri_lingkungan WHERE laboratorium_id=ANY($1::uuid[]) UNION SELECT DISTINCT COALESCE(tahun,extract(year FROM tanggal)::int) FROM kompetensi_personel k JOIN personel_laboratorium p ON p.id=k.personel_id WHERE p.laboratorium_id=ANY($1::uuid[]) UNION SELECT DISTINCT COALESCE(v.tahun,extract(year FROM v.tanggal)::int) FROM rekaman_kapabilitas r JOIN versi_kapabilitas v ON v.rekaman_id=r.id WHERE r.laboratorium_id=ANY($1::uuid[]) AND r.jenis IN ('ASSURANCE','SCOPE') UNION SELECT DISTINCT tahun_pengajuan FROM kemampuan_cmc WHERE laboratorium_id=ANY($1::uuid[])) v WHERE y IS NOT NULL ORDER BY y DESC`, ids)
 	if err != nil {
 		respondError(w, err)
 		return
 	}
-	respond(w, 200, map[string]any{"laboratories": a.labs, "labs": labs, "environment": environment, "schedule": schedule, "years": years, "year": year})
+	capabilities, err := capabilitySummary(r.Context(), api.db, ids, year)
+	if err != nil {
+		respondError(w, err)
+		return
+	}
+	respond(w, 200, map[string]any{"laboratories": a.labs, "labs": labs, "environment": environment, "schedule": schedule, "years": years, "year": year, "capabilities": capabilities})
 }

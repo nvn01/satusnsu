@@ -149,6 +149,7 @@ model Laboratory {
   sistuEvents           SistuEvent[]
   personnel             LabPersonnel[]
   environmentSeries     EnvironmentSeries[]
+  capabilityRecords     CapabilityRecord[]
   importBatches         ImportBatch[]
   portalRecords         PortalRecord[]
   metricPublications    PortalMetricPublication[]
@@ -361,6 +362,7 @@ model LabAsset {
   documentLinks AssetDocumentLink[]
   sistuEvents SistuEvent[]
   environmentSeries EnvironmentSeries[]
+  capabilityEvidence CapabilityEvidence[]
 
   @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, status])
@@ -384,6 +386,7 @@ model AssetCalibration {
   createdAt         DateTime  @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
 
   labAsset LabAsset @relation(fields: [labAssetId], references: [id], onDelete: Cascade)
+  capabilityEvidence CapabilityEvidence[]
 
   @@index([labAssetId, calibratedAt])
   @@map("kalibrasi_alat")
@@ -477,6 +480,7 @@ model LabDocumentVersion {
   createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
   document LabDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
   attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
+  capabilityEvidence CapabilityEvidence[]
   @@unique([documentId, sequence])
   @@map("versi_dokumen_laboratorium")
 }
@@ -486,6 +490,96 @@ model SistuFileContent {
   content Bytes @map("isi") @db.ByteA
   attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Restrict)
   @@map("isi_berkas_sistu")
+}
+
+// Shared immutable version/evidence mechanism; KAN and CMC keep their identities.
+model CapabilityRecord {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  kind String @map("jenis") @db.VarChar(16)
+  code String @map("kode")
+  scopeId String? @unique @map("lingkup_id") @db.Uuid
+  cmcId String? @unique @map("cmc_id") @db.Uuid
+  revision Int @default(0) @map("revisi")
+  sourceKey String? @map("kunci_sumber")
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  scope ServiceScope? @relation(fields: [scopeId], references: [id], onDelete: Restrict)
+  cmc CmcCapability? @relation(fields: [cmcId], references: [id], onDelete: Restrict)
+  versions CapabilityVersion[]
+  evidence CapabilityEvidence[]
+  events SistuEvent[]
+  @@unique([laboratoryId, kind, code])
+  @@unique([laboratoryId, sourceKey])
+  @@map("rekaman_kapabilitas")
+}
+
+model CapabilityVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  sequence Int @map("urutan")
+  title String @map("judul")
+  fields String[] @default([]) @map("lingkup")
+  label String? @map("label_versi")
+  state String @default("DRAFT") @map("status_rekaman") @db.VarChar(16)
+  date DateTime? @map("tanggal") @db.Date
+  year Int? @map("tahun")
+  period String? @map("periode")
+  object String? @map("objek")
+  resultKind String? @map("jenis_hasil") @db.VarChar(32)
+  outcome String? @map("penilaian") @db.VarChar(24)
+  result String? @map("hasil_dilaporkan")
+  criteria String? @map("kriteria")
+  evaluator String? @map("penilai")
+  stage String? @map("tahap") @db.VarChar(16)
+  range String? @map("rentang")
+  unit String? @map("satuan")
+  uncertainty String? @map("ketidakpastian")
+  referenceMethod String? @map("metode_acuan")
+  methodSource String? @map("jenis_sumber_metode") @db.VarChar(16)
+  source String @map("referensi_sumber")
+  notes String? @map("catatan")
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  record CapabilityRecord @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  ownedEvidence CapabilityEvidence[] @relation("EvidenceOwner")
+  incomingEvidence CapabilityEvidence[] @relation("EvidenceTarget")
+  @@unique([recordId, sequence])
+  @@map("versi_kapabilitas")
+}
+
+model CapabilityEvidence {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  ownerVersionId String? @map("versi_pemilik_id") @db.Uuid
+  documentVersionId String? @map("versi_dokumen_id") @db.Uuid
+  capabilityVersionId String? @map("versi_kapabilitas_id") @db.Uuid
+  assetId String? @map("alat_id") @db.Uuid
+  calibrationId String? @map("kalibrasi_id") @db.Uuid
+  competenceId String? @map("kompetensi_id") @db.Uuid
+  environmentId String? @map("lingkungan_id") @db.Uuid
+  purpose String @map("tujuan")
+  section String? @map("referensi_bagian")
+  snapshot Json @default("{}") @map("cuplikan")
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  record CapabilityRecord @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  ownerVersion CapabilityVersion? @relation("EvidenceOwner", fields: [ownerVersionId], references: [id], onDelete: Restrict)
+  targetVersion CapabilityVersion? @relation("EvidenceTarget", fields: [capabilityVersionId], references: [id], onDelete: Restrict)
+  documentVersion LabDocumentVersion? @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
+  asset LabAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  calibration AssetCalibration? @relation(fields: [calibrationId], references: [id], onDelete: Restrict)
+  competence PersonnelCompetence? @relation(fields: [competenceId], references: [id], onDelete: Restrict)
+  environment EnvironmentSeries? @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+  retraction CapabilityEvidenceRetraction?
+  @@index([recordId, ownerVersionId])
+  @@map("bukti_kapabilitas")
+}
+
+model CapabilityEvidenceRetraction {
+  evidenceId String @id @map("bukti_id") @db.Uuid
+  reason String @map("alasan")
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  evidence CapabilityEvidence @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  @@map("pembatalan_bukti_kapabilitas")
 }
 
 model AssetDocumentLink {
@@ -506,6 +600,7 @@ model SistuEvent {
   documentId String? @map("dokumen_id") @db.Uuid
   personnelId String? @map("personel_id") @db.Uuid
   environmentSeriesId String? @map("seri_lingkungan_id") @db.Uuid
+  capabilityRecordId String? @map("kapabilitas_id") @db.Uuid
   revision Int @map("revisi")
   kind String @map("jenis") @db.VarChar(32)
   actorId String? @map("aktor_id") @db.Uuid
@@ -518,11 +613,13 @@ model SistuEvent {
   document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
   personnel LabPersonnel? @relation(fields: [personnelId], references: [id], onDelete: Restrict)
   environmentSeries EnvironmentSeries? @relation(fields: [environmentSeriesId], references: [id], onDelete: Restrict)
+  capabilityRecord CapabilityRecord? @relation(fields: [capabilityRecordId], references: [id], onDelete: Restrict)
   actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
   @@unique([labAssetId, revision])
   @@unique([documentId, revision])
   @@unique([personnelId, revision])
   @@unique([environmentSeriesId, revision])
+  @@unique([capabilityRecordId, revision])
   @@index([laboratoryId, recordedAt])
   @@map("riwayat_sistu")
 }
@@ -569,6 +666,7 @@ model PersonnelCompetence {
   recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
   personnel LabPersonnel @relation(fields: [personnelId], references: [id], onDelete: Restrict)
   document LabDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  capabilityEvidence CapabilityEvidence[]
   @@unique([personnelId, sequence])
   @@map("kompetensi_personel")
 }
@@ -599,6 +697,7 @@ model EnvironmentSeries {
   asset LabAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
   observations EnvironmentObservation[]
   events SistuEvent[]
+  capabilityEvidence CapabilityEvidence[]
   @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, year, room])
   @@map("seri_lingkungan")
@@ -1003,6 +1102,7 @@ model ServiceScope {
   updatedAt              DateTime              @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  sistuRecord CapabilityRecord?
 
   @@unique([laboratoryId, scopeCode])
   @@index([laboratoryId, accreditationState, status])
@@ -1035,6 +1135,7 @@ model CmcCapability {
   revision           Int                 @default(0) @map("revisi_catatan")
 
   laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  sistuRecord CapabilityRecord?
   sourceRow ImportRow? @relation(fields: [sourceRowId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   events CmcStatusEvent[]
 

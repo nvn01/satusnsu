@@ -1,5 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useTransition } from "react";
 import { monthLabels, type EnvironmentalAggregate, type SistuSummary } from "../lib/sistu";
 import { useSistuRequest } from "../lib/use-sistu";
 import { AggregateEnvironmentPlot, CountBars } from "./SistuCharts";
@@ -7,14 +8,15 @@ import styles from "./sistu.module.css";
 
 export default function SistuInsights() {
   const params = useSearchParams(), router = useRouter();
+  const [filterPending, startFilterTransition] = useTransition();
   const lab = params.get("lab") || "", year = params.get("year") || "2026";
   const { data, error } = useSistuRequest<SistuSummary>("/api/sistu/summary?" + new URLSearchParams({ lab, year }));
-  function filter(key: string, value: string) { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); router.replace("/sistu/overview?" + next, { scroll: false }); }
+  function filter(key: string, value: string) { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); startFilterTransition(() => router.replace("/sistu/overview?" + next, { scroll: false })); }
   const groups = new Map<string, EnvironmentalAggregate[]>();
   for (const r of data?.environment ?? []) { const key = [r.laboratoryId, r.room, r.parameter, r.unit].join("|"); groups.set(key, [...groups.get(key) ?? [], r]); }
   const total = (key: "equipment" | "personnel" | "personnelDrafts" | "withEvaluation" | "withTraining" | "documents" | "unknownCondition") => data?.labs.reduce((n, r) => n + r[key], 0) ?? 0;
   const dates = [...new Set(data?.environment.map(r => `${monthLabels[r.month] || "Tahun"} ${r.year}`) ?? [])];
-  return <section className={styles.page} aria-label="Insight Sistu laboratorium"><div className={styles.toolbar}><div><h2>Kesiapan rekaman laboratorium</h2><p className={styles.muted}>Rekap personel, peralatan, dan pemantauan lingkungan dari Sistu.</p></div><div className={styles.filters}><label>Laboratorium<select value={lab} onChange={e => filter("lab", e.target.value)}><option value="">Seluruh lab dalam akses</option>{data?.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label><label>Tahun pengamatan / evaluasi<select value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([2026, ...data?.years ?? []])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label></div></div>
+  return <section className={styles.page} aria-label="Insight Sistu laboratorium"><div className={styles.toolbar}><div><h2>Kesiapan rekaman laboratorium</h2><p className={styles.muted}>Rekap personel, peralatan, dan pemantauan lingkungan dari Sistu.</p></div><div className={styles.filters} aria-busy={filterPending}><label>Laboratorium<select disabled={filterPending} value={lab} onChange={e => filter("lab", e.target.value)}><option value="">Seluruh lab dalam akses</option>{data?.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label><label>Tahun pengamatan / evaluasi<select disabled={filterPending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([2026, ...data?.years ?? []])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label></div></div>
     {error ? <p className={styles.error} role="alert">{error}</p> : !data ? <p role="status">Memuat rekap Sistu…</p> : <>
       <div className={styles.statLine}><div><strong>{total("personnel")}</strong><span>rekaman personel</span></div><div><strong>{total("equipment")}</strong><span>rekaman alat</span></div><div><strong>{data.environment.reduce((n, r) => n + r.valid, 0).toLocaleString("id-ID")}</strong><span>nilai lingkungan · {year}</span></div></div>
       <p className={styles.sourceNote}>Cakupan awal Lab Massa. Angka menunjukkan rekaman yang tersedia; {total("personnelDrafts")} profil personel masih draf. Kelengkapan arsip bukan penetapan kompetensi atau kelayakan operasional.</p>

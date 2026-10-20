@@ -37,6 +37,7 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
     { section: "sistu", slug: "equipment", label: "Peralatan", charts: [] },
     { section: "sistu", slug: "environment", label: "Lingkungan", charts: [] },
     { section: "sistu", slug: "capabilities", label: "Kapabilitas & Metode", charts: [] },
+    { section: "sistu", slug: "quality", label: "Tindakan Mutu", charts: [] },
     { section: "sistu", slug: "documents", label: "Dokumen", charts: [] },
   ];
   const followup: AnalysisPage = { section: "services", slug: "feedback-followup", label: "Tindak lanjut masukan", charts: [] };

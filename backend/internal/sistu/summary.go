@@ -73,5 +73,24 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	respond(w, 200, map[string]any{"laboratories": a.labs, "labs": labs, "environment": environment, "schedule": schedule, "years": years, "year": year, "capabilities": capabilities})
+	works, err := workSummary(r.Context(), api.db, ids, year)
+	if err != nil {
+		respondError(w, err)
+		return
+	}
+	workYears, err := loadRows[int](r.Context(), api.db, `SELECT to_jsonb(y) FROM (SELECT DISTINCT COALESCE(NULLIF(v.rekaman->>'year','0')::int,NULLIF(left(v.rekaman->>'date',4),'')::int) y FROM pekerjaan_sistu w JOIN versi_pekerjaan_sistu v ON v.pekerjaan_id=w.id WHERE w.laboratorium_id=ANY($1::uuid[])) x WHERE y IS NOT NULL ORDER BY y DESC`, ids)
+	if err != nil {
+		respondError(w, err)
+		return
+	}
+	for _, y := range workYears {
+		found := false
+		for _, old := range years {
+			found = found || old == y
+		}
+		if !found {
+			years = append(years, y)
+		}
+	}
+	respond(w, 200, map[string]any{"laboratories": a.labs, "labs": labs, "environment": environment, "schedule": schedule, "years": years, "year": year, "capabilities": capabilities, "works": works})
 }

@@ -27,7 +27,7 @@ export const competenceLabels: Record<string, string> = { EVALUATION: "Evaluasi"
 export const parameterLabels: Record<string, string> = { TEMPERATURE: "Suhu", HUMIDITY: "Kelembapan relatif", PRESSURE: "Tekanan udara", DENSITY: "Densitas udara" };
 export const parameterUnits: Record<string, string[]> = { TEMPERATURE: ["°C"], HUMIDITY: ["%"], PRESSURE: ["Pa", "hPa"], DENSITY: ["kg/m³"] };
 export const monthLabels = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-export const sistuModules = [{ slug: "overview", label: "Ringkasan" }, { slug: "personnel", label: "Personel" }, { slug: "equipment", label: "Peralatan" }, { slug: "environment", label: "Lingkungan" }, { slug: "capabilities", label: "Kapabilitas & Metode" }, { slug: "documents", label: "Dokumen" }];
+export const sistuModules = [{ slug: "overview", label: "Ringkasan" }, { slug: "personnel", label: "Personel" }, { slug: "equipment", label: "Peralatan" }, { slug: "environment", label: "Lingkungan" }, { slug: "capabilities", label: "Kapabilitas & Metode" }, { slug: "quality", label: "Tindakan Mutu" }, { slug: "documents", label: "Dokumen" }];
 export function filterPersonnel(items: Personnel[], q: string, state: string, field: string) {
   return items.filter(p => (state ? p.state === state : p.state !== "ARCHIVED") && (!field || p.fields.includes(field)) && (!q.trim() || [p.name, p.role].join(" ").toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())));
 }

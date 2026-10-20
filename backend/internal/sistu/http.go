@@ -65,6 +65,12 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	mux.HandleFunc("GET /api/sistu", api.overview)
 	mux.HandleFunc("GET /api/sistu/workspaces", api.workspaces)
 	mux.HandleFunc("GET /api/sistu/summary", api.summary)
+	mux.HandleFunc("GET /api/sistu/works", api.works)
+	mux.HandleFunc("GET /api/sistu/works/options", api.workOptions)
+	mux.HandleFunc("GET /api/sistu/works/export", api.exportWorks)
+	mux.HandleFunc("GET /api/sistu/works/{id}", api.workDetail)
+	mux.HandleFunc("POST /api/sistu/works", api.saveWork)
+	mux.HandleFunc("PUT /api/sistu/works/{id}", api.saveWork)
 	mux.HandleFunc("GET /api/sistu/capabilities", api.capabilities)
 	mux.HandleFunc("GET /api/sistu/capabilities/export", api.exportCapabilities)
 	mux.HandleFunc("GET /api/sistu/capabilities/{id}", api.capabilityDetail)
@@ -212,7 +218,7 @@ func replay(r *http.Request, tx pgx.Tx, a access, common Common, hash string) (*
 	}
 	var m Mutation
 	var actor, savedHash, lab string
-	err = tx.QueryRow(r.Context(), `SELECT COALESCE(alat_id,dokumen_id,personel_id,seri_lingkungan_id,kapabilitas_id)::text,revisi,COALESCE(aktor_id::text,''),hash_permintaan,laboratorium_id::text FROM riwayat_sistu WHERE id_permintaan=$1::uuid`, common.RequestID).Scan(&m.ID, &m.Revision, &actor, &savedHash, &lab)
+	err = tx.QueryRow(r.Context(), `SELECT COALESCE(alat_id,dokumen_id,personel_id,seri_lingkungan_id,kapabilitas_id,pekerjaan_id)::text,revisi,COALESCE(aktor_id::text,''),hash_permintaan,laboratorium_id::text FROM riwayat_sistu WHERE id_permintaan=$1::uuid`, common.RequestID).Scan(&m.ID, &m.Revision, &actor, &savedHash, &lab)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

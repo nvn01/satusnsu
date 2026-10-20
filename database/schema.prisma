@@ -162,6 +162,7 @@ model Laboratory {
   pihakLayanan          PihakLayanan[]
 
   @@map("laboratorium")
+  sistuWorks SistuWork[]
 }
 
 model User {
@@ -367,6 +368,8 @@ model LabAsset {
   @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, status])
   @@map("alat_laboratorium")
+  workEquipment SistuWorkEquipment[]
+  workOrigins SistuWorkVersion[]
 }
 
 model AssetCalibration {
@@ -483,6 +486,7 @@ model LabDocumentVersion {
   capabilityEvidence CapabilityEvidence[]
   @@unique([documentId, sequence])
   @@map("versi_dokumen_laboratorium")
+  workProofs SistuWorkProof[]
 }
 
 model SistuFileContent {
@@ -545,6 +549,7 @@ model CapabilityVersion {
   incomingEvidence CapabilityEvidence[] @relation("EvidenceTarget")
   @@unique([recordId, sequence])
   @@map("versi_kapabilitas")
+  workOrigins SistuWorkVersion[]
 }
 
 model CapabilityEvidence {
@@ -601,6 +606,8 @@ model SistuEvent {
   personnelId String? @map("personel_id") @db.Uuid
   environmentSeriesId String? @map("seri_lingkungan_id") @db.Uuid
   capabilityRecordId String? @map("kapabilitas_id") @db.Uuid
+  workId String? @map("pekerjaan_id") @db.Uuid
+  work SistuWork? @relation(fields: [workId], references: [id], onDelete: Restrict)
   revision Int @map("revisi")
   kind String @map("jenis") @db.VarChar(32)
   actorId String? @map("aktor_id") @db.Uuid
@@ -620,6 +627,7 @@ model SistuEvent {
   @@unique([personnelId, revision])
   @@unique([environmentSeriesId, revision])
   @@unique([capabilityRecordId, revision])
+  @@unique([workId, revision])
   @@index([laboratoryId, recordedAt])
   @@map("riwayat_sistu")
 }
@@ -701,6 +709,7 @@ model EnvironmentSeries {
   @@unique([laboratoryId, sourceRecordKey])
   @@index([laboratoryId, year, room])
   @@map("seri_lingkungan")
+  workOrigins SistuWorkVersion[]
 }
 
 model EnvironmentObservation {
@@ -872,6 +881,7 @@ model PermohonanLayanan {
   @@index([statusAnalitik, tanggalDaftar])
   @@index([noOrder])
   @@map("permohonan_layanan")
+  sistuWorkOrders SistuWorkOrder[]
 }
 
 model KatalogLayanan {
@@ -1190,6 +1200,7 @@ model FeedbackFollowup {
 
   @@index([laboratoryId])
   @@map("tindak_lanjut_masukan")
+  workOrigins SistuWorkVersion[]
 }
 
 model FeedbackFollowupSource {
@@ -1228,6 +1239,87 @@ model FeedbackFollowupEvent {
 
   @@unique([followupId, revision])
   @@map("riwayat_tindak_lanjut_masukan")
+}
+
+// M4: typed application payloads are immutable; relational links enforce scope.
+model SistuWork {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  kind String @map("jenis") @db.VarChar(24)
+  code String @map("kode") @db.VarChar(128)
+  revision Int @default(0) @map("revisi")
+  sourceKey String? @map("kunci_sumber") @db.VarChar(160)
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  versions SistuWorkVersion[]
+  history SistuEvent[]
+  @@unique([laboratoryId, kind, code])
+  @@unique([laboratoryId, sourceKey])
+  @@map("pekerjaan_sistu")
+}
+
+model SistuWorkVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workId String @map("pekerjaan_id") @db.Uuid
+  sequence Int @map("urutan")
+  // WorkContent in Go: explicit Insitu or Quality fields; no arbitrary client JSON.
+  content Json @map("rekaman")
+  assetId String? @map("asal_alat_id") @db.Uuid
+  environmentId String? @map("asal_lingkungan_id") @db.Uuid
+  capabilityVersionId String? @map("asal_versi_kapabilitas_id") @db.Uuid
+  feedbackId String? @map("asal_masukan_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  work SistuWork @relation(fields: [workId], references: [id], onDelete: Restrict)
+  asset LabAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  environment EnvironmentSeries? @relation(fields: [environmentId], references: [id], onDelete: Restrict)
+  capabilityVersion CapabilityVersion? @relation(fields: [capabilityVersionId], references: [id], onDelete: Restrict)
+  feedback FeedbackFollowup? @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
+  equipment SistuWorkEquipment[]
+  orders SistuWorkOrder[]
+  proofs SistuWorkProof[]
+  @@unique([workId, sequence])
+  @@map("versi_pekerjaan_sistu")
+}
+
+model SistuWorkEquipment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  versionId String @map("versi_id") @db.Uuid
+  sequence Int @map("urutan")
+  assetId String? @map("alat_id") @db.Uuid
+  name String @map("nama")
+  identity String @default("") @map("identitas_sumber")
+  quantity String @default("") @map("jumlah_sumber")
+  outgoingCondition String @default("") @map("kondisi_keluar")
+  outgoingInspector String @default("") @map("pemeriksa_keluar")
+  returningCondition String @default("") @map("kondisi_kembali")
+  returningInspector String @default("") @map("pemeriksa_kembali")
+  source String @map("referensi_sumber")
+  version SistuWorkVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  asset LabAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  @@unique([versionId, sequence])
+  @@map("peralatan_pekerjaan_sistu")
+}
+
+model SistuWorkOrder {
+  versionId String @map("versi_id") @db.Uuid
+  requestId String @map("permohonan_id") @db.Uuid
+  sourceSnapshot Json @map("cuplikan_sumber")
+  version SistuWorkVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  request PermohonanLayanan @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  @@id([versionId, requestId])
+  @@map("order_pekerjaan_sistu")
+}
+
+model SistuWorkProof {
+  versionId String @map("versi_id") @db.Uuid
+  documentVersionId String @map("versi_dokumen_id") @db.Uuid
+  purpose String @map("kegunaan") @db.VarChar(32)
+  section String @default("") @map("referensi_bagian")
+  sourceSnapshot Json @map("cuplikan_sumber")
+  version SistuWorkVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  documentVersion LabDocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
+  @@id([versionId, documentVersionId, purpose])
+  @@map("bukti_pekerjaan_sistu")
 }
 
 model KnowledgePublication {

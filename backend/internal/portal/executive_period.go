@@ -73,7 +73,7 @@ func aggregateExecutivePeriod(items []reportCertificate, requests []explorationR
 			d.Comparison = append(d.Comparison, aggregateExecutive(nil, undated, 0, scope, reference))
 		}
 	}
-	if len(selection) == 1 {
+	if len(selection) == 1 && raw != "0" && raw != "" {
 		d.Year = selection[0]
 	}
 	return d, nil

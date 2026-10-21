@@ -36,7 +36,7 @@ func TestYearComparisonCurrencyExportRecalculatesRupiah(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer workbook.Close()
-	for cell, want := range map[string]string{"B2": "1250000", "C2": "3250000", "E2": "4500000", "C3": "0"} {
+	for cell, want := range map[string]string{"B2": "1250000", "C2": "3250000", "E2": "4500000", "C3": "0", "E3": "0"} {
 		cached, err := workbook.GetCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || cached != want {
 			t.Fatalf("saved currency %s=%s %v, want %s", cell, cached, err, want)
@@ -67,6 +67,39 @@ func TestYearComparisonCurrencyExportRecalculatesRupiah(t *testing.T) {
 		value, err := workbook.CalcCellValue("Diagram", cell)
 		if err != nil || value != want {
 			t.Fatalf("edited currency %s=%s %v, want %s", cell, value, err, want)
+		}
+	}
+}
+
+func TestYearComparisonCurrencyExportKeepsAllUnknownTotalsBlank(t *testing.T) {
+	q := url.Values{"view": {"mrq"}, "metric": {"pnbp"}, "year": {"0"}, "years": {"2025,2026"}, "compareYears": {"1"}}
+	data := newExplorationTable("PNBP", "Tanggal bayar", []tableColumn{{"Bidang", "text"}, {"Tanggal Bayar", "date"}, {"Nilai Tagihan", "currency"}}, []string{"Bidang"})
+	data.DateCol, data.AmountCol = 1, 2
+	for index, day := range []string{"2025-01-02", "2026-01-02"} {
+		id := strconv.Itoa(index)
+		addExplorationRow(data, id, "source", id, day, []any{"Massa", day, nil}, nil)
+	}
+	configureTablePeriod(data, q)
+	filterTable(data, "", "", "")
+	data.Chart = buildTableChart(data, "Bidang")
+	configureTableYearComparison(data, q)
+	data.Query = q
+	if len(data.Chart.Points) != 1 || !data.Chart.Points[0].Missing {
+		t.Fatal("fixture requires all comparison-year amounts to be unknown", data.Chart)
+	}
+	workbook, err := excelTableWorkbook(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbook.Close()
+	for _, cell := range []string{"B2", "C2", "D2"} {
+		formula, err := workbook.GetCellFormula("Diagram", cell)
+		if err != nil || formula != "" {
+			t.Fatalf("all-unknown annual/total cell %s acquired a formula: %s %v", cell, formula, err)
+		}
+		value, err := workbook.GetCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
+		if err != nil || value != "" {
+			t.Fatalf("all-unknown annual/total cell %s must remain blank: %s %v", cell, value, err)
 		}
 	}
 }

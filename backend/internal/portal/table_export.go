@@ -493,7 +493,9 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			lastSeriesLetter, err := excelize.ColumnNumberToName(len(data.Chart.Series) + 1)
 			check(err)
 			totalCell := fmt.Sprintf("%s%d", totalLetter, number)
-			setFormula("Diagram", totalCell, fmt.Sprintf("SUM(B%d:%s%d)", number, lastSeriesLetter, number), strconv.FormatFloat(point.Value, 'f', -1, 64), true)
+			if !point.Missing {
+				setFormula("Diagram", totalCell, fmt.Sprintf("SUM(B%d:%s%d)", number, lastSeriesLetter, number), strconv.FormatFloat(point.Value, 'f', -1, 64), true)
+			}
 			check(workbook.SetCellStyle("Diagram", totalCell, totalCell, styleIDs["number"]))
 			continue
 		}

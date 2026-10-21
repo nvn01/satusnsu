@@ -71,7 +71,7 @@ func TestSelectedTableMonthsShareCalendarAndPreserveFutureBlanks(t *testing.T) {
 func TestAllYearsRetainUndatedRegistrationsInComparison(t *testing.T) {
 	requests := []explorationRequest{{Year: 2023, Directorate: "SNSU_MRB", Kind: "kalibrasi"}, {Directorate: "SNSU_MRB", Kind: "kalibrasi", AnalyticalStatus: "diproses"}}
 	all, err := aggregateExecutivePeriod(nil, requests, "0", "SNSU_MRB", "")
-	if err != nil || all.Requests != 2 || all.Queue != 1 || len(all.Comparison) != 2 || all.Comparison[1].Year != 0 || all.Comparison[1].Requests != 1 || all.Comparison[1].Queue != 1 {
+	if err != nil || all.Year != 0 || all.Requests != 2 || all.Queue != 1 || len(all.Comparison) != 2 || all.Comparison[1].Year != 0 || all.Comparison[1].Requests != 1 || all.Comparison[1].Queue != 1 {
 		t.Fatal("all-year projection lost undated registrations", all, err)
 	}
 	selected, err := aggregateExecutivePeriod(nil, requests, "2023", "SNSU_MRB", "")

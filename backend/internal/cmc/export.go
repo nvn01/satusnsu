@@ -30,7 +30,14 @@ func workbook(data result) (*excelize.File, error) {
 	if _, err := book.NewSheet("Sumber belum lengkap"); err != nil {
 		return nil, err
 	}
+	for _, sheet := range []string{"Jumlah CMC", "ID terbit KCDB"} {
+		if _, err := book.NewSheet(sheet); err != nil {
+			return nil, err
+		}
+	}
 	headings := map[string][]any{
+		"Jumlah CMC":           {"Laboratorium", "Tahun rekap", "Jumlah", "ID baris sumber", "Sel CMC Submission"},
+		"ID terbit KCDB":       {"ID CMC lengkap", "Laboratorium", "Kemampuan", "Instrumen", "Batas bawah", "Batas atas", "Satuan", "Status KCDB", "Tanggal persetujuan", "Tanggal publikasi", "Snapshot diambil pada", "Sumber publik", "API sumber", "SHA256 snapshot"},
 		"Pengajuan":            {"ID catatan stabil", "Laboratorium", "Judul sumber", "ID CMC lengkap", "Referensi lokal", "Jenis pengajuan", "Tahun pengajuan sumber", "Tanggal pengajuan lengkap", "Tanggal pengajuan literal", "Status sumber terakhir", "Teks status", "Tanggal kejadian status", "Observasi per", "Diverifikasi pada", "ID baris impor", "Referensi sumber"},
 		"Riwayat":              {"ID catatan stabil", "ID CMC lengkap", "Nomor revisi catatan", "Status", "Teks sumber", "Menjadi status terakhir", "Tanggal kejadian", "Tanggal observasi sumber", "Dicatat pada", "Diverifikasi pada", "Metode verifikasi", "Aktor pencatatan", "Jenis sumber", "Referensi bukti", "SHA256 bukti", "Catatan", "Identitas sebelum", "Identitas sesudah"},
 		"Sumber belum lengkap": {"ID sumber", "Laboratorium", "Baris CMC Submission", "Tahun blok sumber", "Tanggal literal", "Batas interpretasi"},
@@ -65,8 +72,39 @@ func workbook(data result) (*excelize.File, error) {
 			return nil, err
 		}
 	}
+	for i, item := range data.Stock {
+		var value any
+		if item.Value != nil {
+			value = *item.Value
+		}
+		values := []any{labs[item.LaboratoryID], item.Year, value, item.SourceRowID, item.SourceCell}
+		if err := book.SetSheetRow("Jumlah CMC", fmt.Sprintf("A%d", i+2), &values); err != nil {
+			return nil, err
+		}
+	}
+	for i, item := range data.Inventory {
+		var lower, upper any
+		unit := ""
+		if item.Range != nil {
+			if item.Range.Lower != nil {
+				lower = *item.Range.Lower
+			}
+			if item.Range.Upper != nil {
+				upper = *item.Range.Upper
+			}
+			unit = item.Range.Unit
+		}
+		values := []any{item.Identifier, labs[item.LaboratoryID], item.Title, text(item.Instrument), lower, upper, unit, item.Status, text(item.ApprovedOn), text(item.PublishedOn), item.ObservedAt, item.SourceURL, item.SourceAPI, item.Checksum}
+		if err := book.SetSheetRow("ID terbit KCDB", fmt.Sprintf("A%d", i+2), &values); err != nil {
+			return nil, err
+		}
+	}
+	counts := map[string]int{"Pengajuan": len(data.Records) + 1, "Riwayat": eventRow - 1, "Sumber belum lengkap": len(data.Incomplete) + 1, "Jumlah CMC": len(data.Stock) + 1, "ID terbit KCDB": len(data.Inventory) + 1}
 	for sheet, header := range headings {
 		last, _ := excelize.ColumnNumberToName(len(header))
+		if err := book.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", last, counts[sheet])); err != nil {
+			return nil, err
+		}
 		if err := book.SetColWidth(sheet, "A", last, 24); err != nil {
 			return nil, err
 		}
@@ -94,7 +132,7 @@ func (api *API) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", `attachment; filename="cmc-pengajuan-dan-riwayat.xlsx"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="cmc-rekap-id-dan-riwayat.xlsx"`)
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(body.Bytes())
 }

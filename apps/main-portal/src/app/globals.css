@@ -306,3 +306,5 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 }
 .account-loading{padding:25px;background:#fff;border-radius:20px;min-height:480px;color:#557187}
 .account-skeleton{margin-top:25px;height:340px;border-radius:12px;background:#edf5fa}
+.compact-director-shell .dashboard-canvas { margin:16px; padding:16px 18px; border-radius:10px; box-shadow:none; }
+@media(max-width:760px) { .compact-director-shell .dashboard-canvas { margin:10px 8px; padding:14px 12px; border-radius:8px; } }

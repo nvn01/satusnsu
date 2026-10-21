@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cmcLinkedSubmission, cmcRange, cmcStatusCounts, cmcStockTotal, cmcStockYears, cmcSubmissionRows } from "../src/lib/cmc-director.ts";
+
+test("annual capability stock preserves partial coverage and explicit zero", () => {
+ const rows=[{year:2025,value:41},{year:2025,value:0},{year:2026,value:40},{year:2026,value:null}];
+ assert.deepEqual(cmcStockYears(rows),[2025,2026]);
+ assert.deepEqual(cmcStockTotal(rows,2025),{value:41,known:2});
+ assert.deepEqual(cmcStockTotal(rows,2026),{value:40,known:1});
+ assert.deepEqual(cmcStockTotal(rows,2024),{value:null,known:0});
+});
+test("a revision submission is not automatically revision requested or a new-year submission", () => {
+ const record={submissionYear:2025,submissionKind:"REVISION",events:[{status:"PUBLISHED",setsCurrent:true},{status:"UNDER_REVIEW",setsCurrent:false}]};
+ assert.deepEqual(cmcStatusCounts([record]),{PUBLISHED:1});
+ assert.equal(cmcSubmissionRows([record],"2026").length,0);
+ assert.equal(cmcSubmissionRows([record],"0").length,1);
+});
+test("official inventory links by exact version and laboratory only", () => {
+ const old={identifier:"APMP-M-ID-00000LU4-1",laboratoryId:"mass",title:"Force"};
+ const item={identifier:"APMP-M-ID-00000LU4-2",laboratoryId:"mass",title:"Force"};
+ const other={...item,laboratoryId:"other"};
+ assert.equal(cmcLinkedSubmission(item,[old,other]),undefined);
+ assert.equal(cmcLinkedSubmission(item,[old,item]),item);
+ assert.equal(cmcRange({range:{lowerLimit:1,upperLimit:1,unit:"kg"}}),"1 kg");
+});

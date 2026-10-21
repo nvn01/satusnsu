@@ -57,6 +57,7 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 		panic("unsupported CMC application")
 	}
 	mux.HandleFunc("GET /api/cmc", api.list)
+	mux.HandleFunc("GET /api/cmc/insights", api.insights)
 	mux.HandleFunc("GET /api/cmc/export", api.export)
 	mux.HandleFunc("GET /api/cmc/{id}", api.detail)
 	mux.HandleFunc("POST /api/cmc", api.create)

@@ -27,6 +27,9 @@ type result struct {
 	Laboratories   []Lab          `json:"laboratories"`
 	Years          []int          `json:"years"`
 	Incomplete     []incomplete   `json:"incomplete"`
+	Stock          []Stock        `json:"stock"`
+	Inventory      []PublishedCMC `json:"inventory"`
+	InventoryAsOf  *string        `json:"inventoryAsOf"`
 }
 type filters struct {
 	year        int
@@ -219,6 +222,14 @@ func (api *API) load(r *http.Request) (result, error) {
 		return result{}, err
 	}
 	output := selectRecords(records, authority.labs, filter)
+	output.Stock, err = api.stock(r.Context(), authority, filter)
+	if err != nil {
+		return result{}, err
+	}
+	output.Inventory, output.InventoryAsOf, err = api.inventory(r.Context(), authority, filter)
+	if err != nil {
+		return result{}, err
+	}
 	incompleteRows, err := api.incompleteRows(r.Context(), authority)
 	if err != nil {
 		return result{}, err
@@ -256,6 +267,17 @@ func (api *API) list(w http.ResponseWriter, r *http.Request) {
 		end = len(data.Records)
 	}
 	data.Records = data.Records[start:end]
+	respond(w, 200, data)
+}
+
+// Director insights use the complete scoped register; list pagination stays intact
+// for the existing operational CMC workspace.
+func (api *API) insights(w http.ResponseWriter, r *http.Request) {
+	data, err := api.load(r)
+	if err != nil {
+		respondError(w, err)
+		return
+	}
 	respond(w, 200, data)
 }
 func (api *API) detail(w http.ResponseWriter, r *http.Request) {

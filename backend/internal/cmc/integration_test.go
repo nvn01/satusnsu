@@ -139,6 +139,30 @@ func TestIsolatedCMCJourneys(t *testing.T) {
 		if seed.Total != 8 || seed.Counts["PUBLISHED"] != 3 || seed.Counts["UNDER_REVIEW"] != 3 || seed.Verified != 3 || seed.WithIdentifier != 3 || len(seed.Incomplete) != 5 {
 			t.Fatalf("source counts mismatch: %s", response.Body.String())
 		}
+		if len(seed.Inventory) != 75 || len(seed.Stock) != 8 || seed.InventoryAsOf == nil {
+			t.Fatalf("full KCDB stock/source coverage missing: inventory=%d stock=%d", len(seed.Inventory), len(seed.Stock))
+		}
+		var total2025, total2026 float64
+		for _, row := range seed.Stock {
+			if row.Value != nil {
+				if row.Year == 2025 {
+					total2025 += *row.Value
+				}
+				if row.Year == 2026 {
+					total2026 += *row.Value
+				}
+			}
+		}
+		if total2025 != 76 || total2026 != 75 {
+			t.Fatal("stock was replaced with submission totals")
+		}
+		seen := map[string]bool{}
+		for _, item := range seed.Inventory {
+			if seen[item.Identifier] || item.Status != "PUBLISHED" || item.LaboratoryID == "" || item.Checksum == "" {
+				t.Fatal("inventory source/identity invalid")
+			}
+			seen[item.Identifier] = true
+		}
 		for _, record := range seed.Records {
 			if record.LaboratoryID == akustik {
 				akustikID = record.ID
@@ -156,10 +180,20 @@ func TestIsolatedCMCJourneys(t *testing.T) {
 		if year.Total != 1 || len(year.Incomplete) != 5 {
 			t.Fatal("incomplete placeholders counted as submissions")
 		}
+		if len(year.Inventory) != 75 || len(year.Stock) != 4 {
+			t.Fatal("submission year filtered current published inventory or lost stock grain")
+		}
+		response = testCall(portal, director, "GET", "/api/cmc/insights?lab=massa", nil)
+		var ownMass result
+		_ = json.Unmarshal(response.Body.Bytes(), &ownMass)
+		if len(ownMass.Inventory) != 40 || len(ownMass.Stock) != 2 || ownMass.Total != 7 {
+			t.Fatal("mass insight scope mismatch")
+		}
 	})
 	t.Run("read and write grants stay within lab and directorate", func(t *testing.T) {
 		expectCode(t, testCall(portal, testSession{}, "GET", "/api/cmc", nil), 401)
 		expectCode(t, testCall(portal, testSession{}, "GET", "/api/cmc/export", nil), 401)
+		expectCode(t, testCall(portal, testSession{}, "GET", "/api/cmc/insights", nil), 401)
 		expectCode(t, testCall(portal, director, "POST", "/api/cmc", testInput(mass, "", "read-only")), 403)
 		expectCode(t, testCall(portal, tk, "GET", "/api/cmc?lab=massa", nil), 403)
 		expectCode(t, testCall(portal, tk, "GET", "/api/cmc/"+seed.Records[0].ID, nil), 404)
@@ -168,7 +202,7 @@ func TestIsolatedCMCJourneys(t *testing.T) {
 		response = testCall(lab, staff, "GET", "/api/cmc", nil)
 		var own result
 		_ = json.Unmarshal(response.Body.Bytes(), &own)
-		if own.Total != 7 || len(own.Laboratories) != 1 || !own.Laboratories[0].CanEdit {
+		if own.Total != 7 || len(own.Laboratories) != 1 || !own.Laboratories[0].CanEdit || len(own.Inventory) != 40 {
 			t.Fatal("lab grant widened or denied")
 		}
 		expectCode(t, testCall(lab, staff, "GET", "/api/cmc/"+akustikID, nil), 404)
@@ -300,7 +334,7 @@ func TestIsolatedCMCJourneys(t *testing.T) {
 		if err != nil || len(rows) < 2 {
 			t.Fatal("export missing")
 		}
-		if len(book.GetSheetList()) != 3 {
+		if len(book.GetSheetList()) != 5 {
 			t.Fatal("history and incomplete source sheets missing")
 		}
 		response = testCall(portal, director, "GET", "/api/cmc/export?year=2025&q=00000LU4", nil)

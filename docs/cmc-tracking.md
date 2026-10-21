@@ -1,6 +1,18 @@
 # CMC identity and status tracking
 
-The director's register is `/scientific/cmc`. Existing stock-chart URLs remain available and retain their original semantics. A submission record, a CMC version and a status observation are different grains; status history is never added to submission counts.
+The director's CMC page is `/scientific/cmc`. MRB sees a compact overview with annual workbook counts and a submission-status recap. **Detail data** opens the full published-ID catalog or the submission register in one dialog. Evidence expands inside that dialog, without a route chain. Old stock-chart bookmarks open this overview with the stock comparison visible; laboratory CMC/Sistu editing is unchanged. A submission record, a CMC version and a status observation are different grains; status history is never added to submission counts.
+
+## MRB overview and published catalog
+
+The applied workbook contains 76 MRB CMCs in 2025 and 75 in 2026 across four known laboratory rows. Radiasi Pengion is explicitly zero; Biologi is absent and remains unavailable. The whole-SNSU total is not the MRB denominator. Year selection filters the workbook observations and the original submission year; it never reconstructs a historic KCDB catalog from publication dates.
+
+A public KCDB API snapshot captured on 21 October 2026 adds all 75 published MRB IDs (40 M, 27 AUV, 8 L) to `batch_impor`/`baris_impor`, with raw payload, normalization, observation time and SHA256. It does not create local submissions or status events. Chemistry/Biology (QM) is not assigned to the MRB Biologi lab. The complete API response contained 184 SNSU entries; TK changes are outside this MRB import and do not overwrite workbook stock.
+
+The catalog links to local submission history only by exact full ID and laboratory. A similar title or a shared base ID with a different version is not a match. The three published submissions overlap with catalog IDs; catalog and submission totals must not be added together. Submission kind `REVISION` is distinct from status `REVISION_REQUESTED`.
+
+`GET /api/cmc/insights` returns the complete scoped register plus `stock`, `inventory` and `inventoryAsOf`; it uses the same authorization as the existing API. The existing paginated `GET /api/cmc` remains compatible with the operational workspace. Published inventory is the latest captured public snapshot regardless of the submission-year filter. The five-sheet Excel export includes annual stock, current published IDs, submissions, history and incomplete source slots, with real used-range dimensions and preserved blank values.
+
+The MRB CMC route suppresses the oversized shell hero and uses one compact title/toolbar. Control order is year, laboratory, Detail data and Ekspor Excel. Other director pages retain their layout until individually revised.
 
 ## Identity and evidence
 

@@ -55,7 +55,10 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
           <p>{personnelNames?.value || "Nama pegawai belum dicantumkan pada sumber untuk jabatan ini."}</p>
           <small>{personnelNames ? `Catatan SDM · ${personnelNames.label.replace("Sel ", "")}. Penulisan nama mengikuti sumber.` : "Rekap ini berisi jumlah per jabatan, bukan daftar pegawai lengkap."}</small>
         </section>}
-        <dl>{row.details.map(field => <div key={field.label}><dt>{field.label}</dt><dd>{field.value || "–"}</dd></div>)}</dl>
+        <dl>{row.details.map(field => {
+          const rawSource = (field.label.endsWith("(JSON)") || field.label === "Data sumber asli") && /^\s*[\[{]/.test(field.value);
+          return <div key={field.label}><dt>{field.label}</dt><dd>{rawSource ? <details className={styles.sourceData}><summary>Buka data sumber</summary><pre>{field.value}</pre></details> : field.value || "–"}</dd></div>;
+        })}</dl>
         <footer><span>{row.sourceTable}</span><span>ID / baris {row.sourceId}</span></footer>
       </div>
     </section>

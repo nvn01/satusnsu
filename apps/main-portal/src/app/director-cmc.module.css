@@ -1,4 +1,4 @@
-.page { --cmc-current:#056992; --cmc-previous:#a8b8c4; font-size:14px; line-height:1.4; color:var(--ink); }
+.page { --cmc-current:#056992; --cmc-previous:#7d92a2; font-size:14px; line-height:1.4; color:var(--ink); }
 .page h1,.page h2,.page p,.dialog h2,.dialog p { margin:0; }
 .header { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border); }
 .title { display:flex; align-items:baseline; gap:10px; padding-bottom:4px; }

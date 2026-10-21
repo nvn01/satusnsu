@@ -13,7 +13,7 @@ export function directorSupportsYear(chart: AnalysisOption) {
   if (chart.source.view === "mrb") return !!chart.years || chart.source.metric === "cmc-count";
   return ["history", "sparta", "services", "recap", "survey", "deadlines", "delays", "activities", "validated", "mrq"].includes(String(chart.source.view));
 }
-export function directorAnalysisSource(chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR, snapshot?: string) {
+export function directorAnalysisSource(chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR, snapshot?: string): Record<string, string | number> {
   return analysisSource({ ...chart, years: directorSupportsYear(chart) }, lab, directorYear(year), snapshot);
 }
 export function directorDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR) {

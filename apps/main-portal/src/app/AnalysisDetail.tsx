@@ -30,7 +30,9 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false }: {
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
   if (unifiedYear || page.slug === "turnaround-time" || page.periodYears) overviewQuery.set("year", year);
   if (hasPostponementSelection(selection)) overviewQuery.set("explore", JSON.stringify(selection));
-  if ((page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);
+  if ((unifiedYear || page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);
+  if (unifiedYear && params.get("form")) overviewQuery.set("form", params.get("form")!);
+  if (unifiedYear && params.get("snapshot")) overviewQuery.set("snapshot", snapshot);
   if (chart.source.directorate !== undefined) overviewQuery.set("directorate", scope);
   const overview = analysisPath(page) + (overviewQuery.size ? "?" + overviewQuery : "");
   const controls = chart.labs || chart.fixedLab || chart.source.view === "recap";

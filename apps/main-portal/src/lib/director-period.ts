@@ -23,8 +23,9 @@ export function directorDetailPath(page: AnalysisPage, chart: AnalysisOption, la
 }
 export function directorOverviewGroups(page: AnalysisPage, lab = "", year = DIRECTOR_DEFAULT_YEAR, form = "p19") {
   if (page.pending) return [];
+  if (page.slug === "satisfaction-score") return [{ label: "Penilaian tiap pertanyaan", year: directorYear(year), charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
   const groups = analysisGroups(page, lab);
-  return groups.map(group => ({ ...group, year: directorYear(year), charts: group.charts.filter(chart => page.slug !== "satisfaction-score" || chart.source.metric === "scores" && chart.source.form === form) })).filter(group => group.charts.length);
+  return groups.map(group => ({ ...group, year: directorYear(year) }));
 }
 export function directorPeriodQuery(params: URLSearchParams, year: string) {
   const next = new URLSearchParams(params);

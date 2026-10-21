@@ -44,4 +44,5 @@ test("source-year discovery includes different service metrics and survey forms"
   assert.equal(new Set(paths).size,paths.length);
   const survey=directorYearRequests(findAnalysisPage("services","satisfaction-score")).map(path=>new URL(path,"https://portal.test").searchParams.get("form"));
   assert.deepEqual(survey,["p19","p10","p9"]);
+  for(const form of ["p19","p10","p9"]) assert.deepEqual(directorOverviewGroups(findAnalysisPage("services","satisfaction-score"),"massa","2025",form).flatMap(group=>group.charts.map(chart=>chart.source.form)),[form]);
 });

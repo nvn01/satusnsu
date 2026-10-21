@@ -50,4 +50,8 @@ func TestBudgetTableKeepsUnknownBlockAndActualCountSeparateFromReportedZero(t *t
 	if err := json.Unmarshal([]byte(row.Groups["Data sumber lengkap (JSON)"]), &recovered); err != nil || recovered.ActualCount != nil || recovered.OutputPercent == nil || *recovered.OutputPercent != 0 {
 		t.Fatal("source null/zero lost", err)
 	}
+	result, status, err := finishDirectorSourceTable(data, httptest.NewRequest("GET", "/api/table-view?view=budget-outputs&year=2026&group=Rincian+Output", nil))
+	if err != nil || status != 200 || result.Chart.ValueLabel != "Pagu (Rp)" || result.Metrics[0].Label != "Rincian Output" {
+		t.Fatal("RO budget mislabeled as billed revenue", err)
+	}
 }

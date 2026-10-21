@@ -163,10 +163,17 @@ func finishDirectorSourceTable(data *tableData, r *http.Request) (*tableData, in
 		return nil, 400, errors.New("Kelompok diagram tidak valid")
 	}
 	data.Chart = buildTableChart(data, group)
+	if q.Get("view") == "budget-outputs" {
+		data.Chart.ValueLabel = "Pagu (Rp)"
+		data.Chart.Title = "Pagu per " + group
+	}
 	if err := configureTableChart(data, q); err != nil {
 		return nil, 400, err
 	}
 	data.Metrics = tableInsightMetrics(data, q)
+	if q.Get("view") == "budget-outputs" {
+		data.Metrics = []tableMetric{{Label: "Rincian Output", Value: float64(len(data.Records))}}
+	}
 	data.Query = q
 	if q.Get("view") == "cmc" && q.Get("metric") == "inventory" {
 		data.Period.Label = "Snapshot KCDB tersimpan"

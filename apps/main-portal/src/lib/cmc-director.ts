@@ -10,6 +10,11 @@ export type PublishedCmc = {
 export type DirectorCmcData = CmcData & { stock: CmcStock[]; inventory: PublishedCmc[]; inventoryAsOf: string | null };
 export const cmcLabName = (lab?: CmcLab) => lab?.name.replace("Laboratorium SNSU ", "") ?? "Laboratorium";
 export function cmcStockYears(stock: CmcStock[]) { return [...new Set(stock.map(row => row.year))].sort((a, b) => a - b); }
+// Reporting periods come from the authorized source domain, including when a
+// selected lab has no stock observation. Missing observations stay missing.
+export function cmcReportingYears(stock: CmcStock[], submissionYears: number[]) {
+  return [...new Set([...cmcStockYears(stock), ...submissionYears])].sort((a,b) => a-b);
+}
 export function cmcStockTotal(stock: CmcStock[], year: number) {
   const known = stock.filter(row => row.year === year && row.value !== null);
   return { value: known.length ? known.reduce((sum, row) => sum + row.value!, 0) : null, known: known.length };

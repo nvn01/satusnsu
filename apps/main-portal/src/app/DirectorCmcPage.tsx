@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Download, Table2, X } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { cmcCurrent, cmcDate, cmcSourceLink, cmcStatuses, type CmcInitial, type CmcRecord } from "../lib/cmc-tracking";
-import { cmcLabName, cmcLinkedSubmission, cmcRange, cmcStatusCounts, cmcStockTotal, cmcStockYears, cmcSubmissionRows, type DirectorCmcData, type PublishedCmc } from "../lib/cmc-director";
+import { cmcLabName, cmcLinkedSubmission, cmcRange, cmcReportingYears, cmcStatusCounts, cmcStockTotal, cmcSubmissionRows, type DirectorCmcData, type PublishedCmc } from "../lib/cmc-director";
 import styles from "./director-cmc.module.css";
 
 const number = (value: number) => value.toLocaleString("id-ID");
@@ -85,7 +85,7 @@ export default function DirectorCmcPage({ initial }: { initial: CmcInitial }) {
     setSelection(null);
     if (initial.cmc) { const next = new URLSearchParams(params.toString()); next.delete("cmc"); router.replace(`/scientific/cmc?${next}`, { scroll: false }); }
   }
-  const years = cmcStockYears(data?.stock ?? []), shownYears = year === "0" ? years : [Number(year)];
+  const years = cmcReportingYears(data?.stock ?? [], data?.years ?? []), shownYears = year === "0" ? years : [Number(year)];
   const labs = data?.laboratories.filter(item => item.directorate === "SNSU_MRB" && (!lab || item.field === lab || item.id === lab)) ?? [];
   const submissions = cmcSubmissionRows(data?.records ?? [], year), counts = cmcStatusCounts(submissions);
   const maxValue = Math.max(1, ...(data?.stock.filter(item => shownYears.includes(item.year)).map(item => item.value ?? 0) ?? []));

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cmcLinkedSubmission, cmcRange, cmcStatusCounts, cmcStockTotal, cmcStockYears, cmcSubmissionRows } from "../src/lib/cmc-director.ts";
+import { cmcLinkedSubmission, cmcRange, cmcReportingYears, cmcStatusCounts, cmcStockTotal, cmcStockYears, cmcSubmissionRows } from "../src/lib/cmc-director.ts";
 
 test("annual capability stock preserves partial coverage and explicit zero", () => {
  const rows=[{year:2025,value:41},{year:2025,value:0},{year:2026,value:40},{year:2026,value:null}];
@@ -14,6 +14,11 @@ test("a revision submission is not automatically revision requested or a new-yea
  assert.deepEqual(cmcStatusCounts([record]),{PUBLISHED:1});
  assert.equal(cmcSubmissionRows([record],"2026").length,0);
  assert.equal(cmcSubmissionRows([record],"0").length,1);
+});
+test("a lab without stock retains reporting periods and unavailable values", () => {
+ assert.deepEqual(cmcReportingYears([], [2026,2025]),[2025,2026]);
+ assert.deepEqual(cmcStockTotal([],2026),{value:null,known:0});
+ assert.deepEqual(cmcReportingYears([{year:2025,value:0}], [2026,2025]),[2025,2026]);
 });
 test("official inventory links by exact version and laboratory only", () => {
  const old={identifier:"APMP-M-ID-00000LU4-1",laboratoryId:"mass",title:"Force"};

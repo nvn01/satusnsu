@@ -7,17 +7,19 @@ import (
 )
 
 type tablePeriod struct {
-	Label     string   `json:"label"`
-	Basis     string   `json:"basis"`
-	Years     []string `json:"years"`
-	FirstDate string   `json:"firstDate,omitempty"`
-	LastDate  string   `json:"lastDate,omitempty"`
-	Cutoff    string   `json:"cutoff,omitempty"`
+	Label         string   `json:"label"`
+	Basis         string   `json:"basis"`
+	Years         []string `json:"years"`
+	FirstDate     string   `json:"firstDate,omitempty"`
+	LastDate      string   `json:"lastDate,omitempty"`
+	Cutoff        string   `json:"cutoff,omitempty"`
+	SelectedYears []string `json:"selectedYears,omitempty"`
 }
 
 // Coverage is calculated before table filters and pagination. Recorded dates
 // describe the imported cohort, not a claim that live SPARTA is up to date.
 func configureTablePeriod(data *tableData, q url.Values) {
+	prepareTableYearComparison(data, q)
 	p := &tablePeriod{Basis: data.DateLabel}
 	years := map[string]bool{}
 	for _, row := range data.Records {
@@ -109,6 +111,11 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		p.Basis = "Rekap tahunan; rincian bulanan dan cutoff resmi belum tersedia"
 	}
 	data.Period = p
+	if raw := q.Get("years"); raw != "" && raw != "0" {
+		p.SelectedYears = strings.Split(raw, ",")
+		sort.Strings(p.SelectedYears)
+		p.Label = "Tahun terpilih · " + strings.Join(p.SelectedYears, ", ")
+	}
 }
 
 func configureTableMeaning(data *tableData, q url.Values) {

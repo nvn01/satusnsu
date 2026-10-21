@@ -117,7 +117,7 @@ func aggregateExecutive(items []reportCertificate, requests []explorationRequest
 			annual[y] = &executiveAnnual{Year: y}
 		}
 		addCount(annual[y], code)
-		if y != year {
+		if year != 0 && y != year {
 			continue
 		}
 		m, _ := strconv.Atoi(date[5:7])
@@ -156,7 +156,7 @@ func aggregateExecutive(items []reportCertificate, requests []explorationRequest
 		if scope != "" && p.Directorate != scope {
 			continue
 		}
-		if p.Year != year {
+		if year != 0 && p.Year != year {
 			continue
 		}
 		g := director(p.Directorate)
@@ -256,6 +256,9 @@ func (api *spartaAPI) executiveSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	year, err := executiveYear(r)
+	if r.URL.Query().Has("years") {
+		year, err = 0, nil
+	}
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": "Tahun tidak valid"})
 		return
@@ -268,6 +271,19 @@ func (api *spartaAPI) executiveSummary(w http.ResponseWriter, r *http.Request) {
 	requests, reference, err := api.fetchServiceRequests(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Rekap permohonan belum tersedia"})
+		return
+	}
+	if raw, ok := r.URL.Query()["years"]; ok {
+		if len(raw) != 1 {
+			writeJSON(w, 400, map[string]string{"error": "Pilihan tahun tidak valid"})
+			return
+		}
+		data, err := aggregateExecutivePeriod(items, requests, raw[0], directorateScope(r.Context()), reference)
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, data)
 		return
 	}
 	writeJSON(w, 200, aggregateExecutive(items, requests, year, directorateScope(r.Context()), reference))

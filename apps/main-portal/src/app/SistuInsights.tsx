@@ -9,7 +9,7 @@ import styles from "./sistu.module.css";
 export default function SistuInsights({ unifiedYear = false }: { unifiedYear?: boolean }) {
  const params = useSearchParams(), router = useRouter(), [pending, transition] = useTransition();
  const lab = params.get("lab") || "", year = params.get("year") || "2026";
- const { data, error } = useSistuRequest<OverviewSummary>("/api/sistu/summary?" + new URLSearchParams({ lab, year }));
+ const { data, error } = useSistuRequest<OverviewSummary>("/api/sistu/summary?" + new URLSearchParams({ lab, year, directorate: params.get("directorate") || "" }));
  function filter(key: string, value: string) { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); transition(() => router.replace("/sistu/overview?" + next, { scroll: false })); }
  return <section className={styles.page} aria-label="Insight Sistu laboratorium">
   <div className={styles.toolbar}><div>{!unifiedYear && <h2>Rekap Sistu laboratorium</h2>}<p className={styles.muted}>Pengamatan, kegiatan dan bukti yang tercatat oleh lab.</p></div><div className={styles.filters} aria-busy={pending}><label>Laboratorium<select disabled={pending} value={lab} onChange={e => filter("lab", e.target.value)}><option value="">Seluruh lab dalam akses</option>{data?.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>{!unifiedYear && <label>Tahun data sumber<select disabled={pending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([Number(year), 2026, ...data?.years || []])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label>}</div></div>

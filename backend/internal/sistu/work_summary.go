@@ -4,8 +4,8 @@ import "context"
 
 // SQL-only aggregates: no names, source text, customer data or source URLs enter
 // the director projection. Year is the recorded source date/year, not upload.
-func workSummary(ctx context.Context, db querier, ids []string, year int) (map[string]any, error) {
-	const base = ` FROM pekerjaan_sistu w JOIN LATERAL(SELECT * FROM versi_pekerjaan_sistu WHERE pekerjaan_id=w.id ORDER BY urutan DESC LIMIT 1) v ON true WHERE w.laboratorium_id=ANY($1::uuid[]) AND v.rekaman->>'state'<>'ARCHIVED' AND ($2::int=0 OR COALESCE(NULLIF(v.rekaman->>'year','0')::int,NULLIF(left(v.rekaman->>'date',4),'')::int)=$2)`
+func workSummary(ctx context.Context, db querier, ids []string, year []int) (map[string]any, error) {
+	const base = ` FROM pekerjaan_sistu w JOIN LATERAL(SELECT * FROM versi_pekerjaan_sistu WHERE pekerjaan_id=w.id ORDER BY urutan DESC LIMIT 1) v ON true WHERE w.laboratorium_id=ANY($1::uuid[]) AND v.rekaman->>'state'<>'ARCHIVED' AND (cardinality($2::int[])=0 OR COALESCE(NULLIF(v.rekaman->>'year','0')::int,NULLIF(left(v.rekaman->>'date',4),'')::int)=ANY($2::int[]))`
 	phases, err := loadRows[map[string]any](ctx, db, `SELECT jsonb_build_object('kind',w.jenis,'phase',v.rekaman->>'phase','state',v.rekaman->>'state','count',count(*))`+base+` GROUP BY w.jenis,v.rekaman->>'phase',v.rekaman->>'state' ORDER BY w.jenis,v.rekaman->>'phase'`, ids, year)
 	if err != nil {
 		return nil, err

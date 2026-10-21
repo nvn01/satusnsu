@@ -2,8 +2,8 @@ package sistu
 
 import (
 	"github.com/jackc/pgx/v5"
+	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 	"net/http"
-	"strconv"
 )
 
 func (api *API) workspaces(w http.ResponseWriter, r *http.Request) {
@@ -20,18 +20,28 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
+	if scope := r.URL.Query().Get("directorate"); scope != "" {
+		if scope != "mrb" && scope != "tk" {
+			respondError(w, fail(400, "Direktorat tidak valid"))
+			return
+		}
+		labs := []Lab{}
+		for _, lab := range a.labs {
+			if scope == "mrb" && lab.Directorate == "SNSU_MRB" || scope == "tk" && lab.Directorate == "SNSU_TK" {
+				labs = append(labs, lab)
+			}
+		}
+		a.labs = labs
+	}
 	ids, err := a.filter(r)
 	if err != nil {
 		respondError(w, err)
 		return
 	}
-	year := 0
-	if raw := r.URL.Query().Get("year"); raw != "" {
-		year, err = strconv.Atoi(raw)
-		if err != nil || year != 0 && (year < 1900 || year > 2200) {
-			respondError(w, fail(400, "Tahun tidak valid"))
-			return
-		}
+	year, err := reportingperiod.Parse(r.URL.Query().Get("year"))
+	if err != nil {
+		respondError(w, fail(400, "Tahun tidak valid"))
+		return
 	}
 	tx, err := api.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -48,10 +58,10 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
  'personnel',(SELECT count(*) FROM personel_laboratorium WHERE laboratorium_id=l.id AND status_rekaman<>'ARCHIVED'),
  'personnelDrafts',(SELECT count(*) FROM personel_laboratorium WHERE laboratorium_id=l.id AND status_rekaman='DRAFT'),
  'personnelRecorded',(SELECT count(*) FROM personel_laboratorium WHERE laboratorium_id=l.id AND status_rekaman='RECORDED'),
- 'withEvaluation',(SELECT count(DISTINCT p.id) FROM personel_laboratorium p JOIN kompetensi_personel k ON k.personel_id=p.id WHERE p.laboratorium_id=l.id AND p.status_rekaman<>'ARCHIVED' AND k.jenis='EVALUATION' AND ($2::int=0 OR COALESCE(k.tahun,extract(year FROM k.tanggal)::int)=$2)),
- 'withTraining',(SELECT count(DISTINCT p.id) FROM personel_laboratorium p JOIN kompetensi_personel k ON k.personel_id=p.id WHERE p.laboratorium_id=l.id AND p.status_rekaman<>'ARCHIVED' AND k.jenis='TRAINING' AND ($2::int=0 OR COALESCE(k.tahun,extract(year FROM k.tanggal)::int)=$2)),
+ 'withEvaluation',(SELECT count(DISTINCT p.id) FROM personel_laboratorium p JOIN kompetensi_personel k ON k.personel_id=p.id WHERE p.laboratorium_id=l.id AND p.status_rekaman<>'ARCHIVED' AND k.jenis='EVALUATION' AND (cardinality($2::int[])=0 OR COALESCE(k.tahun,extract(year FROM k.tanggal)::int)=ANY($2::int[]))),
+ 'withTraining',(SELECT count(DISTINCT p.id) FROM personel_laboratorium p JOIN kompetensi_personel k ON k.personel_id=p.id WHERE p.laboratorium_id=l.id AND p.status_rekaman<>'ARCHIVED' AND k.jenis='TRAINING' AND (cardinality($2::int[])=0 OR COALESCE(k.tahun,extract(year FROM k.tanggal)::int)=ANY($2::int[]))),
  'documents',(SELECT count(*) FROM dokumen_laboratorium WHERE laboratorium_id=l.id AND status_rekaman<>'ARCHIVED'),
- 'series',(SELECT count(*) FROM seri_lingkungan WHERE laboratorium_id=l.id AND status_rekaman<>'ARCHIVED' AND ($2::int=0 OR tahun=$2)),
+ 'series',(SELECT count(*) FROM seri_lingkungan WHERE laboratorium_id=l.id AND status_rekaman<>'ARCHIVED' AND (cardinality($2::int[])=0 OR tahun=ANY($2::int[]))),
  'updatedAt',(SELECT max(t) FROM (SELECT max(diperbarui_pada) t FROM personel_laboratorium WHERE laboratorium_id=l.id UNION ALL SELECT max(diperbarui_pada) FROM alat_laboratorium WHERE laboratorium_id=l.id UNION ALL SELECT max(diperbarui_pada) FROM seri_lingkungan WHERE laboratorium_id=l.id) v)
  ) FROM laboratorium l WHERE l.id=ANY($1::uuid[]) ORDER BY l.nama`, ids, year)
 	if err != nil {
@@ -60,7 +70,7 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 	}
 	environment, err := loadRows[map[string]any](r.Context(), tx, `SELECT jsonb_build_object('laboratoryId',s.laboratorium_id,'room',s.ruang,'parameter',s.parameter,'unit',s.satuan,'year',s.tahun,'month',COALESCE(s.bulan,0),'state',s.status_rekaman,'count',v.n,'valid',v.valid,'outside',v.outside,'minimum',v.minimum,'maximum',v.maximum,'mean',v.mean,'lower',s.batas_bawah,'upper',s.batas_atas,'hasBounds',s.batas_bawah IS NOT NULL OR s.batas_atas IS NOT NULL)
  FROM seri_lingkungan s CROSS JOIN LATERAL(SELECT count(*) n,count(nilai) valid,count(*) FILTER(WHERE nilai<s.batas_bawah OR nilai>s.batas_atas) outside,min(nilai) minimum,max(nilai) maximum,avg(nilai) mean FROM pengamatan_lingkungan WHERE seri_id=s.id) v
- WHERE s.laboratorium_id=ANY($1::uuid[]) AND s.status_rekaman<>'ARCHIVED' AND ($2::int=0 OR s.tahun=$2) ORDER BY s.ruang,s.parameter,s.satuan,s.tahun,s.bulan`, ids, year)
+ WHERE s.laboratorium_id=ANY($1::uuid[]) AND s.status_rekaman<>'ARCHIVED' AND (cardinality($2::int[])=0 OR s.tahun=ANY($2::int[])) ORDER BY s.ruang,s.parameter,s.satuan,s.tahun,s.bulan`, ids, year)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -108,5 +118,9 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	respond(w, 200, map[string]any{"laboratories": a.labs, "labs": labs, "environment": environment, "schedule": schedule, "years": years, "year": year, "capabilities": capabilities, "works": works, "coverage": coverage})
+	singleYear := 0
+	if len(year) == 1 {
+		singleYear = year[0]
+	}
+	respond(w, 200, map[string]any{"laboratories": a.labs, "labs": labs, "environment": environment, "schedule": schedule, "years": years, "year": singleYear, "selectedYears": year, "capabilities": capabilities, "works": works, "coverage": coverage})
 }

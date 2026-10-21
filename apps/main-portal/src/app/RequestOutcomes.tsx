@@ -7,15 +7,16 @@ import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-
 import { REQUEST_OUTCOME_CHART, type RequestOutcomeContext } from "../lib/request-outcomes";
 import RecordTable from "./RecordTable";
 import styles from "./request-outcomes.module.css";
+import { directorYear, directorPeriodSource } from "../lib/director-period";
 
 export default function RequestOutcomes({ scope, initialYear = "2026", initialLab = "", initialForm = "", detail = false, unifiedYear = false }: { scope: Directorate; initialYear?: string; initialLab?: string; initialForm?: string; detail?: boolean; unifiedYear?: boolean }) {
   const laboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(laboratories.some(item => item.field === initialLab) ? initialLab : "");
-  const [year, setYear] = useState(/^(0|20\d{2})$/.test(initialYear) ? initialYear : "2026");
+  const [year, setYear] = useState(directorYear(initialYear));
   const [group, setGroup] = useState(initialForm === "reasons" ? "Kelompok alasan sementara" : "Status sumber");
   const [context, setContext] = useState<RequestOutcomeContext>();
   const years = context?.years.map(String) ?? (year === "0" ? [] : [year]);
-  const source = { view: "services", metric: "request-outcomes", kind: "kalibrasi", chartType: "bar", directorate: scope, year, ...(lab ? { field: lab } : {}) };
+  const source = { view: "services", metric: "request-outcomes", kind: "kalibrasi", chartType: "bar", directorate: scope, ...directorPeriodSource(year), ...(lab ? { field: lab } : {}) };
   const query = new URLSearchParams({ chart: REQUEST_OUTCOME_CHART, year, ...(scope ? { directorate: scope } : {}), ...(lab ? { lab } : {}), ...(group === "Kelompok alasan sementara" ? { form: "reasons" } : {}) });
   const overviewQuery = new URLSearchParams(query);
   overviewQuery.delete("chart");

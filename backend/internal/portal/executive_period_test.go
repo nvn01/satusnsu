@@ -1,0 +1,76 @@
+package portal
+
+import (
+	"net/url"
+	"testing"
+)
+
+func TestExecutiveSelectedYearsDeduplicateCustomersAndExcludeMiddleYears(t *testing.T) {
+	items := executiveFixture()
+	items = append(items, reportCertificate{Fact: map[string]any{"tanggal_pengesahan": "2023-01-02", "kode_direktorat": "SNSU_MRB", "bidang_pengukuran": "massa", "kode_relasi_pelanggan": "E", "nama_pemilik": "SHARED OFFICE", "harga_tagihan_rupiah": 0.0}})
+	items = append(items, reportCertificate{Fact: map[string]any{"tanggal_pengesahan": "2025-01-02", "kode_direktorat": "SNSU_TK", "bidang_pengukuran": "suhu", "kode_relasi_pelanggan": "E", "nama_pemilik": "Excluded customer"}})
+	requests := []explorationRequest{{Year: 2023, Directorate: "SNSU_MRB", Kind: "kalibrasi"}, {Year: 2025, Directorate: "SNSU_TK", Kind: "kalibrasi"}, {Year: 2026, Directorate: "SNSU_TK", Kind: "kalibrasi", AnalyticalStatus: "diproses"}}
+	d, err := aggregateExecutivePeriod(items, requests, "2026,2023", "", "2026-09-23")
+	if err != nil || d.Certificates != 4 || d.Customers != 2 || d.Requests != 2 || d.Queue != 1 || d.MissingAmount != 1 || d.Amount != 3000000 || len(d.Annual) != 2 || d.Annual[0].Year != 2023 || len(d.Comparison) != 2 {
+		t.Fatal(d, err)
+	}
+	if d.Comparison[0].Customers+d.Comparison[1].Customers == d.Customers {
+		t.Fatal("annual customers summed instead of deduplicated")
+	}
+	tk, err := aggregateExecutivePeriod(items, requests, "2023,2026", "SNSU_TK", "")
+	if err != nil || tk.Certificates != 1 || tk.Requests != 1 || tk.Unmapped != 0 {
+		t.Fatal("scope widened", tk, err)
+	}
+	all, err := aggregateExecutivePeriod(items, requests, "0", "", "")
+	if err != nil || all.Certificates != 5 || all.Customers != 3 || all.Requests != 3 || len(all.Years) != 3 {
+		t.Fatal(all, err)
+	}
+}
+
+func TestSelectedTableYearsUseAnnualCustomerCohortAndPreserveUnknownValues(t *testing.T) {
+	q := url.Values{"view": {"recap"}, "year": {"0"}, "years": {"2023,2026"}, "compareYears": {"1"}}
+	d := newExplorationTable("fixture", "date", []tableColumn{{"Amount", "currency"}}, []string{"Tahun", "Bidang"})
+	d.AmountCol = 0
+	d.Records = []tableRow{
+		{ID: "a", Date: "2026-01-01", Cells: []any{nil}, Groups: map[string]string{"Tahun": "2023", "Bidang": "Massa"}},
+		{ID: "b", Date: "2025-01-01", Cells: []any{100.0}, Groups: map[string]string{"Tahun": "2025", "Bidang": "Massa"}},
+		{ID: "c", Date: "2023-01-01", Cells: []any{0.0}, Groups: map[string]string{"Tahun": "2026", "Bidang": "Massa"}},
+		{ID: "undated", Cells: []any{1000.0}, Groups: map[string]string{"Bidang": "Massa"}},
+	}
+	configureTablePeriod(d, q)
+	if err := filterTableYears(d, q); err != nil || len(d.Records) != 2 || d.Records[0].ID != "a" || d.Records[1].ID != "c" {
+		t.Fatal("cohort filtered by latest date", d.Records, err)
+	}
+	d.Chart = buildTableChart(d, "Bidang")
+	configureTableYearComparison(d, q)
+	if len(d.Chart.Series) != 2 || !d.Chart.Series[0].Missing[0] || d.Chart.Series[1].Missing[0] || d.Chart.Series[1].Values[0] != 0 {
+		t.Fatal("missing/explicit zero changed", d.Chart)
+	}
+	if len(d.Period.SelectedYears) != 2 {
+		t.Fatal("selected years missing in title metadata")
+	}
+	for _, bad := range []url.Values{{"year": {"2026"}, "years": {"2023,2026"}}, {"year": {"0"}, "years": {"2023,0"}}} {
+		if validateTableYears(bad) == nil {
+			t.Fatal("invalid selection accepted", bad)
+		}
+	}
+}
+
+func TestSelectedTableMonthsShareCalendarAndPreserveFutureBlanks(t *testing.T) {
+	q := url.Values{"view": {"history"}, "year": {"0"}, "years": {"2025,2026"}, "compareYears": {"1"}}
+	d := newExplorationTable("fixture", "date", nil, []string{"Bulan"})
+	d.Records = []tableRow{{Date: "2025-12-01", Groups: map[string]string{"Bulan": "2025-12"}}, {Date: "2026-01-01", Groups: map[string]string{"Bulan": "2026-01"}}}
+	configureTablePeriod(d, q)
+	d.Chart = buildTableChart(d, "Bulan")
+	configureTableYearComparison(d, q)
+	if len(d.Chart.Points) != 12 || len(d.Chart.Series) != 2 || d.Chart.Series[0].Values[11] != 1 || d.Chart.Series[0].Missing[11] || !d.Chart.Series[1].Missing[11] || d.Chart.Series[1].Missing[0] {
+		t.Fatal(d.Chart)
+	}
+}
+
+func TestSelectedFeedbackYearsPreserveStatusDenominator(t *testing.T) {
+	f,err:=parseFeedbackFilter(url.Values{"year":{"2023,2026"},"status":{"DONE"}})
+	if err!=nil {t.Fatal(err)}
+	items:=[]feedbackItem{{Year:"2023",Status:"DONE"},{Year:"2025",Status:"DONE"},{Year:"2026",Status:"UNTRACKED"},{Year:"",Status:"DONE"}}
+	if len(filterFeedback(items,f,false))!=2 || len(filterFeedback(items,f,true))!=1 {t.Fatal("selection/status denominator changed")}
+}

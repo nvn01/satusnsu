@@ -45,6 +45,7 @@ var tableFacetLabels = []string{
 	"Jenis Layanan", "Tahun Sumber", "Status Analitik", "Kelompok Umur", "Alat / Skema",
 	"Kelompok Pelanggan", "Rentang Tagihan", "Instansi", "Kategori Instansi", "Produk BA",
 	"Bulan", "Triwulan", "Tahun",
+	"Tahun perbandingan", "Bulan kalender",
 }
 
 func tableFacetValue(data *tableData, row tableRow, label string) string {
@@ -195,6 +196,9 @@ func buildTableFilterOptions(data *tableData) {
 }
 
 func filterTableFacets(data *tableData, query url.Values) error {
+	if err := filterTableYears(data, query); err != nil {
+		return err
+	}
 	if len(query.Get("filters")) > 32768 || len(query.Get("bounds")) > 8192 {
 		return errors.New("Pilihan filter terlalu banyak")
 	}

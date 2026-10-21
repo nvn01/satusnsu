@@ -315,6 +315,7 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		data.PostponementReview = summarizePostponements(data)
 	}
 	data.Query = q
+	configureTableYearComparison(data, q)
 	return data, 200, nil
 }
 

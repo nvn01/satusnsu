@@ -83,3 +83,72 @@ func TestIsolatedDirectorPeriodWidgets(t *testing.T) {
 		}
 	}
 }
+
+func TestIsolatedDeputyYearSelection(t *testing.T) {
+	connection := os.Getenv("CMC_TEST_DATABASE_URL")
+	if connection == "" {
+		t.Skip("isolated source copy only")
+	}
+	db, err := pgxpool.New(context.Background(), connection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var name string
+	if err = db.QueryRow(context.Background(), "SELECT current_database()").Scan(&name); err != nil || !strings.HasPrefix(name, "p03_test") {
+		t.Fatal("isolated database required")
+	}
+	h := New("main-portal", db)
+	deputy := feedbackTestUser(t, db, "snsu_deputy", "", false)
+	for _, base := range []string{"view=history&group=Bidang", "view=services&metric=requests&group=Jenis+Layanan", "view=services&metric=materials&group=Produk+BA", "view=recap&metric=frequency&snapshot=july&group=Kelompok+Pelanggan"} {
+		t.Run(base, func(t *testing.T) {
+			read := func(year string) tableData {
+				res := feedbackTestCall(h, deputy, "GET", "/api/table-view?"+base+"&year="+year+"&compareYears=1&pageSize=100", nil)
+				if res.Code != 200 {
+					t.Fatalf("%d %s", res.Code, res.Body.String())
+				}
+				var d tableData
+				if err := json.Unmarshal(res.Body.Bytes(), &d); err != nil {
+					t.Fatal(err)
+				}
+				return d
+			}
+			a, b, both := read("2023"), read("2026"), read("2023%2C2026")
+			if both.Total != a.Total+b.Total {
+				t.Fatalf("cohorts overlap or middle years included: %d != %d+%d", both.Total, a.Total, b.Total)
+			}
+			if len(both.Period.SelectedYears) != 2 {
+				t.Fatal("selection metadata lost", both.Period)
+			}
+			x := feedbackTestCall(h, deputy, "GET", "/api/table-view/export?"+base+"&year=2023%2C2026&compareYears=1&format=xlsx&exportScope=all", nil)
+			if x.Code != 200 {
+				t.Fatalf("export %d %s", x.Code, x.Body.String())
+			}
+			book, err := excelize.OpenReader(bytes.NewReader(x.Body.Bytes()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer book.Close()
+			rows, err := book.GetRows("Data")
+			if err != nil || len(rows) != both.Total+1 {
+				t.Fatalf("export row selection differs: %d vs %d, %v", len(rows), both.Total+1, err)
+			}
+		})
+	}
+	for _, raw := range []string{"2026%2C0", "2026%2C2026", "wrong"} {
+		x := feedbackTestCall(h, deputy, "GET", "/api/table-view?view=history&group=Tahun&year=0&years="+raw, nil)
+		if x.Code != 400 {
+			t.Fatal("invalid period accepted", x.Code)
+		}
+	}
+	for _, raw := range []string{"2023%2C2026", "0"} {
+		x := feedbackTestCall(h, deputy, "GET", "/api/analytics/executive?years="+raw, nil)
+		if x.Code != 200 {
+			t.Fatalf("summary %d %s", x.Code, x.Body.String())
+		}
+		var data executivePeriodData
+		if err := json.Unmarshal(x.Body.Bytes(), &data); err != nil || len(data.Comparison) == 0 {
+			t.Fatal("missing yearly comparison", err)
+		}
+	}
+}

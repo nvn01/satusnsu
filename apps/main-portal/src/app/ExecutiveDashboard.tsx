@@ -9,6 +9,7 @@ import { pagesForProfile, scopeLabel, type PortalProfile, type Directorate } fro
 import { analysisDetailPath } from "../lib/analysis-pages";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./executive-dashboard.module.css";
+import DeputyDashboard from "./DeputyDashboard";
 
 type Annual = { year: number; mrb: number; tk: number; unmapped: number; total: number };
 type Point = { label: string; count: number };
@@ -20,7 +21,10 @@ const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "
 function PlotCard({ plot, href, note }: { plot: MrbPlot; href: string; note?: string }) {
   return <article className={styles.chart}><h3>{plot.title}</h3><div className={styles.visual}><MrbVisual plot={plot} overview /></div>{note && <p className={styles.chartNote}>{note}</p>}<Link href={href} className={styles.detail}>Lihat data<ArrowRight size={15} aria-hidden="true" /></Link></article>;
 }
-export default function ExecutiveDashboard({ profile, initialScope, coverage = false }: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
+export default function ExecutiveDashboard(props: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
+  return props.profile === "deputy" ? <DeputyDashboard initialScope={props.initialScope} coverage={props.coverage} /> : <DirectorDashboard {...props} />;
+}
+function DirectorDashboard({ profile, initialScope, coverage = false }: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
   const [scope, setScope] = useState<Directorate>(profile === "tk" ? "tk" : initialScope ?? "");
   const [year, setYear] = useState("2026");
   const [result, setResult] = useState<{ query: string; data?: Data; error?: string }>();

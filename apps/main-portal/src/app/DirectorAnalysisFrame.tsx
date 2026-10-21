@@ -5,6 +5,8 @@ import { type AnalysisPage } from "../lib/analysis-pages";
 import { directorPeriodQuery, directorResponseYears, directorYearOptions, directorYearRequests } from "../lib/director-period";
 import { apiFetch } from "../lib/portal-api";
 import styles from "./director-period.module.css";
+import YearFilter from "./YearFilter";
+import { scopeLabel, type Directorate } from "../lib/executive-pages";
 
 const cache = new Map<string, Promise<(number | string)[]>>();
 async function sourceYears(url: string) {
@@ -19,9 +21,9 @@ async function sourceYears(url: string) {
   return request;
 }
 
-export default function DirectorAnalysisFrame({ page, year, children }: { page: AnalysisPage; year: string; children: ReactNode }) {
+export default function DirectorAnalysisFrame({ page, year, children, deputy = false, scope = "mrb" }: { page: AnalysisPage; year: string; children: ReactNode; deputy?: boolean; scope?: Directorate }) {
   const router = useRouter(), params = useSearchParams(), pathname = usePathname(), [pending, transition] = useTransition();
-  const requests = JSON.stringify(directorYearRequests(page));
+  const requests = JSON.stringify(directorYearRequests(page, scope));
   const [state, setState] = useState<{ key: string; years: (number | string)[]; incomplete: boolean }>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -35,9 +37,10 @@ export default function DirectorAnalysisFrame({ page, year, children }: { page: 
   const years = directorYearOptions([year, ...(current?.years ?? [])]);
   return <div data-director-analysis>
     <header className={styles.header} data-director-period-header>
-      <div className={styles.title}><h1>{page.label}</h1><span>SNSU MRB</span></div>
+      <div className={styles.title}><h1>{page.label}</h1><span>{scopeLabel(scope)}</span></div>
       <div className={styles.period} aria-busy={pending}>
-        <label>Tahun<select aria-label="Tahun ringkasan" value={year} disabled={pending} onChange={event => { const next = directorPeriodQuery(new URLSearchParams(params), event.target.value); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        {deputy && <label className={styles.scope}>Direktorat<select aria-label="Cakupan direktorat" value={scope} disabled={pending} onChange={event => { const next = new URLSearchParams(params); next.set("directorate", event.target.value); next.delete("lab"); next.delete("p"); next.delete("explore"); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}
+        <YearFilter value={year} years={years} multiple={deputy} disabled={pending} onChange={value => { const next = directorPeriodQuery(new URLSearchParams(params), value); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }} />
         {current?.incomplete && <button type="button" onClick={() => setRevision(value => value + 1)}>Muat ulang tahun</button>}
       </div>
     </header>

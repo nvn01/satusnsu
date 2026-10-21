@@ -28,19 +28,19 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
   const page = pagesForProfile(user.profile, scope).find(item => item.section === section && item.slug === slug);
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
-  const unifiedYear = user.profile === "mrb";
+  const unifiedYear = user.profile === "mrb" || user.profile === "deputy";
   const effective = unifiedYear ? { ...initial, year: !initial.year && initial.cmc ? "0" : directorYear(initial.year) } : initial;
-  const frame = (content: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year}>{content}</DirectorAnalysisFrame> : content;
+  const frame = (content: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year} deputy={user.profile === "deputy"} scope={scope}>{content}</DirectorAnalysisFrame> : content;
   if (section === "cooperation") return frame(user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights key={JSON.stringify([slug,effective.year,effective.directorate])} slug={slug} unifiedYear={unifiedYear} />);
   if (section === "sistu") return frame(user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights key={JSON.stringify([effective.year,effective.lab])} unifiedYear={unifiedYear} />);
   if (user.profile === "lab" && section === "scientific" && slug === "cmc") return <SistuCmcRedirect initial={initial} />;
   if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && effective.cmc && !effective.chart) return frame(<AnalysisDetail key={effective.cmc} page={page} initial={{ ...effective,chart:"cmc-submissions" }} unifiedYear />);
   if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && !page.charts.some(chart => chart.id === effective.chart)) return frame(<DirectorCmcPage initial={effective} unifiedYear />);
-  if (page.slug === "feedback-followup") return frame(<FeedbackFollowup key={JSON.stringify([scope, effective])} scope={scope} initial={effective} />);
+  if (page.slug === "feedback-followup") return frame(<FeedbackFollowup key={JSON.stringify([scope, effective])} scope={scope} initial={effective} unifiedYear={unifiedYear} />);
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
   const key = JSON.stringify([section, slug, effective, user.profile]);
   return frame(<>
-    {user.profile === "deputy" && <div className={styles.controls}><label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => {
+    {user.profile === "deputy" && !unifiedYear && <div className={styles.controls}><label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => {
       const query = new URLSearchParams();
       query.set("directorate", event.target.value);
       if (initial.chart) query.set("chart", initial.chart);

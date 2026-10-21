@@ -192,6 +192,18 @@ func tableColumnType(label string) string {
 // once after normalization so table totals and both exports use the same rows.
 func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	query := r.URL.Query()
+	if strings.Contains(query.Get("year"), ",") {
+		query.Set("years", query.Get("year"))
+		query.Set("year", "0")
+		copyRequest := r.Clone(r.Context())
+		copyURL := *r.URL
+		copyURL.RawQuery = query.Encode()
+		copyRequest.URL = &copyURL
+		return api.loadTable(copyRequest)
+	}
+	if err := validateTableYears(query); err != nil {
+		return nil, 400, err
+	}
 	if len(query.Get("q")) > 120 || len(query.Get("group")) > 120 || len(query.Get("category")) > 120 {
 		return nil, 400, errors.New("Pencarian terlalu panjang")
 	}
@@ -348,6 +360,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	data.Metrics = tableInsightMetrics(data, query)
+	configureTableYearComparison(data, query)
 	data.Query = query
 	return data, http.StatusOK, nil
 }

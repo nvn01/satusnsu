@@ -503,3 +503,28 @@ delay. The source has no target-editor name. MRB reports include separate survey
 patterns, postponed-target charts and a Rekap 2026 SPARTA sheet using the same
 adapters. Front widgets omit data-note disclosures; detail retains them.
 
+## Deputy reporting years
+
+The Deputy dashboard and analytical menu pages default to 2026. One compact
+upper-right year control accepts one year, multiple explicit years, or all
+recorded years. MRB retains its existing single-year control. Changing year
+does not create a second current/historical copy of the same widget.
+
+Navigation uses `year=2023,2026`; table adapters normalize that to `year=0` plus
+`years=2023,2026` before source selection. Source-year filtering precedes chart
+aggregation and is retained in detail tables and their Excel/CSV exports.
+Customer tiers retain their certificate-number year; unique customers in the
+executive summary are deduplicated across the selected years and directorates.
+`/api/analytics/executive?years=2023,2026` returns the selected union and separate
+yearly comparisons, with actual available source years. Non-consecutive choices
+exclude intervening years. Existing scalar-year API consumers retain their
+original response. Future months and missing amounts remain unavailable.
+
+Annual comparisons use grouped columns, calendar-month lines or compact
+matrices as category/year counts grow, within the shared InsightWidget shell.
+Fixed source status/ratio contracts remain explicit. Sistu dated observations,
+evidence and work follow source-year selection; undated stock and agreement
+inventories retain their stated coverage. The full Pak Kris workbook action is
+explicitly labelled as a complete all-year report; detail exports follow the
+active selection.
+

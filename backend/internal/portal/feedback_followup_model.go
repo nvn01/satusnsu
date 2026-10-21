@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -99,8 +100,8 @@ type feedbackFilter struct {
 func parseFeedbackFilter(q url.Values) (feedbackFilter, error) {
 	f := feedbackFilter{year: q.Get("year"), field: q.Get("field"), status: q.Get("status"), query: strings.TrimSpace(q.Get("q")), page: 1}
 	if f.year != "" && f.year != "0" {
-		y, e := strconv.Atoi(f.year)
-		if e != nil || y < 2000 || y > 2100 {
+		_, e := reportingperiod.Parse(f.year)
+		if e != nil {
 			return f, feedbackFail(400, "Tahun tidak valid")
 		}
 	} else {
@@ -124,8 +125,10 @@ func parseFeedbackFilter(q url.Values) (feedbackFilter, error) {
 func filterFeedback(items []feedbackItem, f feedbackFilter, includeStatus bool) []feedbackItem {
 	result := []feedbackItem{}
 	query := strings.ToLower(f.query)
+	selection, _ := reportingperiod.Parse(f.year)
 	for _, v := range items {
-		if f.year != "" && v.Year != f.year || f.field != "" && v.Field != f.field || includeStatus && f.status != "" && v.Status != f.status {
+		year, _ := strconv.Atoi(v.Year)
+		if !reportingperiod.Contains(selection, year) || f.field != "" && v.Field != f.field || includeStatus && f.status != "" && v.Status != f.status {
 			continue
 		}
 		text := v.Comment + " " + v.Order + " " + v.Lab

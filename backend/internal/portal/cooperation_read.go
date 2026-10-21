@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 )
 
 type coopAccess struct {
@@ -118,18 +119,14 @@ func coopFilter(items []coopRecord, r *http.Request) ([]coopRecord, error) {
 	if kind != "" && coopStatuses[kind] == nil || area != "" && !coopContains([]string{"NATIONAL", "INTERNATIONAL"}, area) || state != "" && !coopContains([]string{"DRAFT", "RECORDED", "ARCHIVED", "ALL"}, state) || len([]rune(search)) > 200 {
 		return nil, coopProblem(400, "Filter kerja sama tidak valid")
 	}
-	y := 0
-	if year != "" && year != "0" {
-		var e error
-		y, e = strconv.Atoi(year)
-		if e != nil || y < 1900 || y > 2100 {
-			return nil, coopProblem(400, "Tahun sumber tidak valid")
-		}
+	selection, err := reportingperiod.Parse(year)
+	if err != nil {
+		return nil, coopProblem(400, "Tahun sumber tidak valid")
 	}
 	out := []coopRecord{}
 	for _, v := range items {
 		d := v.Current.Data
-		if kind != "" && v.Kind != kind || area != "" && d.Area != area || state != "" && state != "ALL" && d.State != state || state == "" && d.State == "ARCHIVED" || y != 0 && coopYear(v) != y {
+		if kind != "" && v.Kind != kind || area != "" && d.Area != area || state != "" && state != "ALL" && d.State != state || state == "" && d.State == "ARCHIVED" || !reportingperiod.Contains(selection, coopYear(v)) {
 			continue
 		}
 		if search != "" && !strings.Contains(coopSearchText(d), search) {
@@ -298,7 +295,11 @@ func (api *spartaAPI) cooperationSummary(w http.ResponseWriter, r *http.Request)
 		coopError(w, e)
 		return
 	}
-	year, _ := strconv.Atoi(r.URL.Query().Get("year"))
+	selection, _ := reportingperiod.Parse(r.URL.Query().Get("year"))
+	year := 0
+	if len(selection) == 1 {
+		year = selection[0]
+	}
 	area := r.URL.Query().Get("area")
 	agreements, statuses, committees, activity, coverage := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	subjects := map[string]bool{}
@@ -358,7 +359,7 @@ func (api *spartaAPI) cooperationSummary(w http.ResponseWriter, r *http.Request)
 				terms = append(terms, map[string]any{"partner": d.Partner, "start": d.StartsOn, "end": end, "derivedEnd": derived, "status": d.Status, "draft": d.State == "DRAFT"})
 			}
 		case "REPRESENTATION":
-			if year == 0 || coopYear(v) == year {
+			if reportingperiod.Contains(selection, coopYear(v)) {
 				committees[d.Committee]++
 				subjects[d.SubjectID] = true
 				if d.Status == "UNKNOWN" {
@@ -369,7 +370,7 @@ func (api *spartaAPI) cooperationSummary(w http.ResponseWriter, r *http.Request)
 				}
 			}
 		case "ACTIVITY":
-			if year == 0 || coopYear(v) == year {
+			if reportingperiod.Contains(selection, coopYear(v)) {
 				activity[d.Status]++
 			}
 		}

@@ -8,4 +8,22 @@
 .period select:disabled { opacity:.6; }
 .period select:focus-visible,.period button:focus-visible { outline:2px solid #168fdb; outline-offset:3px; }
 .period button { padding:6px; border:0; background:none; color:#056992; font:inherit; font-size:12px; cursor:pointer; }
+.multiYear { display:grid; gap:4px; color:#526a78; font-size:12px; min-width:0; }
+.multiYear details { position:relative; }
+.multiYear summary { box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:8px; width:148px; height:36px; padding:6px 10px; border:1px solid #c9d8e2; border-radius:6px; background:white; color:var(--ink); font-size:14px; cursor:pointer; list-style:none; }
+.multiYear summary::-webkit-details-marker { display:none; }
+.multiYear summary[aria-disabled=true] { opacity:.6; cursor:wait; }
+.multiYear summary:focus-visible { outline:2px solid #168fdb; outline-offset:3px; }
+.yearMenu { position:absolute; top:calc(100% + 6px); right:0; z-index:30; width:220px; max-width:calc(100vw - 40px); padding:12px; background:#fff; border:1px solid #c9d8e2; border-radius:8px; box-shadow:0 8px 24px #173d5220; }
+.yearMenu fieldset { border:0; margin:0; padding:0; min-width:0; }
+.yearMenu legend { margin-bottom:8px; color:var(--navy); font-size:13px; font-weight:600; }
+.yearOptions { max-height:256px; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; padding:4px 0; }
+.yearOptions label { display:flex; align-items:center; gap:8px; padding:6px 4px; color:var(--ink); font-size:14px; cursor:pointer; }
+.yearOptions input { width:16px; height:16px; margin:0; accent-color:#056992; }
+.yearActions { display:flex; justify-content:space-between; gap:8px; border-top:1px solid #e0ebf2; padding-top:8px; margin-top:8px; }
+.yearActions button:last-child { background:#056992; color:white; border-radius:5px; padding:7px 12px; }
+.yearActions button:disabled { opacity:.5; cursor:default; }
+.period .allYears { width:100%; text-align:left; padding:7px 4px; border-bottom:1px solid #e0ebf2; }
+.scope select { width:200px; }
+@media(max-width:680px) { .header:has(.multiYear) { flex-wrap:wrap; } .header:has(.multiYear) .period { max-width:100%; flex-shrink:1; justify-content:flex-start; } .scope select { width:160px; } .multiYear summary { width:132px; } }
 @media(max-width:680px) { .header { align-items:flex-start; gap:10px; } .title { display:block; } .title h1 { font-size:22px; } .title span { display:block; margin-top:3px; } .period select { width:132px; } .period { flex-wrap:wrap; justify-content:flex-end; max-width:145px; } }

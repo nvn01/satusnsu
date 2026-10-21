@@ -94,3 +94,4 @@ button.horizontalBar:focus-visible{outline:2px solid #168bd2;outline-offset:3px;
 .outcomeContext { margin: 0 0 18px; padding: 14px 16px; border-left: 3px solid #7da0b6; background: #f5f9fc; color: #526c7d; font-size: 13px; line-height: 1.65; }
 .outcomeContext p { margin: 0; }
 .outcomeContext p + p { margin-top: 7px; }
+@media (max-width: 600px) { .actions .exportMenu { left: 0; right: auto; } }

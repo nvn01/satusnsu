@@ -31,5 +31,7 @@ export function cmcRange(item: PublishedCmc) {
   if (!item.range || item.range.lowerLimit === null && item.range.upperLimit === null) return "";
   const format = (n: number | null) => n === null ? "—" : new Intl.NumberFormat("id-ID", { maximumSignificantDigits: 9 }).format(n);
   const { lowerLimit: lower, upperLimit: upper, unit } = item.range;
-  return `${lower === upper ? format(lower) : `${format(lower)}–${format(upper)}`} ${unit}`.trim();
+  const superscript: Record<string,string> = { "0":"⁰", "1":"¹", "2":"²", "3":"³", "4":"⁴", "5":"⁵", "6":"⁶", "7":"⁷", "8":"⁸", "9":"⁹", "-":"⁻", "+":"⁺" };
+  const label = unit.replace(/<sup>([-+0-9]+)<\/sup>/gi, (_, exponent: string) => [...exponent].map(char => superscript[char]).join("")).replace(/<[^>]*>/g, "").replace(/&micro;/g, "µ").replace(/&deg;/g, "°").replace(/&nbsp;/g, " ");
+  return `${lower === upper ? format(lower) : `${format(lower)}–${format(upper)}`} ${label}`.trim();
 }

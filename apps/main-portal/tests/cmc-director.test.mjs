@@ -22,4 +22,6 @@ test("official inventory links by exact version and laboratory only", () => {
  assert.equal(cmcLinkedSubmission(item,[old,other]),undefined);
  assert.equal(cmcLinkedSubmission(item,[old,item]),item);
  assert.equal(cmcRange({range:{lowerLimit:1,upperLimit:1,unit:"kg"}}),"1 kg");
+ assert.equal(cmcRange({range:{lowerLimit:1,upperLimit:10,unit:"m/s<sup>2</sup>"}}),"1–10 m/s²");
+ assert.equal(cmcRange({range:{lowerLimit:1,upperLimit:1,unit:"C (m/s<sup>2</sup>)<sup>-1</sup>"}}),"1 C (m/s²)⁻¹");
 });

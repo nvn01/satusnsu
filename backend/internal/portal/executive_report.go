@@ -36,6 +36,7 @@ func executiveWorkbookBytes(items []reportCertificate, requests []explorationReq
 		return nil, err
 	}
 	populateReportCertificates(book, items)
+	correctExecutiveSectorFormulas(book, max(2, len(items)+1))
 	w := excelize.NewFile()
 	defer w.Close()
 	b := &mrbReport{w: w, read: newReportEvaluator(book), values: map[string]map[string]*reportCell{}, next: map[string]int{}, widths: map[string][]float64{}, styles: map[string]int{}, missing: map[string]string{}, streamed: map[string]bool{}}
@@ -597,6 +598,7 @@ func (x *executiveReport) notes(certificates, requests int) {
 		{"Data belum tersedia", "SDM, IKU, kegiatan ilmiah, dan anggaran MRB tidak dipakai sebagai indikator gabungan Deputi/TK. Daftar akreditasi LK KAN belum diimpor; tidak diisi dari asumsi."},
 		{"Susunan", "Rekap1 dipisah menjadi Layanan per Lab, Perbandingan Periode, Rincian Bulanan, dan Layanan Internal. Rekap2 menjadi Instansi Pemerintah, Frekuensi Pelanggan, Kontribusi Pelanggan, dan Rentang Tagihan."},
 		{"Susunan lanjutan", "Rekap3 menjadi Jenis Pelanggan. Rekap4 menjadi Pelanggan Sertifikat dan Pelanggan Tagihan; salinan SNSU yang identik dihilangkan. Rekap7 menjadi Sebaran Wilayah."},
+		{"Koreksi Rekap3", "Total TK mencakup Kimia pada seluruh metrik. Proporsi Radiasi dan Kimia memakai total laboratoriumnya masing-masing; tanpa denominator, proporsi tetap kosong. Koreksi perhitungan berlaku pada laporan aplikasi, tanpa mengubah file acuan asli."},
 		{"Batas cakupan acuan", "Daftar instansi dan wilayah hanya memuat kategori/kota dalam acuan. Ringkasan dan lampiran database tetap mencakup seluruh baris yang diizinkan, termasuk kategori belum terpetakan."},
 		{"Nilai dan rumus", "Tabel acuan merupakan nilai snapshot hasil perhitungan dari database. Rumus ringkasan tetap terhubung ke Data Sertifikat; grafik native Excel terhubung ke tabel masing-masing. Mengedit lampiran tidak memperbarui seluruh rekap snapshot; unduh ulang untuk sumber terbaru."},
 	}

@@ -131,12 +131,36 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	}
 	originalGroupCol := -1
 	originalSeriesCol := -1
+	comparisonYearCol, comparisonMonthCol := -1, -1
+	comparisonYearSources := []int{}
 	for i, column := range columns {
 		if column.Label == data.Chart.Group {
 			originalGroupCol = i
 		}
 		if data.Chart.SeriesGroup != "" && column.Label == data.Chart.SeriesGroup {
 			originalSeriesCol = i
+		}
+		if data.Query.Get("compareYears") == "1" {
+			if column.Label == "Tahun perbandingan" {
+				comparisonYearCol = i
+			}
+			if column.Label == "Bulan kalender" {
+				comparisonMonthCol = i
+			}
+		}
+	}
+	if comparisonYearCol >= 0 {
+		labels := []string{"Tahun Sumber", "Tahun", "Tahun Survei"}
+		if data.Query.Get("view") == "recap" {
+			labels = []string{"Tahun"}
+		}
+		for _, label := range labels {
+			for i, column := range columns {
+				if column.Label == label {
+					comparisonYearSources = append(comparisonYearSources, i)
+					break
+				}
+			}
 		}
 	}
 	groupCol := len(columns)
@@ -246,6 +270,38 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 			check(workbook.SetCellValue("Data", cell, value))
 			check(workbook.SetCellStyle("Data", cell, cell, styleIDs[column.Type]))
 			widths[colIndex] = max(widths[colIndex], utf8.RuneCountInString(textValue(values[colIndex]))+2)
+		}
+		// Comparison aliases stay linked to editable source cells. Recorded
+		// reporting years retain tableReportingYear's precedence over event dates.
+		if comparisonYearCol >= 0 {
+			formula := fmt.Sprintf(`"%s"`, tableUnknownYear)
+			if day := tableDay(data.Records[rowIndex].Date); day != "" {
+				formula = fmt.Sprintf(`"%s"`, day[:4])
+			}
+			if data.DateCol >= 0 {
+				dateCell, err := excelize.CoordinatesToCellName(data.DateCol+1, rowNumber)
+				check(err)
+				formula = fmt.Sprintf(`IF(ISNUMBER(%s),TEXT(%s,"yyyy"),"%s")`, dateCell, dateCell, tableUnknownYear)
+			}
+			for i := len(comparisonYearSources) - 1; i >= 0; i-- {
+				sourceCell, err := excelize.CoordinatesToCellName(comparisonYearSources[i]+1, rowNumber)
+				check(err)
+				// A four-digit source year is literal. Scientific notation, spaces
+				// and arbitrary numeric strings must not acquire an invented year.
+				valid := fmt.Sprintf(`IFERROR(AND(LEN(%s)=4,EXACT(TEXT(VALUE(%s),"0000"),%s)),FALSE)`, sourceCell, sourceCell, sourceCell)
+				formula = fmt.Sprintf(`IF(%s,IF(VALUE(%s)=0,"%s",TEXT(VALUE(%s),"0")),%s)`, valid, sourceCell, tableUnknownYear, sourceCell, formula)
+			}
+			cell, err := excelize.CoordinatesToCellName(comparisonYearCol+1, rowNumber)
+			check(err)
+			setFormula("Data", cell, formula, textValue(values[comparisonYearCol]), false)
+		}
+		if comparisonMonthCol >= 0 && data.DateCol >= 0 {
+			dateCell, err := excelize.CoordinatesToCellName(data.DateCol+1, rowNumber)
+			check(err)
+			cell, err := excelize.CoordinatesToCellName(comparisonMonthCol+1, rowNumber)
+			check(err)
+			formula := fmt.Sprintf(`IF(ISNUMBER(%s),CHOOSE(MONTH(%s),"Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"),"%s")`, dateCell, dateCell, tableUnknownMonth)
+			setFormula("Data", cell, formula, textValue(values[comparisonMonthCol]), false)
 		}
 		// Month/quarter helper values recalculate when the source date is edited.
 		groupCell := fmt.Sprintf("%s%d", groupLetter, rowNumber)
@@ -414,15 +470,20 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		check(workbook.SetCellStyle("Diagram", labelCell, labelCell, styleIDs["text"]))
 		if len(data.Chart.Series) > 0 {
 			seriesRange := fmt.Sprintf("'Data'!$%s$2:$%s$%d", seriesLetter, seriesLetter, endRow)
+			groupCode := i + 1
+			if point.Remainder {
+				// The helper code is zero for every category outside the plotted top.
+				groupCode = 0
+			}
 			for index, series := range data.Chart.Series {
 				cell, err := excelize.CoordinatesToCellName(index+2, number)
 				check(err)
 				if len(series.Missing) > i && series.Missing[i] {
 					continue
 				}
-				formula := fmt.Sprintf("COUNTIFS(%s,%d,%s,%d)", groupRange, i+1, seriesRange, index+1)
-				if data.WeightCol != nil {
-					formula = fmt.Sprintf("SUMIFS(%s,%s,%d,%s,%d)", amountRange, groupRange, i+1, seriesRange, index+1)
+				formula := fmt.Sprintf("COUNTIFS(%s,%d,%s,%d)", groupRange, groupCode, seriesRange, index+1)
+				if data.Chart.Currency || data.WeightCol != nil || feedbackWeightCol >= 0 {
+					formula = fmt.Sprintf("SUMIFS(%s,%s,%d,%s,%d)", amountRange, groupRange, groupCode, seriesRange, index+1)
 				}
 				setFormula("Diagram", cell, formula, strconv.FormatFloat(series.Values[i], 'f', -1, 64), true)
 				check(workbook.SetCellStyle("Diagram", cell, cell, styleIDs["number"]))

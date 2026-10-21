@@ -62,6 +62,17 @@ func aggregateExecutivePeriod(items []reportCertificate, requests []explorationR
 	for _, year := range selection {
 		d.Comparison = append(d.Comparison, aggregateExecutive(items, requests, year, scope, reference))
 	}
+	if raw == "0" || raw == "" {
+		undated := []explorationRequest{}
+		for _, request := range selectedRequests {
+			if request.Year == 0 {
+				undated = append(undated, request)
+			}
+		}
+		if len(undated) > 0 {
+			d.Comparison = append(d.Comparison, aggregateExecutive(nil, undated, 0, scope, reference))
+		}
+	}
 	if len(selection) == 1 {
 		d.Year = selection[0]
 	}

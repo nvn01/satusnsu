@@ -93,6 +93,35 @@ func TestRequestOutcomeGrainScopeAndSourceReasons(t *testing.T) {
 	}
 }
 
+func TestRequestOutcomeSelectedYearsKeepPopulationInScope(t *testing.T) {
+	items := []requestOutcome{}
+	for _, year := range []int{2023, 2025, 2026} {
+		for _, status := range []string{"Pendaftaran ditolak", "Pendaftaran diterima"} {
+			row := outcomeFixture(fmt.Sprintf("%d-%s", year, status), status)
+			row.Registered = fmt.Sprintf("%d-02-03", year)
+			items = append(items, row)
+		}
+	}
+	unknown := outcomeFixture("unknown", "Pendaftaran ditolak")
+	unknown.Registered = ""
+	foreign := outcomeFixture("foreign", "Pendaftaran diterima")
+	foreign.Directorate = "SNSU_TK"
+	otherLab := outcomeFixture("other-lab", "Pendaftaran diterima")
+	otherLab.Field = "panjang"
+	items = append(items, unknown, foreign, otherLab, items[0])
+	selected := buildRequestOutcomesForYears(items, "SNSU_MRB", []int{2023, 2026}, "massa")
+	if selected.OutcomeContext.Population != 4 || len(selected.Records) != 2 {
+		t.Fatalf("selected denominator included another year, scope, lab or duplicate: %+v", selected.OutcomeContext)
+	}
+	if len(selected.OutcomeContext.Years) != 3 {
+		t.Fatal("source-year discovery was narrowed to selected years")
+	}
+	all := buildRequestOutcomesForYears(items, "SNSU_MRB", nil, "massa")
+	if all.OutcomeContext.Population != 7 || len(all.Records) != 4 {
+		t.Fatal("all-years lost undated source registrations", all.OutcomeContext)
+	}
+}
+
 func TestRequestOutcomeMultilineOverlapAndFiltersKeepUniqueRows(t *testing.T) {
 	row := outcomeFixture("multi", "Order dibatalkan Lab")
 	row.CancellationReason = "Standar (CMM)\nyang dimiliki lab rusak parah, sehingga lab tidak memiliki kemampuan"

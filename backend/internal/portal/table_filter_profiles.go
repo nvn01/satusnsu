@@ -153,6 +153,21 @@ func configureTableFilters(data *tableData, q url.Values) {
 			}
 		}
 	}
+	if q.Get("compareYears") == "1" {
+		// These dimensions are prepared from the already authorized rows. A
+		// source without a recorded year or date must not acquire an empty alias.
+		available := map[string]bool{}
+		for _, row := range data.Records {
+			for _, field := range row.Details {
+				available[field.Label] = true
+			}
+		}
+		for _, label := range []string{"Tahun perbandingan", "Bulan kalender"} {
+			if available[label] && !containsTableLabel(labels, label) {
+				labels = append(labels, label)
+			}
+		}
+	}
 	data.FacetLabels, data.NumericLabels = labels, numeric
 }
 

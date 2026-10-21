@@ -8,7 +8,10 @@ import (
 	"math"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
+
+	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 )
 
 type tableFacetOption struct {
@@ -155,6 +158,24 @@ func buildTableFilterOptions(data *tableData) {
 		for _, row := range data.Records {
 			for _, value := range tableFacetValues(data, row, label) {
 				counts[value]++
+			}
+		}
+		if data.Query.Get("compareYears") == "1" {
+			if label == "Bulan kalender" {
+				for _, month := range dashboardMonthNames {
+					if _, exists := counts[month]; !exists {
+						counts[month] = 0
+					}
+				}
+			}
+			if label == "Tahun perbandingan" {
+				years, _ := reportingperiod.Parse(data.Query.Get("years"))
+				for _, year := range years {
+					key := strconv.Itoa(year)
+					if _, exists := counts[key]; !exists {
+						counts[key] = 0
+					}
+				}
 			}
 		}
 		// Calendar marks can include zero months or quarters. Their filters are

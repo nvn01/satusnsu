@@ -100,7 +100,7 @@ func TestIsolatedDeputyYearSelection(t *testing.T) {
 	}
 	h := New("main-portal", db)
 	deputy := feedbackTestUser(t, db, "snsu_deputy", "", false)
-	for _, base := range []string{"view=history&group=Bidang", "view=services&metric=requests&group=Jenis+Layanan", "view=services&metric=materials&group=Produk+BA", "view=recap&metric=frequency&snapshot=july&group=Kelompok+Pelanggan"} {
+	for _, base := range []string{"view=history&group=Bidang", "view=services&metric=requests&group=Jenis+Layanan", "view=services&metric=materials&group=Produk+BA", "view=recap&metric=frequency&snapshot=july&group=Kelompok+Pelanggan", "view=services&metric=request-outcomes&group=Status+sumber"} {
 		t.Run(base, func(t *testing.T) {
 			read := func(year string) tableData {
 				res := feedbackTestCall(h, deputy, "GET", "/api/table-view?"+base+"&year="+year+"&compareYears=1&pageSize=100", nil)
@@ -119,6 +119,9 @@ func TestIsolatedDeputyYearSelection(t *testing.T) {
 			}
 			if len(both.Period.SelectedYears) != 2 {
 				t.Fatal("selection metadata lost", both.Period)
+			}
+			if both.OutcomeContext != nil && both.OutcomeContext.Population != a.OutcomeContext.Population+b.OutcomeContext.Population {
+				t.Fatal("selected-year population does not match the selected registration cohorts", both.OutcomeContext)
 			}
 			x := feedbackTestCall(h, deputy, "GET", "/api/table-view/export?"+base+"&year=2023%2C2026&compareYears=1&format=xlsx&exportScope=all", nil)
 			if x.Code != 200 {

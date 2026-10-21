@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 )
 
 const outcomeReasonGroup = "Kelompok alasan sementara"
@@ -146,6 +148,14 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
 }
 
 func buildRequestOutcomes(items []requestOutcome, scope string, year int, field string) *tableData {
+	years := []int{}
+	if year != 0 {
+		years = append(years, year)
+	}
+	return buildRequestOutcomesForYears(items, scope, years, field)
+}
+
+func buildRequestOutcomesForYears(items []requestOutcome, scope string, selectedYears []int, field string) *tableData {
 	data := newExplorationTable("Penolakan dan pembatalan kalibrasi", "Tanggal daftar", []tableColumn{
 		{"ID Pendaftaran", "text"}, {"No. Order", "text"}, {"Bidang", "text"}, {"Alat / Skema", "text"}, {outcomeStatusGroup, "text"}, {"Alasan utama", "text"}, {outcomeReasonGroup, "text"}, {"Tanggal Daftar", "date"}, {"Aktor keputusan", "text"}, {"Konflik status", "text"},
 	}, []string{outcomeStatusGroup, outcomeReasonGroup, "Bidang", "Tahun Pendaftaran"})
@@ -168,7 +178,7 @@ func buildRequestOutcomes(items []requestOutcome, scope string, year int, field 
 		if p.Field != "" {
 			labs[p.Field] = true
 		}
-		if field != "" && p.Field != field || year != 0 && registeredYear != year {
+		if field != "" && p.Field != field || !reportingperiod.Contains(selectedYears, registeredYear) {
 			continue
 		}
 		context.Population++
@@ -229,11 +239,21 @@ func (api *spartaAPI) requestOutcomeTable(r *http.Request) (*tableData, int, err
 	if err != nil {
 		return nil, 400, err
 	}
+	selectedYears := []int{}
+	if year != 0 {
+		selectedYears = append(selectedYears, year)
+	}
+	if r.URL.Query().Get("years") != "" {
+		selectedYears, err = reportingperiod.Parse(r.URL.Query().Get("years"))
+		if err != nil {
+			return nil, 400, err
+		}
+	}
 	items, err := api.fetchRequestOutcomes(r.Context())
 	if err != nil {
 		return nil, 503, errors.New("Sumber penolakan dan pembatalan belum dapat dimuat")
 	}
-	return buildRequestOutcomes(items, directorateScope(r.Context()), year, field), 200, nil
+	return buildRequestOutcomesForYears(items, directorateScope(r.Context()), selectedYears, field), 200, nil
 }
 
 func configureOutcomeChart(data *tableData) {

@@ -528,3 +528,11 @@ inventories retain their stated coverage. The full Pak Kris workbook action is
 explicitly labelled as a complete all-year report; detail exports follow the
 active selection.
 
+When all years are selected, requests without a registration/source year appear
+as `Tahun belum tercatat` in the comparison. Missing dates are kept in a separate
+`Bulan belum tercatat` calendar category when applicable. Explicit year choices
+exclude undated years; no date or year is inferred. Comparison facets include
+zero calendar months and selected years without records so a zero chart cell
+opens an empty detail cohort. Excel series use the same count, weight, currency
+and remainder rules as the source-backed chart.
+

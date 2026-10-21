@@ -68,9 +68,47 @@ func TestSelectedTableMonthsShareCalendarAndPreserveFutureBlanks(t *testing.T) {
 	}
 }
 
+func TestAllYearsRetainUndatedRegistrationsInComparison(t *testing.T) {
+	requests := []explorationRequest{{Year: 2023, Directorate: "SNSU_MRB", Kind: "kalibrasi"}, {Directorate: "SNSU_MRB", Kind: "kalibrasi", AnalyticalStatus: "diproses"}}
+	all, err := aggregateExecutivePeriod(nil, requests, "0", "SNSU_MRB", "")
+	if err != nil || all.Requests != 2 || all.Queue != 1 || len(all.Comparison) != 2 || all.Comparison[1].Year != 0 || all.Comparison[1].Requests != 1 || all.Comparison[1].Queue != 1 {
+		t.Fatal("all-year projection lost undated registrations", all, err)
+	}
+	selected, err := aggregateExecutivePeriod(nil, requests, "2023", "SNSU_MRB", "")
+	if err != nil || selected.Requests != 1 || selected.Queue != 0 || len(selected.Comparison) != 1 {
+		t.Fatal("undated registrations acquired a year", selected, err)
+	}
+	q := url.Values{"view": {"services"}, "year": {"0"}, "years": {"0"}, "compareYears": {"1"}}
+	for _, group := range []string{"Bidang", "Bulan"} {
+		d := newExplorationTable("fixture", "date", nil, []string{group})
+		d.Records = []tableRow{
+			{Date: "2023-02-01", Groups: map[string]string{"Bidang": "Massa", "Tahun Sumber": "2023", "Bulan": "2023-02"}},
+			{Groups: map[string]string{"Bidang": "Massa", "Tahun Sumber": "2026", "Bulan": "Tidak tercatat"}},
+			{Groups: map[string]string{"Bidang": "Massa", "Bulan": "Tidak tercatat"}},
+		}
+		configureTablePeriod(d, q)
+		d.Chart = buildTableChart(d, group)
+		configureTableYearComparison(d, q)
+		total := 0.0
+		for _, p := range d.Chart.Points {
+			total += p.Value
+		}
+		if total != 3 || len(d.Chart.Series) != 3 || d.Chart.Series[2].Label != tableUnknownYear {
+			t.Fatal("all-year chart lost unknown-year or unknown-month rows", group, d.Chart)
+		}
+		if group == "Bulan" && (len(d.Chart.Points) != 13 || d.Chart.Points[12].Label != tableUnknownMonth || d.Chart.Series[1].Values[12] != 1 || d.Chart.Series[2].Values[12] != 1 || !d.Chart.Series[2].Missing[0]) {
+			t.Fatal("missing source date acquired a calendar month", d.Chart)
+		}
+	}
+}
+
 func TestSelectedFeedbackYearsPreserveStatusDenominator(t *testing.T) {
-	f,err:=parseFeedbackFilter(url.Values{"year":{"2023,2026"},"status":{"DONE"}})
-	if err!=nil {t.Fatal(err)}
-	items:=[]feedbackItem{{Year:"2023",Status:"DONE"},{Year:"2025",Status:"DONE"},{Year:"2026",Status:"UNTRACKED"},{Year:"",Status:"DONE"}}
-	if len(filterFeedback(items,f,false))!=2 || len(filterFeedback(items,f,true))!=1 {t.Fatal("selection/status denominator changed")}
+	f, err := parseFeedbackFilter(url.Values{"year": {"2023,2026"}, "status": {"DONE"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := []feedbackItem{{Year: "2023", Status: "DONE"}, {Year: "2025", Status: "DONE"}, {Year: "2026", Status: "UNTRACKED"}, {Year: "", Status: "DONE"}}
+	if len(filterFeedback(items, f, false)) != 2 || len(filterFeedback(items, f, true)) != 1 {
+		t.Fatal("selection/status denominator changed")
+	}
 }

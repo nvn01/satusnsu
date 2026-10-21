@@ -4,7 +4,7 @@ import { directorYear, directorPeriodLabel, directorPeriodSource, directorAnalys
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { analysisPeriodTitle } from "../src/lib/analysis-period.ts";
-import { executiveMonthlyComparison } from "../src/lib/executive-period.ts";
+import { executiveMonthlyComparison, executiveCategoryComparison } from "../src/lib/executive-period.ts";
 const source = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
 const { pagesForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
 
@@ -44,4 +44,6 @@ test("monthly comparison keeps past full-year months while leaving future and un
   assert.equal(series[1].values[6],7);
   assert.equal(series[1].values[7],null);
   assert.ok(series[2].values.every(value=>value===null));
+  const categories=executiveCategoryComparison({fields:[{label:"Massa",count:1}],comparison:[{year:2017,fields:[]},{year:2026,fields:[{label:"Massa",count:1}]}]},"fields");
+  assert.deepEqual(categories.series.map(series=>series.values),[[null],[1]]);
 });

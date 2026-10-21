@@ -11,5 +11,5 @@ export function executiveMonthlyComparison(data: ExecutivePeriodData) {
 }
 export function executiveCategoryComparison(data: ExecutivePeriodData, key: "fields" | "kinds") {
   const categories = data[key].map(point => point.label);
-  return { categories, series: data.comparison.map((row, index) => ({ label: String(row.year), color: periodColors[index % periodColors.length], values: categories.map(label => row[key].find(point => point.label === label)?.count ?? 0) })) };
+  return { categories, series: data.comparison.map((row, index) => ({ label: String(row.year), color: periodColors[index % periodColors.length], values: categories.map(label => row[key].length ? row[key].find(point => point.label === label)?.count ?? 0 : null) })) };
 }

@@ -44,6 +44,21 @@ func TestExportNamesSafeAndBounded(t *testing.T) {
 	}
 }
 
+func TestComparisonExportNamePreservesSelectedYears(t *testing.T) {
+	data := &tableData{Title: "Riwayat sertifikat seluruh tahun", Query: url.Values{
+		"view": {"history"}, "year": {"0"}, "years": {"2023,2026"}, "compareYears": {"1"}, "exportScope": {"all"},
+	}}
+	name := tableExportFilename(data, "xlsx", time.Unix(0, 0))
+	if !strings.Contains(name, "pilihan-2023-2026") || strings.Contains(name, "seluruh-tahun") {
+		t.Fatal(name)
+	}
+	data.Query.Set("years", "0")
+	name = tableExportFilename(data, "xlsx", time.Unix(0, 0))
+	if strings.Contains(name, "pilihan-") || !strings.Contains(name, "seluruh-tahun") {
+		t.Fatal(name)
+	}
+}
+
 func TestExplorationExportsDistinguishSharedSourceAndCountAmount(t *testing.T) {
 	queries := []url.Values{
 		{"view": {"services"}, "metric": {"requests"}, "group": {"Jenis Layanan"}},

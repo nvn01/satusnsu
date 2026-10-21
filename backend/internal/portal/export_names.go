@@ -57,7 +57,10 @@ func tableExportFilename(data *tableData, extension string, now time.Time) strin
 		title = name
 	}
 	context := []string{}
-	if year := q.Get("year"); len(year) == 4 && !strings.Contains(title, year) {
+	if years := q.Get("years"); q.Get("compareYears") == "1" && years != "" && years != "0" {
+		title = strings.ReplaceAll(title, "seluruh tahun", "tahun terpilih")
+		context = append(context, "pilihan-"+strings.ReplaceAll(years, ",", "-"))
+	} else if year := q.Get("year"); len(year) == 4 && !strings.Contains(title, year) {
 		context = append(context, year)
 	}
 	if q.Get("directorate") == "mrb" {

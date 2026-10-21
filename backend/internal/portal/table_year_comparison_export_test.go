@@ -11,6 +11,17 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+func comparisonExportRow(t *testing.T, data *tableData, id string) string {
+	t.Helper()
+	for index, row := range data.Records {
+		if row.ID == id {
+			return strconv.Itoa(index + 2)
+		}
+	}
+	t.Fatalf("source row %s missing from export", id)
+	return ""
+}
+
 func TestYearComparisonCurrencyExportRecalculatesRupiah(t *testing.T) {
 	q := url.Values{"view": {"mrq"}, "metric": {"pnbp"}, "year": {"0"}, "years": {"2025,2026,2027"}, "compareYears": {"1"}}
 	data := newExplorationTable("PNBP", "Tanggal bayar", []tableColumn{{"ID", "text"}, {"Bidang", "text"}, {"Nilai Tagihan", "currency"}, {"Tanggal Bayar", "date"}}, []string{"Bidang"})
@@ -41,7 +52,7 @@ func TestYearComparisonCurrencyExportRecalculatesRupiah(t *testing.T) {
 		if err != nil || cached != want {
 			t.Fatalf("saved currency %s=%s %v, want %s", cell, cached, err, want)
 		}
-		value, err := workbook.CalcCellValue("Diagram", cell)
+		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
 			t.Fatalf("recalculated currency %s=%s %v, want %s", cell, value, err, want)
 		}
@@ -60,11 +71,11 @@ func TestYearComparisonCurrencyExportRecalculatesRupiah(t *testing.T) {
 			t.Fatalf("unknown currency was replaced by zero in %s: %s %v", cell, value, err)
 		}
 	}
-	if err := workbook.SetCellValue("Data", "C3", 3750000); err != nil {
+	if err := workbook.SetCellValue("Data", "C"+comparisonExportRow(t, data, "1"), 3750000); err != nil {
 		t.Fatal(err)
 	}
 	for cell, want := range map[string]string{"B2": "1250000", "C2": "4500000", "E2": "5750000"} {
-		value, err := workbook.CalcCellValue("Diagram", cell)
+		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
 			t.Fatalf("edited currency %s=%s %v, want %s", cell, value, err, want)
 		}
@@ -161,7 +172,7 @@ func TestYearComparisonRemainderExportRecalculatesEachYear(t *testing.T) {
 				fmt.Sprintf("C%d", row): 2 * spec.newValue,
 				fmt.Sprintf("D%d", row): 2 * (spec.oldValue + spec.newValue),
 			} {
-				value, err := workbook.CalcCellValue("Diagram", cell)
+				value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 				expected := strconv.FormatFloat(want, 'f', -1, 64)
 				if err != nil || value != expected {
 					t.Fatalf("remainder %s=%s %v, want %s", cell, value, err, expected)
@@ -169,7 +180,7 @@ func TestYearComparisonRemainderExportRecalculatesEachYear(t *testing.T) {
 			}
 			// Moving a 2025 source row outside the plotted top must affect only
 			// that year's top-category and remainder values after recalculation.
-			if err := workbook.SetCellValue("Data", "B2", "New category"); err != nil {
+			if err := workbook.SetCellValue("Data", "B"+comparisonExportRow(t, data, "0-2025"), "New category"); err != nil {
 				t.Fatal(err)
 			}
 			for cell, want := range map[string]float64{
@@ -179,7 +190,7 @@ func TestYearComparisonRemainderExportRecalculatesEachYear(t *testing.T) {
 				fmt.Sprintf("C%d", row): 2 * spec.newValue,
 				fmt.Sprintf("D%d", row): 3*spec.oldValue + 2*spec.newValue,
 			} {
-				value, err := workbook.CalcCellValue("Diagram", cell)
+				value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 				expected := strconv.FormatFloat(want, 'f', -1, 64)
 				if err != nil || value != expected {
 					t.Fatalf("edited remainder %s=%s %v, want %s", cell, value, err, expected)
@@ -211,30 +222,31 @@ func TestYearComparisonCalendarExportFollowsEditedSourceDates(t *testing.T) {
 	}
 	defer workbook.Close()
 	for cell, want := range map[string]string{"B2": "1", "C4": "1", "C13": "1", "D14": "1"} {
-		value, err := workbook.CalcCellValue("Diagram", cell)
+		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
 			t.Fatalf("initial calendar %s=%s %v, want %s", cell, value, err, want)
 		}
 	}
-	if err := workbook.SetCellValue("Data", "B2", time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)); err != nil {
+	sourceRow := comparisonExportRow(t, data, "0")
+	if err := workbook.SetCellValue("Data", "B"+sourceRow, time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
 	for cell, want := range map[string]string{"B2": "0", "C3": "1", "D14": "1"} {
-		value, err := workbook.CalcCellValue("Diagram", cell)
+		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
 			t.Fatalf("date moved across year/month %s=%s %v, want %s", cell, value, err, want)
 		}
 	}
-	if err := workbook.SetCellValue("Data", "B2", nil); err != nil {
+	if err := workbook.SetCellValue("Data", "B"+sourceRow, nil); err != nil {
 		t.Fatal(err)
 	}
 	for cell, want := range map[string]string{"C3": "0", "D14": "2"} {
-		value, err := workbook.CalcCellValue("Diagram", cell)
+		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
 			t.Fatalf("cleared date must move to explicit unknown %s=%s %v, want %s", cell, value, err, want)
 		}
 	}
-	for cell, want := range map[string]string{"C2": tableUnknownYear, "D2": tableUnknownMonth} {
+	for cell, want := range map[string]string{"C" + sourceRow: tableUnknownYear, "D" + sourceRow: tableUnknownMonth} {
 		value, err := workbook.CalcCellValue("Data", cell)
 		if err != nil || value != want {
 			t.Fatalf("cleared source alias %s=%s %v, want %s", cell, value, err, want)
@@ -267,9 +279,10 @@ func TestYearComparisonExportKeepsReportingYearSourcePrecedence(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer workbook.Close()
+			sourceRow := comparisonExportRow(t, data, "0")
 			checkYear := func(want string) {
 				t.Helper()
-				alias, err := workbook.CalcCellValue("Data", "G2")
+				alias, err := workbook.CalcCellValue("Data", "G"+sourceRow)
 				if err != nil || alias != want {
 					t.Fatalf("reporting-year alias=%s %v, want %s", alias, err, want)
 				}
@@ -285,7 +298,7 @@ func TestYearComparisonExportKeepsReportingYearSourcePrecedence(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					value, err := workbook.CalcCellValue("Diagram", cell)
+					value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 					if err != nil || value != strconv.Itoa(count) {
 						t.Fatalf("cohort %s=%s %v, want %d", series.Label, value, err, count)
 					}
@@ -323,7 +336,7 @@ func TestYearComparisonExportKeepsReportingYearSourcePrecedence(t *testing.T) {
 				}
 			}
 			for _, change := range edits {
-				if err := workbook.SetCellValue("Data", change.cell, change.value); err != nil {
+				if err := workbook.SetCellValue("Data", strings.TrimSuffix(change.cell, "2")+sourceRow, change.value); err != nil {
 					t.Fatal(err)
 				}
 				checkYear(change.year)

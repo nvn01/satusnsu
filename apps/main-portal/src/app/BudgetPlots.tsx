@@ -13,7 +13,7 @@ export function AnnualBudgetPlot({ rows, estimate }: { rows: BudgetYear[]; estim
   const values = rows.map(row => { const projected = estimate?.year === row.year ? estimate : null; return { row, estimated: !!projected, usage: projected?.usage ?? row.usage }; });
   const ticks = budgetAxis(Math.max(0, ...values.flatMap(({ row, usage }) => [row.pagu ?? 0, usage ?? 0]))), maximum = ticks.at(-1)!;
   const x = (value: number) => 8 + value / maximum * 584;
-  return <div data-budget-plot="annual">
+  return <div className={styles.annualPlot} data-budget-plot="annual">
     <div className={styles.legend}><span><i className={styles.paguKey} />Pagu</span><span><i className={styles.usageKey} />Penggunaan</span></div>
     {values.map(({ row, usage, estimated }) => <section className={styles.annualRow} key={row.year} data-year={row.year} data-usage-basis={estimated ? "ro-estimate" : "source"}>
       <h3>{row.year}</h3>

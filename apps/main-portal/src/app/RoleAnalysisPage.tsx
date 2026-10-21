@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { pagesForProfile, scopeLabel, type Directorate } from "../lib/executive-pages";
+import { pagesForProfile, type Directorate } from "../lib/executive-pages";
 import { usePortalAccount } from "./PortalAccount";
 import AnalysisDetail from "./AnalysisDetail";
 import AnalysisOverview from "./AnalysisOverview";
@@ -23,7 +22,6 @@ import styles from "./analysis-detail.module.css";
 
 export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; feedback?: string; status?: string; q?: string; p?: string } }) {
   const { user } = usePortalAccount();
-  const router = useRouter();
   if (!user) return null;
   const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
   const page = pagesForProfile(user.profile, scope).find(item => item.section === section && item.slug === slug);
@@ -40,20 +38,6 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
   const key = JSON.stringify([section, slug, effective, user.profile]);
   return frame(<>
-    {user.profile === "deputy" && !unifiedYear && <div className={styles.controls}><label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => {
-      const query = new URLSearchParams();
-      query.set("directorate", event.target.value);
-      if (initial.chart) query.set("chart", initial.chart);
-      if (initial.year) query.set("year", initial.year);
-      if (initial.lab) query.set("lab", initial.lab);
-      if (initial.form) query.set("form", initial.form);
-      if (initial.explore) query.set("explore", initial.explore);
-      if (initial.cmc) query.set("cmc", initial.cmc);
-      if (initial.status) query.set("status", initial.status);
-      if (initial.q) query.set("q", initial.q);
-      query.set("snapshot", initial.snapshot);
-      router.replace(`/${section}/${slug}?${query}`, { scroll: false });
-    }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
     {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} />}
   </>);
 }

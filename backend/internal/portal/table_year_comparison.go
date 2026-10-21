@@ -136,6 +136,7 @@ func configureTableYearComparison(data *tableData, q url.Values) {
 	for yi, year := range years {
 		s := tableSeries{Label: strconv.Itoa(year), Color: colors[yi%len(colors)], Values: make([]float64, len(points)), Missing: make([]bool, len(points))}
 		known := make([]bool, len(points))
+		present := make([]bool, len(points))
 		for _, row := range data.Records {
 			if tableReportingYear(row, q) != year {
 				continue
@@ -168,10 +169,11 @@ func configureTableYearComparison(data *tableData, q url.Values) {
 				value, available = parseTableNumber(row.Cells[data.AmountCol])
 			}
 			known[i] = known[i] || available
+			present[i] = true
 			s.Values[i] += value
 		}
 		for i := range points {
-			s.Missing[i] = !seen[year] || data.Chart.Currency && !known[i]
+			s.Missing[i] = !seen[year] || data.Chart.Currency && present[i] && !known[i]
 			if month && data.Period != nil {
 				cutoff := data.Period.Cutoff
 				if cutoff == "" {

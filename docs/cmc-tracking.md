@@ -1,6 +1,6 @@
 # CMC identity and status tracking
 
-The director's CMC page is `/scientific/cmc`. MRB sees a compact overview with annual workbook counts and a submission-status recap. **Detail data** opens the full published-ID catalog or the submission register in one dialog. Evidence expands inside that dialog, without a route chain. Old stock-chart bookmarks open this overview with the stock comparison visible; laboratory CMC/Sistu editing is unchanged. A submission record, a CMC version and a status observation are different grains; status history is never added to submission counts.
+The director's CMC page is `/scientific/cmc`. MRB sees the shared widget cards with annual workbook counts and a compact submission-status recap. Each card has the same **Lihat data** footer as other analytical pages. The published-ID catalog, annual stock and submissions open in the common detail page with table filters, diagram, pagination, export and the shared **Rincian** drawer. The drawer retains complete source/history evidence. Laboratory CMC/Sistu editing is unchanged. A submission record, a CMC version and a status observation are different grains; status history is never added to submission counts.
 
 ## MRB overview and published catalog
 
@@ -12,7 +12,9 @@ The catalog links to local submission history only by exact full ID and laborato
 
 `GET /api/cmc/insights` returns the complete scoped register plus `stock`, `inventory` and `inventoryAsOf`; it uses the same authorization as the existing API. The existing paginated `GET /api/cmc` remains compatible with the operational workspace. Published inventory is the latest captured public snapshot regardless of the submission-year filter. The five-sheet Excel export includes annual stock, current published IDs, submissions, history and incomplete source slots, with real used-range dimensions and preserved blank values.
 
-The MRB CMC route suppresses the oversized shell hero and uses one compact title/toolbar. Control order is year, laboratory, Detail data and Ekspor Excel. Other director pages retain their layout until individually revised.
+All MRB analytical submenu pages share one compact title and an upper-right year selector, default2026, with **Semua tahun** and actual source years. The overview has one set of widgets for the selected period. Undated stock retains its source label; a year selection does not invent historical inventory. Laboratory/form/snapshot context is retained when changing period or opening/backing out of detail. Root dashboard and operational editors keep their existing flow.
+
+The common table adapters `view=cmc&metric=inventory` and `view=cmc&metric=submissions` reuse CMC authorization and its complete scoped projection. Current public IDs are independent of reporting-year selection; submission rows use original submission year. No new business rows or histories are written. Generic CSV/Excel exports preserve source fields hidden from the compact screen, full exact-version identifiers, immutable event JSON and source checksums. The existing five-sheet `/api/cmc/export` remains available for operational/full-register export.
 
 ## Identity and evidence
 

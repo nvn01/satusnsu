@@ -173,6 +173,13 @@ costs. Each plot exposes its definition and source coverage. Columns, grouped
 columns, stacked columns, lines, pie, heatmap, target bullets, and cost dots
 serve different questions rather than substituting one generic chart type.
 
+The Maintenance overview uses the shared InsightWidget cards and Lihat data
+footers for job counts by status, known estimates by status, estimate contributors
+and annual totals. All four follow the selected reporting year; Semua tahun
+shows the available annual cohorts together. Status/group bars retain scoped
+detail links, and annual bars select a year. Known estimates, explicit zero and
+unfilled values remain distinct in the common record/detail/export workflow.
+
 `view=mrb&metric=<plot id>` integrates source observations into the existing
 table, column-filter, selection, CSV, and XLSX workflow. Aggregate rows carry a
 numeric weight; a six-row team table must never count as six people. The source

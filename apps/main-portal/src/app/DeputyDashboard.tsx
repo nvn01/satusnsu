@@ -32,7 +32,7 @@ export default function DeputyDashboard({ initialScope, coverage = false }: { in
   const requestedScope = params.get("directorate");
   const scope = (requestedScope !== null && ["", "mrb", "tk"].includes(requestedScope) ? requestedScope : initialScope ?? "") as Directorate;
   const year = deputySingleYear(params.get("year")), period = directorPeriodLabel(year);
-  const query = new URLSearchParams({ directorate: scope, year }).toString();
+  const query = new URLSearchParams({ directorate: scope, ...(year === "0" ? { years: "0" } : { year }) }).toString();
   const [result, setResult] = useState<{ query: string; data?: Data; error?: string }>();
   const [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
   useEffect(() => {

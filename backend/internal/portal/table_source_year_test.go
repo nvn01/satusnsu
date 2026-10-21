@@ -43,4 +43,8 @@ func TestPeriodMetadataKeepsSourceYearsRatherThanAnInventedRange(t *testing.T) {
 	if data.Period.Label != "Kejadian 2025 · kohort sertifikat terbit 2026" {
 		t.Fatal(data.Period.Label)
 	}
+	configureTablePeriod(data, url.Values{"view": {"sparta"}, "year": {"2025"}})
+	if data.Period.Label != "Pengesahan 2025 · kohort ekspor sertifikat 2026" {
+		t.Fatal("selected authorization year confused with source cohort", data.Period.Label)
+	}
 }

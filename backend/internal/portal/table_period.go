@@ -56,6 +56,9 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		}
 	case view == "sparta":
 		p.Label = "Ekspor sertifikat 2026 · data parsial"
+		if year != "" && year != "0" {
+			p.Label = "Pengesahan " + year + " · kohort ekspor sertifikat 2026"
+		}
 	case year != "" && year != "0":
 		p.Label = "Rekap " + year
 		if year == "2026" {

@@ -22,6 +22,24 @@ func comparisonExportRow(t *testing.T, data *tableData, id string) string {
 	return ""
 }
 
+func reopenComparisonWorkbook(t *testing.T, workbook *excelize.File) *excelize.File {
+	t.Helper()
+	// CalcCellValue caches previously read date values within a File. Reopen the
+	// edited workbook to test a fresh calculation instead of that engine cache.
+	buffer, err := workbook.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := workbook.Close(); err != nil {
+		t.Fatal(err)
+	}
+	next, err := excelize.OpenReader(buffer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return next
+}
+
 func TestYearComparisonCurrencyExportRecalculatesRupiah(t *testing.T) {
 	q := url.Values{"view": {"mrq"}, "metric": {"pnbp"}, "year": {"0"}, "years": {"2025,2026,2027"}, "compareYears": {"1"}}
 	data := newExplorationTable("PNBP", "Tanggal bayar", []tableColumn{{"ID", "text"}, {"Bidang", "text"}, {"Nilai Tagihan", "currency"}, {"Tanggal Bayar", "date"}}, []string{"Bidang"})
@@ -220,7 +238,7 @@ func TestYearComparisonCalendarExportFollowsEditedSourceDates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer workbook.Close()
+	defer func() { _ = workbook.Close() }()
 	for cell, want := range map[string]string{"B2": "1", "C4": "1", "C13": "1", "D14": "1"} {
 		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
@@ -231,6 +249,7 @@ func TestYearComparisonCalendarExportFollowsEditedSourceDates(t *testing.T) {
 	if err := workbook.SetCellValue("Data", "B"+sourceRow, time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
+	workbook = reopenComparisonWorkbook(t, workbook)
 	for cell, want := range map[string]string{"B2": "0", "C3": "1", "D14": "1"} {
 		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
@@ -240,6 +259,7 @@ func TestYearComparisonCalendarExportFollowsEditedSourceDates(t *testing.T) {
 	if err := workbook.SetCellValue("Data", "B"+sourceRow, nil); err != nil {
 		t.Fatal(err)
 	}
+	workbook = reopenComparisonWorkbook(t, workbook)
 	for cell, want := range map[string]string{"C3": "0", "D14": "2"} {
 		value, err := workbook.CalcCellValue("Diagram", cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != want {
@@ -278,7 +298,7 @@ func TestYearComparisonExportKeepsReportingYearSourcePrecedence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer workbook.Close()
+			defer func() { _ = workbook.Close() }()
 			sourceRow := comparisonExportRow(t, data, "0")
 			checkYear := func(want string) {
 				t.Helper()
@@ -339,6 +359,7 @@ func TestYearComparisonExportKeepsReportingYearSourcePrecedence(t *testing.T) {
 				if err := workbook.SetCellValue("Data", strings.TrimSuffix(change.cell, "2")+sourceRow, change.value); err != nil {
 					t.Fatal(err)
 				}
+				workbook = reopenComparisonWorkbook(t, workbook)
 				checkYear(change.year)
 			}
 		})

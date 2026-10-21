@@ -31,8 +31,8 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const unifiedYear = user.profile === "mrb";
   const effective = unifiedYear ? { ...initial, year: !initial.year && initial.cmc ? "0" : directorYear(initial.year) } : initial;
   const frame = (content: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year}>{content}</DirectorAnalysisFrame> : content;
-  if (section === "cooperation") return frame(user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights slug={slug} unifiedYear={unifiedYear} />);
-  if (section === "sistu") return frame(user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights unifiedYear={unifiedYear} />);
+  if (section === "cooperation") return frame(user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights key={JSON.stringify([slug,effective.year,effective.directorate])} slug={slug} unifiedYear={unifiedYear} />);
+  if (section === "sistu") return frame(user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights key={JSON.stringify([effective.year,effective.lab])} unifiedYear={unifiedYear} />);
   if (user.profile === "lab" && section === "scientific" && slug === "cmc") return <SistuCmcRedirect initial={initial} />;
   if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && effective.cmc && !effective.chart) return frame(<AnalysisDetail key={effective.cmc} page={page} initial={{ ...effective,chart:"cmc-submissions" }} unifiedYear />);
   if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && !page.charts.some(chart => chart.id === effective.chart)) return frame(<DirectorCmcPage initial={effective} unifiedYear />);

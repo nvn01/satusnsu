@@ -43,7 +43,7 @@ export default function BudgetInsights({ page, year, onYearChange, unifiedYear =
   const estimate = budgetRoUsageEstimate(visibleYears.find(row => row.year === "2026"), rows ?? []);
   return <section className={styles.insights} data-budget-executive="widgets" aria-label="Budget SNSU MRB">
     {!unifiedYear && <header className={styles.heading}><h1>Anggaran</h1><label>Tahun<select aria-label="Tahun Budget" value={year} onChange={event => choose(event.target.value)}><option value="0">Semua tahun</option>{page.periodYears?.map(value => <option value={value} key={value}>{value}</option>)}</select></label></header>}
-    <div className={widgetStyles.overviewGrid}>
+    <div className={`${widgetStyles.overviewGrid} ${widgetStyles.smallGrid}`}>
       <InsightWidget title="Anggaran bersumber PNBP" href={budgetDetailHref(page,year)} chart="mrb-budget">
         {review ? <>
           {estimate && <p className={styles.historyFinding}>Estimasi penggunaan {estimate.year}: <strong>{budgetMoney(estimate.usage)}</strong> · <strong>{budgetPercent(estimate.usagePercent)}</strong> dari pagu PNBP.</p>}

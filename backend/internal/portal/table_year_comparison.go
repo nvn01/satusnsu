@@ -56,6 +56,7 @@ func filterTableYears(data *tableData, q url.Values) error {
 	if len(years) == 0 {
 		return nil
 	}
+	data.Title = strings.ReplaceAll(data.Title, "seluruh tahun", "tahun terpilih")
 	rows := make([]tableRow, 0, len(data.Records))
 	for _, row := range data.Records {
 		if reportingperiod.Contains(years, tableReportingYear(row, q)) {

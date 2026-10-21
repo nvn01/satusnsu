@@ -57,6 +57,10 @@ func TestComparisonExportNamePreservesSelectedYears(t *testing.T) {
 	if strings.Contains(name, "pilihan-") || !strings.Contains(name, "seluruh-tahun") {
 		t.Fatal(name)
 	}
+	data.Query.Set("years", "2023,2026")
+	if err := filterTableYears(data, data.Query); err != nil || data.Title != "Riwayat sertifikat tahun terpilih" {
+		t.Fatal(data.Title, err)
+	}
 }
 
 func TestExplorationExportsDistinguishSharedSourceAndCountAmount(t *testing.T) {

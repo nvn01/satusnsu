@@ -28,7 +28,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (section === "cooperation") return user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights slug={slug} />;
   if (section === "sistu") return user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights />;
   if (user.profile === "lab" && section === "scientific" && slug === "cmc") return <SistuCmcRedirect initial={initial} />;
-  if (user.profile === "mrb" && section === "scientific" && slug === "cmc") return <DirectorCmcPage initial={initial} />;
+  if (user.profile === "mrb" && section === "scientific" && slug === "cmc") return <DirectorCmcPage key={initial.cmc || "overview"} initial={initial} />;
   if (page.slug === "feedback-followup") return <FeedbackFollowup key={JSON.stringify([scope, initial])} scope={scope} initial={initial} />;
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
   const key = JSON.stringify([section, slug, initial, user.profile]);

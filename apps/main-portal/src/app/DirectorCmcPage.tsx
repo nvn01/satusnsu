@@ -14,7 +14,7 @@ type Selection = { mode: Mode; status: string; record?: string };
 const badge = (status: string) => <span className={styles.badge} data-status={status}>{cmcStatuses[status] ?? status}</span>;
 
 function History({ record }: { record: CmcRecord }) {
-  return <details className={styles.history}><summary>Riwayat pengajuan · {record.events.length} catatan</summary><p>Pengajuan {record.submissionYear ?? "—"} · Jenis: {record.submissionKind === "REVISION" ? "Revisi" : record.submissionKind === "NEW" ? "Baru" : "Belum tercatat"}</p><ol>{record.events.toReversed().map(event => <li key={event.id}><div>{badge(event.status)}<span>{event.occurredAt ? cmcDate(event.occurredAt) : event.observedAsOf ? `Teramati ${cmcDate(event.observedAsOf)}` : "Tanggal belum tercatat"}</span></div><p>{event.text}</p>{event.notes ? <p>{event.notes}</p> : null}<p>{event.actor ?? "Impor sumber"} · {event.sourceKind}</p>{cmcSourceLink(event.sourceReference) ? <a href={cmcSourceLink(event.sourceReference)!} target="_blank" rel="noopener noreferrer">Sumber bukti ↗</a> : <span>{event.sourceReference}</span>}</li>)}</ol></details>;
+  return <details className={styles.history} open><summary>Riwayat pengajuan · {record.events.length} catatan</summary><p>Pengajuan {record.submissionYear ?? "—"} · Jenis: {record.submissionKind === "REVISION" ? "Revisi" : record.submissionKind === "NEW" ? "Baru" : "Belum tercatat"}</p><ol>{record.events.toReversed().map(event => <li key={event.id}><div>{badge(event.status)}<span>{event.occurredAt ? cmcDate(event.occurredAt) : event.observedAsOf ? `Teramati ${cmcDate(event.observedAsOf)}` : "Tanggal belum tercatat"}</span></div><p>{event.text}</p>{event.notes ? <p>{event.notes}</p> : null}<p>{event.actor ?? "Impor sumber"} · {event.sourceKind}</p>{cmcSourceLink(event.sourceReference) ? <a href={cmcSourceLink(event.sourceReference)!} target="_blank" rel="noopener noreferrer">Sumber bukti ↗</a> : <span>{event.sourceReference}</span>}</li>)}</ol></details>;
 }
 
 function CmcDataDialog({ data, year, selection, onClose }: { data: DirectorCmcData; year: string; selection: Selection; onClose: () => void }) {
@@ -62,7 +62,7 @@ export default function DirectorCmcPage({ initial }: { initial: CmcInitial }) {
   const router = useRouter(), params = useSearchParams();
   const lab = initial.lab, year = initial.year || "0";
   const [state, setState] = useState<{ key: string; data?: DirectorCmcData; error?: string }>();
-  const [retry, setRetry] = useState(0), [selection, setSelection] = useState<Selection | null>(null);
+  const [retry, setRetry] = useState(0), [selection, setSelection] = useState<Selection | null>(() => initial.cmc ? { mode: "submissions", status: "", record: initial.cmc } : null);
   const key = new URLSearchParams({ directorate: "mrb", year: "0", ...(lab ? { lab } : {}) }).toString();
   useEffect(() => {
     const controller = new AbortController();
@@ -75,7 +75,6 @@ export default function DirectorCmcPage({ initial }: { initial: CmcInitial }) {
     }
     void load(); return () => controller.abort();
   }, [key, retry]);
-  useEffect(() => { if (initial.cmc) setSelection({ mode: "submissions", status: "", record: initial.cmc }); }, [initial.cmc]);
   const current = state?.key === key ? state : undefined, data = current?.data;
   function choose(name: string, value: string) {
     setSelection(null); const next = new URLSearchParams(params.toString()); next.set(name, value);

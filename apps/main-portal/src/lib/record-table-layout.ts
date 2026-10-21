@@ -17,7 +17,10 @@ const reason = field("Alasan utama|Alasan", undefined, 2.4);
 export function recordTableColumns(source: Record<string, string | number>, columns: readonly RecordTableColumn[]): SummaryColumn[] {
   const view = String(source.view), metric = String(source.metric ?? "");
   let fields: Field[];
-  if (view === "services" && metric === "request-outcomes") fields = [order, lab, tool, status, date, reason];
+  if (view === "cmc" && metric === "inventory") fields = [field("Kemampuan",undefined,2.4,"ID CMC lengkap"),lab,status,field("Tanggal Publikasi", "Terbit",1.2)];
+  else if (view === "cmc") fields = [field("Judul / Subjek", "Pengajuan",2.4,"ID CMC lengkap"),lab,status,field("Tahun",undefined,1)];
+  else if (view === "budget-outputs") fields = [field("Rincian Output",undefined,2.8),field("Pagu (Rp)",undefined,1.5),field("Serapan (%)",undefined,1),field("Realisasi Output",undefined,1.6)];
+  else if (view === "services" && metric === "request-outcomes") fields = [order, lab, tool, status, date, reason];
   else if (view === "services" && metric === "locations") fields = [order, client, lab, field("Provinsi"), date];
   else if (view === "services" && metric === "materials") fields = [order, tool, lab, field("Jumlah Satuan Sumber", "Jumlah"), field("Nilai Tagihan"), status];
   else if (view === "services") fields = [order, tool, lab, status, date, metric === "queue" ? field("Umur Permohonan (hari)", "Umur antrean (hari)") : metric === "measurement" ? field("Lama Pengukuran (hari)", "Pengukuran (hari)") : field("Jenis Layanan")];

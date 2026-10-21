@@ -1,4 +1,4 @@
-export type AnalysisPeriodData = { label: string; basis: string; firstDate?: string; lastDate?: string };
+export type AnalysisPeriodData = { label: string; basis: string; years?: string[]; firstDate?: string; lastDate?: string };
 
 export function analysisPeriodTitle(title: string, period?: AnalysisPeriodData, year = "0") {
   const recorded = period?.label.match(/\b20\d{2}(?:\s*[–-]\s*20\d{2})?\b/)?.[0];

@@ -160,6 +160,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string, directorView ...bool
 	canonicalNames := map[string]string{}
 	if director {
 		data.Groups = append(data.Groups, postponementPersonGroup, postponementStageGroup)
+		data.Groups = append(data.Groups, "Kelompok tambahan target")
 		data.GrainNote += " Grafik pelaksana individu memakai ID sumber dan menghitung tiap pasangan kejadian/pelaksana sekali. Event bersama dapat muncul pada beberapa orang; total bar individu tidak aditif. Indikasi tahap memakai interval ketat antara dua milestone bertetangga pada tanggal perubahan, bukan status telat resmi atau bukti penyebab. Tanggal transisi sama, tanggal tidak urut/kosong dan rentang awal yang luas dipertahankan sebagai belum pasti. Persetujuan terpisah dari verifikasi dan pengesahan sumber; snapshot status bukan riwayat tahap."
 		for _, item := range items {
 			for _, person := range uniqueDeadlinePeople(item.ExecutorPeople) {
@@ -221,6 +222,17 @@ func buildDeadlineTable(items []deadlineEvent, kind string, directorView ...bool
 		}, extras)
 		if director {
 			enrichPostponementRow(data, item)
+			label := "Belum tersedia"
+			if days, valid := parseTableNumber(difference); valid && days > 0 {
+				label = ">90"
+				for i, ceiling := range []float64{7, 14, 30, 60, 90} {
+					if days <= ceiling {
+						label = []string{"1–7", "8–14", "15–30", "31–60", "61–90"}[i]
+						break
+					}
+				}
+			}
+			data.Records[len(data.Records)-1].Groups["Kelompok tambahan target"] = label
 		}
 	}
 	return data

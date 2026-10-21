@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analysisPages, analysisGroups, findAnalysisPage, analysisSource } from "../src/lib/analysis-pages.ts";
+import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears } from "../src/lib/director-period.ts";
+
+test("director periods default to 2026, retain all-years, and list actual source years without filling gaps", () => {
+  for (const invalid of [undefined,"","all","20261","-1"]) assert.equal(directorYear(invalid),"2026");
+  assert.equal(directorYear("0"),"0"); assert.equal(directorYear("2025"),"2025");
+  assert.deepEqual(directorYearOptions(directorResponseYears({period:{years:["2021","2025"]},years:[2025],stock:[{year:2026}]})),["2026","2025","2021"]);
+});
+test("every MRB overview has one placement per visible chart, following the selected year and lab", () => {
+  for (const page of analysisPages) for (const year of ["2026","2025","0"]) {
+    const placements=directorOverviewGroups(page,"panjang",year).flatMap(group=>group.charts);
+    assert.equal(new Set(placements.map(chart=>chart.id)).size,placements.length,page.slug);
+    const expected=analysisGroups(page,"panjang").flatMap(group=>group.charts).filter(chart=>page.slug!=="satisfaction-score" || chart.source.metric==="scores" && chart.source.form==="p19");
+    assert.deepEqual(placements.map(chart=>chart.id).sort(),expected.map(chart=>chart.id).sort(),page.slug);
+    for(const chart of page.charts) {
+      const source=directorAnalysisSource(chart,"panjang",year), url=new URL(directorDetailPath(page,chart,"panjang",year),"https://portal.test");
+      if(directorSupportsYear(chart)) assert.equal(source.year,year,chart.id);
+      assert.equal(url.searchParams.get("year"),year,chart.id);
+      if(chart.labs && !chart.fixedLab) assert.equal(url.searchParams.get("lab"),"panjang",chart.id);
+    }
+  }
+});
+test("undated report stock and public inventory retain their original scope", () => {
+  for(const metric of ["personnel","gender","education","positions"]) {
+    const chart=findAnalysisPage("qms","human-resources").charts.find(chart=>chart.source.metric===metric);
+    assert.equal(directorSupportsYear(chart),false);
+    assert.equal(directorAnalysisSource(chart,"","2025").year,undefined);
+  }
+  const chart=findAnalysisPage("scientific","cmc").charts.find(chart=>chart.id==="cmc-published");
+  assert.equal(directorSupportsYear(chart),false);
+  assert.equal(directorAnalysisSource(chart,"","2025").year,undefined);
+  assert.equal(analysisSource(findAnalysisPage("services","laboratories").charts[0]).year,"0","legacy callers unchanged");
+});
+test("year navigation preserves chart/lab/form/snapshot but clears stale row and event selections",()=>{
+  const query=directorPeriodQuery(new URLSearchParams({chart:"x",lab:"massa",form:"p19",snapshot:"july",p:"2",page:"3",cmc:"old",feedback:"row",explore:"old",q:"old",status:"old"}),"2025");
+  assert.deepEqual(Object.fromEntries(query),{chart:"x",lab:"massa",form:"p19",snapshot:"july",year:"2025"});
+});
+test("source-year discovery includes different service metrics and survey forms",()=>{
+  const paths=directorYearRequests(findAnalysisPage("services","laboratories"));
+  for(const metric of ["queue","measurement","requests","locations"]) assert.ok(paths.some(path=>new URL(path,"https://portal.test").searchParams.get("metric")===metric),metric);
+  for(const path of paths) assert.equal(new URL(path,"https://portal.test").searchParams.get("year"),"0");
+  assert.equal(new Set(paths).size,paths.length);
+  const survey=directorYearRequests(findAnalysisPage("services","satisfaction-score")).map(path=>new URL(path,"https://portal.test").searchParams.get("form"));
+  assert.deepEqual(survey,["p19","p10","p9"]);
+});

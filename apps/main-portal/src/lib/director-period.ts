@@ -1,0 +1,57 @@
+import { analysisDetailPath, analysisGroups, analysisSource, type AnalysisOption, type AnalysisPage } from "./analysis-pages.ts";
+
+export const DIRECTOR_DEFAULT_YEAR = "2026";
+export function directorYear(value?: string | null) {
+  return value && /^(0|20\d{2}|2100)$/.test(value) ? value : DIRECTOR_DEFAULT_YEAR;
+}
+export function directorYearOptions(values: unknown[]) {
+  return [...new Set([DIRECTOR_DEFAULT_YEAR, ...values.map(String).filter(year => /^20\d{2}$/.test(year))])].sort((a,b) => Number(b)-Number(a));
+}
+export function directorSupportsYear(chart: AnalysisOption) {
+  if (chart.source.view === "cmc") return chart.source.metric === "submissions";
+  if (chart.source.view === "budget-outputs") return true;
+  if (chart.source.view === "mrb") return !!chart.years || chart.source.metric === "cmc-count";
+  return ["history", "sparta", "services", "recap", "survey", "deadlines", "delays", "activities", "validated", "mrq"].includes(String(chart.source.view));
+}
+export function directorAnalysisSource(chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR, snapshot?: string) {
+  return analysisSource({ ...chart, years: directorSupportsYear(chart) }, lab, directorYear(year), snapshot);
+}
+export function directorDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR) {
+  // Keep the director's chosen period in navigation even for undated stock.
+  // Only directorAnalysisSource decides whether the API can apply that year.
+  return analysisDetailPath(page, { ...chart, years: true }, lab, directorYear(year));
+}
+export function directorOverviewGroups(page: AnalysisPage, lab = "", year = DIRECTOR_DEFAULT_YEAR, form = "p19") {
+  if (page.pending) return [];
+  const groups = analysisGroups(page, lab);
+  return groups.map(group => ({ ...group, year: directorYear(year), charts: group.charts.filter(chart => page.slug !== "satisfaction-score" || chart.source.metric === "scores" && chart.source.form === form) })).filter(group => group.charts.length);
+}
+export function directorPeriodQuery(params: URLSearchParams, year: string) {
+  const next = new URLSearchParams(params);
+  next.set("year", directorYear(year));
+  ["p", "page", "explore", "cmc", "feedback", "status", "q"].forEach(key => next.delete(key));
+  return next;
+}
+
+// These are existing permission-scoped, read-only source APIs. Their all-year
+// metadata supplies real reporting years without treating a title as evidence.
+export function directorYearRequests(page: AnalysisPage) {
+  if (page.slug === "cmc") return ["/api/cmc/insights?directorate=mrb&year=0"];
+  if (page.section === "cooperation") return ["/api/cooperation/summary?directorate=mrb&year=0"];
+  if (page.section === "sistu") return ["/api/sistu/summary"];
+  if (page.slug === "feedback-followup") return ["/api/feedback-followup?directorate=mrb&year=0&pageSize=5"];
+  const seen = new Set<string>(), requests: string[] = [];
+  const charts = page.slug === "satisfaction-score" ? page.charts.filter(chart => chart.source.metric === "scores") : analysisGroups(page).flatMap(group => group.charts);
+  for (const chart of charts) {
+    if (!directorSupportsYear(chart)) continue;
+    const source = directorAnalysisSource(chart, "", "0");
+    const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? ""]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    requests.push("/api/table-view?" + new URLSearchParams({ ...Object.fromEntries(Object.entries(source).map(([key,value]) => [key,String(value)])), group: chart.group, pageSize: "5" }));
+  }
+  return requests;
+}
+export function directorResponseYears(body: { period?: { years?: string[] }; years?: (number | string)[]; stock?: { year: number }[] }) {
+  return [...(body.period?.years ?? []), ...(body.years ?? []), ...(body.stock?.map(row => row.year) ?? [])];
+}

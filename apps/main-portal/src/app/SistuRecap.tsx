@@ -10,6 +10,7 @@ import styles from "./sistu.module.css";
 
 export default function SistuRecap({ data, year, lab, operational = false }: { data: OverviewSummary; year: string; lab: string; operational?: boolean }) {
  const params = useSearchParams(), router = useRouter();
+ const displayYear = year === "0" ? "Semua tahun" : year;
  const view = ["monitor", "capabilities", "records"].includes(params.get("recap") || "") ? params.get("recap")! : "monitor", roomChoice = params.get("space") || "";
  function select(key: string, value: string) { const q = new URLSearchParams(params); q.set(key, value); router.replace("/sistu/overview?" + q, { scroll: false }); }
  function setView(value: string) { select("recap", value); }
@@ -28,7 +29,7 @@ export default function SistuRecap({ data, year, lab, operational = false }: { d
     <p className={styles.note}>Rentang minimum–maksimum sampel dan rata-rata; bukan interval ketidakpastian. Jumlah di luar batas sumber bukan durasi atau jumlah hari.</p>
     {operational && <Link href={"/sistu/environment?" + new URLSearchParams({ lab, year, ...(env[0] ? { room: env[0].room, parameter: env[0].parameter } : {}) })}>Buka pengamatan →</Link>}
    </section>
-   <SistuWorkInsights data={data.works} year={year} />
+   <SistuWorkInsights data={data.works} year={displayYear} />
    {operational && <div className={styles.actions}><Link href={"/sistu/equipment?" + new URLSearchParams({ lab, year, view: "insitu" })}>Buka Insitu →</Link><Link href={"/sistu/quality?" + new URLSearchParams({ lab, year })}>Buka tindakan mutu →</Link></div>}
    <section className={styles.overviewPanel}><CountBars title="Kapan kalibrasi berikutnya tercatat?" unit="jadwal terakhir per fungsi alat · seluruh tahun jadwal" rows={data.schedule.map(r => ({ label: String(r.year), count: r.count }))} /><p className={styles.note}>{data.schedule.reduce((n, r) => n + r.exact, 0)} jadwal bertanggal lengkap · {data.schedule.reduce((n, r) => n + r.yearOnly, 0)} bertahun saja. {total("unknownCondition")} dari {total("equipment")} rekaman alat belum memiliki kondisi tercatat. Jadwal arsip belum menetapkan keterlambatan atau kelayakan alat.</p>{operational && <Link href={"/sistu/equipment?" + new URLSearchParams({ lab })}>Buka peralatan →</Link>}</section>
   </div>

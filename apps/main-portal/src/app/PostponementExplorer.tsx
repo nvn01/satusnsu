@@ -9,15 +9,16 @@ import { emptyPostponementSelection, hasPostponementSelection, postponementFilte
 import { insightNumber as count, medianInsight, monthLabel, monthlyInsight, personInsight, stageInsight, stageLabels } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import { ExtensionPlot, MonthlyPlot, PeoplePlot, StageCoverage, StagePlot } from "./PostponementCharts";
+import InsightWidget from "./InsightWidget";
 import styles from "./postponement-explorer.module.css";
 
 type Result = { sourceTotal: number; postponementReview?: PostponementReview; postponementExecutors?: PostponementPersonCount[] };
 type ResponseState = { key: string; data?: Result; error?: string };
 const dateLabel = (value: string) => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value + "T00:00:00Z"));
 
-export default function PostponementExplorer({ page, lab, year, initialSelection, laboratories, years, onScopeChange }: {
+export default function PostponementExplorer({ page, lab, year, initialSelection, laboratories, years, onScopeChange, unifiedYear = false }: {
   page: AnalysisPage; lab: string; year: string; initialSelection?: string;
-  laboratories: readonly { field: string; label: string }[]; years: string[];
+  laboratories: readonly { field: string; label: string }[]; years: string[]; unifiedYear?: boolean;
   onScopeChange: (lab: string, year: string) => void;
 }) {
   const router = useRouter();
@@ -49,14 +50,20 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   };
   const selectedPerson = peopleOptions.find(person => person.id === applied.person);
   const chips = postponementFilterChips(applied, selectedPerson?.name ?? "", stageLabels[applied.stage]);
+  const detail = (group: string) => {
+    const option = page.charts.find(chart => chart.source.direction === "postponed" && chart.group === group)!;
+    const query = new URLSearchParams({ chart: option.id,year,...(lab ? { lab } : {}) });
+    if (hasPostponementSelection(applied)) query.set("explore",JSON.stringify(applied));
+    return analysisPath(page) + "?" + query;
+  };
   const people = review?.executors ?? [], visiblePeople = showPeople ? people : people.slice(0, 8);
   const empty = <p className={styles.empty}>{current?.error ? "Grafik belum dapat dimuat." : review ? "Tidak ada kejadian sesuai filter." : "Memuat insight…"}</p>;
   const repeatedPercent = review?.instruments ? review.repeatedInstruments / review.instruments * 100 : null;
   const period = review?.firstDate && review.lastDate ? "Catatan " + dateLabel(review.firstDate) + "–" + dateLabel(review.lastDate) : review ? review.events ? "Tanggal kejadian belum tersedia" : "Tidak ada catatan pada filter ini" : "Memuat periode catatan…";
-  return <section className={styles.explorer} data-tat-executive="v2" aria-label="Insight pengunduran target layanan">
-    <header className={styles.heading}><h1>Pengunduran target layanan</h1><p>{period}</p></header>
+  return <section className={styles.explorer} data-tat-executive="widgets" aria-label="Insight pengunduran target layanan">
+    <header className={styles.heading}>{!unifiedYear && <h1>Pengunduran target layanan</h1>}<p>{period}</p></header>
     <div className={styles.controls} aria-label="Filter insight">
-      <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      {!unifiedYear && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
       <label>Laboratorium<select aria-label="Laboratorium SNSU" value={lab} onChange={event => choose(applied, event.target.value)}><option value="">Semua laboratorium</option>{laboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
       <label>Pelaksana<select aria-label="Pelaksana individu" value={applied.person} disabled={!review} onChange={event => choose({ ...applied, person: event.target.value, executor: "", name: "" })}><option value="">Semua pelaksana</option>{peopleOptions.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}{applied.person && applied.person !== unrecordedExecutor && !selectedPerson && <option value={applied.person}>ID {applied.person}</option>}<option value={unrecordedExecutor}>Identitas belum tersedia</option></select></label>
     </div>
@@ -70,10 +77,10 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     </dl>
     {!!review?.events && <p className={styles.interactionHint}>Pilih tahap atau nama pelaksana pada grafik untuk menyaring. Hapus pilihan lewat chip yang muncul.</p>}
     <div className={styles.canvas}>
-      <article className={styles.panel} data-chart="postponed-stages"><h2>{review ? stageInsight(review) : "Indikasi tahap"}</h2>{review?.events ? <><StagePlot stages={review.stages} selected={applied.stage} onChoose={stage => choose({ ...applied, stage: applied.stage === stage ? "" : stage })} /><StageCoverage review={review} /></> : empty}</article>
-      <article className={styles.panel} data-chart="postponed-executors"><h2>{review ? personInsight(people) : "Pelaksana terkait"}</h2>{people.length ? <><PeoplePlot people={visiblePeople} selected={applied.person} onChoose={person => choose({ ...applied, person: applied.person === person ? "" : person, executor: "", name: "" })} /><div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div><p className={styles.note}>Satu kejadian bisa terkait beberapa orang; jumlah per orang bisa bertumpang tindih.</p></> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}{!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}</article>
-      <article className={styles.panel} data-chart="postponed-monthly"><h2>{review ? monthlyInsight(review) : "Tren bulanan"}</h2>{review?.monthly?.length ? <><MonthlyPlot review={review} /><p className={styles.note}>{review.lastMonthPartial ? <>{monthLabel(review.lastDate.slice(0, 7), true)}: catatan sampai {dateLabel(review.lastDate)}; belum merupakan bulan lengkap.</> : "Bulan mengikuti tanggal perubahan target pada catatan tersimpan."}{!!review.undatedEvents && <> {count(review.undatedEvents)} kejadian tanpa tanggal valid.</>}</p></> : review?.events ? <p className={styles.empty}>Tanggal kejadian belum tersedia untuk grafik bulanan.</p> : empty}</article>
-      <article className={styles.panel} data-chart="postponed-extension"><h2>{review ? medianInsight(review) : "Besar pengunduran"}</h2>{review?.extensionEvents ? <><ExtensionPlot review={review} /><p className={styles.axisCaption}>Tambahan hari kalender · kelompok rentang</p><p className={styles.note}>Pergeseran target, bukan lama layanan atau pelanggaran SLA.{review.extensionEvents < review.events && <> {count(review.events - review.extensionEvents)} kejadian tanpa selisih positif valid.</>}</p></> : review?.events ? <p className={styles.empty}>Selisih target positif yang valid belum tersedia.</p> : empty}</article>
+      <InsightWidget title={review ? stageInsight(review) : "Indikasi tahap"} href={detail("Indikasi tahap saat pengunduran")} chart="postponed-stages" interactive>{review?.events ? <><StagePlot stages={review.stages} selected={applied.stage} onChoose={stage => choose({ ...applied, stage: applied.stage === stage ? "" : stage })} /><StageCoverage review={review} /></> : empty}</InsightWidget>
+      <InsightWidget title={review ? personInsight(people) : "Pelaksana terkait"} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>{people.length ? <><PeoplePlot people={visiblePeople} selected={applied.person} onChoose={person => choose({ ...applied, person: applied.person === person ? "" : person, executor: "", name: "" })} /><div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div><p className={styles.note}>Satu kejadian bisa terkait beberapa orang; jumlah per orang bisa bertumpang tindih.</p></> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}{!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}</InsightWidget>
+      <InsightWidget title={review ? monthlyInsight(review) : "Tren bulanan"} href={detail("Bulan")} chart="postponed-monthly">{review?.monthly?.length ? <><MonthlyPlot review={review} /><p className={styles.note}>{review.lastMonthPartial ? <>{monthLabel(review.lastDate.slice(0, 7), true)}: catatan sampai {dateLabel(review.lastDate)}; belum merupakan bulan lengkap.</> : "Bulan mengikuti tanggal perubahan target pada catatan tersimpan."}{!!review.undatedEvents && <> {count(review.undatedEvents)} kejadian tanpa tanggal valid.</>}</p></> : review?.events ? <p className={styles.empty}>Tanggal kejadian belum tersedia untuk grafik bulanan.</p> : empty}</InsightWidget>
+      <InsightWidget title={review ? medianInsight(review) : "Besar pengunduran"} href={detail("Kelompok tambahan target")} chart="postponed-extension">{review?.extensionEvents ? <><ExtensionPlot review={review} /><p className={styles.axisCaption}>Tambahan hari kalender · kelompok rentang</p><p className={styles.note}>Pergeseran target, bukan lama layanan atau pelanggaran SLA.{review.extensionEvents < review.events && <> {count(review.events - review.extensionEvents)} kejadian tanpa selisih positif valid.</>}</p></> : review?.events ? <p className={styles.empty}>Selisih target positif yang valid belum tersedia.</p> : empty}</InsightWidget>
     </div>
     <footer className={styles.source}><p>Snapshot SPARTA · batas catatan teramati, bukan cutoff resmi sumber.</p></footer>
   </section>;

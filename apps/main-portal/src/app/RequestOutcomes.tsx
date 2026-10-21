@@ -8,7 +8,7 @@ import { REQUEST_OUTCOME_CHART, type RequestOutcomeContext } from "../lib/reques
 import RecordTable from "./RecordTable";
 import styles from "./request-outcomes.module.css";
 
-export default function RequestOutcomes({ scope, initialYear = "2026", initialLab = "", initialForm = "", detail = false }: { scope: Directorate; initialYear?: string; initialLab?: string; initialForm?: string; detail?: boolean }) {
+export default function RequestOutcomes({ scope, initialYear = "2026", initialLab = "", initialForm = "", detail = false, unifiedYear = false }: { scope: Directorate; initialYear?: string; initialLab?: string; initialForm?: string; detail?: boolean; unifiedYear?: boolean }) {
   const laboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(laboratories.some(item => item.field === initialLab) ? initialLab : "");
   const [year, setYear] = useState(/^(0|20\d{2})$/.test(initialYear) ? initialYear : "2026");
@@ -25,7 +25,7 @@ export default function RequestOutcomes({ scope, initialYear = "2026", initialLa
     <div className={styles.heading}><h2>Penolakan dan pembatalan kalibrasi</h2>{!detail && <Link className={styles.detailLink} href={`/services/rejections?${query}`}>Lihat data <ArrowRight size={16} aria-hidden="true" /></Link>}</div>
     <p className={styles.intro}>Tinjau status sumber dan alasan yang dicatat untuk setiap pendaftaran. Alasan administratif, pelanggan, kapasitas, alat dan kemampuan lab dibedakan.</p>
     <div className={styles.controls}>
-      <label>Tahun pendaftaran<select aria-label="Tahun pendaftaran" value={year} onChange={event => setYear(event.target.value)}><option value="0">Semua tahun tersedia</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+      {!unifiedYear && <label>Tahun pendaftaran<select aria-label="Tahun pendaftaran" value={year} onChange={event => setYear(event.target.value)}><option value="0">Semua tahun tersedia</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
       <label>Laboratorium<select aria-label="Laboratorium penolakan dan pembatalan" value={lab} onChange={event => setLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{availableLabs.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
       <label>Ringkas menurut<select aria-label="Ringkas penolakan dan pembatalan menurut" value={group} onChange={event => setGroup(event.target.value)}><option value="Status sumber">Status sumber</option><option value="Kelompok alasan sementara">Kelompok alasan sementara</option></select></label>
     </div>

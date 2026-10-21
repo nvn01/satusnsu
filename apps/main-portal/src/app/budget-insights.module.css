@@ -1,4 +1,5 @@
 .insights{min-width:0;color:#233e50;background:#fff;padding:8px 4px 0;container-type:inline-size}
+.roPlot{font-size:13px}.roPlotRow{margin:12px 0 16px}.roPlotRow>strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px;margin-bottom:8px}.roPlotRow>div{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px;margin:5px 0;align-items:center;font-variant-numeric:tabular-nums}.roPlotRow>div>span:last-child{text-align:right}.roTrack{height:12px;background:#edf3f7;display:block;border-left:1px solid #aebfca}.roTrack i{display:block;background:#056992;height:100%}.roTrack i[data-output]{background:#547d70}.roAxis{display:flex;justify-content:space-between;margin-right:62px;border-top:1px solid #aebfca;padding-top:5px;color:#617787;font-size:11px}.outputKey{display:inline-block;width:14px;height:9px;background:#547d70}
 :global(.main-area):has(.insights)>:global(.top-header){display:none}
 :global(.dashboard-canvas):has(.insights){box-shadow:none;border-radius:10px}
 .heading{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding-bottom:23px}

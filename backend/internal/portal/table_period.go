@@ -7,11 +7,12 @@ import (
 )
 
 type tablePeriod struct {
-	Label     string `json:"label"`
-	Basis     string `json:"basis"`
-	FirstDate string `json:"firstDate,omitempty"`
-	LastDate  string `json:"lastDate,omitempty"`
-	Cutoff    string `json:"cutoff,omitempty"`
+	Label     string   `json:"label"`
+	Basis     string   `json:"basis"`
+	Years     []string `json:"years"`
+	FirstDate string   `json:"firstDate,omitempty"`
+	LastDate  string   `json:"lastDate,omitempty"`
+	Cutoff    string   `json:"cutoff,omitempty"`
 }
 
 // Coverage is calculated before table filters and pagination. Recorded dates
@@ -40,6 +41,7 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		list = append(list, y)
 	}
 	sort.Strings(list)
+	p.Years = list
 	year := q.Get("year")
 	view, metric := q.Get("view"), q.Get("metric")
 	switch {
@@ -49,6 +51,9 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		p.Label = "Stok CMC pada laporan"
 	case view == "validated":
 		p.Label = "Kegiatan terkait sertifikat terbit 2026"
+		if year != "" && year != "0" {
+			p.Label = "Kejadian " + year + " · kohort sertifikat terbit 2026"
+		}
 	case view == "sparta":
 		p.Label = "Ekspor sertifikat 2026 · data parsial"
 	case year != "" && year != "0":

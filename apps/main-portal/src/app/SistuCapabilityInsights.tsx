@@ -9,7 +9,8 @@ function sumRows<T>(rows: T[], label: (row: T) => string, count: (row: T) => num
  const map = new Map<string, number>(); for (const row of rows) { const key = label(row); map.set(key, (map.get(key) || 0) + count(row)); }
  return [...map].map(([label, count]) => ({ label, count }));
 }
-export default function SistuCapabilityInsights({ data, year }: { data?: SistuCapabilitySummary; year: string }) {
+export default function SistuCapabilityInsights({ data, year: sourceYear }: { data?: SistuCapabilitySummary; year: string }) {
+ const year = sourceYear === "0" ? "Semua tahun" : sourceYear;
  if (!data) return null;
  const methods = data.groups.filter(r => r.kind === "METHOD"), drafts = methods.filter(r => r.state === "DRAFT").reduce((s, r) => s + r.count, 0);
  const results = sumRows(data.results, r => outcomeLabels[r.outcome] || r.outcome, r => r.count), scope = sumRows(data.scopes, r => stageLabels[r.stage] || r.stage, r => r.count);

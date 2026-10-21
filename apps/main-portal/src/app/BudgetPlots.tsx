@@ -1,5 +1,13 @@
-import { budgetAxis, budgetMoney, budgetNumber, type BudgetUsageEstimate, type BudgetYear } from "../lib/budget-insights";
+import { budgetAxis, budgetMoney, budgetNumber, budgetReportedPercent, type BudgetOutput, type BudgetUsageEstimate, type BudgetYear } from "../lib/budget-insights";
 import styles from "./budget-insights.module.css";
+
+export function BudgetRoPlot({ rows }: { rows: BudgetOutput[] }) {
+  return <div className={styles.roPlot} role="img" aria-label="Persentase serapan anggaran dan realisasi output per RO">
+    <div className={styles.legend}><span><i className={styles.paguKey} />Serapan</span><span><i className={styles.outputKey} />Output</span></div>
+    {rows.map(row => <div className={styles.roPlotRow} key={row.id}><strong title={row.label}>RO {row.roNumber} · {row.label}</strong><div><span className={styles.roTrack}><i style={{width:`${row.absorptionPercent ?? 0}%`}} /></span><span>{row.absorptionPercent === null ? "—" : budgetReportedPercent(row.absorptionPercent)}</span></div><div><span className={styles.roTrack}><i data-output style={{width:`${row.outputPercent ?? 0}%`}} /></span><span>{row.outputPercent === null ? "—" : budgetReportedPercent(row.outputPercent)}</span></div></div>)}
+    <div className={styles.roAxis}><span>0%</span><span>100%</span></div>
+  </div>;
+}
 
 export function AnnualBudgetPlot({ rows, estimate }: { rows: BudgetYear[]; estimate: BudgetUsageEstimate | null }) {
   const values = rows.map(row => { const projected = estimate?.year === row.year ? estimate : null; return { row, estimated: !!projected, usage: projected?.usage ?? row.usage }; });

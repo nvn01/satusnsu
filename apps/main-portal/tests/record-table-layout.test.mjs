@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { completeRecordDetails, recordTableColumns } from "../src/lib/record-table-layout.ts";
 
 const fixtures = [
+  [{ view: "cmc", metric: "inventory" }, ["ID CMC lengkap","Kemampuan","Laboratorium","Status","Tanggal Publikasi"], ["Kemampuan","Laboratorium","Status","Tanggal Publikasi"]],
+  [{ view: "cmc", metric: "submissions" }, ["Judul / Subjek","ID CMC lengkap","Laboratorium","Status","Tahun","Tanggal Pengajuan"], ["Judul / Subjek","Laboratorium","Status","Tahun"]],
+  [{ view: "budget-outputs" }, ["Rincian Output","Tahun","Pagu (Rp)","Blokir (Rp)","Target Output","Serapan (%)","Realisasi Output"], ["Rincian Output","Pagu (Rp)","Serapan (%)","Realisasi Output"]],
   [{ view: "services", metric: "request-outcomes" }, ["ID Pendaftaran", "No. Order", "Bidang", "Alat / Skema", "Status sumber", "Alasan utama", "Kelompok alasan sementara", "Tanggal Daftar", "Aktor keputusan", "Konflik status"], ["No. Order", "Bidang", "Alat / Skema", "Status sumber", "Tanggal Daftar", "Alasan utama"]],
   [{ view: "services", metric: "queue" }, ["No. Order", "Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Nama pada permohonan (sumber)", "Alat / Skema", "Parameter", "Status SPARTA", "Status Analitik", "Tanggal Daftar", "Umur Permohonan (hari)", "Kelompok Umur", "Lama Pengukuran (hari)"], ["No. Order", "Alat / Skema", "Bidang", "Status SPARTA", "Tanggal Daftar", "Umur Permohonan (hari)"]],
   [{ view: "services", metric: "measurement" }, ["No. Order", "Bidang", "Alat / Skema", "Tanggal Daftar", "Status SPARTA", "Lama Pengukuran (hari)", "Umur Permohonan (hari)"], ["No. Order", "Alat / Skema", "Bidang", "Status SPARTA", "Tanggal Daftar", "Lama Pengukuran (hari)"]],

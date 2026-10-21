@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { pagesForProfile, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { usePortalAccount } from "./PortalAccount";
 import AnalysisDetail from "./AnalysisDetail";
@@ -16,6 +17,8 @@ import SistuInsights from "./SistuInsights";
 import SistuCmcRedirect from "./SistuCmcRedirect";
 import CooperationWorkspace from "./CooperationWorkspace";
 import CooperationInsights from "./CooperationInsights";
+import DirectorAnalysisFrame from "./DirectorAnalysisFrame";
+import { directorYear } from "../lib/director-period";
 import styles from "./analysis-detail.module.css";
 
 export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; feedback?: string; status?: string; q?: string; p?: string } }) {
@@ -25,14 +28,18 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
   const page = pagesForProfile(user.profile, scope).find(item => item.section === section && item.slug === slug);
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
-  if (section === "cooperation") return user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights slug={slug} />;
-  if (section === "sistu") return user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights />;
+  const unifiedYear = user.profile === "mrb";
+  const effective = unifiedYear ? { ...initial, year: !initial.year && initial.cmc ? "0" : directorYear(initial.year) } : initial;
+  const frame = (content: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year}>{content}</DirectorAnalysisFrame> : content;
+  if (section === "cooperation") return frame(user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights slug={slug} unifiedYear={unifiedYear} />);
+  if (section === "sistu") return frame(user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights unifiedYear={unifiedYear} />);
   if (user.profile === "lab" && section === "scientific" && slug === "cmc") return <SistuCmcRedirect initial={initial} />;
-  if (user.profile === "mrb" && section === "scientific" && slug === "cmc") return <DirectorCmcPage key={initial.cmc || "overview"} initial={initial} />;
-  if (page.slug === "feedback-followup") return <FeedbackFollowup key={JSON.stringify([scope, initial])} scope={scope} initial={initial} />;
+  if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && effective.cmc && !effective.chart) return frame(<AnalysisDetail key={effective.cmc} page={page} initial={{ ...effective,chart:"cmc-submissions" }} unifiedYear />);
+  if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && !page.charts.some(chart => chart.id === effective.chart)) return frame(<DirectorCmcPage initial={effective} unifiedYear />);
+  if (page.slug === "feedback-followup") return frame(<FeedbackFollowup key={JSON.stringify([scope, effective])} scope={scope} initial={effective} />);
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
-  const key = JSON.stringify([section, slug, initial, user.profile]);
-  return <>
+  const key = JSON.stringify([section, slug, effective, user.profile]);
+  return frame(<>
     {user.profile === "deputy" && <div className={styles.controls}><label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => {
       const query = new URLSearchParams();
       query.set("directorate", event.target.value);
@@ -47,6 +54,6 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
       query.set("snapshot", initial.snapshot);
       router.replace(`/${section}/${slug}?${query}`, { scroll: false });
     }}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label><p>{scopeLabel(scope)}</p></div>}
-    {page.slug === "cmc" && (user.profile === "lab" || !initial.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={initial} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} detail={initial.chart === REQUEST_OUTCOME_CHART} /> : page.charts.some(chart => chart.id === initial.chart) ? <AnalysisDetail key={key} page={page} initial={initial} /> : <AnalysisOverview key={key} page={page} initialLab={initial.lab} initialYear={initial.year || "2026"} initialForm={initial.form} initialSelection={initial.explore} />}
-  </>;
+    {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} />}
+  </>);
 }

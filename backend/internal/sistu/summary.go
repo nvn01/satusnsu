@@ -28,7 +28,7 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 	year := 0
 	if raw := r.URL.Query().Get("year"); raw != "" {
 		year, err = strconv.Atoi(raw)
-		if err != nil || year < 1900 || year > 2200 {
+		if err != nil || year != 0 && (year < 1900 || year > 2200) {
 			respondError(w, fail(400, "Tahun tidak valid"))
 			return
 		}

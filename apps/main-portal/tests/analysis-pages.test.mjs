@@ -156,7 +156,7 @@ test("all dated detail sources default to every source year without a hidden yea
     assert.equal(source.filters, undefined, chart.id);
     seen.add(source.view);
   }
-  assert.deepEqual([...seen].sort(), ["deadlines", "delays", "history", "mrb", "recap", "services", "survey"]);
+  assert.deepEqual([...seen].sort(), ["budget-outputs", "cmc", "deadlines", "delays", "history", "mrb", "recap", "services", "survey"]);
 });
 
 test("TAT omits removed comparisons and inferred sub-scopes", () => {
@@ -179,7 +179,7 @@ test("2026 sources and links retain period without mixing survey patterns or pos
   assert.deepEqual(survey.charts.filter(chart => chart.overview !== false && chart.source.metric === "answers"), []);
   assert.deepEqual(survey.charts.filter(chart => chart.source.metric === "scores").map(chart => chart.source.form), ["p19", "p10", "p9"]);
   const postponed = findAnalysisPage("services","turnaround-time").charts.filter(chart => chart.source.direction === "postponed");
-  assert.deepEqual(postponed.map(chart => chart.group),["Pelaksana individu","Indikasi tahap saat pengunduran","Bidang","Kelompok Alasan","Pelaksana tercatat pada alat","Alasan"]);
+  assert.deepEqual(postponed.map(chart => chart.group),["Pelaksana individu","Indikasi tahap saat pengunduran","Bidang","Kelompok Alasan","Pelaksana tercatat pada alat","Alasan","Bulan","Kelompok tambahan target"]);
   for (const chart of [...postponed, ...survey.charts.filter(chart => chart.source.form)]) {
     assert.equal(new URL(dashboardDestination(chart.source,chart.group),"https://portal.test").searchParams.get("chart"),chart.id);
   }

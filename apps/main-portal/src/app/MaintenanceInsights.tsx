@@ -97,7 +97,7 @@ function useReview(query: string, revision: number) {
   return result.key === query ? result : undefined;
 }
 
-export default function MaintenanceInsights({ page, year, onYearChange }: { page: AnalysisPage; year: string; onYearChange: (year: string) => void }) {
+export default function MaintenanceInsights({ page, year, onYearChange, unifiedYear = false }: { page: AnalysisPage; year: string; onYearChange: (year: string) => void; unifiedYear?: boolean }) {
   const router = useRouter(), [mode, setMode] = useState<"groups" | "jobs">("groups"), [revision, setRevision] = useState(0);
   const option = page.charts.find(chart => chart.source.metric === "maintenance-estimates")!;
   const query = new URLSearchParams(Object.entries(analysisSource(option, "", year)).map(([key, value]) => [key, String(value)]));
@@ -116,7 +116,7 @@ export default function MaintenanceInsights({ page, year, onYearChange }: { page
   const jobsTotal = review?.contributors.reduce((sum, row) => sum + row.estimate, 0) ?? 0;
   const rows: BarRow[] = !review ? [] : mode === "groups" ? review.groups.map(row => ({ key: row.label, label: row.label, value: row.estimate, context: `${count(row.records)} pekerjaan · ${row.known}/${row.records} estimasi terisi${row.missing ? ` · ${row.missing} kosong` : ""}`, href: href({ Laboratorium: [row.label] }) })) : review.contributors.map(row => ({ key: row.id, label: (year === "0" ? row.year + " · " : "") + row.subject, value: row.estimate, color: maintenanceColors[["Selesai tercatat", "Proses / rencana lainnya", "Status belum diisi"].indexOf(row.status)], context: row.lab + " · " + row.status, href: href({ Kategori: [row.category] }) }));
   return <section className={styles.insights} data-maintenance-executive="v1" aria-label="Insight pemeliharaan sarana dan prasarana">
-    <header className={styles.heading}><div><h1>Pemeliharaan sarana dan prasarana</h1><p>Rekap tahunan · {year === "0" ? "2025–2026" : year}</p></div><label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => chooseYear(event.target.value)}><option value="0">Semua tahun</option>{page.periodYears?.map(value => <option key={value} value={value}>{value}</option>)}</select></label></header>
+    <header className={styles.heading}><div>{!unifiedYear && <h1>Pemeliharaan sarana dan prasarana</h1>}<p>Rekap tahunan · {year === "0" ? "2025–2026" : year}</p></div>{!unifiedYear && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => chooseYear(event.target.value)}><option value="0">Semua tahun</option>{page.periodYears?.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}</header>
     {current?.error && <p role="alert" className={styles.note}>{current.error} <button type="button" onClick={() => setRevision(revision + 1)}>Coba lagi</button></p>}
     <dl className={styles.summary} aria-live="polite"><div><dt>{year === "0" ? "Catatan pekerjaan · 2 tahun" : "Pekerjaan tercatat"}</dt><dd>{review ? count(review.records) : "…"}</dd></div><div><dt>Estimasi diketahui{review && <span> · {review.known}/{review.records} terisi</span>}</dt><dd>{review ? maintenanceMoney(review.estimate) : "…"}</dd></div></dl>
     <article className={styles.statusPanel} data-chart="maintenance-status-estimates"><h2>Status pekerjaan dan estimasinya</h2><p className={styles.note}>Selesai mengikuti status pekerjaan; estimasi belum menjadi realisasi pengeluaran.</p>

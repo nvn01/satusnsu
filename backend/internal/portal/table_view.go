@@ -215,6 +215,15 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return api.loadComparisonTable(r)
 	}
 	view := query.Get("view")
+	if hasContract && (view == "cmc" || view == "budget-outputs") {
+		return nil, 400, errors.New("Diagram tidak sesuai sumber tabel")
+	}
+	if view == "cmc" {
+		return api.loadCmcSourceTable(r)
+	}
+	if view == "budget-outputs" {
+		return api.loadBudgetSourceTable(r)
+	}
 	if directorateScope(r.Context()) == "SNSU_TK" && (view == "mrb" || view == "mrq") {
 		return nil, 403, errors.New("Sumber MRB tidak tersedia untuk cakupan TK")
 	}
@@ -272,6 +281,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		return nil, 503, errors.New("Data terlalu besar untuk ekspor lengkap; persempit filter grafik")
 	}
 	data := normalizeTable(view, query, source)
+	if err := filterTableSourceYear(data, query); err != nil {
+		return nil, http.StatusBadRequest, err
+	}
 	if hasContract && contract.Group == "Tahun" && view != "history" {
 		data.Groups = append(data.Groups, "Tahun")
 		for i := range data.Records {

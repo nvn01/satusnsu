@@ -1,0 +1,11 @@
+.header { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; padding-bottom:14px; margin-bottom:16px; border-bottom:1px solid var(--border); }
+.title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; min-width:0; }
+.title h1 { margin:0; color:var(--navy); font-size:24px; font-weight:650; line-height:1.25; letter-spacing:-.02em; }
+.title span { color:var(--muted); font-size:12px; white-space:nowrap; }
+.period { display:flex; align-items:flex-end; gap:8px; flex-shrink:0; }
+.period label { display:grid; gap:4px; color:#526a78; font-size:12px; }
+.period select { box-sizing:border-box; height:36px; width:148px; min-width:0; margin:0; padding:6px 10px; border:1px solid #c9d8e2; border-radius:6px; background:#fff; color:var(--ink); font:inherit; font-size:14px; }
+.period select:disabled { opacity:.6; }
+.period select:focus-visible,.period button:focus-visible { outline:2px solid #168fdb; outline-offset:3px; }
+.period button { padding:6px; border:0; background:none; color:#056992; font:inherit; font-size:12px; cursor:pointer; }
+@media(max-width:680px) { .header { align-items:flex-start; gap:10px; } .title { display:block; } .title h1 { font-size:22px; } .title span { display:block; margin-top:3px; } .period select { width:132px; } .period { flex-wrap:wrap; justify-content:flex-end; max-width:145px; } }

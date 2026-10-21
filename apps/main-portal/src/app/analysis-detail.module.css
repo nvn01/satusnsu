@@ -25,9 +25,9 @@
 .overviewGroup>h2{font-size:20px;line-height:1.4;margin:0 0 14px}
 .overviewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
 .overviewCard{min-width:0;display:flex;flex-direction:column;border:1px solid #cbdfea;border-radius:10px;background:#fff;overflow:hidden}
-.overviewCard h3{margin:0;padding:16px 18px 8px;font-size:16px;line-height:1.5}
-.overviewCard h3 a{color:#173d52;text-decoration:none}
-.overviewCard h3 a:hover{text-decoration:underline}
+.overviewCard>h3{margin:0;padding:16px 18px 8px;font-size:16px;line-height:1.5}
+.overviewCard>h3 a{color:#173d52;text-decoration:none}
+.overviewCard>h3 a:hover{text-decoration:underline}
 .wideCard{grid-column:1/-1}
 .feedbackList{list-style:none;margin:0;padding:0;display:grid}
 .feedbackList>li{display:grid;grid-template-columns:170px minmax(0,1fr);gap:20px;padding:15px 0;border-bottom:1px solid #e1ebf2;text-align:left;font-size:13px;line-height:1.6}

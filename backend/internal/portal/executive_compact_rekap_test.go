@@ -10,6 +10,7 @@ import (
 )
 
 func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T) {
+	const sheet = "Rekap Terpadu"
 	items := []reportCertificate{}
 	for _, year := range []int{2022, 2026} {
 		for i, entry := range []struct {
@@ -56,7 +57,7 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 			}
 			sameStyle := func(target, source string) {
 				t.Helper()
-				got, err := w.GetCellStyle("Rekap3", target)
+				got, err := w.GetCellStyle(sheet, target)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -87,28 +88,31 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 					sameStyle(fmt.Sprintf("%s5", mrbColName(valueColumn+5*metric)), fmt.Sprintf("B%d", start))
 					for offset := 0; offset < count; offset++ {
 						if labelColumn == 51 {
-							height, err := w.GetRowHeight("Rekap3", first+offset)
+							height, err := w.GetRowHeight(sheet, first+offset)
 							if err != nil || height < 17 {
 								t.Fatalf("secondary data row %d is clipped by primary spacing: %v %v", first+offset, height, err)
 							}
 						}
 						label := fmt.Sprintf("%s%d", mrbColName(labelColumn), first+offset)
 						sameStyle(label, fmt.Sprintf("B%d", start+2+offset))
-						if raw("Rekap3", label) != raw("Jenis Pelanggan", fmt.Sprintf("B%d", start+2+offset)) {
+						if raw(sheet, label) != raw("Jenis Pelanggan", fmt.Sprintf("B%d", start+2+offset)) {
 							t.Fatalf("customer class changed: %s / %s", unit, label)
 						}
 						for year := 0; year < 5; year++ {
 							target := fmt.Sprintf("%s%d", mrbColName(valueColumn+5*metric+year), first+offset)
 							source := fmt.Sprintf("%s%d", mrbColName(3+year), start+2+offset)
 							sameStyle(target, source)
-							if got, want := raw("Rekap3", target), raw("Jenis Pelanggan", source); got != want {
+							if got, want := raw(sheet, target), raw("Jenis Pelanggan", source); got != want {
 								t.Fatalf("%s / %s / %d: compact %s=%q, detailed %s=%q", unit, title, 2022+year, target, got, source, want)
 							}
 						}
 					}
 				}
 			}
-			matrixRows, err := w.GetRows("Rekap3")
+			if w.GetSheetName(1) != sheet || raw(sheet, "B2") != "REKAP TERPADU · "+aggregateExecutive(scoped, nil, 2026, scope, "").Scope {
+				t.Fatal("compact recap name, title or position changed")
+			}
+			matrixRows, err := w.GetRows(sheet)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,21 +142,21 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 				t.Fatal("wrong or unnecessarily repeated unit blocks", units, len(matrixRows))
 			}
 			if start := units["TK"]; start > 0 {
-				if raw("Rekap3", fmt.Sprintf("M%d", start+7)) != "3" || raw("Rekap3", fmt.Sprintf("W%d", start+7)) != "3400000" {
+				if raw(sheet, fmt.Sprintf("M%d", start+7)) != "3" || raw(sheet, fmt.Sprintf("W%d", start+7)) != "3400000" {
 					t.Fatal("TK corrected totals including Kimia were not retained")
 				}
 			}
 			for _, unit := range []string{"Kimia", "Radiasi Pengion"} {
 				if start := units[unit]; start > 0 {
-					if raw("Rekap3", fmt.Sprintf("R%d", start)) != "0.5" || raw("Rekap3", fmt.Sprintf("AB%d", start)) != "0.25" {
+					if raw(sheet, fmt.Sprintf("R%d", start)) != "0.5" || raw(sheet, fmt.Sprintf("AB%d", start)) != "0.25" {
 						t.Fatal("own-lab denominators were not retained", unit)
 					}
-					if raw("Rekap3", fmt.Sprintf("O%d", start)) != "" || raw("Rekap3", fmt.Sprintf("J%d", start)) != "0" {
+					if raw(sheet, fmt.Sprintf("O%d", start)) != "" || raw(sheet, fmt.Sprintf("J%d", start)) != "0" {
 						t.Fatal("blank ratio and explicit zero count were conflated", unit)
 					}
 				}
 			}
-			panes, err := w.GetPanes("Rekap3")
+			panes, err := w.GetPanes(sheet)
 			if err != nil || !panes.Freeze || panes.XSplit != 3 || panes.YSplit != 6 || panes.TopLeftCell != "D7" {
 				t.Fatalf("matrix labels/years do not remain visible: %+v %v", panes, err)
 			}
@@ -169,17 +173,17 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 					first = 52
 				}
 				want := strconv.Itoa(2022 + (column-first)%5)
-				if got, _ := w.GetCellValue("Rekap3", col+"6"); got != want {
+				if got, _ := w.GetCellValue(sheet, col+"6"); got != want {
 					t.Fatalf("year header %s=%q, want %s", col, got, want)
 				}
 			}
-			layout, err := w.GetPageLayout("Rekap3")
+			layout, err := w.GetPageLayout(sheet)
 			if err != nil || layout.Orientation == nil || *layout.Orientation != "landscape" || layout.AdjustTo == nil || *layout.AdjustTo != 100 || layout.FitToWidth == nil || *layout.FitToWidth != 0 {
 				t.Fatalf("wide recap shrinks to unreadable one-page output: %+v %v", layout, err)
 			}
 			foundTitles := false
 			for _, name := range w.GetDefinedName() {
-				if name.Scope == "Rekap3" && name.Name == "_xlnm.Print_Titles" {
+				if name.Scope == sheet && name.Name == "_xlnm.Print_Titles" {
 					foundTitles = strings.Contains(name.RefersTo, "$5:$6") && strings.Contains(name.RefersTo, "$B:$C")
 				}
 			}

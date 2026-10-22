@@ -12,6 +12,8 @@ type executiveCompactGroup struct {
 	row, compact int
 }
 
+const executiveCompactSheet = "Rekap Terpadu"
+
 var executiveCompactGroups = []executiveCompactGroup{
 	{"MRB", "MRB", 5, 5}, {"TK", "TK", 13, 8}, {"", "SNSU", 21, 11},
 	{"MRB", "Massa", 30, 15}, {"MRB", "Panjang", 38, 18}, {"MRB", "Akustik dan Vibrasi", 46, 21},
@@ -25,7 +27,7 @@ var executiveCompactGroups = []executiveCompactGroup{
 // cached numbers or a second independent calculation of the same measures.
 // Call after the report's generic finish/header loop to retain these panes.
 func (x *executiveReport) compactRekap() {
-	const sheet = "Rekap3"
+	const sheet = executiveCompactSheet
 	exists := false
 	for _, name := range x.w.GetSheetList() {
 		exists = exists || name == sheet
@@ -146,13 +148,13 @@ func (x *executiveReport) compactRekap() {
 		}
 		compactRow += 3
 	}
-	cell(2, 2, "REKAP3 · "+x.data.Scope, "title", true)
+	cell(2, 2, "REKAP TERPADU · "+x.data.Scope, "title", true)
 	merge("B2", "AV2")
 	cell(2, 3, "2022–2026 · eksternal · tahun nomor sertifikat · tagihan bukan penerimaan kas · 2026 belum satu tahun penuh", "note", false)
 	merge("B3", "AV3")
 	cell(50, 2, "PEMERINTAH / NONPEMERINTAH", "title", true)
 	merge("AX2", "BS2")
-	cell(50, 3, "Kelompok mengikuti acuan Rekap3 · data dan perhitungan sama dengan sheet Jenis Pelanggan", "note", false)
+	cell(50, 3, "Kelompok pelanggan · data dan perhitungan sama dengan sheet Jenis Pelanggan", "note", false)
 	merge("AX3", "BS3")
 	column(1, 1, 3)
 	column(49, 49, 3)
@@ -168,8 +170,8 @@ func (x *executiveReport) compactRekap() {
 	x.check(x.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &width, FitToHeight: &height, AdjustTo: &scale}))
 	x.check(x.w.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &fit}))
 	definitions := []excelize.DefinedName{
-		{Name: "_xlnm.Print_Area", RefersTo: "'Rekap3'!$B$2:$BS$" + strconv.Itoa(mainRow-1), Scope: sheet},
-		{Name: "_xlnm.Print_Titles", RefersTo: "'Rekap3'!$5:$6,'Rekap3'!$B:$C", Scope: sheet},
+		{Name: "_xlnm.Print_Area", RefersTo: "'" + sheet + "'!$B$2:$BS$" + strconv.Itoa(mainRow-1), Scope: sheet},
+		{Name: "_xlnm.Print_Titles", RefersTo: "'" + sheet + "'!$5:$6,'" + sheet + "'!$B:$C", Scope: sheet},
 	}
 	for _, definition := range definitions {
 		for _, old := range x.w.GetDefinedName() {

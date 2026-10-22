@@ -74,6 +74,12 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 						t.Fatalf("missing detailed metric: %s / %s", unit, title)
 					}
 					for offset := 0; offset < count; offset++ {
+						if labelColumn == 51 {
+							height, err := w.GetRowHeight("Rekap3", first+offset)
+							if err != nil || height < 17 {
+								t.Fatalf("secondary data row %d is clipped by primary spacing: %v %v", first+offset, height, err)
+							}
+						}
 						label := fmt.Sprintf("%s%d", mrbColName(labelColumn), first+offset)
 						if raw("Rekap3", label) != raw("Jenis Pelanggan", fmt.Sprintf("B%d", start+2+offset)) {
 							t.Fatalf("customer class changed: %s / %s", unit, label)

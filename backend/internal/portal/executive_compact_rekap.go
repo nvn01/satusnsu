@@ -129,7 +129,8 @@ func (x *executiveReport) compactRekap() {
 			continue
 		}
 		if group.row == 30 && mainRow > 7 {
-			x.check(x.w.SetRowHeight(sheet, mainRow, 7))
+			// The secondary table shares worksheet row heights with this gap.
+			x.check(x.w.SetRowHeight(sheet, mainRow, 17))
 			mainRow++
 		}
 		cell(2, mainRow, group.label, "label", true)

@@ -34,68 +34,47 @@ func (x *executiveReport) compactRekap() {
 		_, err := x.w.NewSheet(sheet)
 		x.check(err)
 	}
-	styles := map[string]int{}
 	style := func(base string, bold bool) int {
-		key := fmt.Sprintf("%s:%t", base, bold)
-		if id, ok := styles[key]; ok {
-			return id
+		// Reuse the report's existing styles, including its font, fills,
+		// borders and number formats. Only the matrix arrangement is new.
+		if bold {
+			if id, ok := x.styles["executive-total-"+base]; ok {
+				return id
+			}
 		}
-		s, err := x.w.GetStyle(x.styles[base])
-		x.check(err)
-		if err != nil {
-			return 0
-		}
-		s.Font.Size, s.Font.Bold = 10, bold
-		if base == "number" {
-			format := "#,##0"
-			s.CustomNumFmt = &format
-		}
-		id, err := x.w.NewStyle(s)
-		x.check(err)
-		styles[key] = id
-		return id
+		return x.styles[base]
 	}
 	cell := func(column, row int, value any, base string, bold bool) {
 		address := fmt.Sprintf("%s%d", mrbColName(column), row)
 		x.cell(sheet, address, value)
 		x.check(x.w.SetCellStyle(sheet, address, address, style(base, bold)))
 	}
-	merge := func(first, last string) { x.check(x.w.MergeCell(sheet, first, last)) }
+	merge := func(first, last string) {
+		x.check(x.w.MergeCell(sheet, first, last))
+		id, err := x.w.GetCellStyle(sheet, first)
+		x.check(err)
+		if err == nil {
+			x.check(x.w.SetCellStyle(sheet, first, last, id))
+		}
+	}
 	column := func(first, last int, width float64) {
 		x.check(x.w.SetColWidth(sheet, mrbColName(first), mrbColName(last), width))
 	}
-	yearStyles := map[bool]int{}
 	header := func(first int, label string, width float64) {
 		cell(first, 5, label, "section", true)
 		merge(fmt.Sprintf("%s5", mrbColName(first)), fmt.Sprintf("%s5", mrbColName(first+4)))
 		column(first, first+4, width)
 		for year := 0; year < 5; year++ {
-			cell(first+year, 6, 2022+year, "header", year == 4)
-			address := fmt.Sprintf("%s6", mrbColName(first+year))
-			bold := year == 4
-			styleID, exists := yearStyles[bold]
-			if !exists {
-				id, err := x.w.GetStyle(style("header", bold))
-				x.check(err)
-				if err != nil {
-					continue
-				}
-				format := "0"
-				id.CustomNumFmt = &format
-				styleID, err = x.w.NewStyle(id)
-				x.check(err)
-				yearStyles[bold] = styleID
-			}
-			x.check(x.w.SetCellStyle(sheet, address, address, styleID))
+			cell(first+year, 6, 2022+year, "header", false)
 		}
 	}
 	for _, labels := range []struct {
 		first int
 		unit  string
 	}{{2, "Unit / laboratorium"}, {50, "Unit / laboratorium"}} {
-		cell(labels.first, 5, labels.unit, "header", true)
+		cell(labels.first, 5, labels.unit, "label-header", false)
 		merge(fmt.Sprintf("%s5", mrbColName(labels.first)), fmt.Sprintf("%s6", mrbColName(labels.first)))
-		cell(labels.first+1, 5, "Jenis pelanggan", "header", true)
+		cell(labels.first+1, 5, "Jenis pelanggan", "label-header", false)
 		merge(fmt.Sprintf("%s5", mrbColName(labels.first+1)), fmt.Sprintf("%s6", mrbColName(labels.first+1)))
 		column(labels.first, labels.first, 21)
 		column(labels.first+1, labels.first+1, 21)
@@ -105,10 +84,10 @@ func (x *executiveReport) compactRekap() {
 		width              float64
 	}{
 		{"F", "Pelanggan eksternal", "number", 8.5}, {"K", "Sertifikat eksternal", "number", 8.5},
-		{"P", "Proporsi sertifikat", "percent", 8.5}, {"U", "Tagihan eksternal (Rp)", "number", 16.5},
-		{"Z", "Proporsi tagihan", "percent", 8.5}, {"AE", "Rata-rata / sertifikat (Rp)", "number", 14},
+		{"P", "Proporsi sertifikat", "percent", 8.5}, {"U", "Tagihan eksternal (Rp)", "money", 23},
+		{"Z", "Proporsi tagihan", "percent", 8.5}, {"AE", "Rata-rata / sertifikat (Rp)", "money", 23},
 		{"AJ", "Pelanggan LK", "number", 8.5}, {"AO", "Sertifikat LK", "number", 8.5},
-		{"AT", "Tagihan LK (Rp)", "number", 16.5},
+		{"AT", "Tagihan LK (Rp)", "money", 23},
 	}
 	for i, metric := range metrics {
 		header(4+i*5, metric.title, metric.width)
@@ -118,7 +97,7 @@ func (x *executiveReport) compactRekap() {
 		width              float64
 	}{
 		{"BC", "Sertifikat eksternal", "number", 8.5}, {"BH", "Proporsi sertifikat", "percent", 8.5},
-		{"BM", "Tagihan eksternal (Rp)", "number", 16.5}, {"BR", "Proporsi tagihan", "percent", 8.5},
+		{"BM", "Tagihan eksternal (Rp)", "money", 23}, {"BR", "Proporsi tagihan", "percent", 8.5},
 	}
 	for i, metric := range compact {
 		header(52+i*5, metric.title, metric.width)
@@ -143,7 +122,7 @@ func (x *executiveReport) compactRekap() {
 				first, err := excelize.ColumnNameToNumber(metric.col)
 				x.check(err)
 				for year := 0; year < 5; year++ {
-					cell(4+i*5+year, row, x.value("Rekap3", mrbColName(first+year), sourceRow), metric.format, total || year == 4)
+					cell(4+i*5+year, row, x.value("Rekap3", mrbColName(first+year), sourceRow), metric.format, total)
 				}
 			}
 			x.check(x.w.SetRowHeight(sheet, row, 17))
@@ -161,7 +140,7 @@ func (x *executiveReport) compactRekap() {
 				first, err := excelize.ColumnNameToNumber(metric.col)
 				x.check(err)
 				for year := 0; year < 5; year++ {
-					cell(52+i*5+year, row, x.value("Rekap3", mrbColName(first+year), sourceRow), metric.format, offset == 2 || year == 4)
+					cell(52+i*5+year, row, x.value("Rekap3", mrbColName(first+year), sourceRow), metric.format, offset == 2)
 				}
 			}
 		}
@@ -175,20 +154,15 @@ func (x *executiveReport) compactRekap() {
 	merge("AX2", "BS2")
 	cell(50, 3, "Kelompok mengikuti acuan Rekap3 · data dan perhitungan sama dengan sheet Jenis Pelanggan", "note", false)
 	merge("AX3", "BS3")
-	column(1, 1, 2)
+	column(1, 1, 3)
 	column(49, 49, 3)
-	x.check(x.w.SetRowHeight(sheet, 2, 22))
-	x.check(x.w.SetRowHeight(sheet, 3, 20))
+	x.check(x.w.SetRowHeight(sheet, 2, 23))
+	x.check(x.w.SetRowHeight(sheet, 3, 32))
 	x.check(x.w.SetRowHeight(sheet, 4, 7))
 	x.check(x.w.SetRowHeight(sheet, 5, 32))
 	x.check(x.w.SetRowHeight(sheet, 6, 19))
-	grid, zoom := false, 90.0
+	grid, zoom := true, 90.0
 	x.check(x.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
-	index, err := x.w.GetSheetIndex(sheet)
-	x.check(err)
-	if err == nil {
-		x.w.SetActiveSheet(index)
-	}
 	x.check(x.w.SetPanes(sheet, &excelize.Panes{Freeze: true, XSplit: 3, YSplit: 6, TopLeftCell: "D7", ActivePane: "bottomRight"}))
 	orientation, size, width, height, scale, fit := "landscape", 8, 0, 0, uint(100), false
 	x.check(x.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &width, FitToHeight: &height, AdjustTo: &scale}))

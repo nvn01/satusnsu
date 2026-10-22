@@ -54,6 +54,17 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 				}
 				return value
 			}
+			sameStyle := func(target, source string) {
+				t.Helper()
+				got, err := w.GetCellStyle("Rekap3", target)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want, err := w.GetCellStyle("Jenis Pelanggan", source)
+				if err != nil || got != want {
+					t.Fatalf("compact style %s differs from existing table %s: %d != %d (%v)", target, source, got, want, err)
+				}
+			}
 			detailRows, err := w.GetRows("Jenis Pelanggan")
 			if err != nil {
 				t.Fatal(err)
@@ -73,6 +84,7 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 					if !exists {
 						t.Fatalf("missing detailed metric: %s / %s", unit, title)
 					}
+					sameStyle(fmt.Sprintf("%s5", mrbColName(valueColumn+5*metric)), fmt.Sprintf("B%d", start))
 					for offset := 0; offset < count; offset++ {
 						if labelColumn == 51 {
 							height, err := w.GetRowHeight("Rekap3", first+offset)
@@ -81,12 +93,14 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 							}
 						}
 						label := fmt.Sprintf("%s%d", mrbColName(labelColumn), first+offset)
+						sameStyle(label, fmt.Sprintf("B%d", start+2+offset))
 						if raw("Rekap3", label) != raw("Jenis Pelanggan", fmt.Sprintf("B%d", start+2+offset)) {
 							t.Fatalf("customer class changed: %s / %s", unit, label)
 						}
 						for year := 0; year < 5; year++ {
 							target := fmt.Sprintf("%s%d", mrbColName(valueColumn+5*metric+year), first+offset)
 							source := fmt.Sprintf("%s%d", mrbColName(3+year), start+2+offset)
+							sameStyle(target, source)
 							if got, want := raw("Rekap3", target), raw("Jenis Pelanggan", source); got != want {
 								t.Fatalf("%s / %s / %d: compact %s=%q, detailed %s=%q", unit, title, 2022+year, target, got, source, want)
 							}
@@ -142,9 +156,11 @@ func TestExecutiveCompactRekapPreservesMetricsScopeAndPresentation(t *testing.T)
 			if err != nil || !panes.Freeze || panes.XSplit != 3 || panes.YSplit != 6 || panes.TopLeftCell != "D7" {
 				t.Fatalf("matrix labels/years do not remain visible: %+v %v", panes, err)
 			}
-			if w.GetSheetName(w.GetActiveSheetIndex()) != "Rekap3" {
-				t.Fatal("presentation export does not open on compact recap")
+			if w.GetSheetName(w.GetActiveSheetIndex()) != "Ringkasan" {
+				t.Fatal("adding the compact recap changed the existing opening sheet")
 			}
+			sameStyle("B2", "B2")
+			sameStyle("B3", "B3")
 			for _, col := range []string{"D", "H", "AV", "AZ", "BS"} {
 				// Header years must not inherit the number format's separators.
 				column, _ := excelize.ColumnNameToNumber(col)

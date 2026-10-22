@@ -25,7 +25,7 @@ type executiveReportRow struct {
 }
 
 var executiveReportSheets = []string{
-	"Ringkasan", "Layanan per Lab", "Perbandingan Periode", "Rincian Bulanan", "Layanan Internal",
+	"Ringkasan", "Rekap3", "Layanan per Lab", "Perbandingan Periode", "Rincian Bulanan", "Layanan Internal",
 	"Instansi Pemerintah", "Frekuensi Pelanggan", "Kontribusi Pelanggan", "Rentang Tagihan", "Jenis Pelanggan",
 	"Pelanggan Sertifikat", "Pelanggan Tagihan", "Sebaran Wilayah", "Alur Layanan", "Catatan",
 }
@@ -90,6 +90,7 @@ func executiveWorkbookBytes(items []reportCertificate, requests []explorationReq
 			b.check(w.SetCellHyperLink(name, "B1", "'Ringkasan'!B2", "Location"))
 		}
 	}
+	x.compactRekap()
 	if b.err != nil {
 		return nil, b.err
 	}
@@ -597,7 +598,7 @@ func (x *executiveReport) notes(certificates, requests int) {
 		{"Tagihan", "Judul PNBP pada acuan adalah nilai tagihan indikatif, bukan penerimaan kas yang telah direkonsiliasi. Nilai sumber kosong tetap kosong. Agregat SUMIFS pada tabel acuan dapat bernilai nol; periksa Sumber Database untuk kelengkapan nilai."},
 		{"Data belum tersedia", "SDM, IKU, kegiatan ilmiah, dan anggaran MRB tidak dipakai sebagai indikator gabungan Deputi/TK. Daftar akreditasi LK KAN belum diimpor; tidak diisi dari asumsi."},
 		{"Susunan", "Rekap1 dipisah menjadi Layanan per Lab, Perbandingan Periode, Rincian Bulanan, dan Layanan Internal. Rekap2 menjadi Instansi Pemerintah, Frekuensi Pelanggan, Kontribusi Pelanggan, dan Rentang Tagihan."},
-		{"Susunan lanjutan", "Rekap3 menjadi Jenis Pelanggan. Rekap4 menjadi Pelanggan Sertifikat dan Pelanggan Tagihan; salinan SNSU yang identik dihilangkan. Rekap7 menjadi Sebaran Wilayah."},
+		{"Susunan lanjutan", "Rekap3 memuat matriks ringkas lintas tahun; Jenis Pelanggan mempertahankan rincian tiap metrik. Rekap4 menjadi Pelanggan Sertifikat dan Pelanggan Tagihan; salinan SNSU yang identik dihilangkan. Rekap7 menjadi Sebaran Wilayah."},
 		{"Koreksi Rekap3", "Total TK mencakup Kimia pada seluruh metrik. Proporsi Radiasi dan Kimia memakai total laboratoriumnya masing-masing; tanpa denominator, proporsi tetap kosong. Koreksi perhitungan berlaku pada laporan aplikasi, tanpa mengubah file acuan asli."},
 		{"Batas cakupan acuan", "Daftar instansi dan wilayah hanya memuat kategori/kota dalam acuan. Ringkasan dan lampiran database tetap mencakup seluruh baris yang diizinkan, termasuk kategori belum terpetakan."},
 		{"Nilai dan rumus", "Tabel acuan merupakan nilai snapshot hasil perhitungan dari database. Rumus ringkasan tetap terhubung ke Data Sertifikat; grafik native Excel terhubung ke tabel masing-masing. Mengedit lampiran tidak memperbarui seluruh rekap snapshot; unduh ulang untuk sumber terbaru."},

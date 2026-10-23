@@ -537,7 +537,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		}
 		day := ""
 		if o.Sheet == "tb_pendaftarankalibrasi" {
-			extra["Asal data"] = "SQL SPARTA · snapshot db_sparta_230926.sql"
+			extra["Asal data"] = "SQL SPARTA · versi sumber aktif pada respons"
 			day = tableDay(textValue(o.Source.Cells["attr_pengesahan"]))
 		}
 		keys := []string{}

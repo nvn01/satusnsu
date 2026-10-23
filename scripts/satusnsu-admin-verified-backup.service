@@ -1,0 +1,12 @@
+[Unit]
+Description=SATU SNSU verified application backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /docker/satusnsu-preview/ops/admin_verified_backup.sh
+User=root
+UMask=0077
+Nice=10
+TimeoutStartSec=30min

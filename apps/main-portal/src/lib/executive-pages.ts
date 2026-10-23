@@ -1,6 +1,6 @@
 import { analysisPages, mrbLaboratories, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
 
-export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation";
+export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation" | "admin";
 export type Directorate = "" | "mrb" | "tk";
 export const tkLaboratories = [
   { field: "pr", label: "Fotometri dan Radiometri" },
@@ -10,7 +10,7 @@ export const tkLaboratories = [
   { field: "metkim", label: "Kimia" },
 ];
 export const scopeLabel = (scope: Directorate) => scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : "SNSU · MRB dan TK";
-export const profileLabel = (profile: PortalProfile) => profile === "cooperation" ? "Tim Kerja Sama SNSU" : profile === "service" ? "Tim Layanan MRB" : profile === "lab" ? "PIC laboratorium" : profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
+export const profileLabel = (profile: PortalProfile) => profile === "admin" ? "Admin Data" : profile === "cooperation" ? "Tim Kerja Sama SNSU" : profile === "service" ? "Tim Layanan MRB" : profile === "lab" ? "PIC laboratorium" : profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
 export function laboratoriesFor(scope: Directorate) {
   return scope === "mrb" ? mrbLaboratories : scope === "tk" ? tkLaboratories : [...mrbLaboratories, ...tkLaboratories];
 }
@@ -31,6 +31,7 @@ const executivePages: AnalysisPage[] = [
   { section: "reports", slug: "coverage", label: "Rekap & cakupan data", charts: [], note: "Format laporan mengikuti template Pak Kris. Rekap5/6 tidak tersedia pada berkas sumber; tambahan data diberi nama jelas dan tidak menebak isi lembar yang hilang." },
 ];
 export function pagesForProfile(profile: PortalProfile, scope: Directorate = profile === "tk" ? "tk" : profile === "mrb" ? "mrb" : ""): AnalysisPage[] {
+  if (profile === "admin") return [];
   const sistuPages: AnalysisPage[] = [
     { section: "sistu", slug: "overview", label: "Ringkasan Sistu", charts: [] },
     { section: "sistu", slug: "personnel", label: "Personel", charts: [] },
@@ -50,6 +51,12 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
 }
 type NavigationGroup = { label: string; section: string; icon: "science" | "qms" | "service" | "cooperation" | "financial" | "reports"; href?: string };
 export function navigationForProfile(profile: PortalProfile): readonly NavigationGroup[] {
+  if (profile === "admin") return [
+    { label: "Ringkasan", section: "admin-overview", icon: "financial", href: "/admin-data" },
+    { label: "Pembaruan Data", section: "admin-imports", icon: "reports", href: "/admin-data/imports" },
+    { label: "Masalah & Log", section: "admin-issues", icon: "service", href: "/admin-data/issues" },
+    { label: "Sistem", section: "admin-system", icon: "qms", href: "/admin-data/system" },
+  ];
   const followup: NavigationGroup = { label: "Tindak lanjut masukan", section: "services", icon: "service", href: "/services/feedback-followup" };
   const sistu: NavigationGroup = { label: "Rekap Sistu lab", section: "sistu", icon: "qms", href: "/sistu/overview" };
   if (profile === "service") return [followup];

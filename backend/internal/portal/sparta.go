@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/nvn01/satusnsu/backend/internal/adminops"
 	"github.com/nvn01/satusnsu/backend/internal/cmc"
 	"github.com/nvn01/satusnsu/backend/internal/sistu"
 	"golang.org/x/crypto/argon2"
@@ -72,8 +73,10 @@ AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) ORDER BY l.nama`,
 	return nil
 }
 
-func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) {
+func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) *adminops.Handler {
 	api := &spartaAPI{db: db, application: "main-portal", cookieName: "satusnsu_main_session"}
+	operations := adminops.New(db, adminops.Config{Authorize: api.authorizeAdminData, AuthorizeFrontend: api.authorizeFrontendObservation, VerifyPublication: api.verifyAdminSourcePublication})
+	operations.Register(mux)
 	cmc.Register(mux, db, api.application)
 	sistu.Register(mux, db, api.application)
 	mux.HandleFunc("GET /api/cooperation/summary", api.cooperationSummary)
@@ -118,6 +121,7 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("POST /api/table-view", api.scoped(api.tableView))
 	mux.HandleFunc("GET /api/table-view/export", api.scoped(api.tableExport))
 	mux.HandleFunc("POST /api/table-view/export", api.scoped(api.tableExport))
+	return operations
 }
 
 func verifyArgon2ID(encoded, password string) bool {
@@ -165,7 +169,7 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
         JOIN peran p ON p.id=g.peran_id
         WHERE u.nama_pengguna=$1 AND a.kode=$2 AND a.aktif=true AND g.aktif=true
           AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
-        ORDER BY CASE p.kode WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
+        ORDER BY CASE p.kode WHEN 'admin_data_technical' THEN -2 WHEN 'admin_data_manager' THEN -1 WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
           WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 WHEN 'service_followup_mrb' THEN 4 ELSE 9 END,p.kode
         LIMIT 1`, strings.TrimSpace(input.Username), api.application).
 		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &hash, &status, &lockedUntil, &applicationID, &user.Role)
@@ -233,7 +237,7 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
           AND a.kode=$2 AND a.aktif=true AND u.status_akun='ACTIVE'
           AND g.aktif=true AND g.berlaku_mulai<=now()
           AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
-        ORDER BY CASE p.kode WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
+        ORDER BY CASE p.kode WHEN 'admin_data_technical' THEN -2 WHEN 'admin_data_manager' THEN -1 WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1
           WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 WHEN 'service_followup_mrb' THEN 4 ELSE 9 END,p.kode LIMIT 1`,
 		hex.EncodeToString(digest[:]), api.application).
 		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt, &user.Role)

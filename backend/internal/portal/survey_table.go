@@ -104,7 +104,7 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 	rows, err := api.db.Query(r.Context(), `
 		SELECT COALESCE(p.nomor_registrasi,''),COALESCE(p.nomor_pesanan,''),
 		       COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,'')
-		FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+		FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE p.sumber='SPARTA' AND p.tabel_sumber='tb_pendaftarankalibrasi' AND NOT p.dihapus_di_sumber`)
 	if err != nil {
 		return nil, 503, errors.New("Sumber permohonan survei belum dapat dimuat")
@@ -128,9 +128,7 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 	// comments are not selected for raw response/answer analyses or their exports.
 	rows, err = api.db.Query(r.Context(), `
 		WITH latest AS (
-		 SELECT c.batch_impor_id FROM cakupan_impor c JOIN batch_impor b ON b.id=c.batch_impor_id
-		 WHERE c.tabel_sumber='tb_umpanbalik' AND b.sistem_sumber='SPARTA' AND b.status='APPLIED'
-		 ORDER BY b.diterapkan_pada DESC NULLS LAST,b.id DESC LIMIT 1
+		 SELECT admin_sparta_active_batch() batch_impor_id
 		)
 		SELECT r.id::text,COALESCE(d->>'id_umpanbalik',''),COALESCE(d->>'attr_noorder',''),
 		       COALESCE(d->>'attr_tanggal_ikm',''),COALESCE(d->>'attr_tahun',''),

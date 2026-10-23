@@ -5,7 +5,7 @@ async function withBrowser(path, response, run) {
   const previousWindow = globalThis.window;
   const previousFetch = globalThis.fetch;
   const redirects = [];
-  globalThis.window = { location: { pathname: path, replace: value => redirects.push(value) } };
+  globalThis.window = { location: { pathname: path, origin: "https://data.satusnsu.site", replace: value => redirects.push(value) }, dispatchEvent: () => true };
   globalThis.fetch = async () => response;
   try {
     const { apiFetch } = await import(`../src/lib/portal-api.ts?test=${Math.random()}`);
@@ -48,5 +48,47 @@ test("request cancellation retains its AbortError", async () => {
     globalThis.fetch = async () => { throw new DOMException("Aborted", "AbortError"); };
     await assert.rejects(apiFetch("/api/table-view"), { name: "AbortError" });
     assert.deepEqual(redirects, []);
+  });
+});
+
+test("dashboard, detail and export carry one source version and refuse a changed publication", async () => {
+  await withBrowser("/scientific/cmc", null, async apiFetch => {
+    const seen = []; const events = []; let publication = "source-a";
+    globalThis.window.dispatchEvent = event => { events.push(event.type); return true; };
+    globalThis.fetch = async (input, init) => {
+      if (String(input).includes("/telemetry/")) return new Response(null, { status: 202 });
+      seen.push(new Headers(init?.headers).get("X-Sparta-Publication"));
+      return new Response("data", { status: publication === "source-a" ? 200 : 409, headers: { "X-Sparta-Publication": publication } });
+    };
+    await apiFetch("/api/analytics/overview");
+    await apiFetch("/api/table-view");
+    publication = "source-b";
+    await assert.rejects(apiFetch("/api/analytics/overview/export"), /Sumber data sudah diperbarui/);
+    assert.deepEqual(seen, [null, "source-a", "source-a"]);
+    assert.deepEqual(events, ["portal:source-stale"]);
+    await assert.rejects(apiFetch("/api/table-view"), /Sumber data sudah diperbarui/);
+  });
+});
+
+test("Admin Data remains usable while another dashboard needs its source refreshed", async () => {
+  await withBrowser("/admin-data", null, async apiFetch => {
+    let publication = "a";
+    globalThis.fetch = async input => new Response("data", { headers: String(input).includes("admin-data") ? {} : { "X-Sparta-Publication": publication } });
+    await apiFetch("/api/table-view"); publication = "b";
+    await assert.rejects(apiFetch("/api/table-view"));
+    assert.equal((await apiFetch("/api/admin-data/publications")).status, 200);
+  });
+});
+
+test("an expired session redirects even after a publication changed", async () => {
+  await withBrowser("/services/laboratory", null, async (apiFetch, redirects) => {
+    let publication = "a";
+    globalThis.fetch = async () => new Response("data", { headers: { "X-Sparta-Publication": publication } });
+    await apiFetch("/api/table-view");
+    publication = "b";
+    await assert.rejects(apiFetch("/api/table-view"), /Sumber data sudah diperbarui/);
+    globalThis.fetch = async () => new Response("expired", { status: 401 });
+    await assert.rejects(apiFetch("/api/table-view"), { name: "AbortError" });
+    assert.deepEqual(redirects, ["/login"]);
   });
 });

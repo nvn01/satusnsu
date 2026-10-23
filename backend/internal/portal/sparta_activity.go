@@ -33,6 +33,7 @@ func (api *spartaAPI) activities(w http.ResponseWriter, r *http.Request) {
 	// These are source event counts, not unique orders or revenue.
 	rows, err := api.db.Query(r.Context(), `SELECT lembar_sumber,data_mentah FROM baris_impor
 		WHERE batch_impor_id=(SELECT id FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'
+		AND EXISTS(SELECT 1 FROM baris_impor workbook WHERE workbook.batch_impor_id=batch_impor.id AND workbook.lembar_sumber='Daftar Order')
 		ORDER BY tanggal_data_sumber DESC NULLS LAST, diunggah_pada DESC LIMIT 1)
 		AND lembar_sumber IN ('Daftar Pelaksana','Daftar Penyelia','Perubahan Target Selesai','Perubahan Target Terima Alat','Revisi Sertifikat','Billing')
 		AND `+workbookActivityScopeSQL(1), directorateScope(r.Context()))
@@ -125,6 +126,7 @@ func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
 	}
 	pageSize := recordPageSize(r)
 	where := `batch_impor_id=(SELECT id FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'
+		AND EXISTS(SELECT 1 FROM baris_impor workbook WHERE workbook.batch_impor_id=batch_impor.id AND workbook.lembar_sumber='Daftar Order')
 		ORDER BY tanggal_data_sumber DESC NULLS LAST, diunggah_pada DESC LIMIT 1) AND lembar_sumber=$1`
 	args := []any{definition.Sheet}
 	if code := directorateScope(r.Context()); code != "" {

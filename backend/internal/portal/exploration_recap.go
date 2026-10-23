@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+ "time"
 )
 
 const recapJulyChecksum = "6e3bca9968d67c0fef1b10eead8212fad998fc8bf0f89454da21f9ab55519728"
@@ -130,7 +131,10 @@ func (api *spartaAPI) fetchRecapUncached(ctx context.Context, mode string) ([]re
             ORDER BY r.id`
 		args = []any{recapJulyChecksum, directorateScope(ctx)}
 	case "latest":
-		source.Label, source.Cutoff = "Sertifikat terpublikasi · September 2026", "2026-09-18"
+		source.Label = "Sertifikat terpublikasi"
+  var asOf *time.Time
+  if err:=api.db.QueryRow(ctx,`SELECT max(tanggal_data_sumber) FROM fakta_sertifikat f WHERE `+certificateScopeSQL("f",1),directorateScope(ctx)).Scan(&asOf);err!=nil{return nil,source,err}
+  if asOf!=nil{source.Cutoff=asOf.Format("2006-01-02")}
 		source.Notes = append(source.Notes, "Publikasi terbaru memakai koreksi nama dan klasifikasi yang tersedia; sertifikat tanpa kode E tidak diasumsikan sebagai eksternal.")
 		sql = `SELECT nomor_sertifikat,nomor_sertifikat,COALESCE(nomor_pesanan,''),COALESCE(nama_pemilik,''),
             bidang_pengukuran,COALESCE(singkatan_instansi_pemerintah,''),COALESCE(kode_kategori_pemilik,''),

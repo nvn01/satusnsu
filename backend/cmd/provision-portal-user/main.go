@@ -1,5 +1,5 @@
-// Provision only the reviewed migrated accounts whose password is still
-// unset. Input arrives on stdin and is never logged or passed as a CLI argument.
+// Provision only reviewed account identities. Input arrives on stdin and is
+// never logged or passed as a CLI argument. Existing passwords are not reset.
 package main
 
 import (
@@ -41,6 +41,9 @@ func run() error {
 	case "00500":
 		role = "cooperation_snsu"
 		name = "PIC Tim Kerja Sama SNSU (sementara)"
+	case "admin_data":
+		role = "admin_data_manager"
+		name = "Admin Data SNSU"
 	default:
 		return fmt.Errorf("account is outside the reviewed provisioning scope")
 	}
@@ -57,6 +60,13 @@ func run() error {
 		return fmt.Errorf("database unavailable")
 	}
 	defer db.Close()
+	if input.Username == "admin_data" {
+		if err := provisionDataAdmin(ctx, db, encoded); err != nil {
+			return err
+		}
+		fmt.Printf("Provisioned %s (%s)\n", input.Username, role)
+		return nil
+	}
 	result, err := db.Exec(ctx, `UPDATE pengguna u SET hash_kata_sandi=$1,diperbarui_pada=now()
   WHERE u.nama_pengguna=$2 AND u.nama_tampilan=$3 AND u.hash_kata_sandi IS NULL AND u.status_akun='ACTIVE'
   AND EXISTS (SELECT 1 FROM hak_akses g JOIN peran p ON p.id=g.peran_id JOIN aplikasi a ON a.id=g.aplikasi_id

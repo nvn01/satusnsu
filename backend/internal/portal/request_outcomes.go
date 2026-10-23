@@ -124,7 +124,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
  COALESCE(r.data_mentah->>'attr_konfirmasi',''),COALESCE(r.data_mentah->>'attr_tglbatalorderlab',''),COALESCE(r.data_mentah->>'attr_batal',''),
  COALESCE(r.data_mentah->>'attr_konfirmasi_penerimaan_alasan',''),COALESCE(r.data_mentah->>'attr_keterangan_batal',''),COALESCE(p.nomor_sertifikat_sumber,''),
  b.nama_berkas_asli,COALESCE(b.tanggal_data_sumber::text,''),EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id)
- FROM permohonan_layanan p JOIN batch_impor b ON b.id=p.batch_impor_id
+ FROM sparta_permohonan_aktif p JOIN batch_impor b ON b.id=p.batch_impor_id
  LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
  LEFT JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id AND r.lembar_sumber=p.tabel_sumber
  AND r.nomor_baris_sumber=p.id_sumber::int AND r.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber

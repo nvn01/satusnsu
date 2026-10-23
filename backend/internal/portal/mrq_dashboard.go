@@ -344,7 +344,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	requestScopes, statuses, insitu, orderCustomers, provinces := map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]int64{}
 	rows, err := api.db.Query(r.Context(), `SELECT p.tanggal_daftar,COALESCE(k.nama,''),COALESCE(p.status_analitik,'tidak_diketahui'),
 		COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),p.insitu
-		FROM permohonan_layanan p LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+		FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE p.bidang_sumber='massa' AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date`, start, end)
 	if err != nil {
@@ -397,8 +397,8 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	certificateScopes := map[string]int64{}
 	monthlyScopes := map[string][12]int64{}
 	rows, err = api.db.Query(r.Context(), `SELECT c.tanggal_pengesahan,COALESCE(k.nama,''),COALESCE(c.kode_relasi_pelanggan,'')
-		FROM fakta_sertifikat c JOIN permohonan_layanan p ON p.id=c.permohonan_id
-		LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+		FROM fakta_sertifikat c JOIN sparta_permohonan_aktif p ON p.id=c.permohonan_id
+		LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE c.bidang_pengukuran='massa'
 		AND c.tanggal_pengesahan >= $1::date AND c.tanggal_pengesahan < $2::date`, start, end)
 	if err != nil {
@@ -442,8 +442,8 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	seenBilling := map[string]bool{}
 	rows, err = api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.kode_tagihan,''),a.jumlah_rupiah,
 		COALESCE(k.nama,''),COALESCE(p.nama_pemilik,''),a.tanggal_bayar
-		FROM aktivitas_layanan a JOIN permohonan_layanan p ON p.id=a.permohonan_id
-		LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+		FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
+		LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE a.jenis='tagihan' AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 		AND p.bidang_sumber='massa' AND a.tanggal_bayar >= $1::date AND a.tanggal_bayar < $2::date
 		AND a.jumlah_rupiah IS NOT NULL AND a.jumlah_rupiah > 0
@@ -488,7 +488,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 
 	executors, supervisors := map[string]*mrqPerson{}, map[string]*mrqPerson{}
 	rows, err = api.db.Query(r.Context(), `SELECT a.jenis,COALESCE(a.nama_aktor,''),a.tanggal_kejadian
-		FROM aktivitas_layanan a JOIN permohonan_layanan p ON p.id=a.permohonan_id
+		FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 		WHERE a.jenis IN ('pelaksana','penyelia') AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 		AND p.bidang_sumber='massa' AND a.tanggal_kejadian >= $1::date AND a.tanggal_kejadian < $2::date`, start, end)
 	if err != nil {
@@ -560,7 +560,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			COALESCE(p.nomor_seri,''),COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),
 			COALESCE(p.status_analitik,'tidak_diketahui'),COALESCE(p.status_sumber,''),
 			p.tanggal_daftar,p.target_selesai,COALESCE(p.nomor_sertifikat_sumber,''),p.insitu
-			FROM permohonan_layanan p LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+			FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE p.bidang_sumber='massa' AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 			AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
 			ORDER BY p.tanggal_daftar DESC, p.id_sumber DESC`, start, end)
@@ -664,8 +664,8 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			p.id_sumber,COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.merek,''),COALESCE(p.model,''),
 			COALESCE(c.nama_pemilik,p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),
 			COALESCE(c.kode_relasi_pelanggan,''),p.tanggal_daftar,c.tanggal_pengesahan
-			FROM fakta_sertifikat c JOIN permohonan_layanan p ON p.id=c.permohonan_id
-			LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+			FROM fakta_sertifikat c JOIN sparta_permohonan_aktif p ON p.id=c.permohonan_id
+			LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE c.bidang_pengukuran='massa'
 			AND c.tanggal_pengesahan >= $1::date AND c.tanggal_pengesahan < $2::date
 			ORDER BY c.tanggal_pengesahan DESC, c.nomor_sertifikat DESC`, start, end)
@@ -746,8 +746,8 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),
 			COALESCE(p.nomor_pesanan,'–'),p.id_sumber,COALESCE(p.nomor_sertifikat_sumber,'–'),
 			a.tanggal_kejadian,a.tanggal_bayar,COALESCE(a.urutan_tagihan,1)
-			FROM aktivitas_layanan a JOIN permohonan_layanan p ON p.id=a.permohonan_id
-			LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+			FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
+			LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE a.jenis='tagihan' AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 			AND p.bidang_sumber='massa' AND a.tanggal_bayar >= $1::date AND a.tanggal_bayar < $2::date
 			AND a.jumlah_rupiah IS NOT NULL AND a.jumlah_rupiah > 0
@@ -851,8 +851,8 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			a.tanggal_mulai,a.tanggal_selesai,a.tanggal_laporan,
 			COALESCE(p.nomor_pesanan,'–'),p.id_sumber,COALESCE(k.nama,''),COALESCE(p.nama_alat,''),
 			COALESCE(p.nama_pemilik,''),COALESCE(p.nomor_sertifikat_sumber,'–')
-			FROM aktivitas_layanan a JOIN permohonan_layanan p ON p.id=a.permohonan_id
-			LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id
+			FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
+			LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE a.jenis=$1 AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 			AND p.bidang_sumber='massa' AND a.tanggal_kejadian >= $2::date AND a.tanggal_kejadian < $3::date
 			ORDER BY a.tanggal_kejadian DESC, a.id_sumber DESC`, kind, start, end)

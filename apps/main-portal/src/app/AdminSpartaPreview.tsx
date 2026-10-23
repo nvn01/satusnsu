@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { apiFetch } from "../lib/portal-api";
+import { adminDate, adminErrorMessage, adminStatus, adminTone, type AdminCandidate, type AdminDatasetDiff, type AdminValidation } from "../lib/admin-data";
+import styles from "./admin-data.module.css";
+import { CandidateActions } from "./AdminSpartaActions";
+
+const endpoint = "/api/admin-data";
+const number = (value: number) => value.toLocaleString("id-ID");
+type Preview = { candidate: AdminCandidate; validations: AdminValidation[] };
+type RowChange = { key: number; kind: string; fields: { field: string; before: unknown; after: unknown; redacted: boolean }[] };
+
+async function read<T>(response: Response): Promise<T> {
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(adminErrorMessage(data?.error || "Tindakan belum dapat diselesaikan.", response.headers.get("X-Request-ID"), data));
+  if (!data) throw new Error("Hasil belum dapat dibaca.");
+  return data as T;
+}
+
+export default function AdminSpartaPreview({ uploadId, candidateId, onChange }: { uploadId: string; candidateId?: string; onChange: () => void }) {
+  const [created, setCreated] = useState<string | null>(null);
+  const id = created || candidateId;
+  const [resource, setResource] = useState<{ id: string; data: Preview | null; error: string }>({ id: "", data: null, error: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState("");
+  const [diff, setDiff] = useState<{ table: string; items: RowChange[]; error: string }>({ table: "", items: [], error: "" });
+  const request = useRef<string | null>(null);
+  const mutation = useRef<AbortController | null>(null);
+  useEffect(() => () => mutation.current?.abort(), []);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let first = true;
+    async function load() {
+      if (controller.signal.aborted) return;
+      if (!first && document.visibilityState === "hidden") { timeout = setTimeout(load, 5000); return; }
+      first = false;
+      let denied = false;
+      try {
+        const response = await apiFetch(`${endpoint}/candidates/${id}`, { cache: "no-store", signal: controller.signal }); denied = response.status === 403;
+        const data = await read<Preview>(response);
+        if (!controller.signal.aborted) setResource({ id: id as string, data, error: "" });
+      } catch (cause) {
+        if (!controller.signal.aborted) setResource(previous => ({ id: id as string, data: !denied && previous.id === id ? previous.data : null, error: cause instanceof Error ? cause.message : "Pratinjau belum tersedia." }));
+      }
+      if (!controller.signal.aborted && !denied) timeout = setTimeout(load, 5000);
+    }
+    void load();
+    return () => { controller.abort(); clearTimeout(timeout); };
+  }, [id, refresh]);
+  useEffect(() => {
+    if (!id || !selected) return;
+    const controller = new AbortController();
+    void apiFetch(`${endpoint}/candidates/${id}/diff?table=${encodeURIComponent(selected)}&pageSize=10`, { cache: "no-store", signal: controller.signal })
+      .then(read<{ items: RowChange[] }>).then(data => { if (!controller.signal.aborted) setDiff({ table: selected, items: data.items, error: "" }); })
+      .catch(cause => { if (!controller.signal.aborted) setDiff({ table: selected, items: [], error: cause instanceof Error ? cause.message : "Perubahan belum dapat dibaca." }); });
+    return () => controller.abort();
+  }, [id, selected]);
+  async function prepare(revalidate: boolean) {
+    if (mutation.current) return;
+    const controller = new AbortController(); mutation.current = controller;
+    if (!request.current) request.current = crypto.randomUUID();
+    setBusy(true); setError("");
+    try {
+      const data = await read<{ candidate: AdminCandidate }>(await apiFetch(`${endpoint}/imports/${uploadId}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: request.current, revalidate }), signal: controller.signal }));
+      if (!controller.signal.aborted) { setCreated(data.candidate.id); setSelected(""); setResource({ id: data.candidate.id, data: { candidate: data.candidate, validations: [] }, error: "" }); request.current = null; setRefresh(value => value + 1); onChange(); }
+    } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Pratinjau belum dapat dimulai."); }
+    finally { if (!controller.signal.aborted) { setBusy(false); mutation.current = null; } }
+  }
+  async function cancel() {
+    if (!id || mutation.current) return;
+    const controller = new AbortController(); mutation.current = controller; setBusy(true); setError("");
+    try { await read(await apiFetch(`${endpoint}/candidates/${id}/cancel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: controller.signal })); if (!controller.signal.aborted) { setRefresh(v => v + 1); onChange(); } }
+    catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Pembatalan belum dapat dicatat."); }
+    finally { if (!controller.signal.aborted) { setBusy(false); mutation.current = null; } }
+  }
+  const data = resource.id === id ? resource.data : null;
+  const candidate = data?.candidate;
+  const active = candidate?.state === "QUEUED" || candidate?.state === "RUNNING";
+  const datasets = (candidate?.comparison.datasets || []).filter(row => row.table.toLowerCase().includes(query.toLowerCase()));
+  const pageCount = Math.max(1, Math.ceil(datasets.length / 12));
+  const currentPage = Math.min(page, pageCount);
+  const completed = candidate && ["READY", "BLOCKED"].includes(candidate.state);
+  return <section aria-label="Pratinjau pembaruan SPARTA">
+    <div className={styles.previewToolbar}><div>{candidate ? <><span className={styles.status} data-tone={adminTone(candidate.state)}>{adminStatus(candidate.state)}</span><small className={styles.subtle}>Diperiksa {adminDate(candidate.updatedAt)}</small></> : <p className={styles.subtle}>Bandingkan backup dengan sumber aktif sebelum memperbarui data.</p>}</div>
+      <button type="button" className={!id ? styles.primary : undefined} disabled={busy || !!active} onClick={() => void prepare(!!id)}>{busy ? "Menyimpan…" : id ? "Bandingkan ulang" : "Bandingkan data"}</button>
+    </div>
+    {error || resource.id === id && resource.error ? <p role="alert" className={styles.error}>{error || resource.error}</p> : null}
+    {id && !data ? <p role="status" className={styles.loading}>Memuat pratinjau…</p> : null}
+    {candidate?.stale ? <p className={styles.warnings}>Sumber aktif atau mapping sudah berubah. Bandingkan ulang sebelum menerapkan.</p> : null}
+    {active ? <div role="status" className={styles.notice}><div>{adminStatus(candidate.phase)} · {number(candidate.processed)} baris disiapkan. Pekerjaan berlanjut walaupun halaman ditutup.<div className={styles.actions}><button disabled={busy} type="button" onClick={() => void cancel()}>Batalkan pratinjau</button></div></div></div> : null}
+    {candidate?.errorMessage ? <p className={styles.error} role="alert">{candidate.errorMessage}</p> : null}
+    {completed ? <>
+      <dl className={styles.details}><div><dt>Baris sumber</dt><dd>{number(candidate.comparison.sourceRows || 0)}</dd></div><div><dt>Baris diperbolehkan</dt><dd>{number(candidate.comparison.includedRows || 0)}</dd></div></dl>
+      <div className={styles.toolbar}><label className={styles.search}>Dataset<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Cari tabel sumber" maxLength={96} /></label></div>
+      <div className={styles.tableWrap}><table className={`${styles.table} ${styles.diffTable}`}><thead><tr><th>Dataset</th><th>Lama → Calon</th><th>Baru</th><th>Berubah</th><th>Perlu diperiksa</th><th>Aksi</th></tr></thead><tbody>{datasets.slice((currentPage - 1) * 12, currentPage * 12).map(row => <DatasetRow key={row.table} row={row} onSelect={() => setSelected(row.table)} />)}</tbody></table></div>
+      <nav className={styles.pagination} aria-label="Halaman dataset"><span>{datasets.length} dataset</span><div><button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Sebelumnya</button><span>{currentPage}/{pageCount}</span><button type="button" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Berikutnya</button></div></nav>
+      {selected ? <section className={styles.warnings}><div className={styles.previewToolbar}><h3>Perubahan · {selected}</h3><button type="button" onClick={() => setSelected("")}>Tutup perubahan</button></div>{diff.table !== selected ? <p role="status">Memuat perubahan…</p> : diff.error ? <p role="alert">{diff.error}</p> : diff.items.length ? <ul>{diff.items.map(row => <li key={row.key}><strong>ID {row.key} · {row.kind === "added" ? "Baru" : row.kind === "missing" ? "Tidak ditemukan" : "Berubah"}</strong><ul>{row.fields.slice(0, 15).map(field => <li key={field.field}>{field.field}: {field.redacted ? "nilai disembunyikan" : `${display(field.before)} → ${display(field.after)}`}</li>)}</ul></li>)}</ul> : <p>Tidak ada perubahan nilai pada dataset ini.</p>}<p className={styles.subtle}>Contoh 10 baris pertama. Nilai pribadi dan teks bebas disembunyikan.</p></section> : null}
+      <section className={styles.previewValidation}><h3>Hasil validasi</h3>{data.validations.map(item => <div key={`${item.rule}:${item.table}`} className={item.severity === "BLOCK" ? styles.error : item.severity === "WARNING" ? styles.warnings : styles.notice}><div><strong>{item.severity === "BLOCK" ? "Menghalangi penerapan" : item.severity === "WARNING" ? "Perlu dicatat" : "Informasi"} · {number(item.affected)}</strong><p>{item.message}</p>{item.table ? <small>{item.table}</small> : null}</div></div>)}</section>
+      <details className={styles.note}><summary>Dampak pembaruan dan data yang dilindungi</summary><p>{candidate.comparison.affectedPages?.join(" · ")}</p><p>Tetap dipertahankan: {candidate.comparison.protected?.join(" · ")}.</p></details>
+      <CandidateActions candidate={candidate} />
+    </> : null}
+  </section>;
+}
+function display(value: unknown) { return value === undefined || value === null ? "Kosong" : String(value); }
+function DatasetRow({ row, onSelect }: { row: AdminDatasetDiff; onSelect: () => void }) {
+  return <tr><td data-label="Dataset"><strong className={styles.mono}>{row.table}</strong><small>{number(row.unchanged)} tetap{row.identityKind === "snapshot_ordinal" ? " · ordinal snapshot" : ""}</small></td><td data-label="Lama → Calon">{number(row.before)} → {number(row.after)}</td><td data-label="Baru">{number(row.added)}</td><td data-label="Berubah">{number(row.changed)}</td><td data-label="Perlu diperiksa">{row.missing ? `${number(row.missing)} tidak ditemukan` : "—"}{row.deleted ? <small>{number(row.deleted)} penanda hapus sumber</small> : null}</td><td data-label="Aksi"><button type="button" className={styles.textButton} onClick={onSelect}>Perubahan</button></td></tr>;
+}

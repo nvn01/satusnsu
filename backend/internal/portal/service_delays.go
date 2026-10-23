@@ -26,9 +26,9 @@ func (api *spartaAPI) delayedServiceTable(r *http.Request) (*tableData, int, err
 		COALESCE(p.bidang_sumber,''),COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),
 		p.target_selesai::text,c.authorized::text,c.numbers,
 		COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,'')
-		FROM permohonan_layanan p JOIN laboratorium l ON l.id=p.laboratorium_id
+		FROM sparta_permohonan_aktif p JOIN laboratorium l ON l.id=p.laboratorium_id
 		JOIN certificates c ON c.permohonan_id=p.id
-		LEFT JOIN katalog_layanan k ON k.id=p.katalog_layanan_id AND k.laboratorium_id=p.laboratorium_id
+		LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id AND k.laboratorium_id=p.laboratorium_id
 		WHERE NOT p.dihapus_di_sumber AND p.jenis_layanan='kalibrasi'
 		AND c.authorized>p.target_selesai AND ($1='' OR l.kode_direktorat::text=$1)
 		AND ($2=0 OR EXTRACT(year FROM c.authorized)::int=$2)

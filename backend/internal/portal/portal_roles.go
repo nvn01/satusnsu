@@ -11,6 +11,8 @@ type portalUserKey struct{}
 
 func portalProfile(role string) string {
 	switch role {
+	case "admin_data_manager", "admin_data_technical":
+		return "admin"
 	case "snsu_deputy":
 		return "deputy"
 	case "snsu_tk_director", "snsu_tk_viewer":

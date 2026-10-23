@@ -1,3 +1,6 @@
+.source-version-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 18px 0;padding:10px 14px;border:1px solid #dfc28c;border-radius:6px;background:#fffbef;color:#785c28;font-size:13px;line-height:1.5}
+.source-version-notice button{border:1px solid #b89253;border-radius:5px;background:#fff;padding:7px 10px;color:#785c28;font:inherit;cursor:pointer}
+.source-version-notice button:focus-visible{outline:3px solid #168bd266;outline-offset:3px}
 :root {
   --blue: #168fdb;
   --blue-deep: #0a72b8;

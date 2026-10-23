@@ -1,0 +1,12 @@
+[Unit]
+Description=SATU SNSU read-only host observation
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /docker/satusnsu-preview/ops/admin_host_observation.py
+User=root
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/docker/satusnsu-preview/host-observations

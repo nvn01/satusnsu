@@ -45,7 +45,7 @@ func (api *spartaAPI) registrationSummary(w http.ResponseWriter, r *http.Request
 		SELECT EXTRACT(MONTH FROM p.tanggal_daftar)::int,
 		       COALESCE(p.bidang_sumber, 'tidak-terpetakan'),
 		       COALESCE(p.status_analitik, 'unknown'), count(*)::int
-		FROM permohonan_layanan p
+		FROM sparta_permohonan_aktif p
 		LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		  AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
@@ -79,7 +79,7 @@ func (api *spartaAPI) registrationSummary(w http.ResponseWriter, r *http.Request
 	var checksum, fileName string
 	_ = api.db.QueryRow(r.Context(), `
 		SELECT COALESCE(checksum_berkas,''), COALESCE(nama_berkas_asli,'')
-		FROM batch_impor WHERE sistem_sumber='SPARTA' AND nama_berkas_asli='db_sparta_230926.sql'
+		FROM batch_impor WHERE id=admin_sparta_active_batch()
 		ORDER BY diunggah_pada DESC LIMIT 1`).Scan(&checksum, &fileName)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"year": year, "field": field, "total": total, "monthly": monthly,
@@ -114,7 +114,7 @@ func (api *spartaAPI) registrationRecords(w http.ResponseWriter, r *http.Request
 		return
 	}
 	start, end := fmt.Sprintf("%04d-01-01", year), fmt.Sprintf("%04d-01-01", year+1)
-	filter := ` FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+	filter := ` FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		  AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
 		  AND ($3='' OR p.bidang_sumber=$3)

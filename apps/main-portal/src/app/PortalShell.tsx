@@ -13,6 +13,7 @@ import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { defaultSistuLab, sistuModules } from "../lib/sistu";
+import { reportUI } from "../lib/portal-observation";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial" | "reports" | "equipment";
 const subscribeDate = () => () => undefined;
@@ -59,6 +60,15 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const labContext = searchParams.get("lab") || defaultSistuLab(profile, user?.laboratories);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [sourceStale, setSourceStale] = useState(false);
+  useEffect(() => { if (user?.username) reportUI("page_view"); }, [pathname, user?.username]);
+  useEffect(() => {
+    const error = (event: ErrorEvent) => { if (!event.filename || event.filename.startsWith(window.location.origin + "/")) reportUI("frontend_error", "UNHANDLED_FRONTEND_ERROR"); };
+    const rejection = (event: PromiseRejectionEvent) => { if (!(event.reason instanceof DOMException && event.reason.name === "AbortError")) reportUI("frontend_error", "UNHANDLED_FRONTEND_ERROR"); };
+    window.addEventListener("error", error); window.addEventListener("unhandledrejection", rejection);
+    return () => { window.removeEventListener("error", error); window.removeEventListener("unhandledrejection", rejection); };
+  }, []);
+  useEffect(() => { const notify = () => setSourceStale(true); window.addEventListener("portal:source-stale", notify); return () => window.removeEventListener("portal:source-stale", notify); }, []);
   useEffect(() => () => clearTimeout(scrollTimeout.current), []);
   useEffect(() => {
     if (isDesktop || !mobileSidebarOpen) return;
@@ -112,15 +122,15 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     else setMobileSidebarOpen((open) => !open);
   }
 
-  const compactDirector = (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
+  const compactDirector = profile === "admin" || (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
   return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
-        {profile !== "cooperation" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
+        {profile !== "cooperation" && profile !== "admin" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
         {navigationGroups.map(group => {
           if (profile === "lab" && group.section === "sistu") return <div key="sistu" className="nav-group"><p className="nav-label">Sistu · menu laboratorium</p>{sistuModules.map(item => <Link key={item.slug} className={`nav-parent${pathname === "/sistu/" + item.slug ? " active" : ""}`} href={"/sistu/" + item.slug + "?" + new URLSearchParams({ lab: labContext })} aria-current={pathname === "/sistu/" + item.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={item.slug === "personnel" ? "cooperation" : item.slug === "equipment" ? "equipment" : item.slug === "environment" ? "science" : item.slug === "documents" ? "reports" : item.slug === "quality" ? "qms" : "dashboard"} /></span><span>{item.label}</span></Link>)}</div>;
-          if (group.href) return <Link href={group.href} key={group.section} className={`nav-parent${section === group.section ? " active" : ""}`} aria-current={section === group.section ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>;
+          if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : section === group.section; return <Link href={group.href} key={group.section} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
           const override = groupOverrides[group.section];
           const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;
           return <div className="nav-group" key={group.section}>
@@ -135,10 +145,11 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       <div className="topbar">
         <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
         <div className="date-block"><strong>{today}</strong></div>
-        {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
+        {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && profile !== "admin" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
         <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
       </div>
       {!compactDirector && <header className="top-header"><div className="page-intro"><div><span className="page-kicker">{label}</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>}
+      {sourceStale ? <div className="source-version-notice" role="alert"><span>Sumber data sudah diperbarui. Muat ulang agar angka dan rincian memakai versi yang sama.</span><button type="button" onClick={() => window.location.reload()}>Muat ulang data</button></div> : null}
       <div className="dashboard-canvas">{children}</div>
       <Suspense fallback={null}><NavigationFeedback /></Suspense>
     </main>

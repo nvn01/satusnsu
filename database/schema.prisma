@@ -160,6 +160,7 @@ model Laboratory {
   permohonanLayanan     PermohonanLayanan[]
   katalogLayanan        KatalogLayanan[]
   pihakLayanan          PihakLayanan[]
+  spartaMappings        SpartaMapping[]
 
   @@map("laboratorium")
   sistuWorks SistuWork[]
@@ -194,6 +195,18 @@ model User {
   feedbackEvents             FeedbackFollowupEvent[] @relation("FeedbackActor")
   feedbackAssignments        FeedbackFollowupEvent[] @relation("FeedbackAssignee")
   cooperationVersions        CooperationVersion[]
+  adminDataJobs               AdminDataJob[] @relation("AdminDataCreator")
+  adminDataExecutions         AdminDataJob[] @relation("AdminDataExecutor")
+  adminDataEvents             AdminDataEvent[]
+  spartaCandidates            SpartaCandidate[]
+  spartaPublications          SpartaPublication[]
+  spartaMappings              SpartaMapping[]
+  spartaMappingVersions       SpartaMappingVersion[]
+  adminConfigurationActions   AdminConfigurationAction[]
+  spartaActions               SpartaAction[]
+  operationalIssues          OperationalIssue[]
+  operationalIssueHistory    OperationalIssueHistory[]
+  operationalSettings        OperationalSettings[]
 
   @@map("pengguna")
 }
@@ -326,6 +339,88 @@ model AuditEvent {
   @@index([actorUserId, occurredAt])
   @@index([laboratoryId, occurredAt])
   @@map("peristiwa_audit")
+}
+
+// Upload identity is separate from batch_impor: static inspection is not publication.
+model AdminDataJob {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceSha256       String    @map("source_sha256") @db.Char(64)
+  adapterVersion     String    @map("adapter_version") @db.VarChar(64)
+  operationType      String    @default("inspect_sparta") @map("operation_type") @db.VarChar(32)
+  storageKey         String    @map("storage_key") @db.VarChar(160)
+  filename           String    @db.VarChar(255)
+  sizeBytes          BigInt    @map("size_bytes")
+  state              String    @default("QUEUED") @db.VarChar(16)
+  phase              String    @default("QUEUED") @db.VarChar(64)
+  attempt            Int       @default(0)
+  progressCompleted  BigInt    @default(0) @map("progress_completed")
+  progressTotal      BigInt?   @map("progress_total")
+  progressUnit       String?   @map("progress_unit") @db.VarChar(32)
+  inspection         Json      @default("{}")
+  summary            Json      @default("{}")
+  errorCode          String?   @map("error_code") @db.VarChar(64)
+  errorMessage       String?   @map("error_message") @db.VarChar(1000)
+  leaseOwner         String?   @map("lease_owner") @db.VarChar(128)
+  leaseUntil         DateTime? @map("lease_until") @db.Timestamptz(6)
+  heartbeatAt        DateTime? @map("heartbeat_at") @db.Timestamptz(6)
+  cancelRequested    Boolean   @default(false) @map("cancel_requested")
+  creatorId          String?   @map("creator_id") @db.Uuid
+  executionActorId   String?   @map("execution_actor_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  startedAt          DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt         DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  creator        User?            @relation("AdminDataCreator", fields: [creatorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  executionActor User?            @relation("AdminDataExecutor", fields: [executionActorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  events         AdminDataEvent[]
+  candidates     SpartaCandidate[]
+
+  @@unique([operationType, adapterVersion, sourceSha256], map: "operasi_data_pekerjaan_identity_key")
+  @@index([state, leaseUntil, createdAt], map: "operasi_data_pekerjaan_claim_idx")
+  @@index([createdAt], map: "operasi_data_pekerjaan_created_idx")
+  @@index([creatorId], map: "operasi_data_pekerjaan_creator_idx")
+  @@index([executionActorId], map: "operasi_data_pekerjaan_executor_idx")
+  @@map("operasi_data_pekerjaan")
+}
+
+// Sanitized, bounded operational events. Business mutation history stays in peristiwa_audit.
+model AdminDataEvent {
+  id         BigInt   @id @default(autoincrement())
+  jobId      String?  @map("job_id") @db.Uuid
+  eventType  String   @map("event_type") @db.VarChar(64)
+  state      String?  @db.VarChar(16)
+  phase      String?  @db.VarChar(64)
+  message    String   @db.VarChar(1000)
+  metadata   Json     @default("{}")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorId    String?  @map("actor_id") @db.Uuid
+
+  job   AdminDataJob? @relation(fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  actor User?         @relation(fields: [actorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([jobId, occurredAt], map: "operasi_data_peristiwa_job_idx")
+  @@index([occurredAt, id], map: "operasi_data_peristiwa_time_idx")
+  @@index([eventType, occurredAt], map: "operasi_data_peristiwa_type_idx")
+  @@index([actorId], map: "operasi_data_peristiwa_actor_idx")
+  @@map("operasi_data_peristiwa")
+}
+
+// Route templates and minute aggregates only; never URLs, bodies, credentials or raw SQL.
+model AdminDataTelemetry {
+  bucketMinute      DateTime @map("bucket_minute") @db.Timestamptz(6)
+  method            String   @db.VarChar(10)
+  route             String   @db.VarChar(160)
+  statusClass       Int      @map("status_class") @db.SmallInt
+  requestCount      BigInt   @default(0) @map("request_count")
+  errorCount        BigInt   @default(0) @map("error_count")
+  durationSumMs     Float    @default(0) @map("duration_sum_ms")
+  durationHistogram Json     @default("{}") @map("duration_histogram")
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([bucketMinute, method, route, statusClass])
+  @@index([route, bucketMinute], map: "operasi_data_telemetri_route_idx")
+  @@map("operasi_data_telemetri")
 }
 
 
@@ -808,11 +903,241 @@ model ImportBatch {
   cakupanImpor      CakupanImpor[]
   pihakLayanan      PihakLayanan[]
   rincianLayanan    RincianLayanan[]
+  spartaCandidateBaselines SpartaCandidate[]
+  spartaPublications SpartaPublication[]
 
   @@unique([sourceSystem, fileChecksum])
   @@index([laboratoryId, uploadedAt])
   @@index([sourceSystem, status])
   @@map("batch_impor")
+}
+
+model SpartaCandidate {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  uploadId String @map("upload_id") @db.Uuid
+  adapterVersion String @map("adapter_version") @db.VarChar(64)
+  requestId String @unique @map("request_id") @db.Uuid
+  baselineBatchId String? @map("baseline_batch_id") @db.Uuid
+  baselineRevision BigInt @default(0) @map("baseline_revision")
+  mappingRevision Int @default(0) @map("mapping_revision")
+  state String @db.VarChar(16)
+  phase String @db.VarChar(64)
+  attempt Int @default(0)
+  creatorId String? @map("creator_id") @db.Uuid
+  leaseOwner String? @map("lease_owner") @db.VarChar(128)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  heartbeatAt DateTime? @map("heartbeat_at") @db.Timestamptz(6)
+  cancelRequested Boolean @default(false) @map("cancel_requested")
+  processedRows Int @default(0) @map("processed_rows")
+  extraction Json @default("{}")
+  comparison Json @default("{}")
+  errorCode String? @map("error_code") @db.VarChar(64)
+  errorMessage String? @map("error_message") @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  artifactsExpiredAt DateTime? @map("artifacts_expired_at") @db.Timestamptz(6)
+  upload AdminDataJob @relation(fields:[uploadId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  baseline ImportBatch? @relation(fields:[baselineBatchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  creator User? @relation(fields:[creatorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  rows SpartaCandidateRow[]
+  validations SpartaValidation[]
+  publications SpartaPublication[]
+  actions SpartaAction[]
+  // SQL-only partial unique index enforces one active candidate per upload.
+  @@index([state,leaseUntil,createdAt],map:"sparta_calon_claim_idx")
+  @@index([uploadId,createdAt(sort:Desc)],map:"sparta_calon_upload_idx")
+  @@map("sparta_calon")
+}
+
+model SpartaCandidateRow {
+  candidateId String @map("candidate_id") @db.Uuid
+  sourceTable String @map("source_table") @db.VarChar(96)
+  sourceKey Int @map("source_key")
+  sourceOrdinal Int @map("source_ordinal")
+  payload Json
+  candidate SpartaCandidate @relation(fields:[candidateId],references:[id],onDelete:Cascade,onUpdate:NoAction)
+  @@id([candidateId,sourceTable,sourceKey])
+  @@map("sparta_baris_calon")
+}
+
+model SpartaValidation {
+  id BigInt @id @default(autoincrement())
+  candidateId String @map("candidate_id") @db.Uuid
+  rule String @db.VarChar(64)
+  severity String @db.VarChar(16)
+  sourceTable String? @map("source_table") @db.VarChar(96)
+  affected Int
+  sampleKeys Json @default("[]") @map("sample_keys")
+  message String @db.VarChar(1000)
+  candidate SpartaCandidate @relation(fields:[candidateId],references:[id],onDelete:Cascade,onUpdate:NoAction)
+  @@unique([candidateId,rule,sourceTable])
+  @@map("sparta_hasil_validasi")
+}
+
+model SpartaPublication {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  candidateId String? @map("candidate_id") @db.Uuid
+  batchId String @map("batch_id") @db.Uuid
+  previousId String? @map("previous_id") @db.Uuid
+  action String @db.VarChar(16)
+  revision BigInt @unique
+  actorId String? @map("actor_id") @db.Uuid
+  requestId String @unique @map("request_id") @db.Uuid
+  reason String @db.VarChar(1000)
+  declaredSourceDate DateTime? @map("declared_source_date") @db.Date
+  adapterVersion String @map("adapter_version") @db.VarChar(64)
+  manifest Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  candidate SpartaCandidate? @relation(fields:[candidateId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  batch ImportBatch @relation(fields:[batchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  previous SpartaPublication? @relation("SpartaPublicationChain",fields:[previousId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  successors SpartaPublication[] @relation("SpartaPublicationChain")
+  active SpartaActive?
+  projections SpartaProjectionVersion[]
+  targetActions SpartaAction[] @relation("SpartaActionTarget")
+  resultActions SpartaAction[] @relation("SpartaActionResult")
+  @@map("sparta_publikasi")
+}
+
+model SpartaActive {
+  singleton Boolean @id @default(true)
+  publicationId String @unique @map("publication_id") @db.Uuid
+  revision BigInt
+  publication SpartaPublication @relation(fields:[publicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@map("sparta_aktif")
+}
+
+model SpartaProjectionVersion {
+  publicationId String @map("publication_id") @db.Uuid
+  entity String @db.VarChar(32)
+  canonicalId String @map("canonical_id") @db.Uuid
+  sourceKey String @map("source_key") @db.VarChar(256)
+  payload Json
+  publication SpartaPublication @relation(fields:[publicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([publicationId,entity,canonicalId])
+  @@unique([publicationId,entity,sourceKey])
+  @@map("sparta_versi_proyeksi")
+}
+
+model SpartaMapping {
+  revision Int
+  sourceAlias String @map("source_alias") @db.VarChar(96)
+  laboratoryId String @map("laboratory_id") @db.Uuid
+  actorId String? @map("actor_id") @db.Uuid
+  reason String @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  @@id([revision,sourceAlias])
+  @@map("sparta_mapping")
+}
+
+model SpartaMappingVersion {
+ revision Int @id
+ entryCount Int @map("entry_count")
+ reason String @db.VarChar(1000)
+ actorId String? @map("actor_id") @db.Uuid
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+ @@map("sparta_mapping_versi")
+}
+
+model AdminConfigurationAction {
+ requestId String @id @map("request_id") @db.Uuid
+ kind String @db.VarChar(16)
+ requestHash String @map("request_hash") @db.Char(64)
+ actorId String? @map("actor_id") @db.Uuid
+ result Json
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+ @@map("operasi_konfigurasi_tindakan")
+}
+
+model SpartaAction {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId String @unique @map("request_id") @db.Uuid
+  action String @db.VarChar(16)
+  candidateId String? @map("candidate_id") @db.Uuid
+  targetPublicationId String? @map("target_publication_id") @db.Uuid
+  expectedRevision BigInt @map("expected_revision")
+  actorId String? @map("actor_id") @db.Uuid
+  reason String @db.VarChar(1000)
+  declaredSourceDate DateTime? @map("declared_source_date") @db.Date
+  acknowledgeUnknownCutoff Boolean @default(false) @map("acknowledge_unknown_cutoff")
+  state String @db.VarChar(16)
+  phase String @db.VarChar(64)
+  attempt Int @default(0)
+  leaseOwner String? @map("lease_owner") @db.VarChar(128)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  heartbeatAt DateTime? @map("heartbeat_at") @db.Timestamptz(6)
+  resultPublicationId String? @map("result_publication_id") @db.Uuid
+  errorCode String? @map("error_code") @db.VarChar(64)
+  errorMessage String? @map("error_message") @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  candidate SpartaCandidate? @relation(fields:[candidateId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  targetPublication SpartaPublication? @relation("SpartaActionTarget",fields:[targetPublicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  resultPublication SpartaPublication? @relation("SpartaActionResult",fields:[resultPublicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@index([state,leaseUntil,createdAt],map:"sparta_tindakan_claim_idx")
+  @@index([candidateId,createdAt(sort:Desc)],map:"sparta_tindakan_candidate_idx")
+  @@map("sparta_tindakan")
+}
+
+model OperationalIssue {
+  fingerprint String @id @db.Char(32)
+  status String @db.VarChar(32)
+  revision Int
+  lastSeenEvent BigInt @map("last_seen_event")
+  note String @db.VarChar(2000)
+  verification String @default("") @db.VarChar(2000)
+  actorId String? @map("actor_id") @db.Uuid
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  history OperationalIssueHistory[]
+  @@map("operasi_masalah")
+}
+
+model OperationalIssueHistory {
+  requestId String @id @map("request_id") @db.Uuid
+  fingerprint String @db.Char(32)
+  requestHash String @map("request_hash") @db.Char(64)
+  revision Int
+  status String @db.VarChar(32)
+  note String @db.VarChar(2000)
+  verification String @db.VarChar(2000)
+  lastSeenEvent BigInt @map("last_seen_event")
+  actorId String? @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  issue OperationalIssue @relation(fields:[fingerprint],references:[fingerprint],onDelete:Restrict,onUpdate:NoAction)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  @@unique([fingerprint,revision])
+  @@map("operasi_masalah_riwayat")
+}
+
+model OperationalUITelemetry {
+  bucketMinute DateTime @map("bucket_minute") @db.Timestamptz(6)
+  page String @db.VarChar(96)
+  event String @db.VarChar(32)
+  eventCount BigInt @map("event_count")
+  @@id([bucketMinute,page,event])
+  @@map("operasi_ui_telemetri")
+}
+
+model OperationalSettings {
+  revision Int @id
+  retentionDays Int @map("retention_days")
+  maxUploadBytes BigInt @map("max_upload_bytes")
+  storageQuotaBytes BigInt @map("storage_quota_bytes")
+  maxFiles Int @map("max_files")
+  reason String @db.VarChar(1000)
+  actorId String? @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
+  @@map("operasi_pengaturan_versi")
 }
 
 model ImportRow {
@@ -886,6 +1211,7 @@ model CertificateFact {
 // One service request per durable source identifier. Order numbers are not
 // unique in SPARTA and must never be used as this table's primary identity.
 model PermohonanLayanan {
+  sourcePresent       Boolean   @default(true) @map("ada_di_snapshot")
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber              String    @db.VarChar(32)
   idSumber            String    @map("id_sumber") @db.VarChar(128)
@@ -943,6 +1269,7 @@ model PermohonanLayanan {
 }
 
 model KatalogLayanan {
+  sourcePresent   Boolean  @default(true) @map("ada_di_snapshot")
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber          String   @db.VarChar(32)
   idSumber        String   @map("id_sumber") @db.VarChar(128)
@@ -970,6 +1297,7 @@ model KatalogLayanan {
 
 // Source events can be unlinked when the source dump lacks their parent row.
 model AktivitasLayanan {
+  sourcePresent     Boolean @default(true) @map("ada_di_snapshot")
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber            String    @db.VarChar(32)
   tabelSumber       String    @map("tabel_sumber") @db.VarChar(96)
@@ -1022,6 +1350,7 @@ model CakupanImpor {
 
 // Source people/organizations are separate from application login accounts.
 model PihakLayanan {
+  sourcePresent Boolean @default(true) @map("ada_di_snapshot")
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber String @db.VarChar(32)
   tabelSumber String @map("tabel_sumber") @db.VarChar(96)
@@ -1048,6 +1377,7 @@ model PihakLayanan {
 
 // Detail grain stays separate from registrations; uncertain parent links stay null.
 model RincianLayanan {
+  sourcePresent Boolean @default(true) @map("ada_di_snapshot")
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber String @db.VarChar(32)
   tabelSumber String @map("tabel_sumber") @db.VarChar(96)

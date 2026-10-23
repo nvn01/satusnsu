@@ -1,0 +1,200 @@
+# Admin Data
+
+Admin Data menggunakan portal dan login SATU SNSU yang sama pada `/admin-data`.
+Empat menu: **Ringkasan**, **Pembaruan Data**, **Masalah & Log**, **Sistem**.
+Instalasi memerlukan migrasi, provisioning `admin_data`, grant dan integrasi
+host sebelum fitur diaktifkan. Pemeriksaan terisolasi dan persetujuan rilis
+mendahului perubahan runtime produksi.
+
+## Akses dan tanggung jawab
+
+Profile `admin` memerlukan grant aktif `admin_data_manager` atau
+`admin_data_technical` untuk `main-portal`. Peran direktur, deputi, PIC lab,
+Tim Layanan, kerja sama dan administrator legacy tidak mewarisi akses.
+Migrasi hanya menambahkan definisi role, bukan akun atau grant pengguna.
+Identitas operator yang dipilih pengguna adalah akun khusus `admin_data`.
+
+| Tindakan | Grant tambahan |
+| --- | --- |
+| Upload, inspeksi, pratinjau, log, penanganan masalah, diagnosis | Tidak; memerlukan grant Admin Data dasar |
+| Menerapkan sumber | `admin_sparta_publish` |
+| Memulihkan versi sumber | `admin_sparta_rollback` |
+| Mengubah batas/retensi, mapping, pembersihan teknis | `admin_data_maintenance` |
+
+Mutasi memeriksa sesi dan grant di dalam transaksi audit. Worker memeriksa
+akun/grant pelaksana kembali; publikasi memeriksa hak khusus saat eksekusi.
+Pekerjaan diterima tetap berjalan setelah tab ditutup. Pencabutan sesi berbeda
+dari pencabutan hak pelaksana job. Semua endpoint mutasi memerlukan origin yang
+cocok persis dengan konfigurasi, selain proteksi cookie existing.
+
+## Memperbarui sumber SPARTA
+
+1. Pilih/drop satu backup `.sql` pada Pembaruan Data. Progres upload adalah byte
+   file yang terkirim; tahap pemeriksaan server memiliki status tersendiri.
+2. Buka Rincian. Inspeksi mengenali struktur/penanda data secara streaming.
+   File schema-only tidak dapat dilanjutkan untuk pembaruan data.
+3. Pada Pratinjau, pilih **Siapkan pratinjau**. Adapter berversi membaca literal
+   SQL tanpa mengeksekusi pernyataan sumber. Tinjau penambahan, perubahan,
+   baris hilang, soft-delete, validasi dan kelompok halaman terdampak.
+4. Error penting menahan penerapan. Mapping alias lab yang belum dikenali
+   dapat ditinjau di Sistem, lalu pratinjau dibuat ulang. Perubahan baseline,
+   mapping atau artefak yang kedaluwarsa membuat pratinjau lama tidak berlaku.
+5. Jika berhak, isi alasan, tanggal sumber yang dinyatakan bila diketahui, dan
+   pengakuan telah meninjau hasil, lalu pilih **Perbarui data**.
+6. Worker memeriksa kapasitas, koordinasi build, receipt backup terverifikasi,
+   hak pelaksana dan dependensi lokal. Raw lineage, lima proyeksi layanan,
+   versi pemulihan, pointer aktif, audit dan hasil pemeriksaan disimpan secara
+   atomik. Kegagalan membatalkan seluruh transaksi penerapan.
+7. Hasil dan receipt tersedia pada riwayat tindakan/versi. Unduh receipt JSON
+   untuk checksum, identitas versi, cakupan dan aturan penerapan.
+
+File sama dibuka kembali sebagai satu pekerjaan. Retry inspeksi, request ID
+mutasi dan revision check mencegah pekerjaan/publikasi ganda. **Validasi ulang**
+membuat pratinjau baru terhadap sumber aktif; ini juga merupakan prosedur
+rekonsiliasi proyeksi dari backup yang sama. Tidak ada editor SQL atau perintah
+shell di UI.
+
+Kontrak awal tetap struktur 95 tabel dari contoh HeidiSQL/MariaDB. Allowlist
+menyimpan 83 tabel data yang relevan; tabel akun sumber dan kolom credential,
+bank atau login yang dikecualikan tidak diimpor. Perubahan struktur/tipe kolom,
+ekspresi/fungsi, routines, client commands, input terpotong dan partial schema
+memerlukan adapter yang ditinjau; upload tidak dapat memperluas allowlist.
+Batas ekstraksi: 500.000 baris sumber, 512 MiB payload normalisasi dan 2 MiB
+per baris. Chunk staging dibatasi 500 baris / 2 MiB.
+
+Angka baris sumber, record normalisasi, order dan sertifikat adalah grain yang
+berbeda. Nama file/tanggal unggah bukan cutoff bisnis. Deklarasi tanggal oleh
+operator disimpan terpisah; tanggal sumber kosong tetap belum diketahui.
+Cakupan `fakta_sertifikat` tetap mengikuti workbook existing. Registrasi SQL
+di luar populasi workbook tidak otomatis menjadi sertifikat terbit.
+
+## Konsistensi pembaca dan pemulihan
+
+Pembaca SPARTA memakai pointer `admin_sparta_active_batch()` dan lima view
+aktif. UUID entitas kanonik dipertahankan. Baris hilang menahan pembaruan biasa;
+rollback hanya mengubah kehadiran sumber/proyeksi, tidak menghapus identitas
+kanonik yang mungkin dirujuk catatan lokal. Snapshot raw dan versi proyeksi
+publikasi disimpan, terpisah dari artefak pratinjau sementara.
+
+Response dan ekspor bisnis memegang shared read lease sampai selesai;
+aktivasi menunggu exclusive lease. Header `X-Sparta-Publication` dan
+`X-Sparta-Revision` mengidentifikasi sumber respons. Portal menolak mencampur
+hasil versi berbeda dan meminta reload ketika sumber berubah. Draft pengguna
+tidak di-reload paksa. Data workbook/non-SPARTA tetap memakai sumbernya sendiri.
+
+Pada tab Versi & pemulihan, pilih versi sebelumnya lalu isi alasan. Worker
+memeriksa relasi order Sistu, fakta sertifikat, sumber/pemilik tindak lanjut dan
+hasil pembaca. Jika versi lama tidak memuat dependensi lokal yang kini dipakai,
+pemulihan ditahan. Tidak ada pemindahan pemilik kasus atau penghapusan bukti
+secara otomatis. Pemulihan ini bukan restore seluruh database aplikasi.
+
+## Meja masalah
+
+Cari kode error, request ID, job/action/candidate ID atau nama file. Satu
+fingerprint mengelompokkan kegagalan sejenis; jumlah pada periode terpilih
+berbeda dari status penanganan yang tersimpan. Status: Baru, Ditangani,
+Menunggu sumber, Menunggu pengembang, Selesai. Penyelesaian memerlukan catatan
+dan hasil pemeriksaan operator. Kejadian baru membuka kembali masalah selesai.
+Revision/last-seen check menahan penyelesaian dengan bukti yang sudah usang.
+
+Rincian menyediakan kejadian terbaru, riwayat penanganan, pekerjaan terkait,
+langkah pemeriksaan tetap dan unduhan diagnosis. Diagnosis memuat maksimum
+100 event yang disanitasi, pemeriksaan komponen dan referensi. Tidak memuat SQL,
+isi form, token, credential, query atau body request. Hasil pemeriksaan operator
+bukan bukti otomatis bahwa seluruh aplikasi sehat.
+
+Gangguan aplikasi total atau koneksi database dapat membuat dashboard ini juga
+tidak tersedia. Operator memakai runbook host/receipt rilis existing untuk
+pemulihan akses; UI tidak memberi terminal, deployment, restart infrastruktur,
+restore seluruh DB, atau pengelolaan grant/sesi umum.
+
+## Pemantauan dan pemakaian
+
+API request/error menggunakan agregat per menit dan histogram durasi. Health
+request dan endpoint penerimaan telemetry tidak masuk hitungan. p50/p95 adalah
+batas atas bucket, bukan persentil presisi. Periode sebelum kolektor dimulai,
+restart, kehilangan buffer dan log terpangkas ditandai cakupan tidak lengkap.
+Jumlah belum tersedia tidak diganti menjadi nol.
+
+Event browser berupa page view, fixed error code dan permintaan ekspor.
+Tidak mencatat pengguna unik, isi data, pesan/stack exception atau query URL.
+Identitas sementara untuk pembatasan laju tidak disimpan pada agregat halaman.
+Error browser dan API bisa merujuk kegagalan sama sehingga tidak boleh dijumlah
+sebagai insiden unik. Permintaan ekspor bukan bukti ekspor berhasil diunduh.
+
+Buffer 2.048 event (konfigurasi maksimum 8.192), sampel error detail maksimum
+20 per flush, 60 observasi browser/akun/menit dan 1.024 identitas limiter aktif.
+Overload tidak menggagalkan permintaan bisnis dan dicatat sebagai coverage gap.
+Retensi runtime dibatasi 100.000 event. Audit dan riwayat job/publikasi tidak
+mengikuti pemangkasan log runtime.
+
+## Batas, mapping dan retensi
+
+Sistem menyediakan pratinjau perubahan dan revisi pengaturan:
+retensi teknis 7–90 hari, file 8 MiB sampai ceiling server, kuota upload
+256 MiB–4 GiB dan 16–256 file. Default: 30 hari, 128 MiB/file, 1 GiB/128 file.
+Ceiling server tidak bisa dinaikkan melalui UI; batas proxy/tunnel tetap harus
+diverifikasi sebelum konfigurasi runtime dinaikkan.
+
+Mapping dibatasi 32 alias ke lab aktif yang telah ada. Tidak membuat lab/akun
+baru atau menambah akses. Mapping baru hanya berpengaruh pada pratinjau/publikasi
+berikutnya dan diperiksa terhadap kepemilikan catatan lokal.
+
+Pembersihan memakai daftar/token pratinjau, revision check, lock upload/publikasi,
+audit dan masa tenggang file orphan. Hanya file terminal yang memenuhi retensi
+serta artefak kandidat tidak dipublikasikan yang boleh dibersihkan. File aktif,
+pekerjaan antre/berjalan, raw lineage, versi publikasi, audit, bukti dan data bisnis
+dipertahankan. SQL `DELETE` biasa tidak menjamin ukuran relasi fisik langsung
+mengecil; kapasitas database penuh memerlukan prosedur operator database.
+
+Satu job berat berjalan pada satu waktu. Admission memerlukan ruang host minimal
+2 GiB + 16 kali ukuran file, RAM tersedia 1 GiB, staging maksimum 1 GiB dan versi
+proyeksi maksimum 2 GiB. Ambang ini konservatif; receipt profiling mencatat contoh
+yang benar-benar diuji. Tidak ada janji untuk dump yang lebih besar dari kontrak.
+
+## Integrasi host sebelum rilis
+
+| Variabel | Default / fungsi |
+| --- | --- |
+| `ADMIN_DATA_STORAGE_DIR` | `/var/lib/satusnsu/admin-data`, volume privat user aplikasi |
+| `ADMIN_DATA_PUBLIC_ORIGIN` | `https://data.satusnsu.site`, origin mutasi persis |
+| `ADMIN_DATA_MAX_UPLOAD_BYTES` | 134217728; hard ceiling 536870912 |
+| `ADMIN_DATA_HOST_RECEIPT` | `/run/satusnsu-ops/host.json`, mount host baca-saja |
+| `ADMIN_DATA_BUILD_LOCK` | `/run/satusnsu-release.lock`, inode lock rilis existing |
+| `APP_VERSION` | Versi API yang benar-benar diberikan runtime |
+
+Sesudah rilis diotorisasi, operator menyiapkan direktori `host-observations`
+berizin baca, menyalin `scripts/admin_host_observation.py` ke `ops/`, lalu memasang
+unit service/timer yang disertakan. Timer memperbarui receipt kecil tiap menit;
+receipt lebih tua dari lima menit menahan pemrosesan. Tidak memasang Docker
+socket atau volume database ke API.
+
+Lock `.local-release.lock` harus sudah ada dan dapat dibaca user API. API membuka
+shared flock pada mount baca-saja; worker rilis existing menggunakan exclusive
+flock pada inode yang sama. Jangan mengganti inode lock sewaktu pekerjaan aktif.
+`verify-preview-backup.sh` menulis receipt publik kecil hanya setelah restore
+backup terisolasi dan perbandingan count lulus. Publikasi/pemulihan memerlukan
+receipt backup berstatus `verified` berumur maksimum 24 jam. Worker rilis menulis
+receipt versi setelah pemeriksaan deployment lulus. Keduanya tidak dijalankan
+oleh tombol UI.
+
+Pasang juga `admin_verified_backup.sh`, `verify-preview-backup.sh` dan unit
+`satusnsu-admin-verified-backup.service`/`.timer` ke direktori `ops/` dan systemd.
+Timer membuat backup setiap hari pukul 00.30 UTC (07.30 WIB), lalu melakukan
+restore terisolasi dan perbandingan count sebelum receipt diperbarui. Job memakai
+lock rilis yang sama dan restore dibatasi 0,5 CPU/768 MiB. Tujuh backup terverifikasi
+terbaru disimpan privat di `backups/admin-data`; backup lain tetap dipertahankan.
+Kegagalan tidak memperbarui receipt, sehingga batas umur 24 jam tetap berlaku.
+
+Migrasi additive dijalankan melalui prosedur database terpisah sebelum backend
+baru; release worker tidak menjalankan migrasi. Setup host/grant tidak otomatis
+dipicu oleh membuka UI. Rilis mengikuti archive dari Windows → check/build ARM64
+Oracle → image yang sama → runtime/data/access verification → receipt/rollback.
+GitHub Actions hanya fallback manual. Laptop tidak menjalankan npm/Go/build.
+
+Grant penerapan dibuka sesudah backend, portal dan integrasi host yang sesuai
+telah diperiksa. Backend sebelum Admin Data masih memiliki pembaca sumber tetap;
+sesudah sumber baru diaktifkan, jangan menganggap rollback ke image lama tersebut
+kompatibel dengan versi sumber aktif. Gunakan pasangan image/sumber yang telah
+diverifikasi; jika dependensi lokal menahan pemulihan sumber, lakukan perbaikan
+backend dengan tetap mempertahankan data aktif.

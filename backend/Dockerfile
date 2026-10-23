@@ -9,6 +9,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s 
 
 FROM alpine:3.22
 RUN addgroup -S app && adduser -S app -G app
+RUN mkdir -p /var/lib/satusnsu/admin-data && chown app:app /var/lib/satusnsu/admin-data
 COPY --from=builder /out/api /usr/local/bin/api
 COPY --from=builder /out/provision-portal-user /usr/local/bin/provision-portal-user
 USER app

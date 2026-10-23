@@ -64,7 +64,7 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
 	var reference string
 	// The last observed workflow date is an age reference, not a claimed live
 	// SPARTA snapshot date. Never age queues against the browser's current day.
-	err := api.db.QueryRow(ctx, `SELECT GREATEST(max(p.tanggal_daftar),max(p.tanggal_selesai_pengukuran),max(p.tanggal_selesai_laporan),max(p.tanggal_verifikasi))::text FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&reference)
+	err := api.db.QueryRow(ctx, `SELECT GREATEST(max(p.tanggal_daftar),max(p.tanggal_selesai_pengukuran),max(p.tanggal_selesai_laporan),max(p.tanggal_verifikasi))::text FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&reference)
 	if err != nil {
 		return nil, "", err
 	}
@@ -74,7 +74,7 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
         COALESCE(p.tanggal_daftar::text,''),COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
         COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(p.tanggal_pengesahan_sumber::text,''),
         COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0),COALESCE(p.alamat_pemilik,''),p.insitu
-        FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+        FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id`, directorateScope(ctx))
 	if err != nil {
 		return nil, "", err

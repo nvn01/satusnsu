@@ -13,7 +13,7 @@ import (
 func certificateDirectorateSQL(alias string) string {
 	return fmt.Sprintf(`COALESCE(%[1]s.kode_direktorat::text,
         (SELECT l.kode_direktorat::text
-         FROM permohonan_layanan p JOIN laboratorium l ON l.id=p.laboratorium_id
+         FROM sparta_permohonan_aktif p JOIN laboratorium l ON l.id=p.laboratorium_id
          WHERE p.id=%[1]s.permohonan_id AND p.sumber='SPARTA'
            AND NOT p.dihapus_di_sumber
            AND NULLIF(lower(btrim(p.bidang_sumber)),'')=NULLIF(lower(btrim(%[1]s.bidang_pengukuran)),'')))`, alias)

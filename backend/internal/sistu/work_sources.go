@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const orderProjection = `SELECT jsonb_build_object('id',p.id,'order',COALESCE(p.nomor_pesanan,''),'registration',COALESCE(p.nomor_registrasi,''),'customer',COALESCE(p.nama_pemilik,''),'instrument',COALESCE(p.nama_alat,''),'serial',COALESCE(p.nomor_seri,''),'insitu',p.insitu,'registered',COALESCE(p.tanggal_daftar::text,''),'start',COALESCE(p.tanggal_mulai_pengukuran::text,''),'finish',COALESCE(p.tanggal_selesai_pengukuran::text,''),'status',COALESCE(p.status_sumber,''),'source',p.sumber,'sourceId',p.id_sumber) FROM permohonan_layanan p`
+const orderProjection = `SELECT jsonb_build_object('id',p.id,'order',COALESCE(p.nomor_pesanan,''),'registration',COALESCE(p.nomor_registrasi,''),'customer',COALESCE(p.nama_pemilik,''),'instrument',COALESCE(p.nama_alat,''),'serial',COALESCE(p.nomor_seri,''),'insitu',p.insitu,'registered',COALESCE(p.tanggal_daftar::text,''),'start',COALESCE(p.tanggal_mulai_pengukuran::text,''),'finish',COALESCE(p.tanggal_selesai_pengukuran::text,''),'status',COALESCE(p.status_sumber,''),'source',p.sumber,'sourceId',p.id_sumber) FROM sparta_permohonan_aktif p`
 const feedbackOptionQuery = `SELECT jsonb_build_object('id',f.id,'kind','FEEDBACK','title','Masukan P04 · '||left(f.kunci_awal,12),'label',COALESCE((SELECT kode_status FROM riwayat_tindak_lanjut_masukan WHERE tindak_lanjut_id=f.id ORDER BY revisi DESC LIMIT 1),'Belum ditangani'),'parentId',f.kunci_awal,'source','Tindak lanjut masukan P04','state','RECORDED','revision',f.revisi,'checksum','','sourceUrl','','hasFile',false) FROM tindak_lanjut_masukan f WHERE f.laboratorium_id=ANY($1::uuid[])`
 
 func readWorkOrigin(ctx context.Context, db querier, lab, kind, id string) (*EvidenceOption, error) {

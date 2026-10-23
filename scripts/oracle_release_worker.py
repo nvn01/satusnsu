@@ -270,6 +270,14 @@ def deploy(folder, source, receipt):
         raise
     receipt.update(state='deployed', deployedAt=now(), runtimeImageId=container(service)['Image'])
     save(folder, receipt)
+    # A small public receipt is read by Admin Data's read-only host collector.
+    # Keep source paths, credentials and private deployment logs out of it.
+    status_path = STACK / 'admin-release-receipt.json'
+    status_temp = status_path.with_suffix('.tmp')
+    status_temp.write_text(json.dumps({'component': receipt['application'], 'version': receipt['version'],
+                                       'status': 'verified', 'verifiedAt': receipt['deployedAt']}))
+    status_temp.chmod(0o644)
+    status_temp.replace(status_path)
     print('release_verified=' + receipt['imageId'], flush=True)
 
 

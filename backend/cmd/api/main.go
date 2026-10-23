@@ -28,7 +28,7 @@ func main() {
 	defer pool.Close()
 
 	mux := http.NewServeMux()
-	mux.Handle("/main-portal/", http.StripPrefix("/main-portal", portal.New("main-portal", pool)))
+	mux.Handle("/main-portal/", http.StripPrefix("/main-portal", portal.NewRuntime(ctx, "main-portal", pool)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok","service":"satusnsu-api"}`))

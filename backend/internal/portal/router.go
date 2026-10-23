@@ -14,6 +14,16 @@ type databasePinger interface {
 }
 
 func New(service string, database *pgxpool.Pool) http.Handler {
+	return newPortal(nil, service, database)
+}
+
+// NewRuntime starts the operational worker once, tied to the server lifecycle.
+// Test handlers created with New do not start background database goroutines.
+func NewRuntime(ctx context.Context, service string, database *pgxpool.Pool) http.Handler {
+	return newPortal(ctx, service, database)
+}
+
+func newPortal(runtimeCtx context.Context, service string, database *pgxpool.Pool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(response http.ResponseWriter, _ *http.Request) {
 		writeJSON(response, http.StatusOK, map[string]string{"status": "ok", "service": service})
@@ -27,7 +37,11 @@ func New(service string, database *pgxpool.Pool) http.Handler {
 		}
 		writeJSON(response, http.StatusOK, map[string]string{"status": "ready", "service": service})
 	})
-	registerSpartaRoutes(mux, service, database)
+	operations := registerSpartaRoutes(mux, service, database)
+	if runtimeCtx != nil {
+		operations.Start(runtimeCtx)
+		return operations.Middleware(operations.PublicationReads(mux))
+	}
 	return mux
 }
 

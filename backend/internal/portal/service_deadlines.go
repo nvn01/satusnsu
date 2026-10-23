@@ -51,8 +51,8 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(request_raw.data_mentah->>'attr_persetujuan',''),
 		COALESCE(p.tanggal_pengesahan_sumber::text,''),COALESCE(request_raw.data_mentah->>'attr_status_detail',''),COALESCE(request_raw.data_mentah->>'attr_konfirmasi',''),
 		COALESCE(staff.executor_people,'[]'::jsonb),COALESCE(staff.supervisor_people,'[]'::jsonb)
-		FROM aktivitas_layanan a
-		JOIN permohonan_layanan p ON p.id=a.permohonan_id
+		FROM sparta_aktivitas_aktif a
+		JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 		JOIN laboratorium l ON l.id=p.laboratorium_id
 		LEFT JOIN baris_impor raw ON a.jenis='target_selesai' AND raw.batch_impor_id=a.batch_impor_id AND raw.lembar_sumber=a.tabel_sumber
 		AND raw.nomor_baris_sumber=CASE WHEN a.id_sumber~'^[0-9]+$' THEN a.id_sumber::int END
@@ -65,7 +65,7 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 		        string_agg(DISTINCT btrim(s.nama_aktor),', ' ORDER BY btrim(s.nama_aktor)) FILTER(WHERE s.jenis='penyelia') supervisors,
 		        jsonb_agg(DISTINCT jsonb_build_object('id',s.id_aktor_sumber,'name',btrim(s.nama_aktor))) FILTER(WHERE s.jenis='pelaksana') executor_people,
 		        jsonb_agg(DISTINCT jsonb_build_object('id',s.id_aktor_sumber,'name',btrim(s.nama_aktor))) FILTER(WHERE s.jenis='penyelia') supervisor_people
-		 FROM aktivitas_layanan s WHERE s.permohonan_id=p.id AND NOT s.dihapus_di_sumber AND NULLIF(btrim(s.nama_aktor),'') IS NOT NULL
+		 FROM sparta_aktivitas_aktif s WHERE s.permohonan_id=p.id AND NOT s.dihapus_di_sumber AND NULLIF(btrim(s.nama_aktor),'') IS NOT NULL
 		) staff ON true
 		WHERE a.jenis=$1 AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
 		AND ($2='' OR l.kode_direktorat::text=$2)

@@ -14,6 +14,9 @@ export async function proxy(request: NextRequest) {
       signal: AbortSignal.timeout(5000),
     });
     if (check.ok) {
+      const account = await check.json();
+      if (request.nextUrl.pathname.startsWith("/admin-data") && account.profile !== "admin") return NextResponse.redirect(new URL("/", request.url));
+      if (account.profile === "admin" && (isLogin || request.nextUrl.pathname === "/")) return NextResponse.redirect(new URL("/admin-data", request.url));
       return isLogin ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
     }
   } catch {
@@ -22,4 +25,4 @@ export async function proxy(request: NextRequest) {
   return isLogin ? NextResponse.next() : NextResponse.redirect(new URL("/login", request.url));
 }
 
-export const config = { matcher: ["/", "/data-sparta", "/login", "/scientific/:path*", "/qms/:path*", "/sistu/:path*", "/services/:path*", "/cooperation/:path*", "/financial/:path*", "/overview/:path*", "/customers/:path*", "/reports/:path*"] };
+export const config = { matcher: ["/", "/data-sparta", "/login", "/admin-data/:path*", "/scientific/:path*", "/qms/:path*", "/sistu/:path*", "/services/:path*", "/cooperation/:path*", "/financial/:path*", "/overview/:path*", "/customers/:path*", "/reports/:path*"] };

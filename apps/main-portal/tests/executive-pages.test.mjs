@@ -39,3 +39,8 @@ test("temporary service PIC has only the follow-up workspace", () => {
   assert.deepEqual(navigationForProfile("service").map(g => g.href), ["/services/feedback-followup"]);
   for (const profile of ["mrb", "tk", "deputy"]) assert.ok(pagesForProfile(profile).some(p => p.slug === "feedback-followup"));
 });
+
+test("data admin has four operational menus without director or laboratory analytics", () => {
+  assert.deepEqual(pagesForProfile("admin"), []);
+  assert.deepEqual(navigationForProfile("admin").map(g => g.href), ["/admin-data", "/admin-data/imports", "/admin-data/issues", "/admin-data/system"]);
+});

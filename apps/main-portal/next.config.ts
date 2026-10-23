@@ -18,12 +18,12 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    return [
+    return { afterFiles: [
       {
         source: "/api/:path*",
         destination: `${apiInternalUrl}/main-portal/api/:path*`,
       },
-    ];
+    ] };
   },
 };
 

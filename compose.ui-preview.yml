@@ -36,6 +36,26 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      ADMIN_DATA_STORAGE_DIR: /var/lib/satusnsu/admin-data
+      ADMIN_DATA_PUBLIC_ORIGIN: ${ADMIN_DATA_PUBLIC_ORIGIN:-https://data.satusnsu.site}
+      ADMIN_DATA_MAX_UPLOAD_BYTES: ${ADMIN_DATA_MAX_UPLOAD_BYTES:-134217728}
+      APP_VERSION: ${BACKEND_VERSION:-0.2.0}
+      ADMIN_DATA_HOST_RECEIPT: /run/satusnsu-ops/host.json
+      ADMIN_DATA_BUILD_LOCK: /run/satusnsu-release.lock
+    volumes:
+      - admin-data-storage:/var/lib/satusnsu/admin-data
+      - type: bind
+        source: /docker/satusnsu-preview/host-observations
+        target: /run/satusnsu-ops
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /docker/satusnsu-preview/.local-release.lock
+        target: /run/satusnsu-release.lock
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,6 +78,7 @@ services:
 
 volumes:
   postgres-data:
+  admin-data-storage:
 
 networks:
   data:

@@ -60,8 +60,7 @@ func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySna
 	var result activitySnapshot
 	err := api.db.QueryRow(r.Context(), `SELECT b.checksum_berkas,b.nama_berkas_asli
 		FROM batch_impor b
-		WHERE b.sistem_sumber='SPARTA' AND b.status='APPLIED'
-		  AND EXISTS (SELECT 1 FROM aktivitas_layanan a WHERE a.batch_impor_id=b.id)
+		WHERE b.id=admin_sparta_active_batch() AND b.status='APPLIED'
 		ORDER BY b.diterapkan_pada DESC NULLS LAST,b.diunggah_pada DESC LIMIT 1`).
 		Scan(&result.Checksum, &result.SourceFile)
 	if err != nil {
@@ -102,8 +101,8 @@ func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySna
 		     WHEN c.nomor_sertifikat IS NULL THEN 'outside-scope'
 		     ELSE 'linked' END,
 		c.nomor_sertifikat,c.nomor_pesanan,lower(c.bidang_pengukuran),c.tanggal_pengesahan
-		FROM aktivitas_layanan a
-		LEFT JOIN permohonan_layanan p ON p.id=a.permohonan_id
+		FROM sparta_aktivitas_aktif a
+		LEFT JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 		LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		LEFT JOIN fakta_sertifikat c ON c.permohonan_id=p.id
 		  AND c.tanggal_pengesahan >= DATE '2026-01-01' AND c.tanggal_pengesahan < DATE '2027-01-01'

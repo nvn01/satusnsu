@@ -7,8 +7,6 @@ import (
 	"strconv"
 )
 
-const spartaSQLChecksum = "037F4B21152F31C39E8A2EB70FAB5A02548DFF29D4BDE201DE1463462BAE5BC4"
-
 func mrbSourceCellLabel(o mrbObservation, column string) string {
 	if o.Sheet == "tb_pendaftarankalibrasi" {
 		// Native row identity is already retained separately. A source column
@@ -35,16 +33,16 @@ func (api *spartaAPI) fetchMrbPerformance(ctx context.Context) (mrbPerformanceDa
 		'attr_model',r.data_mentah->'attr_model','attr_noseri',r.data_mentah->'attr_noseri',
 		'attr_parameter',r.data_mentah->'attr_parameter','attr_status',r.data_mentah->'attr_status'),
 		p.bidang_sumber,EXTRACT(year FROM p.tanggal_pengesahan_sumber)::int,p.nomor_sertifikat_sumber
-		FROM permohonan_layanan p JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id
+		FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id
 		AND r.lembar_sumber=p.tabel_sumber
 		AND r.nomor_baris_sumber=CASE WHEN p.tabel_sumber='tb_pendaftarankalibrasi' THEN p.id_sumber::int END
 		JOIN batch_impor b ON b.id=r.batch_impor_id
-		WHERE b.checksum_berkas=$1 AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
+		WHERE b.id=admin_sparta_active_batch() AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
 		AND NOT p.dihapus_di_sumber AND p.nomor_sertifikat_sumber IS NOT NULL
 		AND p.tanggal_pengesahan_sumber >= DATE '2021-01-01' AND p.tanggal_pengesahan_sumber < DATE '2026-01-01'
 		AND p.bidang_sumber IN ('massa','panjang','akustik','radiasipengion')
 		ORDER BY CASE p.bidang_sumber WHEN 'massa' THEN 1 WHEN 'panjang' THEN 2 WHEN 'akustik' THEN 3 ELSE 4 END,
-		p.tanggal_pengesahan_sumber,p.id_sumber`, spartaSQLChecksum)
+		p.tanggal_pengesahan_sumber,p.id_sumber`)
 	if err != nil {
 		return mrbPerformanceData{}, err
 	}

@@ -34,9 +34,7 @@ func loadSurveyFeedback(ctx context.Context, db feedbackDB, scope string, year i
 	// feedback does not need thousands of unrelated requests or contact columns.
 	rows, err := db.Query(ctx, `
 		WITH latest AS (
-		 SELECT c.batch_impor_id FROM cakupan_impor c JOIN batch_impor b ON b.id=c.batch_impor_id
-		 WHERE c.tabel_sumber='tb_umpanbalik' AND b.sistem_sumber='SPARTA' AND b.status='APPLIED'
-		 ORDER BY b.diterapkan_pada DESC NULLS LAST,b.id DESC LIMIT 1
+		 SELECT admin_sparta_active_batch() batch_impor_id
 		), raw AS (
 		 SELECT r.id,r.nomor_baris_sumber,r.data_mentah d,
 		        count(*) OVER (PARTITION BY r.data_mentah->>'id_umpanbalik') id_count
@@ -51,7 +49,7 @@ func loadSurveyFeedback(ctx context.Context, db feedbackDB, scope string, year i
 		 SELECT btrim(p.nomor_registrasi) registration,btrim(p.nomor_pesanan) order_number,
 		        p.bidang_sumber field,l.kode_direktorat::text directorate,l.id::text lab_id,
 		        count(*) OVER (PARTITION BY btrim(p.nomor_registrasi),btrim(p.nomor_pesanan)) pair_count
-		 FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+		 FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		 WHERE p.sumber='SPARTA' AND p.tabel_sumber='tb_pendaftarankalibrasi' AND NOT p.dihapus_di_sumber
 		)
 		SELECT parsed.id::text,d->>'id_umpanbalik',COALESCE(d->>'attr_tanggal_ikm',''),COALESCE(d->>'attr_tahun',''),

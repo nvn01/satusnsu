@@ -44,16 +44,16 @@ func (api *spartaAPI) reportField(r *http.Request) string {
 func workbookActivityScopeSQL(parameter int) string {
 	return fmt.Sprintf(`($%[1]d::text='' OR CASE
         WHEN COALESCE(data_mentah->>'ID Pendaftarankalibrasi','')<>'' THEN
-            EXISTS (SELECT 1 FROM permohonan_layanan p JOIN laboratorium l ON l.id=p.laboratorium_id
+            EXISTS (SELECT 1 FROM sparta_permohonan_aktif p JOIN laboratorium l ON l.id=p.laboratorium_id
                 WHERE p.sumber='SPARTA' AND p.tabel_sumber='tb_pendaftarankalibrasi'
                 AND p.id_sumber=data_mentah->>'ID Pendaftarankalibrasi' AND l.kode_direktorat::text=$%[1]d)
         WHEN COALESCE(data_mentah->>'ID Pendaftarankalibrasi Detil','')<>'' THEN
-            EXISTS (SELECT 1 FROM rincian_layanan d JOIN permohonan_layanan p ON p.id=d.permohonan_id
+            EXISTS (SELECT 1 FROM sparta_rincian_aktif d JOIN sparta_permohonan_aktif p ON p.id=d.permohonan_id
                 JOIN laboratorium l ON l.id=p.laboratorium_id WHERE d.sumber='SPARTA'
                 AND d.tabel_sumber='tb_pendaftarankalibrasi_detil'
                 AND d.id_sumber=data_mentah->>'ID Pendaftarankalibrasi Detil' AND l.kode_direktorat::text=$%[1]d)
         ELSE COALESCE(data_mentah->>'No. Order','')<>'' AND data_mentah->>'No. Order' IN
-            (SELECT p.nomor_pesanan FROM permohonan_layanan p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+            (SELECT p.nomor_pesanan FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
              WHERE p.sumber='SPARTA' AND p.jenis_layanan='kalibrasi' GROUP BY p.nomor_pesanan
              HAVING bool_and(COALESCE(l.kode_direktorat::text,'')=$%[1]d)) END)`, parameter)
 }

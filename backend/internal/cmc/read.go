@@ -3,9 +3,12 @@ package cmc
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type incomplete struct {
@@ -30,6 +33,7 @@ type result struct {
 	Stock          []Stock        `json:"stock"`
 	Inventory      []PublishedCMC `json:"inventory"`
 	InventoryAsOf  *string        `json:"inventoryAsOf"`
+	SubscopeNote   string         `json:"subscopeNote,omitempty"`
 }
 type filters struct {
 	year        int
@@ -221,6 +225,29 @@ func (api *API) load(r *http.Request) (result, error) {
 	if err != nil {
 		return result{}, err
 	}
+	selected := r.URL.Query().Get("subscope") != "" || r.URL.Query().Get("measurement") != ""
+	if selected {
+		ids := []string{}
+		for _, lab := range authority.labs {
+			if (filter.lab == "" || filter.lab == lab.ID) && (filter.directorate == "" || lab.Directorate == "SNSU_"+strings.ToUpper(filter.directorate)) {
+				ids = append(ids, lab.ID)
+			}
+		}
+		resolver, e := subscope.LoadResolver(r.Context(), api.db, ids, r.URL.Query().Get("subscope"), r.URL.Query().Get("measurement"))
+		if e != nil {
+			if errors.Is(e, subscope.ErrInvalidSelection) {
+				return result{}, fail(400, e.Error())
+			}
+			return result{}, e
+		}
+		filtered := []Record{}
+		for _, record := range records {
+			if resolver.Match("CMC", record.ID) {
+				filtered = append(filtered, record)
+			}
+		}
+		records = filtered
+	}
 	output := selectRecords(records, authority.labs, filter)
 	output.Stock, err = api.stock(r.Context(), authority, filter)
 	if err != nil {
@@ -229,6 +256,26 @@ func (api *API) load(r *http.Request) (result, error) {
 	output.Inventory, output.InventoryAsOf, err = api.inventory(r.Context(), authority, filter)
 	if err != nil {
 		return result{}, err
+	}
+	if selected {
+		// Historical lab stock cannot be allocated to a sublingkup. Published
+		// identifiers can be retained only through an exact mapped submission ID.
+		output.Stock = []Stock{}
+		identifiers := map[string]bool{}
+		for _, record := range output.Records {
+			if record.Identifier != nil {
+				identifiers[*record.Identifier] = true
+			}
+		}
+		inventory := []PublishedCMC{}
+		for _, record := range output.Inventory {
+			if identifiers[record.Identifier] {
+				inventory = append(inventory, record)
+			}
+		}
+		output.Inventory = inventory
+		output.SubscopeNote = "Pengajuan mengikuti pemetaan sublingkup yang tercatat. Rekap jumlah CMC historis per lab belum dapat dibagi ke sublingkup; ID publik ditampilkan hanya bila cocok tepat dengan pengajuan yang dipetakan."
+		return output, nil
 	}
 	incompleteRows, err := api.incompleteRows(r.Context(), authority)
 	if err != nil {

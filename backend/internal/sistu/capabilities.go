@@ -176,6 +176,9 @@ func (api *API) capabilities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	all, err := loadRows[Capability](r.Context(), api.db, capabilityQuery+` AND r.jenis=$2 ORDER BY r.kode,r.id`, ids, f.kind)
+	if err == nil {
+		all, err = filterCanonical(api, r, ids, all, "CAPABILITY", func(c Capability) string { return c.ID })
+	}
 	if err != nil {
 		respondError(w, err)
 		return
@@ -360,6 +363,9 @@ func (api *API) exportCapabilities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := loadRows[Capability](r.Context(), api.db, capabilityQuery+` AND r.jenis=$2 ORDER BY r.kode,r.id`, ids, f.kind)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "CAPABILITY", func(c Capability) string { return c.ID })
+	}
 	if err != nil {
 		respondError(w, err)
 		return

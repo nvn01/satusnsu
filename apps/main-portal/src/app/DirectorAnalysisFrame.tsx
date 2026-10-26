@@ -39,7 +39,7 @@ export default function DirectorAnalysisFrame({ page, year, children, deputy = f
     <header className={styles.header} data-director-period-header>
       <div className={styles.title}><h1>{page.label}</h1><span>{scopeLabel(scope)}</span></div>
       <div className={styles.period} aria-busy={pending}>
-        {deputy && <label className={styles.scope}>Direktorat<select aria-label="Cakupan direktorat" value={scope} disabled={pending} onChange={event => { const next = new URLSearchParams(params); next.set("directorate", event.target.value); next.delete("lab"); next.delete("p"); next.delete("explore"); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}
+        {deputy && <label className={styles.scope}>Direktorat<select aria-label="Cakupan direktorat" value={scope} disabled={pending} onChange={event => { const next = new URLSearchParams(params); next.set("directorate", event.target.value); for (const key of ["lab", "subscope", "measurement", "p", "explore"]) next.delete(key); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}
         <YearFilter value={year} years={years} multiple={deputy} disabled={pending} onChange={value => { const next = directorPeriodQuery(new URLSearchParams(params), value); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }} />
         {current?.incomplete && <button type="button" onClick={() => setRevision(value => value + 1)}>Muat ulang tahun</button>}
       </div>

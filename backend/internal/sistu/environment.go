@@ -147,6 +147,9 @@ func (api *API) environment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := loadRows[EnvironmentSeries](r.Context(), api.db, environmentQuery, ids)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "ENVIRONMENT", func(s EnvironmentSeries) string { return s.ID })
+	}
 	if err != nil {
 		respondError(w, err)
 		return

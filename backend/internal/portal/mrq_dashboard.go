@@ -30,6 +30,7 @@ type mrqScopeMonth struct {
 
 type mrqDashboardData struct {
 	Year                  int                         `json:"year"`
+	ScopeBasis            string                      `json:"scopeBasis"`
 	RequestThrough        string                      `json:"requestThrough"`
 	CertificateThrough    string                      `json:"certificateThrough"`
 	ActivityThrough       string                      `json:"activityThrough"`
@@ -333,8 +334,14 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	const start, end = "2026-01-01", "2027-01-01"
+	catalogueScopes, err := api.mrqCatalogueScopes(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup belum tersedia"})
+		return
+	}
 	data := mrqDashboardData{
 		Year: 2026, CustomerTypes: map[string]map[string]int64{},
+		ScopeBasis:    "Pemetaan katalog berdasarkan ID sumber; Lainnya mencakup belum terpetakan atau ambigu",
 		RequestStatus: []mrqValue{}, RequestByScope: []mrqValue{}, CertificateByScope: []mrqValue{},
 		CertificateScopeMonth: []mrqScopeMonth{}, InsituByScope: []mrqValue{},
 		PaidBillingByScope: []mrqValue{}, TopPaidCustomers: []mrqValue{},
@@ -343,7 +350,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	requestScopes, statuses, insitu, orderCustomers, provinces := map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]int64{}
 	rows, err := api.db.Query(r.Context(), `SELECT p.tanggal_daftar,COALESCE(k.nama,''),COALESCE(p.status_analitik,'tidak_diketahui'),
-		COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),p.insitu
+		COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),p.insitu,COALESCE(p.katalog_layanan_id::text,'')
 		FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE p.bidang_sumber='massa' AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date`, start, end)
@@ -353,12 +360,12 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for rows.Next() {
 		var day time.Time
-		var catalogue, status, customer, address string
+		var catalogue, status, customer, address, catalogueID string
 		var onsite sql.NullBool
-		if err = rows.Scan(&day, &catalogue, &status, &customer, &address, &onsite); err != nil {
+		if err = rows.Scan(&day, &catalogue, &status, &customer, &address, &onsite, &catalogueID); err != nil {
 			break
 		}
-		scope := mrqScope(catalogue)
+		scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 		data.RequestTotal++
 		data.RequestMonthly[int(day.Month())-1]++
 		data.RequestThrough = mrqMaxDate(data.RequestThrough, day)
@@ -396,7 +403,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 
 	certificateScopes := map[string]int64{}
 	monthlyScopes := map[string][12]int64{}
-	rows, err = api.db.Query(r.Context(), `SELECT c.tanggal_pengesahan,COALESCE(k.nama,''),COALESCE(c.kode_relasi_pelanggan,'')
+	rows, err = api.db.Query(r.Context(), `SELECT c.tanggal_pengesahan,COALESCE(k.nama,''),COALESCE(c.kode_relasi_pelanggan,''),COALESCE(p.katalog_layanan_id::text,'')
 		FROM fakta_sertifikat c JOIN sparta_permohonan_aktif p ON p.id=c.permohonan_id
 		LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE c.bidang_pengukuran='massa'
@@ -407,11 +414,11 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for rows.Next() {
 		var day time.Time
-		var catalogue, relation string
-		if err = rows.Scan(&day, &catalogue, &relation); err != nil {
+		var catalogue, relation, catalogueID string
+		if err = rows.Scan(&day, &catalogue, &relation, &catalogueID); err != nil {
 			break
 		}
-		scope := mrqScope(catalogue)
+		scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 		month := int(day.Month()) - 1
 		data.CertificateTotal++
 		data.CertificateMonthly[month]++
@@ -441,7 +448,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	paidScopes, paidCustomers := map[string]int64{}, map[string]int64{}
 	seenBilling := map[string]bool{}
 	rows, err = api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.kode_tagihan,''),a.jumlah_rupiah,
-		COALESCE(k.nama,''),COALESCE(p.nama_pemilik,''),a.tanggal_bayar
+		COALESCE(k.nama,''),COALESCE(p.nama_pemilik,''),a.tanggal_bayar,COALESCE(p.katalog_layanan_id::text,'')
 		FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 		LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE a.jenis='tagihan' AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
@@ -453,10 +460,10 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for rows.Next() {
-		var sourceID, code, catalogue, customer string
+		var sourceID, code, catalogue, customer, catalogueID string
 		var amount int64
 		var day time.Time
-		if err = rows.Scan(&sourceID, &code, &amount, &catalogue, &customer, &day); err != nil {
+		if err = rows.Scan(&sourceID, &code, &amount, &catalogue, &customer, &day, &catalogueID); err != nil {
 			break
 		}
 		key := code
@@ -469,7 +476,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		seenBilling[key] = true
 		data.PaidBillingCount++
 		data.PaidBillingTotal += amount
-		paidScopes[mrqScope(catalogue)] += amount
+		paidScopes[mrqCatalogueScope(catalogueScopes, catalogueID)] += amount
 		if customer = strings.TrimSpace(customer); customer != "" {
 			paidCustomers[customer] += amount
 		}
@@ -537,6 +544,11 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		return
 	}
 	const start, end = "2026-01-01", "2027-01-01"
+	catalogueScopes, mappingErr := api.mrqCatalogueScopes(r.Context())
+	if mappingErr != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup belum tersedia"})
+		return
+	}
 	pageSize := recordPageSize(r)
 	metric := strings.TrimSpace(r.URL.Query().Get("metric"))
 	scopeFilter := strings.TrimSpace(r.URL.Query().Get("scope"))
@@ -559,7 +571,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.merek,''),COALESCE(p.model,''),
 			COALESCE(p.nomor_seri,''),COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),
 			COALESCE(p.status_analitik,'tidak_diketahui'),COALESCE(p.status_sumber,''),
-			p.tanggal_daftar,p.target_selesai,COALESCE(p.nomor_sertifikat_sumber,''),p.insitu
+			p.tanggal_daftar,p.target_selesai,COALESCE(p.nomor_sertifikat_sumber,''),p.insitu,COALESCE(p.katalog_layanan_id::text,'')
 			FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE p.bidang_sumber='massa' AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 			AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
@@ -571,18 +583,18 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		defer rows.Close()
 		var list []mrqRecordRow
 		for rows.Next() {
-			var sourceID, orderNo, catalogue, instrument, brand, model, serial, customer, address, status, rawStatus, certNo string
+			var sourceID, orderNo, catalogue, instrument, brand, model, serial, customer, address, status, rawStatus, certNo, catalogueID string
 			var regDate time.Time
 			var targetDate sql.NullTime
 			var onsite sql.NullBool
-			if err := rows.Scan(&sourceID, &orderNo, &catalogue, &instrument, &brand, &model, &serial, &customer, &address, &status, &rawStatus, &regDate, &targetDate, &certNo, &onsite); err != nil {
+			if err := rows.Scan(&sourceID, &orderNo, &catalogue, &instrument, &brand, &model, &serial, &customer, &address, &status, &rawStatus, &regDate, &targetDate, &certNo, &onsite, &catalogueID); err != nil {
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian permohonan belum tersedia"})
 				return
 			}
 			if metric == "insitu" && (!onsite.Valid || !onsite.Bool) {
 				continue
 			}
-			scope := mrqScope(catalogue)
+			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
 				continue
 			}
@@ -663,7 +675,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		rows, err := api.db.Query(r.Context(), `SELECT c.nomor_sertifikat,COALESCE(c.nomor_pesanan,p.nomor_pesanan,'–'),
 			p.id_sumber,COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.merek,''),COALESCE(p.model,''),
 			COALESCE(c.nama_pemilik,p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),
-			COALESCE(c.kode_relasi_pelanggan,''),p.tanggal_daftar,c.tanggal_pengesahan
+			COALESCE(c.kode_relasi_pelanggan,''),p.tanggal_daftar,c.tanggal_pengesahan,COALESCE(p.katalog_layanan_id::text,'')
 			FROM fakta_sertifikat c JOIN sparta_permohonan_aktif p ON p.id=c.permohonan_id
 			LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE c.bidang_pengukuran='massa'
@@ -676,14 +688,14 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		defer rows.Close()
 		var list []mrqRecordRow
 		for rows.Next() {
-			var certNo, orderNo, reqID, catalogue, instrument, brand, model, customer, address, relation string
+			var certNo, orderNo, reqID, catalogue, instrument, brand, model, customer, address, relation, catalogueID string
 			var regDate sql.NullTime
 			var authDate time.Time
-			if err := rows.Scan(&certNo, &orderNo, &reqID, &catalogue, &instrument, &brand, &model, &customer, &address, &relation, &regDate, &authDate); err != nil {
+			if err := rows.Scan(&certNo, &orderNo, &reqID, &catalogue, &instrument, &brand, &model, &customer, &address, &relation, &regDate, &authDate, &catalogueID); err != nil {
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian sertifikat belum tersedia"})
 				return
 			}
-			scope := mrqScope(catalogue)
+			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
 				continue
 			}
@@ -745,7 +757,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		rows, err := api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.kode_tagihan,''),a.jumlah_rupiah,
 			COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),
 			COALESCE(p.nomor_pesanan,'–'),p.id_sumber,COALESCE(p.nomor_sertifikat_sumber,'–'),
-			a.tanggal_kejadian,a.tanggal_bayar,COALESCE(a.urutan_tagihan,1)
+			a.tanggal_kejadian,a.tanggal_bayar,COALESCE(a.urutan_tagihan,1),COALESCE(p.katalog_layanan_id::text,'')
 			FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 			LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE a.jenis='tagihan' AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
@@ -761,12 +773,12 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		var list []mrqRecordRow
 		var totalAmount int64
 		for rows.Next() {
-			var actID, billCode, catalogue, instrument, customer, orderNo, reqID, certNo string
+			var actID, billCode, catalogue, instrument, customer, orderNo, reqID, certNo, catalogueID string
 			var amount int64
 			var billDate sql.NullTime
 			var paidDate time.Time
 			var seq int
-			if err := rows.Scan(&actID, &billCode, &amount, &catalogue, &instrument, &customer, &orderNo, &reqID, &certNo, &billDate, &paidDate, &seq); err != nil {
+			if err := rows.Scan(&actID, &billCode, &amount, &catalogue, &instrument, &customer, &orderNo, &reqID, &certNo, &billDate, &paidDate, &seq, &catalogueID); err != nil {
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian tagihan belum tersedia"})
 				return
 			}
@@ -778,7 +790,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 				continue
 			}
 			seenBilling[key] = true
-			scope := mrqScope(catalogue)
+			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
 				continue
 			}
@@ -850,7 +862,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		rows, err := api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.nama_aktor,''),a.tanggal_kejadian,
 			a.tanggal_mulai,a.tanggal_selesai,a.tanggal_laporan,
 			COALESCE(p.nomor_pesanan,'–'),p.id_sumber,COALESCE(k.nama,''),COALESCE(p.nama_alat,''),
-			COALESCE(p.nama_pemilik,''),COALESCE(p.nomor_sertifikat_sumber,'–')
+			COALESCE(p.nama_pemilik,''),COALESCE(p.nomor_sertifikat_sumber,'–'),COALESCE(p.katalog_layanan_id::text,'')
 			FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 			LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 			WHERE a.jenis=$1 AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
@@ -863,10 +875,10 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		defer rows.Close()
 		var list []mrqRecordRow
 		for rows.Next() {
-			var actID, actor, orderNo, reqID, catalogue, instrument, customer, certNo string
+			var actID, actor, orderNo, reqID, catalogue, instrument, customer, certNo, catalogueID string
 			var eventDate time.Time
 			var startDate, endDate, reportDate sql.NullTime
-			if err := rows.Scan(&actID, &actor, &eventDate, &startDate, &endDate, &reportDate, &orderNo, &reqID, &catalogue, &instrument, &customer, &certNo); err != nil {
+			if err := rows.Scan(&actID, &actor, &eventDate, &startDate, &endDate, &reportDate, &orderNo, &reqID, &catalogue, &instrument, &customer, &certNo, &catalogueID); err != nil {
 				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian aktivitas petugas belum tersedia"})
 				return
 			}
@@ -881,7 +893,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			if quarterFilter >= 1 && quarterFilter <= 4 && qtr != quarterFilter {
 				continue
 			}
-			scope := mrqScope(catalogue)
+			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
 				continue
 			}

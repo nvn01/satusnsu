@@ -8,18 +8,19 @@ import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import SistuModal from "./SistuModal";
 import SistuDocumentPicker from "./SistuDocumentPicker";
 import styles from "./sistu.module.css";
+import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
 
 export default function SistuPersonnel({ lab, documents }: { lab: SistuLab; documents: LabDocument[] }) {
   const params = useSearchParams(), router = useRouter();
   const [refresh, setRefresh] = useState(0), [form, setForm] = useState<"person" | "competence" | null>(null), [editing, setEditing] = useState<Personnel | undefined>(), [tab, setTab] = useState("profile"), [notice, setNotice] = useState("");
   const id = params.get("person") || "", q = params.get("q") || "", state = params.get("state") || "", field = params.get("field") || "";
-  const list = useSistuRequest<{ items: Personnel[] }>("/api/sistu/personnel?lab=" + lab.id, refresh);
+  const list = useSistuRequest<{ items: Personnel[] }>("/api/sistu/personnel?" + new URLSearchParams({ lab: lab.id, ...scopeParameters(params) }), refresh);
   const detail = useSistuRequest<PersonnelDetail>(id ? "/api/sistu/personnel/" + id : null, refresh);
   const items = filterPersonnel(list.data?.items ?? [], q, state, field), page = Math.max(1, Number(params.get("p")) || 1), pages = Math.max(1, Math.ceil(items.length / 20));
   const href = (patch: Record<string, string>) => { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); return "/sistu/personnel?" + next; };
   function navigate(patch: Record<string, string>) { router.replace(href(patch), { scroll: false }); }
-  const documentHref = (document: string) => "/sistu/documents?" + new URLSearchParams({ lab: lab.id, document });
-  async function download() { try { await sistuDownload("/api/sistu/personnel/export?" + new URLSearchParams({ lab: lab.id, q, state, field }), "personel-sistu.xlsx"); setNotice("Unduhan sesuai filter telah dimulai."); } catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan gagal."); } }
+  const documentHref = (document: string) => sistuScopeHref("documents", params, { lab: lab.id, document });
+  async function download() { try { await sistuDownload("/api/sistu/personnel/export?" + new URLSearchParams({ lab: lab.id, q, state, field, ...scopeParameters(params) }), "personel-sistu.xlsx"); setNotice("Unduhan sesuai filter telah dimulai."); } catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan gagal."); } }
   function openPerson(person?: Personnel) { setEditing(person); setForm("person"); }
   return <>
     <p className={styles.notice} role="status">{notice}</p>

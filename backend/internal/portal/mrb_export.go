@@ -332,6 +332,14 @@ func (api *spartaAPI) mrbExport(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 503, map[string]string{"error": "Ekspor rekap belum tersedia"})
 			return
 		}
+		if selection == "mrb" {
+			content, err = api.appendSubscopeReport(r, content, time.Now().Year(), "SNSU_MRB")
+			if err != nil {
+				log.Printf("report subscope appendix: %v", err)
+				writeJSON(w, 503, map[string]string{"error": "Lampiran sublingkup belum dapat disiapkan"})
+				return
+			}
+		}
 		files[selection] = content
 	}
 	w.Header().Set("Server-Timing", fmt.Sprintf("certificates;dur=%.1f, sources;dur=%.1f, workbook;dur=%.1f", float64(certificatesLoaded.Sub(started))/float64(time.Millisecond), float64(sourcesLoaded.Sub(certificatesLoaded))/float64(time.Millisecond), float64(time.Since(sourcesLoaded))/float64(time.Millisecond)))

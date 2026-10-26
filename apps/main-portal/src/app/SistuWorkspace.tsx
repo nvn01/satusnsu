@@ -14,6 +14,8 @@ import SistuEnvironment from "./SistuEnvironment";
 import SistuCapabilities from "./SistuCapabilities";
 import SistuWorks from "./SistuWorks";
 import SistuOverview from "./SistuOverview";
+import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
+import { SubscopeContext } from "./SistuSubscopes";
 
 export function SourceReference({ value }: { value: string }) {
   const url = value.match(/https:\/\/[^\s]+/)?.[0];
@@ -44,7 +46,8 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const [form, setForm] = useState<SistuForm | null>(null);
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
-  const catalog = useSistuRequest<SistuCatalog>("/api/sistu?lab=" + encodeURIComponent(lab), refresh);
+  const scopeLists = module === "documents" || module === "equipment" && params.get("view") !== "insitu";
+  const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) }), refresh);
   const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
   const selectedDocument = module === "documents" ? params.get("document") || "" : "";
   const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) : null, refresh);
@@ -64,10 +67,10 @@ function SistuWorkspaceBody({ module }: { module: string }) {
     Object.entries(patch).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
     router.replace(target + (next.size ? "?" + next : ""), { scroll: false });
   }
-  function destination(target: string, patch: Record<string, string> = {}) { const next = new URLSearchParams({ lab, ...patch }); return "/sistu/" + target + "?" + next; }
+  function destination(target: string, patch: Record<string, string> = {}) { return sistuScopeHref(target, params, { lab, ...patch }); }
   async function download(kind: "assets" | "documents") {
     setDownloading(true); setNotice("");
-    try { const query = new URLSearchParams({ lab, ...filter }); const response = await apiFetch("/api/sistu/" + kind + "/export?" + query, { credentials: "same-origin", cache: "no-store" }); if (!response.ok) { const body = await response.json(); throw new Error(body.error || "Ekspor belum tersedia."); } const object = URL.createObjectURL(await response.blob()); const a = document.createElement("a"); a.href = object; a.download = kind === "assets" ? "peralatan-sistu.xlsx" : "dokumen-sistu.xlsx"; document.body.append(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(object), 1000); setNotice("Unduhan sesuai filter telah dimulai."); }
+    try { const query = new URLSearchParams({ lab, ...filter, ...scopeParameters(params) }); const response = await apiFetch("/api/sistu/" + kind + "/export?" + query, { credentials: "same-origin", cache: "no-store" }); if (!response.ok) { const body = await response.json(); throw new Error(body.error || "Ekspor belum tersedia."); } const object = URL.createObjectURL(await response.blob()); const a = document.createElement("a"); a.href = object; a.download = kind === "assets" ? "peralatan-sistu.xlsx" : "dokumen-sistu.xlsx"; document.body.append(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(object), 1000); setNotice("Unduhan sesuai filter telah dimulai."); }
     catch (cause) { if (!(cause instanceof DOMException && cause.name === "AbortError")) setNotice(cause instanceof Error ? cause.message : "Ekspor belum tersedia."); }
     finally { setDownloading(false); }
   }
@@ -79,6 +82,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   return <section className={styles.page} aria-label="Ruang kerja Sistu">
     <div className={styles.scope}><div className={styles.breadcrumb}><Link className={styles.contextBack} href="/">Ruang kerja lab</Link><span aria-hidden="true">/</span><strong>{selectedLab?.name ?? "Memuat laboratorium…"}</strong></div>{catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => { setForm(null); navigate({ lab: e.target.value, asset: "", document: "", q: "", field: "", kind: "", due: "", state: "", p: "" }); }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}</div>
     <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
+    {selectedLab && <SubscopeContext lab={selectedLab.id} />}
     {catalog.error ? <p className={styles.error} role="alert">{catalog.error} <button className={styles.quiet} onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p> : !catalog.data ? <p role="status">Memuat ruang kerja laboratorium…</p> : <>
       {module === "personnel" && selectedLab && <SistuPersonnel key={lab} lab={selectedLab} documents={catalog.data.documents} />}
       {module === "environment" && selectedLab && <SistuEnvironment key={lab} lab={selectedLab} documents={catalog.data.documents} assets={catalog.data.assets} />}

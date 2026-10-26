@@ -1,12 +1,13 @@
 import type { EnvironmentalAggregate, SistuSummary } from "./sistu";
 import type { SistuCapabilitySummary } from "./sistu";
 import type { WorkSummary } from "./sistu-works";
+import type { SubscopeSummary } from "./sistu-subscopes";
 
 export type OverviewObject = { id: string; laboratoryId: string; kind: string; title: string; state: string; versionId: string; year: number; room: string; parameter: string; month: number; updatedAt: string; reason: string; href: string };
 export type RecentChange = { id: string; kind: string; recordedAt: string; actor: string; objectId: string; laboratoryId: string; objectKind: string; title: string; versionId: string; year: number; room: string; parameter: string; month: number };
 export type Workbench = { review: OverviewObject[]; reviewTotal: number; recent: RecentChange[] };
 export type RecordCoverage = { kind: string; state: string; count: number };
-export type OverviewSummary = SistuSummary & { capabilities: SistuCapabilitySummary; works: WorkSummary; coverage: RecordCoverage[] };
+export type OverviewSummary = SistuSummary & { capabilities: SistuCapabilitySummary; works: WorkSummary; coverage: RecordCoverage[]; subscopes?: SubscopeSummary };
 export const objectLabels: Record<string, string> = { ASSET: "Peralatan", PERSONNEL: "Personel", ENVIRONMENT: "Seri lingkungan", METHOD: "Metode", ASSURANCE: "Jaminan hasil", SCOPE: "Lingkup KAN", INSITU: "Insitu", IMPROVEMENT: "Peningkatan", CORRECTION: "Perbaikan", DOCUMENT: "Dokumen", CMC: "Pengajuan CMC" };
 export const changeLabels: Record<string, string> = { ASSET_CREATED: "Alat ditambahkan", ASSET_UPDATED: "Identitas alat diperbarui", CALIBRATION_RECORDED: "Kalibrasi dicatat", DOCUMENT_CREATED: "Dokumen ditambahkan", DOCUMENT_UPDATED: "Identitas dokumen diperbarui", VERSION_ADDED: "Versi bukti ditambahkan", DOCUMENT_LINKED: "Dokumen ditautkan", PERSONNEL_CREATED: "Personel ditambahkan", PERSONNEL_UPDATED: "Profil diperbarui", COMPETENCE_ADDED: "Bukti kompetensi dicatat", ENVIRONMENT_CREATED: "Seri pengamatan ditambahkan", ENVIRONMENT_UPDATED: "Status seri diperbarui", CAPABILITY_CREATED: "Rekaman kapabilitas ditambahkan", CAPABILITY_UPDATED: "Versi kapabilitas ditambahkan", EVIDENCE_LINKED: "Bukti ditautkan", EVIDENCE_CANCELLED: "Tautan bukti dibatalkan", WORK_CREATED: "Kegiatan ditambahkan", WORK_UPDATED: "Versi kegiatan ditambahkan" };
 Object.assign(changeLabels, { COMPETENCE_RECORDED: "Bukti kompetensi dicatat", ENVIRONMENT_IMPORTED: "Pengamatan diimpor", CAPABILITY_VERSIONED: "Versi kapabilitas ditambahkan", CAPABILITY_EVIDENCE_LINKED: "Bukti ditautkan", CAPABILITY_EVIDENCE_CANCELLED: "Tautan bukti dibatalkan", WORK_VERSION_RECORDED: "Versi kegiatan dicatat" });

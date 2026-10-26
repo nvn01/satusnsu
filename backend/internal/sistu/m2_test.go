@@ -66,8 +66,37 @@ func TestIsolatedM2PersonnelEnvironment(t *testing.T) {
 		code(t, call(mux, tk, "GET", "/api/sistu/summary?lab="+lab, nil), 403)
 		w := call(mux, director, "GET", "/api/sistu/summary?year=2026", nil)
 		code(t, w, 200)
+		// Only subscopes.notes is a public list of metric definitions. Strip
+		// that exact, typed field before retaining the legacy forbidden-key
+		// assertion; private fixture values are still checked on the full body.
+		var aggregate map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &aggregate); err != nil {
+			t.Fatal(err)
+		}
+		classification, ok := aggregate["subscopes"].(map[string]any)
+		if !ok {
+			t.Fatal("missing aggregate classification projection")
+		}
+		definitions, ok := classification["notes"].([]any)
+		if !ok || len(definitions) == 0 {
+			t.Fatal("public definitions must be a nonempty string list")
+		}
+		for _, definition := range definitions {
+			if s, ok := definition.(string); !ok || strings.TrimSpace(s) == "" {
+				t.Fatal("public definition is not text")
+			}
+		}
+		delete(classification, "notes")
+		withoutDefinitions, err := json.Marshal(aggregate)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, secret := range []string{p.Name, p.Source, "documentId", "sourceUrl", "notes", "personel_id"} {
-			if strings.Contains(w.Body.String(), secret) {
+			body := w.Body.String()
+			if secret == "notes" {
+				body = string(withoutDefinitions)
+			}
+			if strings.Contains(body, secret) {
 				t.Fatalf("aggregate leaked %q", secret)
 			}
 		}

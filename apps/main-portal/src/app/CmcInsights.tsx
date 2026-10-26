@@ -48,6 +48,7 @@ export default function CmcInsights({ scope, initial, workspaceLab }: { scope: D
       <label>Cari pengajuan<input type="search" value={search} placeholder="Judul, ID CMC atau referensi" maxLength={200} onChange={event => setSearch(event.target.value)} /></label><button type="submit">Cari</button>
     </form>
     <p className={styles.note}>Tahun mengikuti pengajuan pada sumber. Revisi lintas tahun tetap pada catatan yang sama. Catatan pengajuan terpisah dari stok CMC.</p>
+    {data?.subscopeNote && <p className={styles.note}>{data.subscopeNote}</p>}
     {saved && <p role="status">{saved}</p>}
     {creating && editor()}
     {!data && <div className={styles.empty} role={current?.error ? "alert" : "status"}><p>{current?.error ?? "Memuat pengajuan CMC…"}</p>{current?.error && <><button type="button" onClick={() => setRetry(value => value + 1)}>Coba lagi</button>{detailId && <button type="button" onClick={() => navigate({})}>Kembali ke daftar</button>}</>}</div>}

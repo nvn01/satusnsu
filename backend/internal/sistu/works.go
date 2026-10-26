@@ -241,6 +241,9 @@ func (api *API) works(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := readWorks(r.Context(), api.db, ids)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "WORK", func(s Work) string { return s.ID })
+	}
 	if err != nil {
 		respondError(w, err)
 		return

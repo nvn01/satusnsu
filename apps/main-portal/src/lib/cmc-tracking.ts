@@ -15,6 +15,7 @@ export type CmcData = {
   records: CmcRecord[]; total: number; scopeTotal: number; page: number; pageSize: number;
   counts: Record<string, number>; verified: number; withIdentifier: number; laboratories: CmcLab[]; years: number[];
   incomplete: { sourceId: string; laboratoryId: string; row: number; year: number; dateText: string | null }[];
+  subscopeNote?: string;
 };
 export const cmcStatuses: Record<string, string> = {
   RMO_SUBMITTED: "Diajukan ke RMO", TCQS_SUBMITTED: "Dokumen ke TCQS", UNDER_REVIEW: "Under review",
@@ -30,9 +31,9 @@ export function cmcDate(value: string | null | undefined, timestamp = false) {
   const date = new Date(value.length === 10 ? value + "T00:00:00Z" : value);
   return Number.isNaN(date.getTime()) ? "Belum diketahui" : new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", ...(timestamp ? { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" } : { timeZone: "UTC" }) }).format(date);
 }
-export type CmcInitial = { lab: string; year: string; cmc?: string; status?: string; q?: string; p?: string };
+export type CmcInitial = { lab: string; year: string; cmc?: string; status?: string; q?: string; p?: string; subscope?: string; measurement?: string };
 export function cmcQuery(initial: CmcInitial, scope: string, changes: Record<string, string> = {}) {
-  const values = { year: initial.year || "0", lab: initial.lab, status: initial.status ?? "", q: initial.q ?? "", page: initial.p || "1", directorate: scope, ...changes };
+  const values = { year: initial.year || "0", lab: initial.lab, status: initial.status ?? "", q: initial.q ?? "", page: initial.p || "1", directorate: scope, subscope: initial.subscope || "", measurement: initial.measurement || "", ...changes };
   const query = new URLSearchParams();
   Object.entries(values).forEach(([key, value]) => { if (value && !(key === "page" && value === "1")) query.set(key, value); });
   return query;

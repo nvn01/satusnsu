@@ -112,6 +112,18 @@ func workbook(data result) (*excelize.File, error) {
 			return nil, err
 		}
 	}
+	if data.SubscopeNote != "" {
+		if _, err := book.NewSheet("Cakupan sublingkup"); err != nil {
+			return nil, err
+		}
+		values := []any{"Batas pembacaan", data.SubscopeNote}
+		if err := book.SetSheetRow("Cakupan sublingkup", "A1", &values); err != nil {
+			return nil, err
+		}
+		if err := book.SetColWidth("Cakupan sublingkup", "A", "B", 60); err != nil {
+			return nil, err
+		}
+	}
 	return book, nil
 }
 func (api *API) export(w http.ResponseWriter, r *http.Request) {

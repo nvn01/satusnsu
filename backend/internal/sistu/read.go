@@ -86,6 +86,14 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
+	assets, err = filterCanonical(api, r, ids, assets, "ASSET", func(a Asset) string { return a.ID })
+	if err == nil {
+		documents, err = filterCanonical(api, r, ids, documents, "DOCUMENT", func(d Document) string { return d.ID })
+	}
+	if err != nil {
+		respondError(w, err)
+		return
+	}
 	respond(w, 200, map[string]any{"laboratories": a.labs, "assets": assets, "documents": documents})
 }
 func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
@@ -165,6 +173,9 @@ func (api *API) listAssets(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := loadRows[Asset](r.Context(), api.db, assetsQuery, ids)
 	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "ASSET", func(a Asset) string { return a.ID })
+	}
+	if err == nil {
 		items, err = filteredAssets(items, r)
 	}
 	if err != nil {
@@ -182,6 +193,9 @@ func (api *API) listDocuments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := loadRows[Document](r.Context(), api.db, documentsQuery, ids)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "DOCUMENT", func(d Document) string { return d.ID })
+	}
 	if err == nil {
 		items, err = filteredDocuments(items, r)
 	}
@@ -382,6 +396,9 @@ func (api *API) exportAssets(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := loadRows[Asset](r.Context(), api.db, assetsQuery, ids)
 	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "ASSET", func(a Asset) string { return a.ID })
+	}
+	if err == nil {
 		items, err = filteredAssets(items, r)
 	}
 	if err != nil {
@@ -427,6 +444,9 @@ func (api *API) exportDocuments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := loadRows[Document](r.Context(), api.db, documentsQuery, ids)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "DOCUMENT", func(d Document) string { return d.ID })
+	}
 	if err == nil {
 		items, err = filteredDocuments(items, r)
 	}

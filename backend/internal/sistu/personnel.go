@@ -131,6 +131,9 @@ func (api *API) personnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := loadRows[Personnel](r.Context(), api.db, personnelQuery, ids)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "PERSONNEL", func(p Personnel) string { return p.ID })
+	}
 	if err != nil {
 		respondError(w, err)
 		return
@@ -273,6 +276,9 @@ func (api *API) exportPersonnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items, err := loadRows[Personnel](r.Context(), api.db, personnelQuery, ids)
+	if err == nil {
+		items, err = filterCanonical(api, r, ids, items, "PERSONNEL", func(p Personnel) string { return p.ID })
+	}
 	if err != nil {
 		respondError(w, err)
 		return

@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 // One row per current identity. Historical versions and multi-use evidence do
@@ -94,14 +95,21 @@ func (api *API) workbench(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	const reviewCTE = objectsCTE + `, candidates AS(SELECT *,CASE WHEN phase='WAITING' THEN 'Menunggu verifikasi PIC' WHEN phase='UNCONFIRMED' THEN 'Kegiatan belum dikonfirmasi dari sumber' WHEN kind IN ('IMPROVEMENT','CORRECTION') THEN 'Tindak lanjut belum selesai' ELSE 'Rekaman masih draf; tinjau sumber' END reason,CASE WHEN phase='WAITING' AND kind IN ('IMPROVEMENT','CORRECTION') THEN 0 ELSE 1 END priority FROM objects WHERE lab=ANY($1::uuid[]) AND state<>'ARCHIVED' AND (state='DRAFT' OR kind IN ('IMPROVEMENT','CORRECTION') AND phase NOT IN ('VERIFIED','CANCELLED') OR kind='INSITU' AND phase='UNCONFIRMED') AND phase NOT IN ('VERIFIED','CANCELLED')), ranked AS(SELECT *,row_number() OVER(PARTITION BY kind ORDER BY priority,updated DESC,id) rn FROM candidates) `
-	review, err := loadRows[overviewObject](r.Context(), tx, reviewCTE+`SELECT `+objectJSON+`||jsonb_build_object('reason',reason) FROM ranked ORDER BY priority,rn,CASE kind WHEN 'CORRECTION' THEN 0 WHEN 'IMPROVEMENT' THEN 1 WHEN 'INSITU' THEN 2 WHEN 'ASSET' THEN 3 WHEN 'PERSONNEL' THEN 4 WHEN 'ENVIRONMENT' THEN 5 ELSE 6 END,kind,id LIMIT 5`, ids)
+	resolver, err := subscope.LoadResolver(r.Context(), tx, ids, r.URL.Query().Get("subscope"), r.URL.Query().Get("measurement"))
+	if err != nil {
+		respondError(w, subscopeError(err))
+		return
+	}
+	filtered := r.URL.Query().Get("subscope") != "" || r.URL.Query().Get("measurement") != ""
+	allowed := resolver.IDs()
+	const reviewCTE = objectsCTE + `, candidates AS(SELECT *,CASE WHEN phase='WAITING' THEN 'Menunggu verifikasi PIC' WHEN phase='UNCONFIRMED' THEN 'Kegiatan belum dikonfirmasi dari sumber' WHEN kind IN ('IMPROVEMENT','CORRECTION') THEN 'Tindak lanjut belum selesai' ELSE 'Rekaman masih draf; tinjau sumber' END reason,CASE WHEN phase='WAITING' AND kind IN ('IMPROVEMENT','CORRECTION') THEN 0 ELSE 1 END priority FROM objects WHERE lab=ANY($1::uuid[]) AND (NOT $2::boolean OR id=ANY($3::uuid[])) AND state<>'ARCHIVED' AND (state='DRAFT' OR kind IN ('IMPROVEMENT','CORRECTION') AND phase NOT IN ('VERIFIED','CANCELLED') OR kind='INSITU' AND phase='UNCONFIRMED') AND phase NOT IN ('VERIFIED','CANCELLED')), ranked AS(SELECT *,row_number() OVER(PARTITION BY kind ORDER BY priority,updated DESC,id) rn FROM candidates) `
+	review, err := loadRows[overviewObject](r.Context(), tx, reviewCTE+`SELECT `+objectJSON+`||jsonb_build_object('reason',reason) FROM ranked ORDER BY priority,rn,CASE kind WHEN 'CORRECTION' THEN 0 WHEN 'IMPROVEMENT' THEN 1 WHEN 'INSITU' THEN 2 WHEN 'ASSET' THEN 3 WHEN 'PERSONNEL' THEN 4 WHEN 'ENVIRONMENT' THEN 5 ELSE 6 END,kind,id LIMIT 5`, ids, filtered, allowed)
 	if err != nil {
 		respondError(w, err)
 		return
 	}
 	var total int
-	err = tx.QueryRow(r.Context(), reviewCTE+`SELECT count(*) FROM candidates`, ids).Scan(&total)
+	err = tx.QueryRow(r.Context(), reviewCTE+`SELECT count(*) FROM candidates`, ids, filtered, allowed).Scan(&total)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -109,7 +117,11 @@ func (api *API) workbench(w http.ResponseWriter, r *http.Request) {
 	for i := range review {
 		review[i].Href = objectHref(review[i])
 	}
-	recent, err := recentChanges(r.Context(), tx, ids)
+	var restriction [][]string
+	if filtered {
+		restriction = [][]string{allowed}
+	}
+	recent, err := recentChanges(r.Context(), tx, ids, restriction...)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -121,10 +133,12 @@ func (api *API) workbench(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, map[string]any{"review": review, "reviewTotal": total, "recent": recent})
 }
 
-func recentChanges(ctx context.Context, db querier, ids []string) ([]map[string]any, error) {
-	return loadRows[map[string]any](ctx, db, objectsCTE+`, targets AS(SELECT id,lab,kind,title,version_id,source_year,room,parameter,source_month FROM objects UNION ALL SELECT d.id,d.laboratorium_id,'DOCUMENT',d.judul,d.id,NULL,'','',0 FROM dokumen_laboratorium d) SELECT jsonb_build_object('id',e.id,'kind',e.jenis,'recordedAt',e.dicatat_pada,'actor',COALESCE(u.nama_tampilan,'Aktor sumber'),'objectId',t.id,'laboratoryId',t.lab,'objectKind',t.kind,'title',t.title,'versionId',COALESCE(t.version_id::text,''),'year',COALESCE(t.source_year,0),'room',t.room,'parameter',t.parameter,'month',t.source_month) FROM riwayat_sistu e JOIN targets t ON t.id=COALESCE(e.alat_id,e.dokumen_id,e.personel_id,e.seri_lingkungan_id,e.kapabilitas_id,e.pekerjaan_id) LEFT JOIN pengguna u ON u.id=e.aktor_id WHERE e.laboratorium_id=ANY($1::uuid[]) AND e.jenis<>'SOURCE_IMPORTED' ORDER BY e.dicatat_pada DESC,e.id DESC LIMIT 6`, ids)
+func recentChanges(ctx context.Context, db querier, ids []string, allowed ...[]string) ([]map[string]any, error) {
+	filtered, recordIDs := canonicalArgs(allowed...)
+	return loadRows[map[string]any](ctx, db, objectsCTE+`, targets AS(SELECT id,lab,kind,title,version_id,source_year,room,parameter,source_month FROM objects UNION ALL SELECT d.id,d.laboratorium_id,'DOCUMENT',d.judul,d.id,NULL,'','',0 FROM dokumen_laboratorium d) SELECT jsonb_build_object('id',e.id,'kind',e.jenis,'recordedAt',e.dicatat_pada,'actor',COALESCE(u.nama_tampilan,'Aktor sumber'),'objectId',t.id,'laboratoryId',t.lab,'objectKind',t.kind,'title',t.title,'versionId',COALESCE(t.version_id::text,''),'year',COALESCE(t.source_year,0),'room',t.room,'parameter',t.parameter,'month',t.source_month) FROM riwayat_sistu e JOIN targets t ON t.id=COALESCE(e.alat_id,e.dokumen_id,e.personel_id,e.seri_lingkungan_id,e.kapabilitas_id,e.pekerjaan_id) LEFT JOIN pengguna u ON u.id=e.aktor_id WHERE e.laboratorium_id=ANY($1::uuid[]) AND (NOT $2::boolean OR t.id=ANY($3::uuid[])) AND e.jenis<>'SOURCE_IMPORTED' ORDER BY e.dicatat_pada DESC,e.id DESC LIMIT 6`, ids, filtered, recordIDs)
 }
 
-func recordCoverage(ctx context.Context, db querier, ids []string) ([]map[string]any, error) {
-	return loadRows[map[string]any](ctx, db, objectsCTE+`SELECT jsonb_build_object('kind',kind,'state',state,'count',count(*)) FROM (SELECT kind,state FROM objects WHERE lab=ANY($1::uuid[]) UNION ALL SELECT 'DOCUMENT',status_rekaman FROM dokumen_laboratorium WHERE laboratorium_id=ANY($1::uuid[])) x WHERE state<>'ARCHIVED' GROUP BY kind,state ORDER BY kind,state`, ids)
+func recordCoverage(ctx context.Context, db querier, ids []string, allowed ...[]string) ([]map[string]any, error) {
+	filtered, recordIDs := canonicalArgs(allowed...)
+	return loadRows[map[string]any](ctx, db, objectsCTE+`SELECT jsonb_build_object('kind',kind,'state',state,'count',count(*)) FROM (SELECT kind,state FROM objects WHERE lab=ANY($1::uuid[]) AND (NOT $2::boolean OR id=ANY($3::uuid[])) UNION ALL SELECT 'DOCUMENT',status_rekaman FROM dokumen_laboratorium WHERE laboratorium_id=ANY($1::uuid[]) AND (NOT $2::boolean OR id=ANY($3::uuid[]))) x WHERE state<>'ARCHIVED' GROUP BY kind,state ORDER BY kind,state`, ids, filtered, recordIDs)
 }

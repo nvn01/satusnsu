@@ -161,6 +161,9 @@ model Laboratory {
   katalogLayanan        KatalogLayanan[]
   pihakLayanan          PihakLayanan[]
   spartaMappings        SpartaMapping[]
+  subscopes             LaboratorySubscope[]
+  subscopeMappings      CatalogueSubscopeMapping[]
+  subscopeMappingHistory SubscopeMappingHistory[]
 
   @@map("laboratorium")
   sistuWorks SistuWork[]
@@ -207,6 +210,8 @@ model User {
   operationalIssues          OperationalIssue[]
   operationalIssueHistory    OperationalIssueHistory[]
   operationalSettings        OperationalSettings[]
+  catalogueSubscopeMappings CatalogueSubscopeMapping[]
+  subscopeMappingHistory SubscopeMappingHistory[]
 
   @@map("pengguna")
 }
@@ -1290,9 +1295,90 @@ model KatalogLayanan {
   importBatch  ImportBatch        @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
   permohonan   PermohonanLayanan[]
   rincian      RincianLayanan[]
+  subscopeMappings CatalogueSubscopeMapping[]
 
   @@unique([sumber, idSumber])
+  @@unique([id, laboratoriumId], map: "katalog_layanan_id_laboratorium_key")
   @@map("katalog_layanan")
+}
+
+// Classification identities, independent of a KAN claim or technical approval.
+model LaboratorySubscope {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  code String @map("kode") @db.VarChar(64)
+  name String @map("nama")
+  aliases String[] @default([]) @map("alias")
+  position Int @default(0) @map("urutan")
+  active Boolean @default(true) @map("aktif")
+  source String @map("referensi_sumber")
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  measurements SubscopeMeasurement[]
+  catalogueMappings CatalogueSubscopeMapping[]
+  @@unique([laboratoryId, code])
+  @@unique([id, laboratoryId])
+  @@map("sub_lingkup_laboratorium")
+}
+
+model SubscopeMeasurement {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscopeId String @map("sub_lingkup_id") @db.Uuid
+  code String @map("kode") @db.VarChar(64)
+  name String @map("nama")
+  aliases String[] @default([]) @map("alias")
+  position Int @default(0) @map("urutan")
+  subscope LaboratorySubscope @relation(fields: [subscopeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  catalogueMappings CatalogueSubscopeMapping[]
+  @@unique([subscopeId, code])
+  @@unique([id, subscopeId])
+  @@map("jenis_pengukuran_sublingkup")
+}
+
+model CatalogueSubscopeMapping {
+  catalogueId String @id @map("katalog_id") @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  subscopeId String? @map("sub_lingkup_id") @db.Uuid
+  measurementId String? @map("jenis_pengukuran_id") @db.Uuid
+  state String @map("status") @db.VarChar(16)
+  basis String @map("dasar")
+  source String @map("referensi_sumber")
+  ruleVersion String @default("subscope-2026-10-v1") @map("versi_aturan") @db.VarChar(64)
+  revision Int @default(1) @map("revisi")
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  actorId String? @map("aktor_id") @db.Uuid
+  catalogue KatalogLayanan @relation(fields: [catalogueId, laboratoryId], references: [id, laboratoriumId], onDelete: Restrict, onUpdate: NoAction)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  subscope LaboratorySubscope? @relation(fields: [subscopeId, laboratoryId], references: [id, laboratoryId], onDelete: Restrict, onUpdate: NoAction)
+  measurement SubscopeMeasurement? @relation(fields: [measurementId, subscopeId], references: [id, subscopeId], onDelete: Restrict, onUpdate: NoAction)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([laboratoryId, state], map: "pemetaan_katalog_sublingkup_lab_idx")
+  @@map("pemetaan_katalog_sublingkup")
+}
+
+// Append-only, optimistic revisions. A DB trigger validates polymorphic source
+// identity, same-lab targets, arrays, and immutable history on every insert.
+model SubscopeMappingHistory {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  entityKind String @map("jenis_entitas") @db.VarChar(24)
+  entityId String @map("entitas_id") @db.Uuid
+  sourceVersionId String? @map("versi_sumber_id") @db.Uuid
+  revision Int @map("revisi")
+  requestId String @unique @map("permintaan_id") @db.Uuid
+  requestHash String @map("hash_permintaan")
+  subscopeIds String[] @map("sub_lingkup_ids") @db.Uuid
+  measurementIds String[] @map("jenis_pengukuran_ids") @db.Uuid
+  state String @map("status") @db.VarChar(16)
+  basis String @map("dasar")
+  source String @map("referensi_sumber")
+  actorId String? @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([laboratoryId, entityKind, entityId, revision])
+  @@index([laboratoryId, entityKind, entityId, revision(sort: Desc)], map: "riwayat_pemetaan_sublingkup_latest_idx")
+  @@map("riwayat_pemetaan_sublingkup")
 }
 
 // Source events can be unlinked when the source dump lacks their parent row.

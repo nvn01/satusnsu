@@ -55,6 +55,9 @@ func (api *spartaAPI) executiveExport(w http.ResponseWriter, r *http.Request) {
 	}
 	data := aggregateExecutive(items, requests, year, directorateScope(r.Context()), reference)
 	content, err := executiveWorkbookBytes(items, requests, data)
+	if err == nil {
+		content, err = api.appendSubscopeReport(r, content, year, directorateScope(r.Context()))
+	}
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Rekap belum dapat disiapkan"})
 		return

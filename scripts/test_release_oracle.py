@@ -1,8 +1,10 @@
 """Contracts for remote builds, immutable versions and component rollback."""
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -35,6 +37,144 @@ class OracleReleaseTests(unittest.TestCase):
         for key, value in [('version', 'latest'), ('source', 'HEAD'), ('host', 'x; whoami'), ('user', 'root && x')]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 client.validate(argparse.Namespace(**(base | {key: value})))
+
+    def test_identity_must_be_an_existing_local_file(self):
+        args = dict(version='0.10.60', source=SHA, host='168.110.193.14', user='ubuntu')
+        with tempfile.TemporaryDirectory() as directory:
+            for identity in (Path(directory), Path(directory) / 'missing'):
+                with self.subTest(identity=identity), self.assertRaises(ValueError):
+                    client.validate(argparse.Namespace(**args, identity_file=identity))
+            identity = Path(directory) / 'oracle identity'
+            identity.write_text('test fixture')
+            client.validate(argparse.Namespace(**args, identity_file=identity))
+
+    def test_public_transport_quotes_sudo_command_and_keeps_identity_local(self):
+        identity = Path('oracle identity')
+        connection = client.OracleConnection(argparse.Namespace(
+            host='168.110.193.14', user='ubuntu', sudo=True, identity_file=identity))
+        command = "printf '%s\\n' 'argument with spaces'; cat /private/release.json"
+        arguments = connection.command(command)
+        self.assertEqual(arguments[-2], 'ubuntu@168.110.193.14')
+        self.assertEqual(shlex.split(arguments[-1]), ['sudo', '-n', 'sh', '-c', command])
+        for option in ('BatchMode=yes', 'StrictHostKeyChecking=yes', 'IdentitiesOnly=yes'):
+            self.assertIn(option, arguments)
+        self.assertEqual(arguments[arguments.index('-i') + 1], str(identity.resolve()))
+        self.assertNotIn(str(identity), arguments[-1])
+
+    @patch.object(client.subprocess, 'run')
+    def test_sudo_upload_streams_into_private_folder_without_scp(self, run):
+        connection = client.OracleConnection(argparse.Namespace(
+            host='168.110.193.14', user='ubuntu', sudo=True))
+        folder = '/docker/satusnsu-preview/releases/test'
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'source.tar.gz'
+            archive.write_bytes(b'archive fixture')
+
+            def receive(arguments, **kwargs):
+                self.assertEqual(arguments[0], 'ssh')
+                self.assertEqual(kwargs['stdin'].read(), b'archive fixture')
+                command = shlex.split(arguments[-1])
+                self.assertEqual(command[:4], ['sudo', '-n', 'sh', '-c'])
+                self.assertEqual(command[4], 'umask 077; cat > ' + folder + '/source-upload.tar.gz')
+                return subprocess.CompletedProcess(arguments, 0)
+
+            run.side_effect = receive
+            connection.upload(archive, folder)
+            self.assertEqual(run.call_count, 1)
+
+    @patch.object(client.subprocess, 'run')
+    def test_default_root_transport_preserves_scp_upload(self, run):
+        connection = client.OracleConnection(argparse.Namespace(host='100.100.20.2', user='root'))
+        connection.upload(Path('source.tar.gz'), '/private/release')
+        arguments = run.call_args.args[0]
+        self.assertEqual(arguments[0], 'scp')
+        self.assertIn('StrictHostKeyChecking=yes', arguments)
+        self.assertEqual(arguments[-1], 'root@100.100.20.2:/private/release/source-upload.tar.gz')
+        self.assertEqual(connection.command('id -u')[-1], 'id -u')
+
+    @patch.object(client.subprocess, 'run')
+    def test_sudo_receipt_is_read_fresh_and_read_failure_is_not_ignored(self, run):
+        connection = client.OracleConnection(argparse.Namespace(
+            host='168.110.193.14', user='ubuntu', sudo=True))
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / 'release.json'
+            target.write_text('{"stale":true}')
+            run.side_effect = subprocess.CalledProcessError(1, ['ssh'])
+            with self.assertRaises(subprocess.CalledProcessError):
+                connection.receipt('/private/release', target)
+            self.assertEqual(target.read_text(), '{"stale":true}')
+            run.side_effect = None
+            run.return_value = subprocess.CompletedProcess([], 0, '{"fresh":true}\n', '')
+            connection.receipt('/private/release', target)
+            self.assertEqual(json.loads(target.read_text()), {'fresh': True})
+            self.assertEqual(shlex.split(run.call_args.args[0][-1]),
+                             ['sudo', '-n', 'sh', '-c', 'cat /private/release/release.json'])
+
+    @patch.object(client, 'git', return_value=SHA)
+    @patch.object(client.subprocess, 'run')
+    def test_status_uses_public_sudo_without_archive_or_scp(self, run, git):
+        with patch('sys.argv', ['release_oracle.py', 'status', '--application', 'backend',
+                                '--version', '0.10.60', '--host', '168.110.193.14',
+                                '--user', 'ubuntu', '--sudo']):
+            client.main()
+        self.assertEqual(run.call_count, 1)
+        command = run.call_args.args[0]
+        self.assertEqual(command[-2], 'ubuntu@168.110.193.14')
+        self.assertEqual(shlex.split(command[-1]), ['sudo', '-n', 'sh', '-c',
+            f'cat /docker/satusnsu-preview/releases/oracle-backend-0.10.60-{SHA[:12]}/release.json'])
+        git.assert_called_once()
+
+    @patch.object(client, 'git', side_effect=[SHA, ' M backend/main.go'])
+    @patch.object(client.subprocess, 'run')
+    def test_public_release_still_requires_clean_checkout(self, run, git):
+        with patch('sys.argv', ['release_oracle.py', 'release', '--application', 'backend',
+                                '--version', '0.10.60', '--host', '168.110.193.14',
+                                '--user', 'ubuntu', '--sudo']):
+            with self.assertRaisesRegex(RuntimeError, 'clean checkout'):
+                client.main()
+        run.assert_not_called()
+
+    @patch.object(client, 'git', side_effect=[SHA, ''])
+    @patch.object(client.subprocess, 'run')
+    def test_public_release_upload_launch_and_matching_receipt(self, run, git):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity = root / 'identity with spaces'
+            identity.write_text('test fixture')
+            evidence = root / 'evidence'
+            uploaded = []
+
+            def execute(arguments, **kwargs):
+                if arguments[:2] == ['git', 'archive']:
+                    Path(next(x.removeprefix('--output=') for x in arguments if x.startswith('--output='))).write_bytes(b'source fixture')
+                    return subprocess.CompletedProcess(arguments, 0)
+                self.assertEqual(arguments[0], 'ssh')
+                self.assertIn('StrictHostKeyChecking=yes', arguments)
+                command = shlex.split(arguments[-1])
+                self.assertEqual(command[:4], ['sudo', '-n', 'sh', '-c'])
+                if 'stdin' in kwargs:
+                    uploaded.append(kwargs['stdin'].read())
+                if command[4].startswith('cat '):
+                    receipt = dict(application='backend', version='0.10.60', source=SHA,
+                        archiveSha256=hashlib.sha256(b'source fixture').hexdigest(),
+                        lastMode='release', lastRunSucceeded=True)
+                    return subprocess.CompletedProcess(arguments, 0, json.dumps(receipt), '')
+                return subprocess.CompletedProcess(arguments, 0)
+
+            run.side_effect = execute
+            with patch('sys.argv', ['release_oracle.py', 'release', '--application', 'backend',
+                                    '--version', '0.10.60', '--host', '168.110.193.14',
+                                    '--user', 'ubuntu', '--sudo', '--identity-file', str(identity),
+                                    '--evidence-dir', str(evidence)]):
+                client.main()
+            self.assertEqual(uploaded, [b'source fixture'])
+            self.assertEqual(json.loads((evidence / 'release.json').read_text())['source'], SHA)
+            launch = next(shlex.split(c.args[0][-1])[4] for c in run.call_args_list
+                          if c.args[0][0] == 'ssh' and 'systemd-run' in c.args[0][-1])
+            self.assertIn('sha256sum -c -', launch)
+            self.assertIn('systemd-run --quiet --collect', launch)
+            self.assertIn('--archive-sha256 ' + hashlib.sha256(b'source fixture').hexdigest(), launch)
+            self.assertNotIn('test fixture', launch)
 
     @patch.object(worker.subprocess, 'run')
     def test_registry_errors_are_not_treated_as_unused_versions(self, run):

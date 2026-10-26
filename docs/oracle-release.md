@@ -23,6 +23,20 @@ Components: `main-portal`, `backend`. The separate Lab Massa app was retired in 
 
 The laptop needs Python3, Git, OpenSSH and SCP. Oracle needs Python3.10+, Docker/Compose/Buildx, systemd, curl and its existing authenticated private Docker Hub access. No GitHub token, laptop Docker login or production environment file is sent to a build.
 
+### Public-IP connection
+
+When the office network cannot reach the tailnet, the same client can connect to Oracle's public IP using the existing local SSH identity and a sudo-enabled account:
+
+```powershell
+python scripts/release_oracle.py plan --application main-portal --version X.Y.Z --host 168.110.193.14 --user ubuntu --identity-file "C:\path\oracle.key" --sudo
+python scripts/release_oracle.py release --application main-portal --version X.Y.Z --host 168.110.193.14 --user ubuntu --identity-file "C:\path\oracle.key" --sudo
+python scripts/release_oracle.py status --application main-portal --version X.Y.Z --host 168.110.193.14 --user ubuntu --identity-file "C:\path\oracle.key" --sudo
+```
+
+`--identity-file` selects a file that stays on the laptop. `--sudo` runs only the remote release commands through non-interactive `sudo -n`; the account must already have that permission. All SSH/SCP calls require an existing trusted host key and batch authentication. The default root/tailnet connection remains available without these options. No SSH configuration or firewall settings are changed.
+
+The sudo connection streams the archive over SSH directly into the root-owned private release folder, with a restrictive file mode. It does not make the release folder writable by the SSH account or stage the source in a public temporary directory. Receipt readback also uses sudo over SSH and fails if a fresh receipt cannot be read. The clean-source, checksum, native checks, immutable image and rollback rules remain the same. Browser/API traffic continues to use the application's normal domain.
+
 ## Server isolation and capacity
 
 Oracle is `root@100.100.20.2` (`ubserver3`), ARM64. The active Compose project remains `satusnsu-preview` in `/docker/satusnsu-preview`. An archived Git commit is uploaded to a component/version/source-specific folder under `releases/`; its SHA256 is checked before extraction and again by the worker. `git archive` excludes untracked local configuration.

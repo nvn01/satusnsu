@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import type { OverviewSummary } from "../lib/sistu-overview";
+import { recordedSistuLabCount } from "../lib/sistu-overview";
 import { useSistuRequest } from "../lib/use-sistu";
 import SistuRecap from "./SistuRecap";
 import { changeSubscopeFilter, scopeParameters } from "../lib/sistu-subscopes";
@@ -16,6 +17,6 @@ export default function SistuInsights({ unifiedYear = false }: { unifiedYear?: b
  return <section className={styles.page} aria-label="Insight Sistu laboratorium">
   <div className={styles.toolbar}><div>{!unifiedYear && <h2>Rekap Sistu laboratorium</h2>}<p className={styles.muted}>Pengamatan, kegiatan dan bukti yang tercatat oleh lab.</p></div><div className={styles.filters} aria-busy={pending}><label>Laboratorium<select disabled={pending} value={lab} onChange={e => filter("lab", e.target.value)}><option value="">Seluruh lab dalam akses</option>{data?.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>{!unifiedYear && <label>Tahun data sumber<select disabled={pending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([0, Number(year), 2026, ...data?.years || []])].sort((a, b) => b - a).map(y => <option key={y} value={y}>{y === 0 ? "Semua tahun" : y}</option>)}</select></label>}</div></div>
   {data?.subscopes && <SubscopeFilters options={data.subscopes.options} lab={data.laboratories.find(l => l.id === lab || l.code === lab)?.id || lab} pending={pending} onChange={filter} />}
-  {error ? <p className={styles.error} role="alert">{error}</p> : !data ? <p role="status">Memuat rekap Sistu…</p> : <><p className={styles.overviewContext}>{data.labs.filter(l => l.equipment + l.personnel + l.documents + l.series > 0).length} dari {data.labs.length} lab pada pilihan ini memiliki rekaman Sistu. Draf arsip belum menyatakan kesiapan teknis atau kesesuaian lab.</p><SistuRecap data={data} year={year} lab={lab} /></>}
+  {error ? <p className={styles.error} role="alert">{error}</p> : !data ? <p role="status">Memuat rekap Sistu…</p> : <><p className={styles.overviewContext}>{recordedSistuLabCount(data)} dari {data.labs.length} lab pada pilihan ini memiliki rekaman Sistu. Draf arsip belum menyatakan kesiapan teknis atau kesesuaian lab.</p><SistuRecap data={data} year={year} lab={lab} /></>}
  </section>;
 }

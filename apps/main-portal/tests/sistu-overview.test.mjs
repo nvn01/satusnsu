@@ -1,6 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { environmentGroups, environmentRooms, recentHref } from "../src/lib/sistu-overview.ts";
+import { environmentGroups, environmentRooms, recentHref, recordedSistuLabCount } from "../src/lib/sistu-overview.ts";
+
+const emptyLab = id => ({ id, equipment: 0, personnel: 0, documents: 0, series: 0 });
+const emptySubscope = laboratoryId => ({ laboratoryId, capabilities: { scopes: 0, methods: 0, assurance: 0 }, support: { assets: 0, personnel: 0, documents: 0, environmentSeries: 0, cmc: 0, quality: 0, insitu: 0 }, services: { requests: 0, certificates: 0 } });
+
+test("recorded Sistu labs include capability-only labs once and exclude service-only or unauthorized labs", () => {
+ const scope = emptySubscope("a"); scope.capabilities.scopes = 13;
+ const method = emptySubscope("a"); method.capabilities.methods = 2;
+ const service = emptySubscope("b"); service.services = { requests: 40, certificates: 30 };
+ const outside = emptySubscope("outside"); outside.capabilities.scopes = 10;
+ assert.equal(recordedSistuLabCount({ labs: [emptyLab("a"), emptyLab("b")], subscopes: { rows: [scope, method, service, outside] } }), 1);
+});
+
+test("each recorded support and capability kind counts without requiring equipment", () => {
+ for (const [group, keys] of [["capabilities", ["scopes", "methods", "assurance"]], ["support", ["assets", "personnel", "documents", "environmentSeries", "cmc", "quality", "insitu"]]]) {
+  for (const key of keys) {
+   const row = emptySubscope("a"); row[group][key] = 1;
+   assert.equal(recordedSistuLabCount({ labs: [emptyLab("a")], subscopes: { rows: [row] } }), 1, group + "." + key);
+  }
+ }
+});
+
+test("recorded Sistu lab count falls back to existing support and deduplicates combined records", () => {
+ const equipment = { ...emptyLab("a"), equipment: 1 };
+ const personnel = { ...emptyLab("b"), personnel: 1 };
+ assert.equal(recordedSistuLabCount({ labs: [equipment, personnel, emptyLab("c")] }), 2);
+ const row = emptySubscope("a"); row.capabilities.methods = 1;
+ assert.equal(recordedSistuLabCount({ labs: [equipment, personnel], subscopes: { rows: [row, row] } }), 2);
+ assert.equal(recordedSistuLabCount({ labs: [], subscopes: { rows: [row] } }), 0);
+});
 
 test("same room name in different labs and units stays separate", () => {
  const rows = [{ laboratoryId: "a", room: "R.051", parameter: "PRESSURE", unit: "Pa" }, { laboratoryId: "b", room: "R.051", parameter: "PRESSURE", unit: "Pa" }, { laboratoryId: "a", room: "R.051", parameter: "PRESSURE", unit: "hPa" }];

@@ -109,7 +109,7 @@ func writeWorkbook(w *excelize.File, s Summary) error {
 		if err = w.SetColWidth(sheet, "A", "B", 28); err != nil {
 			return err
 		}
-		return nil
+		return w.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", end, len(data)+3))
 	}
 	headers := []any{"Laboratorium", "Sublingkup", "Kode", "Klaim lingkup", "Klaim draf", "Usulan", "Keputusan pada bukti", "Metode", "Instruksi induk", "Baru rujukan", "Penjaminan hasil", "Lulus dilaporkan", "Tidak lulus dilaporkan", "Klaim dengan acuan metode", "Alat terpetakan", "Kondisi alat kosong", "Personel terpetakan", "Dokumen terpetakan", "Seri lingkungan terpetakan", "CMC terpetakan", "Tindakan mutu", "Insitu", "Permohonan masuk", "Sertifikat terbit", "Tagihan bertanggal bayar (indikatif Rp)", "Pasangan tanggal sertifikat valid", "Median selang kalender (hari)", "P90 selang kalender (hari)"}
 	data := [][]any{}

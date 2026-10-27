@@ -69,3 +69,76 @@ func TestAggregateWorkbookContainsOnlyProjectionAndDefinitions(t *testing.T) {
 		t.Fatal("cutoff and observation time were conflated", definitions)
 	}
 }
+
+func TestAggregateWorkbookSerializesUsedRanges(t *testing.T) {
+	populated := Empty()
+	populated.Rows = []Row{{LaboratoryName: "Laboratorium Massa", Code: "massa", Name: "Massa"}, {LaboratoryName: "Laboratorium Massa", Code: "tekanan", Name: "Tekanan"}}
+	populated.Coverage = []Coverage{{Kind: "ASSET", Total: 2, Mapped: 1, Unmapped: 1}, {Kind: "DOCUMENT", Total: 1, Mapped: 1}}
+	populated.Notes = []string{"Kondisi kosong tetap tidak diketahui.", "Tagihan bersama tidak dibagi tanpa bukti."}
+	for _, tt := range []struct {
+		name       string
+		summary    Summary
+		dimensions map[string]string
+		rows       map[string]int
+	}{
+		{
+			name:       "populated",
+			summary:    populated,
+			dimensions: map[string]string{"Ringkasan Sublingkup": "A1:AB5", "Cakupan Data": "A1:G5", "Definisi": "A1:B17"},
+			rows:       map[string]int{"Ringkasan Sublingkup": 5, "Cakupan Data": 5, "Definisi": 17},
+		},
+		{
+			name:       "empty",
+			summary:    Empty(),
+			dimensions: map[string]string{"Ringkasan Sublingkup": "A1:AB3", "Cakupan Data": "A1:G3", "Definisi": "A1:B15"},
+			rows:       map[string]int{"Ringkasan Sublingkup": 3, "Cakupan Data": 3, "Definisi": 15},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, mode := range []string{"standalone", "append"} {
+				t.Run(mode, func(t *testing.T) {
+					var data []byte
+					var err error
+					if mode == "append" {
+						base := excelize.NewFile()
+						defer base.Close()
+						if err = base.SetCellValue("Sheet1", "C7", "Existing report"); err != nil {
+							t.Fatal(err)
+						}
+						buf, writeErr := base.WriteToBuffer()
+						if writeErr != nil {
+							t.Fatal(writeErr)
+						}
+						data, err = AppendWorkbook(buf.Bytes(), tt.summary)
+					} else {
+						data, err = Workbook(tt.summary)
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					w, err := excelize.OpenReader(bytes.NewReader(data))
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer w.Close()
+					for sheet, want := range tt.dimensions {
+						got, err := w.GetSheetDimension(sheet)
+						if err != nil || got != want {
+							t.Errorf("%s serialized dimension = %q, want %q: %v", sheet, got, want, err)
+						}
+						rows, err := w.GetRows(sheet)
+						if err != nil || len(rows) != tt.rows[sheet] {
+							t.Errorf("%s retained %d rows, want %d: %v", sheet, len(rows), tt.rows[sheet], err)
+						}
+					}
+					if mode == "append" {
+						value, err := w.GetCellValue("Sheet1", "C7")
+						if err != nil || value != "Existing report" {
+							t.Fatalf("existing report was changed: %q, %v", value, err)
+						}
+					}
+				})
+			}
+		})
+	}
+}

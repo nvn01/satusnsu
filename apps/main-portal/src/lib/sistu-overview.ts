@@ -8,6 +8,18 @@ export type RecentChange = { id: string; kind: string; recordedAt: string; actor
 export type Workbench = { review: OverviewObject[]; reviewTotal: number; recent: RecentChange[] };
 export type RecordCoverage = { kind: string; state: string; count: number };
 export type OverviewSummary = SistuSummary & { capabilities: SistuCapabilitySummary; works: WorkSummary; coverage: RecordCoverage[]; subscopes?: SubscopeSummary };
+
+export function recordedSistuLabCount(summary: Pick<OverviewSummary, "labs" | "subscopes">): number {
+ const authorized = new Set(summary.labs.map(lab => lab.id));
+ const recorded = new Set(summary.labs.filter(lab => [lab.equipment, lab.personnel, lab.documents, lab.series].some(count => count > 0)).map(lab => lab.id));
+ for (const row of summary.subscopes?.rows || []) {
+  if (!authorized.has(row.laboratoryId)) continue;
+  const { capabilities, support } = row;
+  if ([capabilities.scopes, capabilities.methods, capabilities.assurance, support.assets, support.personnel, support.documents, support.environmentSeries, support.cmc, support.quality, support.insitu].some(count => count > 0)) recorded.add(row.laboratoryId);
+ }
+ return recorded.size;
+}
+
 export const objectLabels: Record<string, string> = { ASSET: "Peralatan", PERSONNEL: "Personel", ENVIRONMENT: "Seri lingkungan", METHOD: "Metode", ASSURANCE: "Jaminan hasil", SCOPE: "Lingkup KAN", INSITU: "Insitu", IMPROVEMENT: "Peningkatan", CORRECTION: "Perbaikan", DOCUMENT: "Dokumen", CMC: "Pengajuan CMC" };
 export const changeLabels: Record<string, string> = { ASSET_CREATED: "Alat ditambahkan", ASSET_UPDATED: "Identitas alat diperbarui", CALIBRATION_RECORDED: "Kalibrasi dicatat", DOCUMENT_CREATED: "Dokumen ditambahkan", DOCUMENT_UPDATED: "Identitas dokumen diperbarui", VERSION_ADDED: "Versi bukti ditambahkan", DOCUMENT_LINKED: "Dokumen ditautkan", PERSONNEL_CREATED: "Personel ditambahkan", PERSONNEL_UPDATED: "Profil diperbarui", COMPETENCE_ADDED: "Bukti kompetensi dicatat", ENVIRONMENT_CREATED: "Seri pengamatan ditambahkan", ENVIRONMENT_UPDATED: "Status seri diperbarui", CAPABILITY_CREATED: "Rekaman kapabilitas ditambahkan", CAPABILITY_UPDATED: "Versi kapabilitas ditambahkan", EVIDENCE_LINKED: "Bukti ditautkan", EVIDENCE_CANCELLED: "Tautan bukti dibatalkan", WORK_CREATED: "Kegiatan ditambahkan", WORK_UPDATED: "Versi kegiatan ditambahkan" };
 Object.assign(changeLabels, { COMPETENCE_RECORDED: "Bukti kompetensi dicatat", ENVIRONMENT_IMPORTED: "Pengamatan diimpor", CAPABILITY_VERSIONED: "Versi kapabilitas ditambahkan", CAPABILITY_EVIDENCE_LINKED: "Bukti ditautkan", CAPABILITY_EVIDENCE_CANCELLED: "Tautan bukti dibatalkan", WORK_VERSION_RECORDED: "Versi kegiatan dicatat" });

@@ -1,5 +1,21 @@
 # Sistu laboratory workspaces
 
+## Meeting follow-ups: equipment, sources and task contexts
+
+Equipment adds a Maintenance view with `No | Lab | Pemeliharaan | Biaya` and a separate Recalibration Plans selection. Details/history retain period precision, source, estimated versus realized cost and optional asset links. A facility need not be represented by an invented instrument. Source workbook preview/apply is atomic and version checked. Recalibration plans do not overwrite the existing `kalibrasi_alat` records.
+
+Documents → Sources manages approved lab-owned Drive roots or manual file/ZIP imports. A captured document keeps immutable bytes, checksum, source identity/version and a same-lab document/version link. Workbook inventory/environment extraction and DOCX text extraction yield review candidates. PDF text extraction is available only when the runtime has `pdftotext`; otherwise PDF remains downloadable evidence. Legacy/encrypted/unsupported Office files remain source evidence until a supported parser or conversion is available.
+
+Server Drive access requires an institution-approved connection (`SISTU_DRIVE_SERVICE_ACCOUNT_JSON`, OAuth refresh credentials, or a short-lived access token) plus `SISTU_DRIVE_ALLOWED_ROOTS`, a JSON mapping of lab UUIDs to permitted root IDs. Browser input cannot extend this allowlist. A Codex Drive connection is independent of this server connection. No connection credentials are seeded by migrations.
+
+Fresh source authorization checks root membership, trashed/shortcut/download status and stable metadata before serving source-controlled captures or applying extracted candidates. Access loss fails closed, while previous source versions and history remain stored. Inactive sources are not served. Supported uploads are at most 8 MiB; ZIP expansion is limited to 100 files/32 MiB. Manual staging is bounded to 64 MiB, catalogue inventory to 5,000 entries. Authenticated file work uses one concurrent slot and a 90-second deadline.
+
+Current `lab_staff`, `lab_head`, `lab_executor` and `lab_supervisor` grants require current memberships. Accounts with multiple grants can select a task context from the account menu. The context cookie selects among live grants; it never grants a new role or laboratory. AKIP, lab and executive boundaries remain enforced per API action.
+
+For directors/deputy, order-derived requests/certificates/durations move to Services → Laboratories. Sistu recap and its export retain management evidence aggregates, including maintenance cost categories. The PIC's existing operational subscope view remains available. Customer–CMC review is linked from capabilities and restricted to the PIC's current lab; executive users receive aggregates only. See [AKIP workspace](akip-workspace.md).
+
+## Existing workspace modules
+
 Sistu shares the main portal, account and laboratory memberships. It is not a separate application. The modules are Overview, Personnel, Equipment, Environment, Capabilities & Methods, Quality Actions, and Documents. Equipment contains Inventory and Insitu. Capabilities & Methods contains Methods, Assurance results, CMC submissions, and KAN scope. The existing CMC route remains compatible; the same CMC records/editor/history are embedded in the laboratory workspace. Service feedback remains separate.
 
 ## Audience and access

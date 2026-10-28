@@ -41,6 +41,9 @@ func run() error {
 	case "00500":
 		role = "cooperation_snsu"
 		name = "PIC Tim Kerja Sama SNSU (sementara)"
+	case "00600":
+		role = "akip_reviewer"
+		name = akipTeamName
 	case "admin_data":
 		role = "admin_data_manager"
 		name = "Admin Data SNSU"
@@ -60,6 +63,13 @@ func run() error {
 		return fmt.Errorf("database unavailable")
 	}
 	defer db.Close()
+	if input.Username == "00600" {
+		if err := provisionAkipTeam(ctx, db, encoded); err != nil {
+			return err
+		}
+		fmt.Printf("Provisioned %s (%s)\n", input.Username, role)
+		return nil
+	}
 	if input.Username == "admin_data" {
 		if err := provisionDataAdmin(ctx, db, encoded); err != nil {
 			return err

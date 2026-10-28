@@ -1,0 +1,68 @@
+export type SubscopePresentation = "combined" | "management" | "services";
+
+export function subscopePresentationViews(presentation: SubscopePresentation): [string, string][] {
+  const views: [string, string][] = [["services", "Layanan"], ["capabilities", "Kapabilitas"], ["support", "Dukungan tercatat"]];
+  return views.filter(([key]) => presentation === "combined" || (presentation === "services" ? key === "services" : key !== "services"));
+}
+
+export function selectedSubscopeView(presentation: SubscopePresentation, requested: string | null): string {
+  const views = subscopePresentationViews(presentation);
+  return views.some(([key]) => key === requested) ? requested! : views[0][0];
+}
+
+// Exact source-field aliases to the canonical laboratory codes already seeded
+// in the application. Unknown URL values never broaden the request to all labs.
+const laboratoryCodes: Record<string, string> = {
+  massa: "SNSU-MASSA", panjang: "SNSU-PANJANG", akustik: "SNSU-AKUSTIK-VIBRASI",
+  radiasipengion: "SNSU-RADIASI-PENGION", biologi: "SNSU-BIOLOGI",
+  pr: "SNSU-FOTOMETRI-RADIOMETRI", kelistrikan: "SNSU-KELISTRIKAN",
+  "waktu&frekuensi": "SNSU-WAKTU-FREKUENSI", suhu: "SNSU-SUHU", metkim: "SNSU-KIMIA",
+};
+
+export function serviceSubscopeQuery(params: Pick<URLSearchParams, "get">, laboratories?: { id: string; code: string; field?: string }[]): URLSearchParams | null {
+  const raw = params.get("lab") || "";
+  let lab = raw;
+  if (raw) {
+    const code = laboratoryCodes[raw] || raw;
+    if (laboratories) {
+      const found = laboratories.find(item => item.id === raw || item.code === code || item.field === raw);
+      if (!found) return null;
+      lab = found.id;
+    } else if (laboratoryCodes[raw] || Object.values(laboratoryCodes).includes(raw)) lab = code;
+    else if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) return null;
+  }
+  const query = new URLSearchParams({ lab, year: params.get("year") || "2026", directorate: params.get("directorate") || "" });
+  for (const key of ["subscope", "measurement"]) { const value = params.get(key); if (value) query.set(key, value); }
+  return query;
+}
+
+export function servicesSubscopeHref(params: Pick<URLSearchParams, "get">, laboratories: { id: string; code: string; field?: string }[]): string | null {
+  const query = serviceSubscopeQuery(params, laboratories);
+  if (!query) return null;
+  const lab = laboratories.find(item => item.id === query.get("lab"));
+  if (lab) query.set("lab", lab.field || Object.entries(laboratoryCodes).find(([, code]) => code === lab.code)?.[0] || lab.id);
+  return "/services/laboratories?" + query;
+}
+
+export function serviceOrderSource(params: Pick<URLSearchParams, "get">, laboratory?: { id: string; code: string }): Record<string, string> | null {
+  const raw = params.get("lab") || "";
+  const field = raw ? Object.entries(laboratoryCodes).find(([field, code]) => raw === field || raw === code || laboratory !== undefined && raw === laboratory.id && laboratory.code === code)?.[0] : "";
+  if (raw && !field) return null;
+  const year = params.get("year") || "2026";
+  const source: Record<string, string> = { view: "services", metric: "requests", kind: "kalibrasi", cohort: "registered", field: field || "", directorate: params.get("directorate") || "", year: year.includes(",") ? "0" : year };
+  if (year.includes(",")) { source.years = year; source.compareYears = "1"; }
+  for (const key of ["subscope", "measurement"]) { const value = params.get(key); if (value) source[key] = value; }
+  return source;
+}
+
+export type CustomerRelationYear = { year: number; total: number; external: number; internal: number; interlab: number };
+export function customerRelationTotals(rows: CustomerRelationYear[], year: string) {
+  const totals = { total: 0, external: 0, internal: 0, interlab: 0, unknown: 0 };
+  const years = new Set(year.split(","));
+  for (const row of rows) {
+    if (year !== "0" && !years.has(String(row.year))) continue;
+    totals.total += row.total; totals.external += row.external; totals.internal += row.internal; totals.interlab += row.interlab;
+    totals.unknown += Math.max(0, row.total - row.external - row.internal - row.interlab);
+  }
+  return totals;
+}

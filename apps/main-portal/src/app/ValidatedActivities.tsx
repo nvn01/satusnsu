@@ -12,6 +12,7 @@ type Chart = {
   kind: string; label: string; count: number; quarterly: number[];
   people?: { name: string; count: number; quarterly: number[] }[];
   sourceRows: number; linkedRows: number; ambiguous: number; unmatched: number; outsideScope: number; undated: number;
+  certificates?: number; authorizationYears?: Record<string, number>;
 };
 type Summary = {
   year: number; through: string; field: string; unit: string; fields: string[];
@@ -84,13 +85,14 @@ export default function ValidatedActivities() {
       return <article className={styles.card} key={chart.kind}>
         <button type="button" className={styles.cardTitle} onClick={() => open(chart)}><span>{chart.label}</span><b aria-hidden="true">↗</b></button>
         <strong>{number(chart.count)}</strong><small>kejadian bertanggal sampai {summary.through}</small>
+        {chart.kind === "revisi" && typeof chart.certificates === "number" && <small>{number(chart.certificates)} nomor sertifikat unik · pengesahan asal {Object.entries(chart.authorizationYears || {}).sort(([a], [b]) => a.localeCompare(b)).map(([year, count]) => `${year === "unknown" ? "belum diketahui" : year}: ${number(count)}`).join(" · ") || "belum tersedia"}</small>}
         <DashboardChartPreview className={styles.bars} label={`${chart.label} menurut triwulan`} onOpen={() => open(chart)}>{chart.quarterly.map((count, index) => <button type="button" key={quarters[index]} onClick={() => open(chart)} aria-label={`${chart.label} ${quarters[index]}: ${number(count)} catatan`} title={`${quarters[index]}: ${number(count)}`}><span className={styles.barTrack}><i style={{ height: `${count / max * 100}%`, background: accent }} /></span><span>{quarters[index]}</span><b>{number(count)}</b></button>)}</DashboardChartPreview>
       </article>;
     })}</div>
 
     {selection && typeof document !== "undefined" ? createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="validated-detail-title">
       <div className={styles.modalHeader}><div><small>BARIS PEMBENTUK · {summary.through}</small><h2 id="validated-detail-title">{selection.chart.label}{selection.quarter ? ` · ${quarters[selection.quarter - 1]}` : " · 2026"}</h2></div><button type="button" onClick={close} aria-label="Tutup rincian">×</button></div>
-      <div className={styles.modalBody}><RecordTable key={`${selection.chart.kind}:${selection.quarter}:${summary.field}:${summary.through}`} source={{ view: "validated", chartId: "validated-quarters", kind: selection.chart.kind, quarter: selection.quarter, field: summary.field, through: summary.through }} description="Baris pembentuk aktivitas yang sudah terhubung ke sertifikat tervalidasi. Nama dan alasan mengikuti teks sumber." badge={selection.quarter ? quarters[selection.quarter - 1] : "Seluruh triwulan"} initialGroup="Triwulan" /></div>
+      <div className={styles.modalBody}><RecordTable key={`${selection.chart.kind}:${selection.quarter}:${summary.field}:${summary.through}`} source={{ view: "validated", chartId: "validated-quarters", kind: selection.chart.kind, quarter: selection.quarter, field: summary.field, through: summary.through }} description={selection.chart.kind === "revisi" ? "Satu baris per aktivitas revisi menurut tanggal kejadian. Tanggal/tahun pengesahan sertifikat asal tetap terpisah, termasuk tahun sebelumnya dan yang belum diketahui. Revisi bukan otomatis kesalahan laboratorium." : "Baris pembentuk aktivitas yang sudah terhubung ke sertifikat tervalidasi. Nama dan alasan mengikuti teks sumber."} badge={selection.quarter ? quarters[selection.quarter - 1] : "Seluruh triwulan"} initialGroup="Triwulan" /></div>
     </div>, document.body) : null}
   </section>;
 }

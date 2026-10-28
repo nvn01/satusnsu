@@ -9,9 +9,19 @@ import (
 )
 
 func Workbook(s Summary) ([]byte, error) {
+	return WorkbookPresentation(s, "combined")
+}
+
+func WorkbookPresentation(s Summary, presentation string) ([]byte, error) {
+	if presentation == "" {
+		presentation = "combined"
+	}
+	if presentation != "combined" && presentation != "management" && presentation != "services" {
+		return nil, fmt.Errorf("Penyajian sublingkup tidak valid")
+	}
 	w := excelize.NewFile()
 	defer w.Close()
-	if err := writeWorkbook(w, s); err != nil {
+	if err := writeWorkbookPresentation(w, s, presentation); err != nil {
 		return nil, err
 	}
 	if idx, err := w.GetSheetIndex("Sheet1"); err == nil && idx >= 0 && len(w.GetSheetList()) > 1 {
@@ -63,6 +73,10 @@ func newSheet(w *excelize.File, requested string) (string, error) {
 }
 
 func writeWorkbook(w *excelize.File, s Summary) error {
+	return writeWorkbookPresentation(w, s, "combined")
+}
+
+func writeWorkbookPresentation(w *excelize.File, s Summary, presentation string) error {
 	header, err := w.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF", Family: "Calibri", Size: 11}, Fill: excelize.Fill{Type: "pattern", Color: []string{"2E6B50"}, Pattern: 1}, Alignment: &excelize.Alignment{WrapText: true, Vertical: "center"}, Border: []excelize.Border{{Type: "bottom", Color: "BBBBBB", Style: 1}}})
 	if err != nil {
 		return err
@@ -112,6 +126,17 @@ func writeWorkbook(w *excelize.File, s Summary) error {
 		return w.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", end, len(data)+3))
 	}
 	headers := []any{"Laboratorium", "Sublingkup", "Kode", "Klaim lingkup", "Klaim draf", "Usulan", "Keputusan pada bukti", "Metode", "Instruksi induk", "Baru rujukan", "Penjaminan hasil", "Lulus dilaporkan", "Tidak lulus dilaporkan", "Klaim dengan acuan metode", "Alat terpetakan", "Kondisi alat kosong", "Personel terpetakan", "Dokumen terpetakan", "Seri lingkungan terpetakan", "CMC terpetakan", "Tindakan mutu", "Insitu", "Permohonan masuk", "Sertifikat terbit", "Tagihan bertanggal bayar (indikatif Rp)", "Pasangan tanggal sertifikat valid", "Median selang kalender (hari)", "P90 selang kalender (hari)"}
+	project := func(values []any) []any {
+		switch presentation {
+		case "management":
+			return values[:22]
+		case "services":
+			return append(append([]any{}, values[:3]...), values[22:]...)
+		default:
+			return values
+		}
+	}
+	headers = project(headers)
 	data := [][]any{}
 	for _, r := range s.Rows {
 		c, p, v := r.Capabilities, r.Support, r.Services
@@ -122,13 +147,17 @@ func writeWorkbook(w *excelize.File, s Summary) error {
 		if v.P90Days != nil {
 			p90 = *v.P90Days
 		}
-		data = append(data, []any{r.LaboratoryName, r.Name, r.Code, c.Scopes, c.ScopeDrafts, c.ScopeProposals, c.ScopeDecisions, c.Methods, c.MethodPrimary, c.MethodReference, c.Assurance, c.AssurancePass, c.AssuranceFail, c.WithReferenceMethod, p.Assets, p.AssetsUnknownCondition, p.Personnel, p.Documents, p.EnvironmentSeries, p.CMC, p.Quality, p.Insitu, v.Requests, v.Certificates, v.PaidBillingIndicative, v.DatedCertificates, median, p90})
+		data = append(data, project([]any{r.LaboratoryName, r.Name, r.Code, c.Scopes, c.ScopeDrafts, c.ScopeProposals, c.ScopeDecisions, c.Methods, c.MethodPrimary, c.MethodReference, c.Assurance, c.AssurancePass, c.AssuranceFail, c.WithReferenceMethod, p.Assets, p.AssetsUnknownCondition, p.Personnel, p.Documents, p.EnvironmentSeries, p.CMC, p.Quality, p.Insitu, v.Requests, v.Certificates, v.PaidBillingIndicative, v.DatedCertificates, median, p90}))
 	}
 	if err = write("Ringkasan Sublingkup", headers, data); err != nil {
 		return err
 	}
 	coverage := [][]any{}
 	for _, c := range s.Coverage {
+		serviceKind := c.Kind == "REQUEST" || c.Kind == "CERTIFICATE" || c.Kind == "CATALOG"
+		if presentation == "management" && serviceKind || presentation == "services" && !serviceKind {
+			continue
+		}
 		coverage = append(coverage, []any{c.Kind, c.Total, c.Mapped, c.Unmapped, c.Ambiguous, c.Excluded, c.MultiScope})
 	}
 	if err = write("Cakupan Data", []any{"Jenis rekaman", "Identitas unik", "Terpetakan", "Belum terpetakan", "Ambigu", "Di luar cakupan", "Mendukung lebih dari satu sublingkup"}, coverage); err != nil {
@@ -138,7 +167,25 @@ func writeWorkbook(w *excelize.File, s Summary) error {
 	if s.Periods.SourceCutoff == "" {
 		definitions[7][1] = "Belum diketahui; waktu pengambilan rekap bukan cutoff sumber."
 	}
+	if presentation != "combined" {
+		selected := [][]any{}
+		for _, definition := range definitions {
+			label := fmt.Sprint(definition[0])
+			serviceLabel := label == "Basis layanan" || label == "Selang kalender sertifikat" || label == "Tanggal daftar terakhir pada cakupan" || label == "Tanggal pengesahan terakhir pada cakupan"
+			if presentation == "management" && serviceLabel || presentation == "services" && label == "Basis rekaman" {
+				continue
+			}
+			selected = append(selected, definition)
+		}
+		definitions = append(selected, []any{"Penyajian", presentation})
+	}
 	for i, note := range s.Notes {
+		if presentation == "management" {
+			lower := strings.ToLower(note)
+			if strings.Contains(lower, "permohonan") || strings.Contains(lower, "tagihan") || strings.Contains(lower, "tanggal pengesahan") || strings.Contains(lower, "selang kalender") {
+				continue
+			}
+		}
 		definitions = append(definitions, []any{fmt.Sprintf("Catatan %d", i+1), strings.TrimSpace(note)})
 	}
 	return write("Definisi", []any{"Istilah", "Definisi / cakupan"}, definitions)

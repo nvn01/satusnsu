@@ -132,6 +132,12 @@ enum LabRecordStatus {
 }
 
 model Laboratory {
+  documentSources SistuDocumentSource[]
+  documentSourceFiles SistuSourceFile[]
+  documentIngestions SistuDocumentIngestion[]
+  documentSourceEvents SistuSourceEvent[]
+  maintenancePlans LaboratoryMaintenancePlan[]
+  cmcCoverageReviews CustomerCmcCoverageReview[]
   id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code            String          @unique @db.VarChar(64) @map("kode")
   slug            String          @unique @db.VarChar(64)
@@ -170,6 +176,12 @@ model Laboratory {
 }
 
 model User {
+  documentSourcesCreated SistuDocumentSource[]
+  documentIngestionsCreated SistuDocumentIngestion[] @relation("IngestionCreator")
+  documentIngestionsReviewed SistuDocumentIngestion[] @relation("IngestionReviewer")
+  documentSourceEvents SistuSourceEvent[]
+  maintenancePlanVersions LaboratoryMaintenanceVersion[]
+  cmcCoverageReviews CustomerCmcCoverageReview[]
   id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   username           String        @unique @db.VarChar(64) @map("nama_pengguna")
   displayName        String        @map("nama_tampilan")
@@ -212,6 +224,12 @@ model User {
   operationalSettings        OperationalSettings[]
   catalogueSubscopeMappings CatalogueSubscopeMapping[]
   subscopeMappingHistory SubscopeMappingHistory[]
+
+  akipVersions AkipRecordVersion[]
+  akipReviews AkipReview[]
+  akipPublications AkipPublication[]
+  akipApplications AkipImportApplied[]
+  akipActions AkipAction[]
 
   @@map("pengguna")
 }
@@ -431,6 +449,7 @@ model AdminDataTelemetry {
 
 
 model LabAsset {
+  maintenancePlanVersions LaboratoryMaintenanceVersion[]
   id                       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   laboratoryId             String      @map("laboratorium_id") @db.Uuid
   custodianUserId          String?     @map("pengguna_penanggung_jawab_id") @db.Uuid
@@ -545,6 +564,7 @@ model Attachment {
 }
 
 model LabDocument {
+  sourceFiles SistuSourceFile[]
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   laboratoryId String @map("laboratorium_id") @db.Uuid
   title String @map("judul")
@@ -570,6 +590,9 @@ model LabDocument {
 }
 
 model LabDocumentVersion {
+  sourceFiles SistuSourceFile[]
+  sourceCaptures SistuSourceCapture[]
+  sourceIngestions SistuDocumentIngestion[]
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   documentId String @map("dokumen_id") @db.Uuid
   sequence Int @map("urutan")
@@ -911,6 +934,9 @@ model ImportBatch {
   spartaCandidateBaselines SpartaCandidate[]
   spartaPublications SpartaPublication[]
 
+  akipImport AkipImport?
+  akipActions AkipAction[]
+
   @@unique([sourceSystem, fileChecksum])
   @@index([laboratoryId, uploadedAt])
   @@index([sourceSystem, status])
@@ -1146,6 +1172,7 @@ model OperationalSettings {
 }
 
 model ImportRow {
+  cmcCoverageReviews CustomerCmcCoverageReview[]
   id               BigInt   @id @default(autoincrement())
   importBatchId    String   @map("batch_impor_id") @db.Uuid
   sourceSheet      String?  @map("lembar_sumber")
@@ -1164,6 +1191,9 @@ model ImportRow {
   rincianLayanan  RincianLayanan?
   cmcCapability   CmcCapability?
   feedbackSources FeedbackFollowupSource[]
+
+  akipVersions AkipRecordVersion[]
+  akipCandidates AkipImportCandidate[]
 
   @@unique([importBatchId, sourceSheet, sourceRowNumber])
   @@index([importBatchId, validationState])
@@ -1216,6 +1246,7 @@ model CertificateFact {
 // One service request per durable source identifier. Order numbers are not
 // unique in SPARTA and must never be used as this table's primary identity.
 model PermohonanLayanan {
+  cmcCoverageReviews CustomerCmcCoverageReview[]
   sourcePresent       Boolean   @default(true) @map("ada_di_snapshot")
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sumber              String    @db.VarChar(32)
@@ -1820,4 +1851,297 @@ model KnowledgePublication {
   @@index([directorateCode, publicationType, publishedAt])
   @@index([laboratoryId, status])
   @@map("publikasi_pengetahuan")
+}
+
+// AKIP uses the shared source ledger. Definitions, reviewed values and source
+// reports are retained in immutable typed versions; published versions are pinned.
+model AkipRecord {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind String @map("jenis") @db.VarChar(32)
+  scope String @map("cakupan") @db.VarChar(8)
+  year Int @map("tahun")
+  period String @default("") @map("periode") @db.VarChar(7)
+  sourceKey String @map("kunci_sumber") @db.VarChar(128)
+  revision Int @default(0) @map("revisi")
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  versions AkipRecordVersion[]
+  publications AkipPublication[]
+  actions AkipAction[]
+  @@unique([kind,scope,year,period,sourceKey])
+  @@index([year,scope,kind,period],map:"akip_rekaman_filter_idx")
+  @@map("akip_rekaman")
+}
+
+model AkipRecordVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  sequence Int @map("urutan")
+  data Json
+  fingerprint String @map("sidik_data") @db.Char(64)
+  sourceReference String @map("referensi_sumber")
+  importRowId BigInt? @map("baris_impor_id")
+  actorId String @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  record AkipRecord @relation(fields:[recordId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  sourceRow ImportRow? @relation(fields:[importRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  reviews AkipReview[]
+  publications AkipPublication[] @relation("AkipPublishedVersion")
+  application AkipImportApplied?
+  actions AkipAction[]
+  @@unique([recordId,sequence])
+  @@unique([recordId,id])
+  @@index([importRowId],map:"akip_versi_sumber_idx")
+  @@map("akip_versi_rekaman")
+}
+
+model AkipReview {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  versionId String @map("versi_id") @db.Uuid
+  decision String @map("keputusan") @db.VarChar(16)
+  note String @map("catatan")
+  actorId String @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  version AkipRecordVersion @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  publications AkipPublication[]
+  @@index([versionId,recordedAt(sort:Desc),id],map:"akip_review_versi_idx")
+  @@map("akip_review")
+}
+
+model AkipPublication {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  versionId String @unique @map("versi_id") @db.Uuid
+  reviewId String @map("review_id") @db.Uuid
+  note String @map("catatan")
+  actorId String @map("aktor_id") @db.Uuid
+  publishedAt DateTime @default(now()) @map("diterbitkan_pada") @db.Timestamptz(6)
+  record AkipRecord @relation(fields:[recordId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  version AkipRecordVersion @relation("AkipPublishedVersion",fields:[recordId,versionId],references:[recordId,id],onDelete:Restrict,onUpdate:NoAction)
+  review AkipReview @relation(fields:[reviewId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@index([recordId,publishedAt(sort:Desc),id],map:"akip_publikasi_rekaman_idx")
+  @@map("akip_publikasi")
+}
+
+model AkipImport {
+  batchId String @id @map("batch_id") @db.Uuid
+  year Int @map("tahun")
+  period String @default("") @map("periode") @db.VarChar(7)
+  scope String @map("cakupan") @db.VarChar(8)
+  state String @default("PREVIEW") @map("status") @db.VarChar(16)
+  revision Int @default(1) @map("revisi")
+  warnings Json @default("[]") @map("peringatan")
+  content Bytes @map("isi_berkas") @db.ByteA
+  batch ImportBatch @relation(fields:[batchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@map("akip_impor")
+}
+
+model AkipImportCandidate {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceRowId BigInt @map("baris_id")
+  kind String @map("jenis") @db.VarChar(32)
+  scope String @map("cakupan") @db.VarChar(8)
+  year Int @map("tahun")
+  period String @default("") @map("periode") @db.VarChar(7)
+  sourceKey String @map("kunci_sumber") @db.VarChar(128)
+  classification String @map("klasifikasi") @db.VarChar(16)
+  data Json
+  sourceRow ImportRow @relation(fields:[sourceRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  application AkipImportApplied?
+  @@unique([sourceRowId,kind,scope,year,period,sourceKey])
+  @@index([sourceRowId,classification],map:"akip_kandidat_baris_idx")
+  @@map("akip_kandidat_impor")
+}
+
+model AkipImportApplied {
+  candidateId String @id @map("kandidat_id") @db.Uuid
+  versionId String @unique @map("versi_id") @db.Uuid
+  actorId String @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  candidate AkipImportCandidate @relation(fields:[candidateId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  version AkipRecordVersion @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@map("akip_impor_diterapkan")
+}
+
+model AkipAction {
+  requestId String @id @map("id_permintaan") @db.Uuid
+  actorId String @map("aktor_id") @db.Uuid
+  kind String @map("jenis") @db.VarChar(24)
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  recordId String? @map("rekaman_id") @db.Uuid
+  versionId String? @map("versi_id") @db.Uuid
+  batchId String? @map("batch_id") @db.Uuid
+  result Json @map("hasil")
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  record AkipRecord? @relation(fields:[recordId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  version AkipRecordVersion? @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  batch ImportBatch? @relation(fields:[batchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@index([recordId,recordedAt(sort:Desc)],map:"akip_tindakan_rekaman_idx")
+  @@map("akip_tindakan")
+}
+
+model SistuDocumentSource {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  provider String @map("jenis") @db.VarChar(16)
+  name String @map("nama") @db.VarChar(160)
+  rootId String? @map("folder_induk") @db.VarChar(160)
+  active Boolean @default(true) @map("aktif")
+  revision Int @default(1) @map("revisi")
+  checkedAt DateTime? @map("diperiksa_pada") @db.Timestamptz(6)
+  checkStatus String @default("NOT_CHECKED") @map("status_pemeriksaan") @db.VarChar(32)
+  checkMessage String? @map("pesan_pemeriksaan")
+  createdBy String @map("dibuat_oleh") @db.Uuid
+  requestId String @unique @map("id_permintaan") @db.Uuid
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
+  creator User @relation(fields:[createdBy],references:[id],onDelete:Restrict)
+  files SistuSourceFile[]
+  events SistuSourceEvent[]
+  @@unique([id,laboratoryId])
+  @@unique([laboratoryId,provider,rootId])
+  @@map("sumber_dokumen_sistu")
+}
+model SistuSourceFile {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceId String @map("sumber_id") @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  sourceFileId String @map("id_berkas_sumber") @db.VarChar(200)
+  path String @map("jalur")
+  fileName String @map("nama_berkas")
+  mediaType String @map("jenis_media") @db.VarChar(160)
+  sourceVersion String @default("") @map("versi_sumber") @db.VarChar(160)
+  capturedVersion String? @map("versi_diambil") @db.VarChar(160)
+  modifiedAt DateTime? @map("diubah_di_sumber") @db.Timestamptz(6)
+  sizeBytes BigInt? @map("ukuran_bita")
+  status String @default("AVAILABLE") @map("status") @db.VarChar(32)
+  note String? @map("catatan")
+  documentId String? @map("dokumen_id") @db.Uuid
+  documentVersionId String? @map("versi_dokumen_id") @db.Uuid
+  checksum String? @map("checksum_sha256") @db.Char(64)
+  stagedContent Bytes? @map("isi_titipan") @db.ByteA
+  seenAt DateTime @default(now()) @map("terlihat_pada") @db.Timestamptz(6)
+  capturedAt DateTime? @map("diambil_pada") @db.Timestamptz(6)
+  source SistuDocumentSource @relation(fields:[sourceId,laboratoryId],references:[id,laboratoryId],onDelete:Restrict)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
+  document LabDocument? @relation(fields:[documentId],references:[id],onDelete:Restrict)
+  documentVersion LabDocumentVersion? @relation(fields:[documentVersionId],references:[id],onDelete:Restrict)
+  captures SistuSourceCapture[]
+  @@unique([sourceId,sourceFileId])
+  @@index([laboratoryId,sourceId,status],map:"berkas_sumber_sistu_lab_idx")
+  @@map("berkas_sumber_sistu")
+}
+model SistuSourceCapture {
+  sourceFileId String @map("berkas_id") @db.Uuid
+  documentVersionId String @map("versi_dokumen_id") @db.Uuid
+  sourceVersion String @map("versi_sumber") @db.VarChar(160)
+  checksum String @map("checksum_sha256") @db.Char(64)
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  file SistuSourceFile @relation(fields:[sourceFileId],references:[id],onDelete:Restrict)
+  documentVersion LabDocumentVersion @relation(fields:[documentVersionId],references:[id],onDelete:Restrict)
+  @@id([sourceFileId,documentVersionId])
+  @@map("versi_berkas_sumber_sistu")
+}
+model SistuDocumentIngestion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  documentVersionId String @map("versi_dokumen_id") @db.Uuid
+  kind String @map("jenis") @db.VarChar(24)
+  config Json @map("konfigurasi") @db.JsonB
+  preview Json @map("hasil") @db.JsonB
+  status String @default("PREVIEW") @map("status") @db.VarChar(16)
+  createdBy String @map("dibuat_oleh") @db.Uuid
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  reviewedBy String? @map("ditinjau_oleh") @db.Uuid
+  reviewedAt DateTime? @map("ditinjau_pada") @db.Timestamptz(6)
+  requestId String? @unique @map("id_permintaan") @db.Uuid
+  reviewHash String? @map("hash_tinjauan") @db.Char(64)
+  applicationResult Json? @map("hasil_penerapan") @db.JsonB
+  reviewReason String? @map("alasan_tinjauan")
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
+  documentVersion LabDocumentVersion @relation(fields:[documentVersionId],references:[id],onDelete:Restrict)
+  creator User @relation("IngestionCreator",fields:[createdBy],references:[id],onDelete:Restrict)
+  reviewer User? @relation("IngestionReviewer",fields:[reviewedBy],references:[id],onDelete:Restrict)
+  events SistuSourceEvent[]
+  @@unique([id,laboratoryId])
+  @@index([laboratoryId,status,createdAt(sort:Desc)],map:"ekstraksi_dokumen_sistu_lab_idx")
+  @@map("ekstraksi_dokumen_sistu")
+}
+model SistuSourceEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  sourceId String? @map("sumber_id") @db.Uuid
+  ingestionId String? @map("ekstraksi_id") @db.Uuid
+  actorId String @map("aktor_id") @db.Uuid
+  kind String @map("jenis") @db.VarChar(48)
+  snapshot Json @map("rekaman") @db.JsonB
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
+  source SistuDocumentSource? @relation(fields:[sourceId,laboratoryId],references:[id,laboratoryId],onDelete:Restrict,onUpdate:NoAction)
+  ingestion SistuDocumentIngestion? @relation(fields:[ingestionId,laboratoryId],references:[id,laboratoryId],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  @@map("riwayat_sumber_sistu")
+}
+
+model LaboratoryMaintenancePlan {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  kind String @map("jenis") @db.VarChar(24)
+  sourceKey String @map("kunci_sumber")
+  revision Int @default(0) @map("revisi")
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
+  versions LaboratoryMaintenanceVersion[]
+  @@unique([laboratoryId,kind,sourceKey])
+  @@index([laboratoryId,kind],map:"rencana_pemeliharaan_lab_scope_idx")
+  @@map("rencana_pemeliharaan_lab")
+}
+model LaboratoryMaintenanceVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  sequence Int @map("urutan")
+  assetId String? @map("alat_id") @db.Uuid
+  data Json
+  contentHash String @map("hash_isi") @db.Char(64)
+  reason String @map("alasan")
+  actorId String @map("aktor_id") @db.Uuid
+  requestId String @unique @map("id_permintaan") @db.Uuid
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  record LaboratoryMaintenancePlan @relation(fields:[recordId],references:[id],onDelete:Restrict)
+  asset LabAsset? @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  @@unique([recordId,sequence])
+  @@map("versi_rencana_pemeliharaan_lab")
+}
+model CustomerCmcCoverageReview {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  serviceId String @map("permohonan_id") @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  sequence Int @map("urutan")
+  category String @map("kategori") @db.VarChar(24)
+  publishedCmcId String? @map("id_cmc_kcdb")
+  cmcSourceRowId BigInt? @map("baris_cmc_sumber_id")
+  data Json
+  serviceHash String @map("hash_permohonan") @db.Char(64)
+  cmcHash String? @map("hash_cmc") @db.Char(64)
+  reason String @map("alasan")
+  actorId String @map("aktor_id") @db.Uuid
+  requestId String @unique @map("id_permintaan") @db.Uuid
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  service PermohonanLayanan @relation(fields:[serviceId],references:[id],onDelete:Restrict)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
+  cmcSourceRow ImportRow? @relation(fields:[cmcSourceRowId],references:[id],onDelete:Restrict)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  @@unique([serviceId,sequence])
+  @@index([laboratoryId,serviceId,sequence(sort:Desc)],map:"tinjauan_cakupan_cmc_scope_idx")
+  @@map("tinjauan_cakupan_cmc")
 }

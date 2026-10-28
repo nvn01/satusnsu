@@ -15,6 +15,7 @@ type explorationRequest struct {
 	Year                                                                                                                                int
 	Address                                                                                                                             string
 	Insitu                                                                                                                              *bool
+	Manufacturer, Model, Serial, Certificate                                                                                            string
 }
 type servicePoint struct {
 	Label string `json:"label"`
@@ -64,17 +65,18 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
 	var reference string
 	// The last observed workflow date is an age reference, not a claimed live
 	// SPARTA snapshot date. Never age queues against the browser's current day.
-	err := api.db.QueryRow(ctx, `SELECT GREATEST(max(p.tanggal_daftar),max(p.tanggal_selesai_pengukuran),max(p.tanggal_selesai_laporan),max(p.tanggal_verifikasi))::text FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&reference)
+	err := api.db.QueryRow(ctx, `SELECT GREATEST(max(p.tanggal_daftar),max(p.tanggal_selesai_pengukuran),max(p.tanggal_selesai_laporan),max(p.tanggal_verifikasi))::text FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id LEFT JOIN laboratorium l ON l.id=COALESCE(p.laboratorium_id,k.laboratorium_id) WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1)`, directorateScope(ctx)).Scan(&reference)
 	if err != nil {
 		return nil, "", err
 	}
 	rows, err := api.db.Query(ctx, `SELECT p.id::text,p.id_sumber,COALESCE(p.tabel_sumber,''),p.jenis_layanan,
-        COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,''),COALESCE(p.nomor_pesanan,''),COALESCE(p.nomor_registrasi,''),
+        COALESCE(NULLIF(p.bidang_sumber,''),k.bidang_sumber,''),COALESCE(l.kode_direktorat::text,''),COALESCE(p.nomor_pesanan,''),COALESCE(p.nomor_registrasi,''),
         COALESCE(p.nama_pemilik,''),COALESCE(p.nama_alat,''),COALESCE(p.parameter,''),COALESCE(p.status_sumber,''),COALESCE(p.status_analitik,''),
         COALESCE(p.tanggal_daftar::text,''),COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
         COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(p.tanggal_pengesahan_sumber::text,''),
-        COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0),COALESCE(p.alamat_pemilik,''),p.insitu
-        FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+        COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0),COALESCE(p.alamat_pemilik,''),p.insitu,
+        COALESCE(p.merek,''),COALESCE(p.model,''),COALESCE(p.nomor_seri,''),COALESCE(p.nomor_sertifikat_sumber,'')
+        FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id LEFT JOIN laboratorium l ON l.id=COALESCE(p.laboratorium_id,k.laboratorium_id)
 		WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id`, directorateScope(ctx))
 	if err != nil {
 		return nil, "", err
@@ -83,7 +85,7 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
 	result := []explorationRequest{}
 	for rows.Next() {
 		var p explorationRequest
-		if err := rows.Scan(&p.ID, &p.SourceID, &p.SourceTable, &p.Kind, &p.Field, &p.Directorate, &p.Order, &p.Registration, &p.Customer, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.Registered, &p.Started, &p.Finished, &p.Reported, &p.Verified, &p.CertificateDate, &p.Year, &p.Address, &p.Insitu); err != nil {
+		if err := rows.Scan(&p.ID, &p.SourceID, &p.SourceTable, &p.Kind, &p.Field, &p.Directorate, &p.Order, &p.Registration, &p.Customer, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.Registered, &p.Started, &p.Finished, &p.Reported, &p.Verified, &p.CertificateDate, &p.Year, &p.Address, &p.Insitu, &p.Manufacturer, &p.Model, &p.Serial, &p.Certificate); err != nil {
 			return nil, "", err
 		}
 		p.Field = sourceField(p.Field)
@@ -96,6 +98,18 @@ func selectServiceRequests(items []explorationRequest, year int, field, kind str
 	for _, p := range items {
 		if (year == 0 || p.Year == year) && (field == "" || p.Field == field) && (kind == "" || p.Kind == kind) {
 			result = append(result, p)
+		}
+	}
+	return result
+}
+
+// This matches subscope aggregate requests: a recorded registration date is
+// required. Generic historical service tables keep their existing year fallback.
+func selectRegisteredServiceRequests(items []explorationRequest) []explorationRequest {
+	result := []explorationRequest{}
+	for _, item := range items {
+		if item.Registered != "" {
+			result = append(result, item)
 		}
 	}
 	return result

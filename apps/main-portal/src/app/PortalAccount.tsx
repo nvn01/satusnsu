@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { apiFetch } from "../lib/portal-api";
 import type { PortalProfile } from "../lib/executive-pages";
 
-type Account = { username: string; displayName: string; jobTitle: string; role: string; profile: PortalProfile; sessionExpiresAt: string; laboratories?: { id: string; code: string; name: string }[] };
+type Account = { username: string; displayName: string; jobTitle: string; role: string; roles?: { role: string; profile: PortalProfile; label: string }[]; profile: PortalProfile; sessionExpiresAt: string; laboratories?: { id: string; code: string; name: string }[] };
 const AccountContext = createContext<{ user: Account | null; error: string }>({ user: null, error: "" });
 export const usePortalAccount = () => useContext(AccountContext);
 export default function PortalAccount({ children }: { children: ReactNode }) {
@@ -23,7 +23,7 @@ export default function PortalAccount({ children }: { children: ReactNode }) {
         if (!response.ok) throw new Error("Akun belum dapat diperiksa");
         const account = await response.json();
         if (controller.signal.aborted) return;
-        if (!["mrb", "tk", "deputy", "lab", "service", "cooperation", "admin"].includes(account.profile)) throw new Error("Role portal belum tersedia untuk akun ini.");
+        if (!["mrb", "tk", "deputy", "lab", "service", "cooperation", "admin", "akip"].includes(account.profile)) throw new Error("Role portal belum tersedia untuk akun ini.");
         setUser(account);
         setError("");
         const expires = Date.parse(account.sessionExpiresAt);

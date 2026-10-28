@@ -89,7 +89,7 @@ func (api *API) authorize(ctx context.Context, r *http.Request, db querier) (acc
 		return authority, err
 	}
 	rows, err := db.Query(ctx, `SELECT l.id::text,l.kode,l.nama,l.kode_direktorat::text,
-  bool_or(p.kode IN ('lab_staff','lab_head') AND m.pengguna_id IS NOT NULL) AS can_edit
+  bool_or(p.kode IN ('lab_staff','lab_head','lab_executor','lab_supervisor') AND m.pengguna_id IS NOT NULL) AS can_edit
   FROM laboratorium l JOIN aplikasi a ON a.kode=$2 AND a.aktif
   JOIN hak_akses g ON g.aplikasi_id=a.id AND g.pengguna_id=$1::uuid
     AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
@@ -100,7 +100,7 @@ func (api *API) authorize(ctx context.Context, r *http.Request, db querier) (acc
     a.kode='main-portal' AND (
       p.kode='snsu_deputy' OR p.kode IN ('snsu_mrb_director','director_viewer') AND l.kode_direktorat='SNSU_MRB'
       OR p.kode IN ('snsu_tk_director','snsu_tk_viewer') AND l.kode_direktorat='SNSU_TK'
-      OR p.kode IN ('lab_staff','lab_head') AND m.pengguna_id IS NOT NULL))
+      OR p.kode IN ('lab_staff','lab_head','lab_executor','lab_supervisor') AND m.pengguna_id IS NOT NULL))
   GROUP BY l.id,l.kode,l.nama,l.kode_direktorat ORDER BY l.nama`, authority.userID, api.application)
 	if err != nil {
 		return authority, err

@@ -27,6 +27,7 @@ type MRQData = {
   insituByScope: Value[]; insituKnown: number;
   paidBillingTotal: number; paidBillingCount: number; paidBillingByScope: Value[];
   topPaidCustomers: Value[]; topOrderCustomers: Value[];
+  paidCustomerCoverage?: { eligibleBills: number; ambiguousBills: number; otherExcludedBills: number };
   provinceKnown: number; provinceUnknown: number; ordersByProvince: Value[];
   executors: Person[]; supervisors: Person[];
 };
@@ -1152,15 +1153,15 @@ export default function MRQDashboard() {
         </Chart>
 
         <Chart
-          title="Top PNBP Terbesar"
-          note="10 pelanggan dengan nilai tagihan bertanggal bayar terbesar pada 2026. Klik nama pelanggan untuk melihat daftar tagihannya."
+          title="Tagihan pelanggan eksternal terbesar"
+          note="10 pelanggan eksternal dengan nilai tagihan bertanggal bayar terbesar pada 2026; atribusi harus konsisten pada seluruh baris kode tagihan."
           onOpen={() =>
             openDrill({
               metric: "pnbp",
               title: "Tagihan Bertanggal Bayar menurut Pelanggan",
               group: "Pelanggan",
-              description: "Daftar seluruh tagihan unik bertanggal bayar tahun 2026 pada Laboratorium Massa.",
-              badge: "Semua pelanggan",
+              description: "Tagihan unik dengan satu nama pelanggan eksternal dan nilai yang konsisten; tanggal bayar tahun 2026.",
+              badge: "Pelanggan eksternal",
             })
           }
         >
@@ -1179,18 +1180,19 @@ export default function MRQDashboard() {
               })
             }
           />
+          {data.paidCustomerCoverage && <p className={styles.note}>{number(data.paidCustomerCoverage.eligibleBills)} tagihan dengan atribusi eksternal konsisten. {number(data.paidCustomerCoverage.ambiguousBills)} tagihan memiliki nama, klasifikasi atau nilai yang berbeda; {number(data.paidCustomerCoverage.otherExcludedBills)} tagihan internal, belum terklasifikasi atau tanpa nama tidak masuk peringkat. Total tagihan layanan tetap mencakup semuanya.</p>}
         </Chart>
 
         <Chart
-          title="Top Order Terbanyak"
-          note="10 pelanggan dengan jumlah permohonan masuk terbanyak pada 2026. Klik pelanggan untuk melihat daftar permohonannya."
+          title="Permohonan pelanggan eksternal terbanyak"
+          note="10 pelanggan eksternal dengan jumlah permohonan masuk terbanyak pada 2026; kode order E. Internal dan order belum terklasifikasi tetap ada pada total layanan."
           onOpen={() =>
             openDrill({
               metric: "requests",
               title: "Permohonan Masuk menurut Pelanggan",
               group: "Pelanggan",
-              description: "Daftar seluruh permohonan kalibrasi Massa tahun 2026.",
-              badge: "Semua pelanggan",
+              description: "Permohonan kalibrasi Massa dengan kode order E pada tahun 2026.",
+              badge: "Pelanggan eksternal",
             })
           }
         >

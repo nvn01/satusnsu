@@ -19,8 +19,10 @@ func portalProfile(role string) string {
 		return "tk"
 	case "snsu_mrb_director", "director_viewer":
 		return "mrb"
-	case "lab_staff", "lab_head":
+	case "lab_staff", "lab_head", "lab_executor", "lab_supervisor":
 		return "lab"
+	case "akip_operator", "akip_reviewer":
+		return "akip"
 	case "service_followup_mrb":
 		return "service"
 	case "cooperation_mrb", "cooperation_tk", "cooperation_snsu":

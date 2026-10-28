@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals } from "../src/lib/service-subscopes.ts";
+
+test("director Sistu recap excludes service views while operational recap remains combined", () => {
+  assert.deepEqual(subscopePresentationViews("management").map(([key]) => key), ["capabilities", "support"]);
+  assert.equal(selectedSubscopeView("management", "services"), "capabilities");
+  assert.equal(selectedSubscopeView("services", "support"), "services");
+  assert.deepEqual(subscopePresentationViews("combined").map(([key]) => key), ["services", "capabilities", "support"]);
+  assert.equal(selectedSubscopeView("combined", "support"), "support");
+});
+
+test("service scope request translates field codes through authorized laboratories and preserves canonical selection", () => {
+  const labs = [{ id: "a", field: "massa", code: "lab-massa" }, { id: "b", field: "suhu", code: "lab-suhu" }];
+  const params = new URLSearchParams({ lab: "massa", year: "2026", subscope: "gaya-torsi", measurement: "torsi", directorate: "mrb", document: "private" });
+  assert.equal(serviceSubscopeQuery(params, labs).toString(), "lab=a&year=2026&directorate=mrb&subscope=gaya-torsi&measurement=torsi");
+  params.set("lab", "unauthorized-lab");
+  assert.equal(serviceSubscopeQuery(params, labs), null);
+  const saved = new URLSearchParams({ lab: "a", year: "2025", subscope: "gaya-torsi", measurement: "torsi", scopeview: "services" });
+  assert.equal(servicesSubscopeHref(saved, labs), "/services/laboratories?lab=massa&year=2025&directorate=&subscope=gaya-torsi&measurement=torsi");
+});
+
+test("internal external comparison keeps unknown rows in the disclosed denominator and aggregates counts", () => {
+  const rows = [{ year: 2025, total: 10, external: 4, internal: 3, interlab: 1 }, { year: 2026, total: 20, external: 9, internal: 5, interlab: 2 }];
+  assert.deepEqual(customerRelationTotals(rows, "2026"), { total: 20, external: 9, internal: 5, interlab: 2, unknown: 4 });
+  assert.deepEqual(customerRelationTotals(rows, "0"), { total: 30, external: 13, internal: 8, interlab: 3, unknown: 6 });
+  assert.deepEqual(customerRelationTotals(rows, "2025,2026"), { total: 30, external: 13, internal: 8, interlab: 3, unknown: 6 });
+  assert.deepEqual(customerRelationTotals(rows, "2024"), { total: 0, external: 0, internal: 0, interlab: 0, unknown: 0 });
+});
+
+test("subscope request drilldown preserves selected source period and canonical scope without operational identities", () => {
+  const params = new URLSearchParams({ lab: "SNSU-MASSA", year: "2025,2026", directorate: "mrb", subscope: "gaya-torsi", measurement: "torsi", document: "private" });
+  assert.deepEqual(serviceOrderSource(params), { view: "services", metric: "requests", kind: "kalibrasi", cohort: "registered", field: "massa", directorate: "mrb", year: "0", years: "2025,2026", compareYears: "1", subscope: "gaya-torsi", measurement: "torsi" });
+  params.set("lab", "unresolved");
+  assert.equal(serviceOrderSource(params), null);
+  params.set("lab", "b97033e6-c44f-4b75-a055-6c4afc735134");
+  assert.equal(serviceOrderSource(params), null);
+  assert.equal(serviceOrderSource(params, { id: params.get("lab"), code: "SNSU-PANJANG" }).field, "panjang");
+  params.delete("lab"); params.set("year", "0");
+  assert.equal(serviceOrderSource(params).year, "0");
+  assert.equal(serviceOrderSource(params).cohort, "registered");
+});

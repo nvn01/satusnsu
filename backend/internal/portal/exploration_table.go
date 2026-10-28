@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 func newExplorationTable(title, dateLabel string, columns []tableColumn, groups []string) *tableData {
@@ -166,11 +168,37 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		}
 	}
 	items = selectServiceRequests(items, year, field, kind)
+	if cohort := q.Get("cohort"); cohort != "" {
+		if cohort != "registered" {
+			return nil, 400, errors.New("Kohort permohonan tidak valid")
+		}
+		items = selectRegisteredServiceRequests(items)
+	}
+	items, err = api.selectServiceSubscope(r, items, field)
+	if err != nil {
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			return nil, 400, err
+		}
+		return nil, 503, errors.New("Pemetaan sublingkup layanan belum dapat dimuat")
+	}
 	if metric == "locations" {
 		return buildServiceLocationTable(items, "Lokasi permohonan kalibrasi · "+explorationScopeName(r.Context(), field)), 200, nil
 	}
-	data := newExplorationTable("Permohonan layanan SPARTA · "+explorationScopeName(r.Context(), field), "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan", "Alat / Skema"})
+	data := buildServiceRequestTable(items, reference, metric, explorationScopeName(r.Context(), field))
+	if q.Get("subscope") != "" {
+		data.GrainNote += " Sublingkup dan jenis pengukuran mengikuti pemetaan katalog kanonis yang sama dengan rekap layanan."
+	}
+	if q.Get("cohort") == "registered" {
+		data.GrainNote += " Hanya permohonan bertanggal daftar yang masuk kohort ini; tahun sumber tanpa tanggal tidak menggantikannya."
+	}
+	return data, 200, nil
+}
+
+func buildServiceRequestTable(items []explorationRequest, reference, metric, scope string) *tableData {
+	data := newExplorationTable("Permohonan layanan SPARTA · "+scope, "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan", "Alat / Skema", "Merek", "Model"})
 	data.DateCol = 10
+	data.SourceLabel = "SQL SPARTA · permohonan layanan aktif"
+	data.GrainNote = "Satu baris adalah satu identitas permohonan pada sumber, bukan satu nomor order. Rincian alat, merek, model, nomor seri dan pengesahan ditampilkan hanya jika dicatat pada permohonan sumber."
 	for _, p := range items {
 		if metric == "queue" && (p.Kind != "kalibrasi" || p.AnalyticalStatus != "diproses") {
 			continue
@@ -207,9 +235,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		if instrument == "" {
 			instrument = "Tidak tercatat"
 		}
-		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "Acuan umur": reference, "Alamat pelanggan (sumber)": p.Address, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
+		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "No. Registrasi": p.Registration, "Merek": p.Manufacturer, "Model": p.Model, "Nomor Seri": p.Serial, "No. Sertifikat Sumber": p.Certificate, "Tanggal Pengesahan Sumber": p.CertificateDate, "Acuan umur": reference, "Alamat pelanggan (sumber)": p.Address, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
 	}
-	return data, 200, nil
+	return data
 }
 
 // Geography and onsite flags belong to requests across all laboratories. The

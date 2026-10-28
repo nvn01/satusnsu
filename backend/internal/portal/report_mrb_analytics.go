@@ -78,7 +78,11 @@ func mrbAnalyticsSpecs() []mrbAnalyticsSpec {
 		add("Pelanggan SPARTA", item.title, "view=recap&snapshot=july&year=0&metric="+item.metric+"&group="+url.QueryEscape(item.group)+"&value="+item.value, appendix)
 	}
 	for _, kind := range []string{"pelaksana", "penyelia", "billing", "revisi"} {
-		add("Aktivitas Layanan", activityKinds[kind].Label+" · terkait sertifikat 2026", "view=validated&quarter=0&kind="+kind+"&chartId=validated-quarters", "Sumber Aktivitas")
+		label := activityKinds[kind].Label + " · terkait sertifikat 2026"
+		if kind == "revisi" {
+			label = activityKinds[kind].Label + " · tahun kejadian; pengesahan asal lintas tahun"
+		}
+		add("Aktivitas Layanan", label, "view=validated&quarter=0&kind="+kind+"&chartId=validated-quarters", "Sumber Aktivitas")
 		add("Aktivitas Layanan", activityKinds[kind].Label+" · riwayat ekspor sumber", "view=activities&month=0&kind="+kind+"&chartId=activity-months", "Sumber Aktivitas")
 	}
 	add("Aktivitas Layanan", "Revisi sertifikat menurut laboratorium", "view=validated&quarter=0&kind=revisi&group=Bidang&chartType=bar", "")

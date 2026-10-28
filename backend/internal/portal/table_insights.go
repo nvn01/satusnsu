@@ -209,6 +209,10 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 			label = "Kegiatan layanan"
 		}
 		add(label, float64(len(data.Records)))
+		if view == "validated" && q.Get("kind") == "revisi" {
+			add("Sertifikat unik direvisi", float64(insightDistinct(data, "No. Sertifikat")))
+			add("Pengesahan asal belum diketahui", rows("Tahun Pengesahan Asal", "Belum diketahui"))
+		}
 		addOrders(true)
 		for _, col := range []string{"Nama Petugas", "Nama Pelaksana", "Nama Penyelia"} {
 			if n := insightDistinct(data, col); n > 0 {

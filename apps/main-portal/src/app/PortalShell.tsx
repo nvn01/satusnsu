@@ -61,6 +61,8 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const labContext = searchParams.get("lab") || defaultSistuLab(profile, user?.laboratories);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [changingContext, setChangingContext] = useState(false);
+  const [contextError, setContextError] = useState("");
   const [sourceStale, setSourceStale] = useState(false);
   useEffect(() => { if (user?.username) reportUI("page_view"); }, [pathname, user?.username]);
   useEffect(() => {
@@ -117,18 +119,28 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       setSigningOut(false);
     }
   }
+  async function changeContext(role: string) {
+    if (changingContext || role === user?.role) return;
+    setChangingContext(true); setContextError("");
+    try {
+      const response = await apiFetch("/api/auth/context", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-SatuSNSU-Request": "portal" }, body: JSON.stringify({ role }) });
+      if (!response.ok) { const body = await response.json().catch(() => null); throw new Error(body?.error || "Konteks tugas belum dapat diganti."); }
+      // Reload the authenticated shell so old role data cannot survive a switch.
+      window.location.replace("/");
+    } catch (cause) { setContextError(cause instanceof Error ? cause.message : "Konteks tugas belum dapat diganti."); setChangingContext(false); }
+  }
   const today = useSyncExternalStore(subscribeDate, currentDate, () => "");
   function toggleSidebar() {
     if (isDesktop) setDesktopSidebarOpen((open) => !open);
     else setMobileSidebarOpen((open) => !open);
   }
 
-  const compactDirector = profile === "admin" || (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
+  const compactDirector = profile === "admin" || profile === "akip" || (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
   return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
-        {profile !== "cooperation" && profile !== "admin" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
+        {profile !== "cooperation" && profile !== "admin" && profile !== "akip" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
         {navigationGroups.map(group => {
           if (profile === "lab" && group.section === "sistu") return <div key="sistu" className="nav-group"><p className="nav-label">Sistu · menu laboratorium</p>{sistuModules.map(item => <Link key={item.slug} className={`nav-parent${pathname === "/sistu/" + item.slug ? " active" : ""}`} href={sistuScopeHref(item.slug, searchParams, { lab: labContext })} aria-current={pathname === "/sistu/" + item.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={item.slug === "personnel" ? "cooperation" : item.slug === "equipment" ? "equipment" : item.slug === "environment" ? "science" : item.slug === "documents" ? "reports" : item.slug === "quality" ? "qms" : "dashboard"} /></span><span>{item.label}</span></Link>)}</div>;
           if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : section === group.section; return <Link href={group.href} key={group.section} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
@@ -146,8 +158,8 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       <div className="topbar">
         <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
         <div className="date-block"><strong>{today}</strong></div>
-        {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && profile !== "admin" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
-        <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small><button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+        {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && profile !== "admin" && profile !== "akip" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
+        <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small>{user && (user.roles?.length || 0) > 1 && <label className="account-context">Konteks tugas<select aria-label="Konteks tugas" value={user.role} disabled={changingContext || signingOut} onChange={event => void changeContext(event.target.value)}>{user.roles?.map(context => <option key={context.role} value={context.role}>{context.label}</option>)}</select></label>}{contextError && <small role="alert">{contextError}</small>}<button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
       </div>
       {!compactDirector && <header className="top-header"><div className="page-intro"><div><span className="page-kicker">{label}</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>}
       {sourceStale ? <div className="source-version-notice" role="alert"><span>Sumber data sudah diperbarui. Muat ulang agar angka dan rincian memakai versi yang sama.</span><button type="button" onClick={() => window.location.reload()}>Muat ulang data</button></div> : null}

@@ -383,6 +383,10 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		dateKey = "authorized"
 	case "sparta":
 		data.Title, data.DateLabel = "Sertifikat SPARTA 2026", "Tanggal pengesahan"
+		if query.Get("chartId") == "sparta-customers" || query.Get("dimension") == "customer" {
+			data.Title = "Kantor pelanggan eksternal · sertifikat 2026"
+			data.GrainNote = "Satu baris per sertifikat berkode pelanggan E. Internal/antarlaboratorium dan klasifikasi kosong tidak masuk peringkat; total layanan keseluruhan tetap mencakupnya. Nama kantor mengikuti sumber."
+		}
 		labels = []string{"No. Sertifikat", "No. Order", "Bidang", "Kantor Pelanggan", "Alat Pelanggan", "Tanggal Pengesahan", "Durasi (hari)"}
 		keys = []string{"certificate", "order", "division", "customer", "instrument", "authorized", "durationDays"}
 		dateKey, primaryGroup = "authorized", "Bidang"
@@ -394,6 +398,12 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		labels = []string{"No. Sertifikat", "No. Order", "Bidang", "Tanggal Kejadian", "Tanggal Pengesahan", "Nama Petugas", "Alasan"}
 		keys = []string{"certificate", "order", "field", "eventDate", "authorized", "actor", "reason"}
 		dateKey, primaryGroup = "eventDate", "Triwulan"
+		if query.Get("kind") == "revisi" {
+			data.Title = "Revisi sertifikat · tanggal aktivitas"
+			data.GrainNote = "Satu baris per aktivitas revisi bertanggal pada tahun pilihan. Sertifikat asal dapat disahkan pada tahun sebelumnya; tanggal/tahun yang belum diketahui tetap kosong atau ditandai. Jumlah aktivitas berbeda dari jumlah sertifikat unik dan bukan tingkat kesalahan."
+			labels = append(labels, "Tahun Pengesahan Asal")
+			keys = append(keys, "authorizationYear")
+		}
 	case "mrq":
 		labels = source.Columns
 		primaryGroup = "Sublingkup"
@@ -456,6 +466,9 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 				}
 				if label == "Jenis Pelanggan" {
 					value = mrqRelationLabel(textValue(value))
+				}
+				if label == "Tahun Pengesahan Asal" && textValue(value) == "unknown" {
+					value = "Belum diketahui"
 				}
 				row.Cells = append(row.Cells, value)
 			}

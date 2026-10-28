@@ -54,6 +54,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 		numeric = []string{"Keterlambatan (hari)"}
 	case "services":
 		labels = []string{"Jenis Order", "Bidang", "Jenis Layanan", "Status Analitik", "Alat / Skema", "Tahun Sumber"}
+		if metric == "requests" {
+			labels = append(labels, "Merek", "Model")
+		}
 		switch metric {
 		case "request-outcomes":
 			labels = []string{"Bidang", outcomeStatusGroup, outcomeReasonGroup, "Alasan utama", "Kelengkapan alasan", "Konflik status", "Tahun Pendaftaran"}
@@ -89,6 +92,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 		}
 	case "activities", "validated":
 		labels = []string{"Jenis Order", "Bidang", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia", "Alasan", "Alasan Perubahan", "Arah Perubahan", "Status", "Disetujui Direktur"}
+		if view == "validated" && q.Get("kind") == "revisi" {
+			labels = append(labels, "Tahun Pengesahan Asal")
+		}
 		if q.Get("kind") == "billing" {
 			numeric = []string{"Nilai Tagihan", "Harga Final"}
 		}

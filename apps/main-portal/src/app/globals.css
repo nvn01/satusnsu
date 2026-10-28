@@ -53,7 +53,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .brand-home > div { min-width: 0; }
 .brand-home:focus-visible { outline: 2px solid #168fdb; outline-offset: 5px; border-radius: 3px; }
 .brand-block strong { display: block; color: var(--navy); font-size: 18px; letter-spacing: .02em; }
-.brand-home > div > span { display: block; margin-top: 3px; color: #78909d; font-size: 12px; }
+.brand-home > div > span { display: block; margin-top: 3px; color: #596d79; font-size: 12px; }
 .sidebar-close { display: none; margin-left: auto; color: #54717f; background: none; border: 0; font-size: 28px; }
 
 .main-nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 14px 24px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: transparent transparent; }
@@ -61,12 +61,12 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .main-nav::-webkit-scrollbar { width: 6px; }
 .main-nav::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
 .main-nav:hover::-webkit-scrollbar-thumb, .main-nav:focus-within::-webkit-scrollbar-thumb, .main-nav[data-scrolling="true"]::-webkit-scrollbar-thumb { background: #a9bdca; }
-.nav-label { margin: 0 12px 12px; color: #9aabb5; font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+.nav-label { margin: 0 12px 12px; color: #596d79; font-size: 10px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .nav-group + .nav-group { margin-top: 3px; }
 .nav-parent { display: grid; width: 100%; min-height: 50px; grid-template-columns: 34px 1fr auto; align-items: center; padding: 8px 13px; color: #4b6472; text-align: left; background: transparent; border: 0; border-radius: 11px; cursor: pointer; }
 .nav-parent > span:nth-child(2) { font-size: 14px; font-weight: 700; }
 .nav-parent:hover { color: var(--blue-deep); background: #f3f9fd; }
-.nav-parent.active { color: #087dca; background: #dbeefd; box-shadow: inset 4px 0 0 var(--blue); }
+.nav-parent.active { color: #075f86; background: #dbeefd; box-shadow: inset 4px 0 0 var(--blue); }
 .nav-icon { display: grid; width: 30px; height: 30px; place-items: center; }
 .nav-disclosure { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms ease, opacity 150ms ease; }
 .nav-disclosure[data-expanded="true"] { grid-template-rows: 1fr; opacity: 1; }
@@ -117,6 +117,8 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .account-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; display: grid; min-width: 220px; padding: 13px; color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 35px rgb(13 57 81 / 20%); }
 .account-popover strong { font-size: 13px; }
 .account-popover small { margin-top: 3px; color: var(--muted); font-size: 11px; }
+.account-context { display:grid;gap:6px;margin-top:12px;font-size:12px;font-weight:700; }
+.account-context select { max-width:min(280px,70vw);padding:8px;border:1px solid var(--border);border-radius:5px;background:white;color:var(--ink);font-size:12px; }
 .account-popover button { margin-top: 12px; padding: 10px 12px; color: #a43131; text-align: left; background: #fff5f4; border: 1px solid #f1d8d5; border-radius: 8px; cursor: pointer; font-weight: 700; }
 .account-popover button:hover { background: #ffeae7; }
 

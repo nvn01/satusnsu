@@ -52,9 +52,17 @@ func configureTablePeriod(data *tableData, q url.Values) {
 	case view == "mrb" && (metric == "cmc-count" || metric == "cmc-profile"):
 		p.Label = "Stok CMC pada laporan"
 	case view == "validated":
-		p.Label = "Kegiatan terkait sertifikat terbit 2026"
-		if year != "" && year != "0" {
-			p.Label = "Kejadian " + year + " · kohort sertifikat terbit 2026"
+		if q.Get("kind") == "revisi" {
+			p.Label = "Revisi menurut tanggal kejadian · pengesahan asal lintas tahun"
+			p.Basis = "Tanggal aktivitas revisi; tanggal pengesahan sertifikat asal adalah dimensi terpisah"
+			if year != "" && year != "0" {
+				p.Label = "Revisi " + year + " · pengesahan asal lintas tahun"
+			}
+		} else {
+			p.Label = "Kegiatan terkait sertifikat terbit 2026"
+			if year != "" && year != "0" {
+				p.Label = "Kejadian " + year + " · kohort sertifikat terbit 2026"
+			}
 		}
 	case view == "sparta":
 		p.Label = "Ekspor sertifikat 2026 · data parsial"

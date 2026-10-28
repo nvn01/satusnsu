@@ -304,6 +304,10 @@ func (api *API) download(w http.ResponseWriter, r *http.Request) {
 		respondError(w, fail(400, "Identitas versi tidak valid"))
 		return
 	}
+	if err = api.sourceVersionAccessible(r.Context(), version); err != nil {
+		respondError(w, err)
+		return
+	}
 	var name, media string
 	var data []byte
 	err = api.db.QueryRow(r.Context(), `SELECT a.nama_berkas,COALESCE(a.jenis_media,'application/octet-stream'),b.isi FROM versi_dokumen_laboratorium v JOIN dokumen_laboratorium d ON d.id=v.dokumen_id JOIN lampiran a ON a.id=v.lampiran_id JOIN isi_berkas_sistu b ON b.lampiran_id=a.id WHERE d.id=$1::uuid AND v.id=$2::uuid AND d.laboratorium_id=ANY($3::uuid[])`, id, version, ids).Scan(&name, &media, &data)

@@ -48,7 +48,7 @@ var tableFacetLabels = []string{
 	"Jenis Layanan", "Tahun Sumber", "Status Analitik", "Kelompok Umur", "Alat / Skema",
 	"Kelompok Pelanggan", "Rentang Tagihan", "Instansi", "Kategori Instansi", "Produk BA",
 	"Bulan", "Triwulan", "Tahun",
-	"Tahun perbandingan", "Bulan kalender",
+	"Tahun perbandingan", "Bulan kalender", "Tahun Pengesahan Asal",
 }
 
 func tableFacetValue(data *tableData, row tableRow, label string) string {

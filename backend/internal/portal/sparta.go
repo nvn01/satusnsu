@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nvn01/satusnsu/backend/internal/adminops"
+	"github.com/nvn01/satusnsu/backend/internal/akip"
 	"github.com/nvn01/satusnsu/backend/internal/cmc"
 	"github.com/nvn01/satusnsu/backend/internal/sistu"
 	"golang.org/x/crypto/argon2"
@@ -34,6 +35,7 @@ type signedInUser struct {
 	DisplayName      string              `json:"displayName"`
 	JobTitle         string              `json:"jobTitle"`
 	Role             string              `json:"role"`
+	Roles            []portalRole        `json:"roles"`
 	Profile          string              `json:"profile"`
 	Laboratories     []accountLaboratory `json:"laboratories,omitempty"`
 	SessionExpiresAt time.Time           `json:"-"`
@@ -79,6 +81,8 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	operations.Register(mux)
 	cmc.Register(mux, db, api.application)
 	sistu.Register(mux, db, api.application)
+	akip.Register(mux, db, api.application)
+	api.registerCustomerCMCRoutes(mux)
 	mux.HandleFunc("GET /api/cooperation/summary", api.cooperationSummary)
 	mux.HandleFunc("GET /api/cooperation/records", api.cooperationList)
 	mux.HandleFunc("GET /api/cooperation/export", api.cooperationExport)
@@ -91,6 +95,7 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)
+	mux.HandleFunc("POST /api/auth/context", api.changePortalContext)
 	mux.HandleFunc("GET /api/feedback-followup", api.feedbackList)
 	mux.HandleFunc("GET /api/feedback-followup/export", api.feedbackExport)
 	mux.HandleFunc("GET /api/feedback-followup/{key}", api.feedbackDetail)
@@ -182,8 +187,7 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Akun, sandi, atau akses aplikasi tidak cocok"})
 		return
 	}
-	user.Profile = portalProfile(user.Role)
-	if user.Profile == "" || api.loadLaboratories(r.Context(), &user) != nil {
+	if api.loadPortalRoles(r.Context(), &user, "") != nil || api.loadLaboratories(r.Context(), &user) != nil {
 		writeJSON(w, 403, map[string]string{"error": "Akses atau keanggotaan laboratorium belum tersedia"})
 		return
 	}
@@ -211,6 +215,7 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: api.cookieName, Value: value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, Expires: expires})
+	http.SetCookie(w, &http.Cookie{Name: portalContextCookie, Value: user.Role, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, Expires: expires})
 	user.Profile = portalProfile(user.Role)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, user)
@@ -241,12 +246,15 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
           WHEN 'snsu_tk_director' THEN 1 WHEN 'snsu_tk_viewer' THEN 2 WHEN 'director_viewer' THEN 3 WHEN 'service_followup_mrb' THEN 4 ELSE 9 END,p.kode LIMIT 1`,
 		hex.EncodeToString(digest[:]), api.application).
 		Scan(&user.ID, &user.Username, &user.DisplayName, &user.JobTitle, &user.SessionExpiresAt, &user.Role)
-	user.Profile = portalProfile(user.Role)
 	if err == nil {
-		if user.Profile == "" {
-			return user, errors.New("unsupported portal role")
+		requested := ""
+		if selection, cookieError := r.Cookie(portalContextCookie); cookieError == nil {
+			requested = selection.Value
 		}
-		err = api.loadLaboratories(ctx, &user)
+		err = api.loadPortalRoles(ctx, &user, requested)
+		if err == nil {
+			err = api.loadLaboratories(ctx, &user)
+		}
 	}
 	return user, err
 }
@@ -273,6 +281,7 @@ func (api *spartaAPI) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.SetCookie(w, &http.Cookie{Name: api.cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: portalContextCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]string{"status": "signed_out"})
 }

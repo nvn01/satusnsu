@@ -28,6 +28,7 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
  const navigate = (patch: Record<string, string>) => transition(() => router.replace(href(patch), { scroll: false }));
  async function download() { try { await sistuDownload("/api/sistu/capabilities/export?" + query, "kapabilitas-sistu.xlsx"); setNotice("Unduhan seluruh versi pada filter ini dimulai."); } catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan gagal."); } }
  return <>
+  <div className={styles.actions}><Link href={"/customers/cmc-coverage?" + new URLSearchParams({ lab: lab.id, year: params.get("year") || "2026" })}>Tinjau cakupan pelanggan terhadap CMC →</Link></div>
   <nav className={styles.tabs + " " + styles.moduleTabs} aria-label="Bagian Kapabilitas dan Metode">{capabilityViews.map(v => <Link key={v.key} href={sistuScopeHref("capabilities", params, { lab: lab.id, view: v.key })} aria-current={v.key === view.key ? "page" : undefined}>{v.label}</Link>)}</nav>
   {view.kind === "CMC" ? <CmcInsights key={params.toString()} scope="" workspaceLab={lab} initial={{ lab: lab.id, cmc: params.get("cmc") || "", year: params.get("year") || "0", status: params.get("status") || "", q: params.get("q") || "", p: params.get("p") || "", ...scopeParameters(params) }} /> : <>
    {notice && <p role="status" className={styles.notice}>{notice}</p>}

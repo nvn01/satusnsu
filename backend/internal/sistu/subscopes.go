@@ -51,6 +51,11 @@ func (api *API) subscopeResponse(w http.ResponseWriter, r *http.Request, export 
 		respondError(w, err)
 		return
 	}
+	presentation := r.URL.Query().Get("presentation")
+	if presentation != "" && presentation != "combined" && presentation != "management" && presentation != "services" {
+		respondError(w, fail(400, "Penyajian sublingkup tidak valid"))
+		return
+	}
 	years, err := reportingperiod.Parse(r.URL.Query().Get("year"))
 	if err != nil {
 		respondError(w, fail(400, "Tahun tidak valid"))
@@ -75,7 +80,7 @@ func (api *API) subscopeResponse(w http.ResponseWriter, r *http.Request, export 
 		respond(w, 200, data)
 		return
 	}
-	content, err := subscope.Workbook(data)
+	content, err := subscope.WorkbookPresentation(data, presentation)
 	if err != nil {
 		respondError(w, err)
 		return

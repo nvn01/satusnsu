@@ -36,7 +36,8 @@ func configureDashboardChartCoverage(data *tableData, contract dashboardChartCon
 		case "quarter":
 			quarter, err := strconv.Atoi(strings.TrimPrefix(point.Label, "TW "))
 			if err == nil && quarter >= 1 && quarter <= 4 {
-				// The validated source contract is explicitly certificate year 2026.
+				// The source event period is 2026. Revisions can reference an
+				// original certificate authorized in an earlier/unknown year.
 				periodStart = fmt.Sprintf("2026-%02d-01", 3*(quarter-1)+1)
 			}
 		}

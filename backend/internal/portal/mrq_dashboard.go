@@ -49,6 +49,7 @@ type mrqDashboardData struct {
 	PaidBillingCount      int64                       `json:"paidBillingCount"`
 	PaidBillingByScope    []mrqValue                  `json:"paidBillingByScope"`
 	TopPaidCustomers      []mrqValue                  `json:"topPaidCustomers"`
+	PaidCustomerCoverage  mrqPaidCustomerCoverage     `json:"paidCustomerCoverage"`
 	TopOrderCustomers     []mrqValue                  `json:"topOrderCustomers"`
 	ProvinceKnown         int64                       `json:"provinceKnown"`
 	ProvinceUnknown       int64                       `json:"provinceUnknown"`
@@ -350,7 +351,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	requestScopes, statuses, insitu, orderCustomers, provinces := map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]int64{}
 	rows, err := api.db.Query(r.Context(), `SELECT p.tanggal_daftar,COALESCE(k.nama,''),COALESCE(p.status_analitik,'tidak_diketahui'),
-		COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),p.insitu,COALESCE(p.katalog_layanan_id::text,'')
+		COALESCE(p.nama_pemilik,''),COALESCE(p.alamat_pemilik,''),p.insitu,COALESCE(p.katalog_layanan_id::text,''),COALESCE(p.nomor_pesanan,'')
 		FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE p.bidang_sumber='massa' AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber
 		AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date`, start, end)
@@ -360,9 +361,9 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for rows.Next() {
 		var day time.Time
-		var catalogue, status, customer, address, catalogueID string
+		var catalogue, status, customer, address, catalogueID, orderNo string
 		var onsite sql.NullBool
-		if err = rows.Scan(&day, &catalogue, &status, &customer, &address, &onsite, &catalogueID); err != nil {
+		if err = rows.Scan(&day, &catalogue, &status, &customer, &address, &onsite, &catalogueID, &orderNo); err != nil {
 			break
 		}
 		scope := mrqCatalogueScope(catalogueScopes, catalogueID)
@@ -377,7 +378,7 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 				insitu[scope]++
 			}
 		}
-		if customer = strings.TrimSpace(customer); customer != "" {
+		if customer = rankingCustomer(customer); customer != "" && externalOrderCustomer(orderNo) {
 			orderCustomers[customer]++
 		}
 		if province := mrqProvince(address + " " + customer); province != "" {
@@ -445,10 +446,11 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		data.CertificateScopeMonth = append(data.CertificateScopeMonth, mrqScopeMonth{Name: scope, Months: monthlyScopes[scope]})
 	}
 
-	paidScopes, paidCustomers := map[string]int64{}, map[string]int64{}
+	paidScopes := map[string]int64{}
+	paidAttributions := map[string]mrqBillingAttribution{}
 	seenBilling := map[string]bool{}
 	rows, err = api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.kode_tagihan,''),a.jumlah_rupiah,
-		COALESCE(k.nama,''),COALESCE(p.nama_pemilik,''),a.tanggal_bayar,COALESCE(p.katalog_layanan_id::text,'')
+		COALESCE(k.nama,''),COALESCE(p.nama_pemilik,''),a.tanggal_bayar,COALESCE(p.katalog_layanan_id::text,''),COALESCE(p.nomor_pesanan,'')
 		FROM sparta_aktivitas_aktif a JOIN sparta_permohonan_aktif p ON p.id=a.permohonan_id
 		LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id
 		WHERE a.jenis='tagihan' AND NOT a.dihapus_di_sumber AND NOT p.dihapus_di_sumber
@@ -460,16 +462,17 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for rows.Next() {
-		var sourceID, code, catalogue, customer, catalogueID string
+		var sourceID, code, catalogue, customer, catalogueID, orderNo string
 		var amount int64
 		var day time.Time
-		if err = rows.Scan(&sourceID, &code, &amount, &catalogue, &customer, &day, &catalogueID); err != nil {
+		if err = rows.Scan(&sourceID, &code, &amount, &catalogue, &customer, &day, &catalogueID, &orderNo); err != nil {
 			break
 		}
 		key := code
 		if key == "" {
 			key = "row:" + sourceID
 		}
+		observeBillingCustomer(paidAttributions, key, customer, orderNo, amount)
 		if seenBilling[key] {
 			continue
 		}
@@ -477,9 +480,6 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		data.PaidBillingCount++
 		data.PaidBillingTotal += amount
 		paidScopes[mrqCatalogueScope(catalogueScopes, catalogueID)] += amount
-		if customer = strings.TrimSpace(customer); customer != "" {
-			paidCustomers[customer] += amount
-		}
 		data.ActivityThrough = mrqMaxDate(data.ActivityThrough, day)
 	}
 	if err == nil {
@@ -491,6 +491,8 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.PaidBillingByScope = mrqOrderedScopes(paidScopes)
+	paidCustomers, coverage := summarizeBillingCustomers(paidAttributions)
+	data.PaidCustomerCoverage = coverage
 	data.TopPaidCustomers = mrqValues(paidCustomers, 10)
 
 	executors, supervisors := map[string]*mrqPerson{}, map[string]*mrqPerson{}
@@ -594,6 +596,9 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			if metric == "insitu" && (!onsite.Valid || !onsite.Bool) {
 				continue
 			}
+			if (r.URL.Query().Get("chartId") == "mrq-order-customers" || r.URL.Query().Get("externalOnly") == "true") && !externalOrderCustomer(orderNo) {
+				continue
+			}
 			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
 				continue
@@ -604,7 +609,10 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			if monthFilter >= 1 && monthFilter <= 12 && int(regDate.Month()) != monthFilter {
 				continue
 			}
-			trimmedCustomer := strings.TrimSpace(customer)
+			trimmedCustomer := rankingCustomer(customer)
+			if r.URL.Query().Get("chartId") == "mrq-order-customers" && trimmedCustomer == "" {
+				continue
+			}
 			if customerFilter != "" && trimmedCustomer != customerFilter {
 				continue
 			}
@@ -754,6 +762,16 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusOK, mrqPaginate(list, page, pageSize, columns, 0))
 
 	case "pnbp":
+		ranking := r.URL.Query().Get("chartId") == "mrq-paid-customers" || r.URL.Query().Get("externalOnly") == "true"
+		attributions := map[string]mrqBillingAttribution{}
+		if ranking {
+			var attributionErr error
+			attributions, attributionErr = api.mrqBillingCustomerAttributions(r.Context(), start, end)
+			if attributionErr != nil {
+				writeJSON(w, 503, map[string]string{"error": "Atribusi pelanggan tagihan belum tersedia"})
+				return
+			}
+		}
 		rows, err := api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.kode_tagihan,''),a.jumlah_rupiah,
 			COALESCE(k.nama,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),
 			COALESCE(p.nomor_pesanan,'–'),p.id_sumber,COALESCE(p.nomor_sertifikat_sumber,'–'),
@@ -790,11 +808,17 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 				continue
 			}
 			seenBilling[key] = true
+			if ranking && !attributions[key].Eligible {
+				continue
+			}
 			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
 				continue
 			}
-			trimmedCustomer := strings.TrimSpace(customer)
+			trimmedCustomer := rankingCustomer(customer)
+			if r.URL.Query().Get("chartId") == "mrq-paid-customers" && trimmedCustomer == "" {
+				continue
+			}
 			if customerFilter != "" && trimmedCustomer != customerFilter {
 				continue
 			}

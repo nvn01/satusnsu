@@ -62,6 +62,8 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 		panic("Sistu requires main portal")
 	}
 	api := &API{db: db}
+	api.registerDocumentSourceRoutes(mux)
+	api.RegisterMaintenanceRoutes(mux)
 	mux.HandleFunc("GET /api/sistu", api.overview)
 	mux.HandleFunc("GET /api/sistu/workspaces", api.workspaces)
 	mux.HandleFunc("GET /api/sistu/summary", api.summary)
@@ -112,7 +114,7 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	mux.HandleFunc("POST /api/sistu/documents", api.createDocument)
 	mux.HandleFunc("PUT /api/sistu/documents/{id}", api.updateDocument)
 	mux.HandleFunc("POST /api/sistu/documents/{id}/versions", api.addVersion)
-	mux.HandleFunc("GET /api/sistu/documents/{id}/versions/{version}/file", api.download)
+	mux.HandleFunc("GET /api/sistu/documents/{id}/versions/{version}/file", api.sourceOperation(api.download))
 }
 func (api *API) authorize(ctx context.Context, r *http.Request, db querier) (access, error) {
 	a := access{labs: []Lab{}}
@@ -128,7 +130,7 @@ func (api *API) authorize(ctx context.Context, r *http.Request, db querier) (acc
 	if err != nil {
 		return a, err
 	}
-	rows, err := db.Query(ctx, `SELECT l.id::text,l.kode,l.nama,l.kode_direktorat::text,bool_or(p.kode IN ('lab_staff','lab_head') AND m.pengguna_id IS NOT NULL) FROM laboratorium l JOIN aplikasi a ON a.kode='main-portal' AND a.aktif JOIN hak_akses g ON g.aplikasi_id=a.id AND g.pengguna_id=$1::uuid AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) JOIN peran p ON p.id=g.peran_id LEFT JOIN keanggotaan_laboratorium m ON m.laboratorium_id=l.id AND m.pengguna_id=g.pengguna_id AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date) AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) WHERE l.aktif AND (p.kode='snsu_deputy' OR p.kode IN ('snsu_mrb_director','director_viewer') AND l.kode_direktorat='SNSU_MRB' OR p.kode IN ('snsu_tk_director','snsu_tk_viewer') AND l.kode_direktorat='SNSU_TK' OR p.kode IN ('lab_staff','lab_head') AND m.pengguna_id IS NOT NULL) GROUP BY l.id ORDER BY l.nama`, a.userID)
+	rows, err := db.Query(ctx, `SELECT l.id::text,l.kode,l.nama,l.kode_direktorat::text,bool_or(p.kode IN ('lab_staff','lab_head','lab_executor','lab_supervisor') AND m.pengguna_id IS NOT NULL) FROM laboratorium l JOIN aplikasi a ON a.kode='main-portal' AND a.aktif JOIN hak_akses g ON g.aplikasi_id=a.id AND g.pengguna_id=$1::uuid AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) JOIN peran p ON p.id=g.peran_id LEFT JOIN keanggotaan_laboratorium m ON m.laboratorium_id=l.id AND m.pengguna_id=g.pengguna_id AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date) AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) WHERE l.aktif AND (p.kode='snsu_deputy' OR p.kode IN ('snsu_mrb_director','director_viewer') AND l.kode_direktorat='SNSU_MRB' OR p.kode IN ('snsu_tk_director','snsu_tk_viewer') AND l.kode_direktorat='SNSU_TK' OR p.kode IN ('lab_staff','lab_head','lab_executor','lab_supervisor') AND m.pengguna_id IS NOT NULL) GROUP BY l.id ORDER BY l.nama`, a.userID)
 	if err != nil {
 		return a, err
 	}
@@ -197,7 +199,7 @@ func (api *API) writeTransaction(r *http.Request, labID string) (pgx.Tx, access,
 		cookie, _ := r.Cookie("satusnsu_main_session")
 		digest := sha256.Sum256([]byte(cookie.Value))
 		var actor string
-		err = tx.QueryRow(r.Context(), `SELECT u.id::text FROM sesi_pengguna s JOIN pengguna u ON u.id=s.pengguna_id JOIN aplikasi a ON a.id=s.aplikasi_id JOIN hak_akses g ON g.pengguna_id=u.id AND g.aplikasi_id=a.id JOIN peran p ON p.id=g.peran_id JOIN keanggotaan_laboratorium m ON m.pengguna_id=u.id JOIN laboratorium l ON l.id=m.laboratorium_id WHERE s.hash_token=$1 AND s.dicabut_pada IS NULL AND s.kedaluwarsa_pada>now() AND u.status_akun='ACTIVE' AND a.kode='main-portal' AND a.aktif AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) AND p.kode IN ('lab_staff','lab_head') AND l.id=$2::uuid AND l.aktif AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date) AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) FOR SHARE OF s,u,a,g,m,l`, hex.EncodeToString(digest[:]), labID).Scan(&actor)
+		err = tx.QueryRow(r.Context(), `SELECT u.id::text FROM sesi_pengguna s JOIN pengguna u ON u.id=s.pengguna_id JOIN aplikasi a ON a.id=s.aplikasi_id JOIN hak_akses g ON g.pengguna_id=u.id AND g.aplikasi_id=a.id JOIN peran p ON p.id=g.peran_id JOIN keanggotaan_laboratorium m ON m.pengguna_id=u.id JOIN laboratorium l ON l.id=m.laboratorium_id WHERE s.hash_token=$1 AND s.dicabut_pada IS NULL AND s.kedaluwarsa_pada>now() AND u.status_akun='ACTIVE' AND a.kode='main-portal' AND a.aktif AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) AND p.kode IN ('lab_staff','lab_head','lab_executor','lab_supervisor') AND l.id=$2::uuid AND l.aktif AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date) AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) FOR SHARE OF s,u,a,g,m,l`, hex.EncodeToString(digest[:]), labID).Scan(&actor)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = fail(403, "Akses lab telah berubah. Muat ulang halaman.")
 		}

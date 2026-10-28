@@ -26,7 +26,7 @@ test("executive catalogues use available cohorts without exposing MRB-specific s
 
 test("lab PIC uses the same portal for CMC and reading service follow-up", () => {
   const pages = pagesForProfile("lab");
-  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "personnel", 0], ["sistu", "equipment", 0], ["sistu", "environment", 0], ["sistu", "capabilities", 0], ["sistu", "quality", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["services", "feedback-followup", 0]]);
+  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "personnel", 0], ["sistu", "equipment", 0], ["sistu", "environment", 0], ["sistu", "capabilities", 0], ["sistu", "quality", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["customers", "cmc-coverage", 0], ["services", "feedback-followup", 0]]);
   assert.deepEqual(navigationForProfile("lab").map(group => group.href), [undefined, "/services/feedback-followup"]);
   for (const profile of ["mrb", "tk", "deputy"]) {
     assert.deepEqual(pagesForProfile(profile).filter(p => p.section === "sistu").map(p => p.slug), ["overview"]);

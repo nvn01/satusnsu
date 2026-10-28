@@ -18,6 +18,7 @@ type Item = { name: string; count: number };
 type TargetDivision = { name: string; total: number; known: number; onTime: number };
 type Insights = {
   total: number; monthly: number[]; divisions: Item[]; distinctCustomers: number;
+  externalDistinctCustomers?: number; customerClassification?: { external: number; internal: number; unknown: number };
   distinctInstruments: number; topCustomers: Item[]; topInstruments: Item[];
   statuses: Item[]; durationBuckets: Item[]; medianDays: number;
   targetKnown: number; onTime: number; late: number; targetByDivision: TargetDivision[];
@@ -147,7 +148,7 @@ export default function SpartaAnalytics({ summary = false, showKpis = true, show
       <Panel title="Alat pelanggan terbanyak" chartId="sparta-instruments" kicker={`${number(data.distinctInstruments)} JENIS NAMA ALAT`} onOpen={() => open("all", "", "Alat pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut nama alat.", "Alat Pelanggan")} note="Daftar menunjukkan 8 nama alat teratas.">
         <RankedBars items={data.topInstruments} total={data.total} color="#056992" onSelect={item => open("instrument", item.name, item.name, "Sertifikat untuk nama alat ini pada ekspor SPARTA.")} />
       </Panel>
-      <Panel title="Kantor pelanggan terbanyak" chartId="sparta-customers" kicker={`${number(data.distinctCustomers)} NAMA KANTOR`} onOpen={() => open("all", "", "Kantor pelanggan terbanyak", "Seluruh sertifikat dikelompokkan menurut kantor pelanggan.", "Kantor Pelanggan")} note="Perbedaan ejaan kantor pada SPARTA belum digabungkan.">
+      <Panel title="Kantor pelanggan eksternal terbanyak" chartId="sparta-customers" kicker={data.externalDistinctCustomers === undefined ? "KANTOR EKSTERNAL" : `${number(data.externalDistinctCustomers)} KANTOR EKSTERNAL`} onOpen={() => open("all", "", "Kantor pelanggan eksternal terbanyak", "Sertifikat berkode pelanggan E dikelompokkan menurut kantor pelanggan. Internal dan klasifikasi kosong tidak masuk peringkat.", "Kantor Pelanggan")} note="Perbedaan ejaan kantor pada SPARTA belum digabungkan.">
         <RankedBars items={data.topCustomers} total={data.total} color="#4f86a6" onSelect={item => open("customer", item.name, item.name, "Sertifikat dari kantor pelanggan ini pada ekspor SPARTA.")} />
       </Panel>
     </div></DashboardSection>}

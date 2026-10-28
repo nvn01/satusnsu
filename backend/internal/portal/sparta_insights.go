@@ -46,6 +46,14 @@ func nonempty(value string) string {
 	return value
 }
 
+func externalCertificateCustomer(relation string) bool {
+	return strings.ToUpper(strings.TrimSpace(relation)) == "E"
+}
+
+func externalOrderCustomer(order string) bool {
+	return tableOrderKind(order) == "Eksternal (E)"
+}
+
 // Insights only counts the certificates present in the SPARTA export. It does
 // not infer incoming order volume, PNBP, sub-scope, or geographic distribution.
 func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +67,8 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 		       NULLIF(r.data_mentah->>'Tgl target selesai','')::date,
 		       COALESCE(r.data_mentah->>'Alat Pelanggan',''),
 		       COALESCE(r.data_mentah->>'Kantor Pelanggan',''),
-		       COALESCE(NULLIF(r.data_mentah->>'Tanggal Pengisian Survey',''),'') <> ''
+		       COALESCE(NULLIF(r.data_mentah->>'Tanggal Pengisian Survey',''),'') <> '',
+		       COALESCE(f.kode_relasi_pelanggan,'')
 		FROM fakta_sertifikat f JOIN baris_impor r ON r.id=f.baris_impor_id
 		WHERE f.tanggal_pengesahan BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'
 		  AND ($1='' OR f.bidang_pengukuran=$1)
@@ -71,16 +80,18 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	monthly := make([]int, 12)
 	divisions, instruments, customers, statuses := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	externalCustomers := map[string]int{}
+	classification := map[string]int{"external": 0, "internal": 0, "unknown": 0}
 	durationBuckets := map[string]int{"0–30 hari": 0, "31–60 hari": 0, "61–90 hari": 0, "91–180 hari": 0, ">180 hari": 0}
 	byDivision := map[string]*divisionTarget{}
 	durations := []int{}
 	total, targetKnown, onTime, surveyFilled := 0, 0, 0, 0
 	for rows.Next() {
-		var division, status, instrument, customer string
+		var division, status, instrument, customer, relation string
 		var registered, authorized time.Time
 		var target *time.Time
 		var survey bool
-		if err := rows.Scan(&division, &status, &registered, &authorized, &target, &instrument, &customer, &survey); err != nil {
+		if err := rows.Scan(&division, &status, &registered, &authorized, &target, &instrument, &customer, &survey, &relation); err != nil {
 			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 			return
 		}
@@ -89,6 +100,17 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 		divisions[division]++
 		instruments[nonempty(instrument)]++
 		customers[nonempty(customer)]++
+		switch mrqRelationLabel(relation) {
+		case "Eksternal":
+			classification["external"]++
+			if customer = strings.TrimSpace(customer); customer != "" && customer != "-" {
+				externalCustomers[customer]++
+			}
+		case "Internal/antar lab":
+			classification["internal"]++
+		default:
+			classification["unknown"]++
+		}
 		statuses[nonempty(status)]++
 		days := int(authorized.Sub(registered).Hours() / 24)
 		if days >= 0 {
@@ -149,8 +171,10 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"year": 2026, "sourceAsOf": sourceAsOf, "total": total, "monthly": monthly,
 		"divisions": topItems(divisions, 0), "distinctCustomers": len(customers),
-		"distinctInstruments": len(instruments), "topCustomers": topItems(customers, 8),
-		"topInstruments": topItems(instruments, 8), "statuses": topItems(statuses, 0),
+		"distinctInstruments": len(instruments), "topCustomers": topItems(externalCustomers, 8),
+		"externalDistinctCustomers": len(externalCustomers), "customerClassification": classification,
+		"customerRankingBasis": "Sertifikat berkode pelanggan E; internal/antarlaboratorium dan belum terklasifikasi tidak masuk peringkat. Denominator komposisi tetap seluruh sertifikat pada periode dan cakupan yang sama.",
+		"topInstruments":       topItems(instruments, 8), "statuses": topItems(statuses, 0),
 		"durationBuckets": []insightItem{{"0–30 hari", durationBuckets["0–30 hari"]}, {"31–60 hari", durationBuckets["31–60 hari"]}, {"61–90 hari", durationBuckets["61–90 hari"]}, {"91–180 hari", durationBuckets["91–180 hari"]}, {">180 hari", durationBuckets[">180 hari"]}},
 		"medianDays":      median, "targetKnown": targetKnown, "onTime": onTime,
 		"late": targetKnown - onTime, "targetByDivision": targets,
@@ -177,6 +201,12 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 	pageSize := recordPageSize(r)
 	args := []any{}
 	where := []string{"f.tanggal_pengesahan BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'"}
+	if query.Get("chartId") == "sparta-customers" || dimension == "customer" || query.Get("externalOnly") == "true" {
+		where = append(where, "f.kode_relasi_pelanggan='E'")
+	}
+	if query.Get("chartId") == "sparta-customers" || dimension == "customer" {
+		where = append(where, "BTRIM(COALESCE(r.data_mentah->>'Kantor Pelanggan','')) NOT IN ('','-')")
+	}
 	add := func(condition string, arg any) {
 		args = append(args, arg)
 		where = append(where, fmt.Sprintf(condition, len(args)))

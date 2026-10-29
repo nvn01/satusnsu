@@ -1,8 +1,16 @@
 # AKIP workspace
 
-AKIP lives in the main portal at `/akip/overview`, `/akip/ro`, `/akip/evidence`, and `/akip/imports`. `akip_operator` edits/imports drafts; `akip_reviewer` also reviews and publishes. Director/deputy grants read published aggregates only within their existing MRB/TK/SNSU scope. Historical administrator, Admin Data, service-team and cooperation grants do not imply AKIP access.
+AKIP lives in the main portal with five sidebar pages: Ringkasan AKIP (`/akip/overview`), Indikator & Review (`/akip/indicators`), Rencana & Realisasi (`/akip/ro`), Data Dukung (`/akip/evidence`), and Impor Excel (`/akip/imports`). `akip_operator` edits/imports drafts; `akip_reviewer` also reviews and publishes. Director/deputy grants read published aggregates only within their existing MRB/TK/SNSU scope and have no import page. Historical administrator, Admin Data, service-team and cooperation grants do not imply AKIP access.
 
 The explicitly reviewed generic team identity is username `00600`, display name `PIC Tim AKIP SNSU (sementara)`, with `akip_reviewer` only. The provisioner receives the chosen password on stdin, hashes it with Argon2id, and transactionally creates this identity/grant. It refuses mismatched or already provisioned accounts. Credentials are not migration data. Provision only after the role migration and frontend are ready.
+
+## Working through the pages
+
+Ringkasan shows record/publication counts, indicator coverage by organization, and links to the next task. These counts describe the available data, not a performance score. The indicator register lives on its own page, with name/code search, version-status filtering and six rows per page. Search runs across the full authorized indicator list before pagination. Excel export includes all indicators in the selected organization/year/period; table search and status do not narrow the export.
+
+Organization, year and month are carried between sidebar destinations and retained in the URL. Changing year clears the selected month. Semua bulan includes every period in the selected year; selecting a month also includes annual records. Import history is year-wide within the user's grants, while each upload specifies its own organization and optional period.
+
+Impor Excel opens with upload history. Unggah Excel opens a focused dialog; a successful upload replaces the history with its preview. Kembali ke riwayat unggahan returns to the list. Record details separate Data & sumber, Review and Riwayat, keeping source evidence, review actions and immutable history available without stacking them on the main page.
 
 ## Source, import and review
 

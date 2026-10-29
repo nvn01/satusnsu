@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { akipDisplayValue, akipFileError, akipCanSelectRow, akipPageCount, akipSafeLink, akipChangeFields, akipReviewState, akipScopeLabel, akipRecordValues } from "../src/lib/akip.ts";
+import { akipDisplayValue, akipFileError, akipCanSelectRow, akipPageCount, akipSafeLink, akipChangeFields, akipReviewState, akipScopeLabel, akipRecordValues, akipNavigationHref, akipFilterIndicators, akipDate } from "../src/lib/akip.ts";
 
 test("missing reported and verified AKIP values stay blank, while explicit zero is retained", () => {
   assert.equal(akipDisplayValue(null, "%"), "—");
@@ -55,4 +55,25 @@ test("pagination and labels retain categorical review meaning", () => {
   assert.equal(akipReviewState("PUBLISHED"), "Dipublikasikan");
   assert.equal(akipScopeLabel("MRB"), "SNSU MRB");
   assert.equal(akipScopeLabel("SNSU"), "Deputi SNSU");
+});
+
+test("AKIP navigation keeps reporting filters without carrying unrelated lab or import state", () => {
+  assert.equal(akipNavigationHref("indicators", new URLSearchParams("scope=TK&year=2026&period=2026-09&lab=private&status=NEW")), "/akip/indicators?year=2026&period=2026-09&scope=TK");
+  assert.equal(akipNavigationHref("overview", new URLSearchParams()), "/akip/overview");
+});
+
+test("indicator search and status apply to the complete list before pagination", () => {
+  const rows = Array.from({ length: 17 }, (_, index) => ({ id: String(index), title: index === 16 ? "Ketepatan Layanan" : "Jumlah layanan", code: "IKU-" + (index + 1), scope: index > 11 ? "SNSU" : index > 5 ? "TK" : "MRB", validationState: index === 16 ? "VERIFIED" : "DRAFT" }));
+  assert.deepEqual(akipFilterIndicators(rows, " ketepatan ", "VERIFIED").map(row => row.id), ["16"]);
+  assert.equal(akipFilterIndicators(rows, "SNSU TK", "DRAFT").length, 6);
+  assert.equal(akipFilterIndicators(rows, "IKU-17", "DRAFT").length, 0);
+  assert.equal(akipFilterIndicators(rows, "", "").length, 17);
+});
+
+test("AKIP source timestamps accept PostgreSQL hour offsets and preserve Jakarta date", () => {
+  assert.equal(akipDate("2026-10-28T18:10:00+00"), akipDate("2026-10-28T18:10:00Z"));
+  assert.equal(akipDate("2026-10-29T01:10:00+07"), akipDate("2026-10-29T01:10:00+07:00"));
+  assert.match(akipDate("2026-10-28T18:10:00+00"), /29/);
+  assert.equal(akipDate(null), "Belum diketahui");
+  assert.equal(akipDate("invalid"), "Belum diketahui");
 });

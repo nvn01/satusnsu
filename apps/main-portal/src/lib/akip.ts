@@ -1,4 +1,4 @@
-export type AkipSection = "overview" | "ro" | "evidence" | "imports";
+export type AkipSection = "overview" | "indicators" | "ro" | "evidence" | "imports";
 export type AkipAccess = { canRead: boolean; canEdit: boolean; canReview: boolean; canPublish: boolean; aggregateOnly: boolean; scopes: string[] };
 export type AkipKind = { code: string; label: string };
 export type AkipAccessResponse = { access: AkipAccess; years: number[]; kinds: AkipKind[]; templates: { sheet: string; kind: string; description: string }[] };
@@ -35,10 +35,24 @@ export type AkipBatchList = { access: AkipAccess; rows: AkipBatch[]; total: numb
 export type AkipImportRow = { id: string; sheet: string; row: number; kind: string; scope: string; year: number; period: string; key: string; status: string; title: string; before: AkipData | null; after: AkipData | null; errors: string[]; warnings: string[]; recordId: string; baseRevision: number };
 export type AkipImportDetail = { access: AkipAccess; batch: AkipBatch; rows: AkipImportRow[]; total: number; page: number; pageSize: number };
 
-export const akipSections: { code: AkipSection; label: string }[] = [
-  { code: "overview", label: "Ringkasan Kinerja" }, { code: "ro", label: "Rencana & Realisasi" },
-  { code: "evidence", label: "Data Dukung" }, { code: "imports", label: "Impor & Review" },
+export const akipSections: { code: AkipSection; label: string; description: string }[] = [
+  { code: "overview", label: "Ringkasan AKIP", description: "Status data kinerja dan pekerjaan yang dapat dilanjutkan." },
+  { code: "indicators", label: "Indikator & Review", description: "Periksa target, nilai sumber, dan hasil review PK / IKU." },
+  { code: "ro", label: "Rencana & Realisasi", description: "Kelola kegiatan dan anggaran menurut Rincian Output (RO)." },
+  { code: "evidence", label: "Data Dukung", description: "Kelola catatan kegiatan dan bukti yang mendukung pelaporan." },
+  { code: "imports", label: "Impor Excel", description: "Unggah workbook, periksa perubahan, lalu simpan pilihan sebagai draf." },
 ];
+export const akipMonths = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+export function akipHref(section: AkipSection, filters: AkipFilters) { return `/akip/${section}?${akipQuery(filters)}`; }
+export function akipNavigationHref(section: AkipSection, params: { get: (key: string) => string | null }) {
+  const query = new URLSearchParams();
+  for (const key of ["year", "period", "scope"]) { const value = params.get(key); if (value) query.set(key, value); }
+  return `/akip/${section}${query.size ? "?" + query : ""}`;
+}
+export function akipFilterIndicators(rows: AkipIndicator[], search: string, state: string) {
+  const query = search.trim().toLocaleLowerCase("id-ID");
+  return rows.filter(row => (!state || row.validationState === state) && (!query || [row.title, row.code, akipScopeLabel(row.scope)].some(value => value.toLocaleLowerCase("id-ID").includes(query))));
+}
 export const akipImportStates = ["NEW", "CHANGED", "SAME", "CONFLICT", "INVALID", "SKIPPED", "APPLIED"] as const;
 export const akipReadonlyAccess: AkipAccess = { canRead: false, canEdit: false, canReview: false, canPublish: false, aggregateOnly: true, scopes: [] };
 export const akipUploadLimit = 16 * 1024 * 1024;
@@ -55,8 +69,11 @@ export function akipReviewState(value: string) {
 }
 export function akipEventLabel(value: string) { return ({ SAVE: "Versi disimpan", REVIEW: "Review dicatat", PUBLISH: "Publikasi dicatat", APPLY: "Impor diterapkan", IMPORT: "Workbook diperiksa" } as Record<string, string>)[value] || akipReviewState(value); }
 export function akipDate(value?: string | null) {
-  if (!value || !Number.isFinite(Date.parse(value))) return "Belum diketahui";
-  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(value));
+  if (!value) return "Belum diketahui";
+  // PostgreSQL OF may return an hour-only offset, which browsers do not parse.
+  const normalized = /T\d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2}$/.test(value) ? value + ":00" : value;
+  if (!Number.isFinite(Date.parse(normalized))) return "Belum diketahui";
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(normalized));
 }
 export function akipDisplayValue(value: string | number | null | undefined, unit = "") {
   if (value === null || value === undefined || value === "" || typeof value === "number" && !Number.isFinite(value)) return "—";

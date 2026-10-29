@@ -16,7 +16,7 @@ export function AkipIndicatorDetails({ item, onClose }: { item: AkipIndicator; o
 }
 
 export default function AkipRecordDetails({ id, onClose, onEdit, onChanged }: { id: string; onClose: () => void; onEdit: (record: AkipRecord) => void; onChanged: () => void }) {
-  const [refresh, setRefresh] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [note, setNote] = useState(""), [viewVersion, setViewVersion] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [note, setNote] = useState(""), [viewVersion, setViewVersion] = useState<string | null>(null), [view, setView] = useState<"data" | "review" | "history">("data");
   const resource = useAkipResource<AkipRecordDetail>(`/api/akip/records/${id}`, refresh), data = resource.data;
   const current = data?.versions.find(version => version.id === data.record.versionId);
   const selected = data?.versions.find(version => version.id === viewVersion);
@@ -47,18 +47,22 @@ export default function AkipRecordDetails({ id, onClose, onEdit, onChanged }: { 
     {message && <p className={styles.notice} role="status">{message}</p>}{error && <p className={styles.error} role="alert">{error}</p>}
     {data && <>
       <div className={styles.toolbar}><AkipStatus value={data.record.state} />{data.access.canEdit && <button type="button" disabled={busy || resource.busy} onClick={() => onEdit(data.record)}><Pencil size={14} aria-hidden="true" />Koreksi / versi baru</button>}</div>
-      <AkipDataFacts data={data.record.data} source={data.record.source} />
-      {(canReview || canPublish) && <form className={styles.reviewForm} onSubmit={event => { event.preventDefault(); void action(canPublish ? "PUBLISH" : "VERIFIED"); }}>
+      <nav className={styles.detailNav} aria-label="Bagian rincian rekaman">{([{ code: "data", label: "Data & sumber" }, { code: "review", label: "Review" }, { code: "history", label: "Riwayat" }] as const).map(item => <button type="button" key={item.code} aria-pressed={view === item.code} disabled={busy} onClick={() => setView(item.code)}>{item.label}</button>)}</nav>
+      {view === "data" && <><AkipDataFacts data={data.record.data} source={data.record.source} />{current?.sourceFileUrl && <div className={styles.panelFooter}><button type="button" disabled={busy} onClick={() => void downloadSource(current.sourceFileUrl!, current.sequence)}>Unduh workbook sumber</button><button type="button" className={styles.primary} onClick={() => setView("review")}>Lanjut ke review</button></div>}</>}
+      {view === "review" && <><div className={styles.reviewContext}><h3>Periksa sebelum menetapkan hasil</h3><p>Pastikan nilai, definisi, periode, dan bukti pada bagian Data & sumber sudah sesuai. Publikasi akan membuat versi terverifikasi tersedia bagi pimpinan.</p><button type="button" onClick={() => setView("data")}>Lihat data & sumber</button></div>
+      {(canReview || canPublish) ? <form className={styles.reviewForm} onSubmit={event => { event.preventDefault(); void action(canPublish ? "PUBLISH" : "VERIFIED"); }}>
         <h3>{canPublish ? "Publikasi versi terverifikasi" : "Review versi terkini"}</h3>
         <p className={styles.comment}>{canPublish ? "Publikasi memakai nilai tervalidasi, definisi yang dikonfirmasi dan cakupan sumber pada versi ini." : "Periksa definisi, nilai, periode dan bukti sumber sebelum menetapkan hasil review."}</p>
         <label>Catatan {canPublish ? "publikasi" : "review"}<textarea value={note} onChange={event => setNote(event.target.value)} required minLength={1} maxLength={4000} disabled={busy} /></label>
         <div className={styles.actions}>{canReview && <button type="button" className={styles.danger} disabled={busy || resource.busy || !note.trim()} onClick={event => { if (event.currentTarget.form?.reportValidity()) void action("REJECTED"); }}><X size={14} aria-hidden="true" />Tolak</button>}<button type="submit" className={styles.primary} disabled={busy || resource.busy || !note.trim()}>{canPublish ? <FileCheck size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}{busy ? "Memproses…" : canPublish ? "Publikasikan" : "Verifikasi"}</button></div>
-      </form>}
+      </form> : <p className={styles.notice}>{current?.published ? "Versi ini sudah dipublikasikan. Koreksi akan membuat versi baru dan mempertahankan riwayat." : current?.reviewable === false ? "Versi ini belum dapat ditinjau. Periksa kelengkapan dan aturan pemeriksaan sumber." : "Belum ada tindakan review atau publikasi yang tersedia untuk akses akun ini."}</p>}</>}
+      {view === "history" && <>
       <div className={styles.sectionHead}><h3>Versi rekaman</h3><span className={styles.subtle}>{data.versions.length} versi</span></div>
       {data.versions.map(version => <section className={styles.version} key={version.id}><div className={styles.versionHead}><div><h3>Versi {version.sequence}</h3><p className={styles.subtle}>{akipDate(version.recordedAt)}{version.submittedBy ? " · " + version.submittedBy : ""}</p></div><div className={styles.actions}><AkipStatus value={version.published ? "PUBLISHED" : version.reviewState} /><button type="button" aria-expanded={viewVersion === version.id} onClick={() => setViewVersion(viewVersion === version.id ? null : version.id)}>{viewVersion === version.id ? "Tutup isi versi" : "Lihat isi versi"}</button></div></div>{selected?.id === version.id && <AkipDataFacts data={version.data} source={version.source} />}</section>)}
       {selected?.sourceFileUrl && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void downloadSource(selected.sourceFileUrl!, selected.sequence)}>Unduh workbook sumber versi {selected.sequence}</button></div>}
       <div className={styles.sectionHead}><h3>Riwayat tindakan</h3></div>
       {data.history.length ? <ol className={styles.eventList}>{data.history.map(event => <li key={event.id}><strong>{akipEventLabel(event.action)}</strong>{event.note ? " · " + event.note : ""}<span>{akipDate(event.recordedAt)} · {event.actor || "Pelaksana tercatat"}</span></li>)}</ol> : <p className={styles.subtle}>Belum ada tindakan lanjutan yang tercatat.</p>}
+      </>}
     </>}
   </AkipPanel>;
 }

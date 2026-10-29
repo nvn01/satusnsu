@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, Menu, Wrench } from "lucide-react";
+import { ChevronDown, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, Wrench } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -15,6 +15,7 @@ import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { defaultSistuLab, sistuModules } from "../lib/sistu";
 import { sistuScopeHref } from "../lib/sistu-subscopes";
 import { reportUI } from "../lib/portal-observation";
+import { akipNavigationHref, type AkipSection } from "../lib/akip";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial" | "reports" | "equipment";
 const subscribeDate = () => () => undefined;
@@ -135,20 +136,26 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     else setMobileSidebarOpen((open) => !open);
   }
 
-  const compactDirector = profile === "admin" || profile === "akip" || (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
-  return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+  const akipContext = section === "akip";
+  const compactDirector = akipContext || profile === "admin" || profile === "akip" || (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
+  return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
         {profile !== "cooperation" && profile !== "admin" && profile !== "akip" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
         {navigationGroups.map(group => {
+          if (profile === "akip" && group.section === "akip") return <div key="akip" className="nav-group">{analysisPages.map(item => {
+            const NavIcon = item.slug === "overview" ? LayoutDashboard : item.slug === "indicators" ? ClipboardCheck : item.slug === "ro" ? ListChecks : item.slug === "evidence" ? FolderOpen : FileSpreadsheet;
+            const active = pathname === analysisPath(item) || item.slug === "overview" && ["/", "/akip", "/akip/"].includes(pathname);
+            return <Link key={item.slug} className={`nav-parent${active ? " active" : ""}`} href={akipNavigationHref(item.slug as AkipSection, searchParams)} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><NavIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>{item.label}</span></Link>;
+          })}</div>;
           if (profile === "lab" && group.section === "sistu") return <div key="sistu" className="nav-group"><p className="nav-label">Sistu · menu laboratorium</p>{sistuModules.map(item => <Link key={item.slug} className={`nav-parent${pathname === "/sistu/" + item.slug ? " active" : ""}`} href={sistuScopeHref(item.slug, searchParams, { lab: labContext })} aria-current={pathname === "/sistu/" + item.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={item.slug === "personnel" ? "cooperation" : item.slug === "equipment" ? "equipment" : item.slug === "environment" ? "science" : item.slug === "documents" ? "reports" : item.slug === "quality" ? "qms" : "dashboard"} /></span><span>{item.label}</span></Link>)}</div>;
           if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : section === group.section; return <Link href={group.href} key={group.section} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
           const override = groupOverrides[group.section];
           const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;
           return <div className="nav-group" key={group.section}>
             <button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setGroupOverrides(previous => ({ ...previous, [group.section]: { open: !expanded, path: pathname } }))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown className="nav-chevron" size={16} aria-hidden="true" /></button>
-            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={analysisPath(page)} key={page.slug} className={pathname === analysisPath(page) ? "active" : undefined} aria-current={pathname === analysisPath(page) ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
+            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={pathname === analysisPath(page) ? "active" : undefined} aria-current={pathname === analysisPath(page) ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
           </div>;
         })}
       </nav>

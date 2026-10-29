@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, RefreshCw, Upload } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { akipDownload, akipMutation, akipResponse } from "../lib/akip-api";
 import { akipCanSelectRow, akipChangeFields, akipDate, akipFileError, akipImportStates, akipReviewState, akipScopeLabel, type AkipAccess, type AkipAccessResponse, type AkipBatch, type AkipBatchList, type AkipFilters, type AkipImportDetail, type AkipImportRow, type AkipKind } from "../lib/akip";
@@ -51,7 +51,8 @@ function ImportPreview({ id, kinds, refresh, onClose, onChanged }: { id: string;
     finally { setBusy(false); }
   }
   return <section className={styles.preview} aria-label="Pratinjau impor" aria-busy={resource.busy || busy}>
-    <div className={styles.previewHead}><div><h3>{data?.batch.fileName || "Pratinjau unggahan"}</h3>{data && <p className={styles.batchInfo}>{akipScopeLabel(data.batch.scope)} · {data.batch.period || data.batch.year} · {akipDate(data.batch.createdAt)}</p>}</div><button type="button" className={styles.quiet} disabled={busy} onClick={onClose}><X size={15} aria-hidden="true" />Tutup pratinjau</button></div>
+    <button type="button" className={styles.backButton} disabled={busy} onClick={onClose}><ArrowLeft size={15} aria-hidden="true" />Kembali ke riwayat unggahan</button>
+    <div className={styles.previewHead}><div><h3>{data?.batch.fileName || "Pratinjau unggahan"}</h3>{data && <p className={styles.batchInfo}>{akipScopeLabel(data.batch.scope)} · {data.batch.period || data.batch.year} · {akipDate(data.batch.createdAt)}</p>}</div><button type="button" disabled={!data || busy} onClick={() => void downloadSource()}>Unduh file sumber</button></div>
     <AkipMessage busy={resource.busy && !data} error={resource.error} />
     {message && <p className={styles.notice} role="status">{message}</p>}{error && <p className={styles.error} role="alert">{error}</p>}
     {data && <>
@@ -62,7 +63,6 @@ function ImportPreview({ id, kinds, refresh, onClose, onChanged }: { id: string;
       <AkipPagination page={data.page} pageSize={data.pageSize} total={data.total} busy={busy || resource.busy} onPage={setPage} />
       {data.access.canEdit && <div className={styles.previewActions}><p>{selected.size.toLocaleString("id-ID")} baris dipilih pada hasil pemeriksaan ini.</p><div className={styles.actions}><button type="button" disabled={busy || !selected.size} onClick={clearSelection}>Batalkan pilihan</button><button type="button" className={styles.primary} disabled={busy || resource.busy || !selected.size} onClick={() => void apply()}>{busy ? "Menerapkan…" : "Impor pilihan sebagai draf"}</button></div></div>}
       <p className={styles.sourceNote}>Nilai terlapor belum menjadi capaian resmi. Rekaman lama yang tidak ada pada unggahan tidak dihapus.</p>
-      <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void downloadSource()}>Unduh workbook sumber</button></div>
       <p className={styles.sourceNote}>Identitas unggahan SHA256: {data.batch.checksum}</p>
     </>}
     {viewRow && <ImportRowDetails row={viewRow} onClose={() => setViewRow(null)} />}
@@ -70,7 +70,7 @@ function ImportPreview({ id, kinds, refresh, onClose, onChanged }: { id: string;
 }
 
 export default function AkipImports({ access, filters, templates, kinds, refresh, onChanged }: { access: AkipAccess; filters: AkipFilters; templates: AkipAccessResponse["templates"]; kinds: AkipKind[]; refresh: number; onChanged: () => void }) {
-  const [page, setPage] = useState(1), [selectedBatch, setSelectedBatch] = useState<string | null>(null), [file, setFile] = useState<File | null>(null), [scope, setScope] = useState(filters.scope || access.scopes[0] || ""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [showTemplates, setShowTemplates] = useState(false);
+  const [page, setPage] = useState(1), [selectedBatch, setSelectedBatch] = useState<string | null>(null), [file, setFile] = useState<File | null>(null), [scope, setScope] = useState(filters.scope || access.scopes[0] || ""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [showTemplates, setShowTemplates] = useState(false), [showUpload, setShowUpload] = useState(false), [period, setPeriod] = useState(filters.period);
   const input = useRef<HTMLInputElement>(null);
   const resource = useAkipResource<AkipBatchList>(`/api/akip/imports?` + new URLSearchParams({ year: String(filters.year), page: String(page) }), refresh), data = resource.data;
   async function upload(event: FormEvent<HTMLFormElement>) {
@@ -78,20 +78,28 @@ export default function AkipImports({ access, filters, templates, kinds, refresh
     const invalid = akipFileError(file); if (invalid) { setError(invalid); return; }
     setBusy(true); setError(""); setMessage("");
     try {
-      const payload = new FormData(); payload.append("file", file); payload.append("year", String(filters.year)); payload.append("period", filters.period); payload.append("scope", scope);
+      const payload = new FormData(); payload.append("file", file); payload.append("year", String(filters.year)); payload.append("period", period); payload.append("scope", scope);
       const result = await akipResponse<{ batch: AkipBatch; replayed: boolean }>(await apiFetch("/api/akip/imports", { method: "POST", credentials: "same-origin", headers: { "X-SatuSNSU-Request": "akip" }, body: payload }));
-      setSelectedBatch(result.batch.id); setPage(1); setFile(null); if (input.current) input.current.value = ""; onChanged();
+      setSelectedBatch(result.batch.id); setShowUpload(false); setPage(1); setFile(null); if (input.current) input.current.value = ""; onChanged();
       setMessage(result.replayed ? "Unggahan yang sama sudah pernah diperiksa. Hasil pemeriksaannya dibuka kembali." : "Workbook selesai diperiksa. Tinjau perubahan sebelum mengimpor pilihan sebagai draf.");
     } catch (cause) { if (!(cause instanceof DOMException && cause.name === "AbortError")) setError(cause instanceof Error ? cause.message : "Workbook belum dapat diunggah."); }
     finally { setBusy(false); }
   }
   return <div>
-    {access.canEdit && <section className={styles.upload}><h3>Periksa workbook AKIP</h3><p className={styles.subtle}>Pilih workbook monitoring atau template AKIP yang sudah dikenal. Pemeriksaan belum mengubah capaian.</p><form onSubmit={upload}><label>Berkas Excel<input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} onChange={event => { const next = event.target.files?.[0] || null; setFile(next); setError(next ? akipFileError(next) : ""); }} /><small>Maksimal 16 MiB · tahun {filters.year}{filters.period ? ` · periode ${filters.period}` : " · periode mengikuti sumber"}</small></label><button type="submit" className={styles.primary} disabled={busy || !file || !!akipFileError(file)}><Upload size={15} aria-hidden="true" />{busy ? "Memeriksa workbook…" : "Unggah & periksa"}</button><label>Cakupan unggahan<select value={scope} required disabled={busy} onChange={event => setScope(event.target.value)}>{access.scopes.map(value => <option key={value} value={value}>{akipScopeLabel(value)}</option>)}</select></label></form></section>}
-    {message && <p className={styles.notice} role="status">{message}</p>}{error && <p className={styles.error} role="alert">{error}</p>}
-    <div className={styles.toolbar}><div><h3>Riwayat unggahan</h3><p className={styles.subtle}>Tahun {filters.year} · seluruh unggahan dalam akses tim</p></div><div className={styles.actions}><button type="button" onClick={() => setShowTemplates(true)}><FileSpreadsheet size={14} aria-hidden="true" />Template yang dikenali</button><button type="button" disabled={resource.busy || busy} onClick={onChanged}><RefreshCw size={14} aria-hidden="true" />Muat ulang</button></div></div>
+    {message && <p className={styles.notice} role="status">{message}</p>}
+    {selectedBatch ? <ImportPreview key={selectedBatch} id={selectedBatch} kinds={kinds} refresh={refresh} onClose={() => { setSelectedBatch(null); setMessage(""); }} onChanged={onChanged} /> : <>
+    <div className={styles.toolbar}><div><h3>Riwayat unggahan</h3><p className={styles.subtle}>Buka file untuk memeriksa baris baru, perubahan, dan konflik.</p></div><div className={styles.actions}><button type="button" onClick={() => setShowTemplates(true)}><FileSpreadsheet size={14} aria-hidden="true" />Template yang dikenali</button>{access.canEdit && <button type="button" className={styles.primary} onClick={() => { setError(""); setFile(null); setShowUpload(true); }}><Upload size={15} aria-hidden="true" />Unggah Excel</button>}</div></div>
     <AkipMessage busy={resource.busy && !data} error={resource.error} />
     {data && (data.rows.length ? <><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">Workbook</th><th scope="col">Cakupan</th><th scope="col">Hasil pemeriksaan</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead><tbody>{data.rows.map(batch => <tr key={batch.id}><td className={styles.titleCell}><strong>{batch.fileName}</strong><small>{akipDate(batch.createdAt)}</small></td><td>{akipScopeLabel(batch.scope)}<small>{batch.period || batch.year}</small></td><td>{batch.counts.new} baru · {batch.counts.changed} berubah<small>{batch.counts.conflict} konflik · {batch.counts.invalid} tidak valid</small></td><td><AkipStatus value={batch.status} /></td><td><button type="button" disabled={busy} onClick={() => setSelectedBatch(batch.id)}>Tinjau</button></td></tr>)}</tbody></table></div><AkipPagination page={data.page} pageSize={data.pageSize} total={data.total} busy={resource.busy} onPage={setPage} /></> : <p className={styles.empty}>Belum ada unggahan pada tahun ini. Pemeriksaan workbook akan muncul di sini beserta hasil dan riwayat penerapannya.</p>)}
-    {selectedBatch && <ImportPreview key={selectedBatch} id={selectedBatch} kinds={kinds} refresh={refresh} onClose={() => setSelectedBatch(null)} onChanged={onChanged} />}
+    </>}
+    {showUpload && <AkipPanel title="Unggah workbook AKIP" subtitle="File diperiksa terlebih dahulu. Data yang dipilih kemudian disimpan sebagai draf." onClose={() => { if (!busy) setShowUpload(false); }}>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <form onSubmit={upload} aria-busy={busy}><div className={styles.form}>
+        <label className={styles.full}>Berkas Excel<input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={busy} onChange={event => { const next = event.target.files?.[0] || null; setFile(next); setError(next ? akipFileError(next) : ""); }} /><small className={styles.subtle}>Format .xlsx · maksimal 16 MiB · tahun {filters.year}</small></label>
+        <label>Cakupan unggahan<select value={scope} required disabled={busy} onChange={event => setScope(event.target.value)}>{access.scopes.map(value => <option key={value} value={value}>{akipScopeLabel(value)}</option>)}</select></label>
+        <label>Periode laporan<input type="month" value={period} min={`${filters.year}-01`} max={`${filters.year}-12`} disabled={busy} onChange={event => setPeriod(event.target.value)} /><small className={styles.subtle}>Kosongkan bila periode mengikuti isi workbook.</small></label>
+      </div><div className={styles.panelFooter}><button type="button" disabled={busy} onClick={() => setShowUpload(false)}>Batal</button><button type="submit" className={styles.primary} disabled={busy || !file || !!akipFileError(file)}><Upload size={15} aria-hidden="true" />{busy ? "Memeriksa workbook…" : "Unggah & periksa"}</button></div></form>
+    </AkipPanel>}
     {showTemplates && <AkipPanel title="Template yang dikenali" subtitle="Pemetaan sheet mengikuti jenis rekaman dan sumber yang telah diperiksa." onClose={() => setShowTemplates(false)}>{templates.length ? <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">Sheet / template</th><th scope="col">Jenis rekaman</th><th scope="col">Kegunaan</th></tr></thead><tbody>{templates.map((template, index) => <tr key={template.sheet + index}><th scope="row">{template.sheet}</th><td>{kinds.find(item => item.code === template.kind)?.label || template.kind}</td><td>{template.description}</td></tr>)}</tbody></table></div> : <p className={styles.empty}>Belum ada deskripsi template yang tersedia dari server.</p>}<p className={styles.sourceNote}>Formula dan rekap turunan diperiksa sebagai sumber. Nilai cache, data kosong, dan perubahan struktur tidak otomatis menjadi data resmi.</p></AkipPanel>}
   </div>;
 }

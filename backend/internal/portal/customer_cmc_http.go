@@ -34,6 +34,7 @@ type customerCMCSource struct {
 	Order        string `json:"order"`
 	Instrument   string `json:"instrument"`
 	Parameter    string `json:"parameter"`
+	CatalogName  string `json:"catalogName"`
 	Serial       string `json:"serial"`
 	Field        string `json:"field"`
 	RegisteredAt string `json:"registeredAt"`
@@ -41,21 +42,23 @@ type customerCMCSource struct {
 	Subscope     string `json:"subscope"`
 }
 type customerCMCItem struct {
-	Source           customerCMCSource  `json:"source"`
-	SourceHash       string             `json:"sourceHash"`
-	CatalogHash      string             `json:"catalogHash"`
-	Revision         int                `json:"revision"`
-	Category         string             `json:"category"`
-	CMCIdentifier    string             `json:"cmcIdentifier"`
-	Review           *customerCMCReview `json:"review,omitempty"`
-	RecordedAt       string             `json:"recordedAt"`
-	SavedServiceHash string             `json:"-"`
-	SavedCMCHash     string             `json:"-"`
+	Source           customerCMCSource              `json:"source"`
+	SourceHash       string                         `json:"sourceHash"`
+	CatalogHash      string                         `json:"catalogHash"`
+	Revision         int                            `json:"revision"`
+	Category         string                         `json:"category"`
+	CMCIdentifier    string                         `json:"cmcIdentifier"`
+	Review           *customerCMCReview             `json:"review,omitempty"`
+	RecordedAt       string                         `json:"recordedAt"`
+	Candidate        customerCMCCandidateAssessment `json:"candidate"`
+	SavedServiceHash string                         `json:"-"`
+	SavedCMCHash     string                         `json:"-"`
 }
 type customerCMCPublished struct {
 	SourceRowID string           `json:"sourceRowId"`
 	Hash        string           `json:"hash"`
 	CMC         cmc.PublishedCMC `json:"cmc"`
+	quantity    string
 }
 type customerCMCProblem struct {
 	status  int
@@ -154,7 +157,7 @@ func (api *spartaAPI) customerCMCLoad(r *http.Request, labs []customerCMCLab) ([
 	for _, l := range labs {
 		ids = append(ids, l.ID)
 	}
-	rows, err := api.db.Query(r.Context(), `SELECT jsonb_build_object('id',p.id,'laboratoryId',l.id,'labCode',l.kode,'labName',l.nama,'customer',COALESCE(p.nama_pemilik,''),'order',COALESCE(p.nomor_pesanan,''),'instrument',COALESCE(p.nama_alat,''),'parameter',COALESCE(p.parameter,''),'serial',COALESCE(p.nomor_seri,''),'field',COALESCE(p.bidang_sumber,''),'registeredAt',COALESCE(p.tanggal_daftar::text,''),'authorizedAt',COALESCE(p.tanggal_pengesahan_sumber::text,''),'subscope',COALESCE(sc.nama,'')),COALESCE(v.urutan,0),COALESCE(v.kategori,''),COALESCE(v.id_cmc_kcdb,''),COALESCE(v.hash_permohonan,''),COALESCE(v.hash_cmc,''),COALESCE(v.dibuat_pada::text,''),v.data FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id JOIN laboratorium l ON l.id=COALESCE(p.laboratorium_id,k.laboratorium_id) LEFT JOIN pemetaan_katalog_sublingkup map ON map.katalog_id=p.katalog_layanan_id AND map.status='MAPPED' LEFT JOIN sub_lingkup_laboratorium sc ON sc.id=map.sub_lingkup_id LEFT JOIN LATERAL(SELECT * FROM tinjauan_cakupan_cmc WHERE permohonan_id=p.id ORDER BY urutan DESC LIMIT 1)v ON true WHERE l.id=ANY($1::uuid[]) AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber AND (cardinality($2::int[])=0 OR extract(year FROM p.tanggal_daftar)::int=ANY($2::int[])) ORDER BY p.tanggal_daftar DESC NULLS LAST,p.id LIMIT 25001`, ids, years)
+	rows, err := api.db.Query(r.Context(), `SELECT jsonb_build_object('id',p.id,'laboratoryId',l.id,'labCode',l.kode,'labName',l.nama,'customer',COALESCE(p.nama_pemilik,''),'order',COALESCE(p.nomor_pesanan,''),'instrument',COALESCE(p.nama_alat,''),'parameter',COALESCE(p.parameter,''),'catalogName',COALESCE(k.nama,''),'serial',COALESCE(p.nomor_seri,''),'field',COALESCE(p.bidang_sumber,''),'registeredAt',COALESCE(p.tanggal_daftar::text,''),'authorizedAt',COALESCE(p.tanggal_pengesahan_sumber::text,''),'subscope',COALESCE(sc.nama,'')),COALESCE(v.urutan,0),COALESCE(v.kategori,''),COALESCE(v.id_cmc_kcdb,''),COALESCE(v.hash_permohonan,''),COALESCE(v.hash_cmc,''),COALESCE(v.dibuat_pada::text,''),v.data FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id JOIN laboratorium l ON l.id=COALESCE(p.laboratorium_id,k.laboratorium_id) LEFT JOIN pemetaan_katalog_sublingkup map ON map.katalog_id=p.katalog_layanan_id AND map.status='MAPPED' LEFT JOIN sub_lingkup_laboratorium sc ON sc.id=map.sub_lingkup_id LEFT JOIN LATERAL(SELECT * FROM tinjauan_cakupan_cmc WHERE permohonan_id=p.id ORDER BY urutan DESC LIMIT 1)v ON true WHERE l.id=ANY($1::uuid[]) AND p.jenis_layanan='kalibrasi' AND NOT p.dihapus_di_sumber AND (cardinality($2::int[])=0 OR extract(year FROM p.tanggal_daftar)::int=ANY($2::int[])) ORDER BY p.tanggal_daftar DESC NULLS LAST,p.id LIMIT 25001`, ids, years)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -188,13 +191,20 @@ func (api *spartaAPI) customerCMCLoad(r *http.Request, labs []customerCMCLab) ([
 		return nil, nil, err
 	}
 	byID := map[string]customerCMCPublished{}
+	byLab := map[string][]customerCMCPublished{}
+	catalogHashes := map[string]string{}
 	for _, v := range catalog {
 		byID[v.CMC.Identifier] = v
+		byLab[v.CMC.LaboratoryID] = append(byLab[v.CMC.LaboratoryID], v)
+	}
+	for _, lab := range labs {
+		catalogHashes[lab.ID] = customerCMCCatalogFingerprint(catalog, lab.ID)
 	}
 	for i := range items {
 		item := &items[i]
 		entry := byID[item.CMCIdentifier]
-		item.CatalogHash = customerCMCCatalogFingerprint(catalog, item.Source.LaboratoryID)
+		item.CatalogHash = catalogHashes[item.Source.LaboratoryID]
+		item.Candidate = customerCMCCandidates(item.Source, byLab[item.Source.LaboratoryID])
 		item.Category = customerCMCStatus(item.Category, item.SavedServiceHash, item.SourceHash, item.SavedCMCHash, entry.Hash, entry.CMC.Status == "PUBLISHED")
 		if item.Review != nil && item.Review.CatalogHash != item.CatalogHash {
 			item.Category = "STALE"
@@ -237,6 +247,7 @@ func (api *spartaAPI) customerCMCCatalog(ctx context.Context, db customerCMCQuer
 			if l.Code == entry.CMC.LabCode {
 				entry.CMC.LaboratoryID = l.ID
 				entry.Hash = customerCMCFingerprint(entry.CMC)
+				entry.quantity = customerCMCQuantity(entry.CMC.Title)
 				out = append(out, entry)
 				break
 			}
@@ -312,7 +323,7 @@ func (api *spartaAPI) customerCMCCoverage(w http.ResponseWriter, r *http.Request
 	for _, name := range labels {
 		customerRows = append(customerRows, map[string]any{"name": name, "counts": customers[name]})
 	}
-	respond := map[string]any{"total": len(items), "reviewed": reviewed, "counts": counts, "bySubscope": rows, "customers": customerRows, "labs": labs, "publishedCMC": len(catalog), "basis": "Permohonan kalibrasi unik menurut tanggal daftar; kategori mengikuti review teknis pada versi sumber yang sama.", "notes": []string{"Belum ditinjau atau tanpa pasangan otomatis belum membuktikan kesenjangan kemampuan.", "Persentase cakupan harus dibaca bersama jumlah permohonan yang sudah direview. Sumber berubah membuat review perlu diperbarui.", "Pelanggan dikelompokkan menurut nama pemilik pada sumber, bukan master identitas pelanggan. Snapshot KCDB belum membuktikan inventaris semua direktorat lengkap."}}
+	respond := map[string]any{"total": len(items), "reviewed": reviewed, "counts": counts, "candidateRetrieval": customerCMCCandidateSummary(items), "bySubscope": rows, "customers": customerRows, "labs": labs, "publishedCMC": len(catalog), "basis": "Permohonan kalibrasi unik menurut tanggal daftar; kategori mengikuti review teknis pada versi sumber yang sama.", "notes": []string{"Belum ditinjau atau tanpa pasangan otomatis belum membuktikan kesenjangan kemampuan.", "Persentase cakupan harus dibaca bersama jumlah permohonan yang sudah direview. Sumber berubah membuat review perlu diperbarui.", "Pelanggan dikelompokkan menurut nama pemilik pada sumber, bukan master identitas pelanggan. Snapshot KCDB belum membuktikan inventaris semua direktorat lengkap.", "Pencocokan awal hanya mengambil kandidat sebesaran dari label sumber dan tanggal publikasi. Kandidat tidak menaikkan status menjadi tercakup atau sudah direview."}}
 	writeJSON(w, 200, respond)
 }
 func (api *spartaAPI) customerCMCRecords(w http.ResponseWriter, r *http.Request) {
@@ -342,9 +353,17 @@ func (api *spartaAPI) customerCMCRecords(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	status := r.URL.Query().Get("status")
+	candidate := r.URL.Query().Get("candidate")
+	if candidate != "" && customerCMCCandidateLabels()[candidate] == "" {
+		writeJSON(w, 400, map[string]string{"error": "Pilihan kandidat CMC tidak valid"})
+		return
+	}
 	filtered := []customerCMCItem{}
 	for _, item := range items {
 		if status != "" && item.Category != status {
+			continue
+		}
+		if candidate != "" && item.Candidate.Status != candidate {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(item.Source.Order+" "+item.Source.Customer+" "+item.Source.Instrument+" "+item.Source.Parameter), q) {

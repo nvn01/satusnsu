@@ -52,6 +52,10 @@ func (api *spartaAPI) customerCMCExport(w http.ResponseWriter, r *http.Request) 
 		customerCMCErr(w, err)
 		return
 	}
+	if _, err = book.NewSheet("Pencocokan Awal"); err != nil {
+		customerCMCErr(w, err)
+		return
+	}
 	write := func(sheet string, row int, values []any) error {
 		cell := fmt.Sprintf("A%d", row)
 		return book.SetSheetRow(sheet, cell, &values)
@@ -85,12 +89,25 @@ func (api *spartaAPI) customerCMCExport(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	retrieval := customerCMCCandidateSummary(items)
+	if err = write("Pencocokan Awal", 1, []any{"Lab", "Besaran dari sumber", "Permohonan", "Ada kandidat sebesaran", "Belum ada pada snapshot", "Snapshot CMC lab belum tersedia", "Besaran perlu dipetakan", "Tanggal perlu dilengkapi"}); err != nil {
+		customerCMCErr(w, err)
+		return
+	}
+	for i, group := range retrieval.ByQuantity {
+		if err = write("Pencocokan Awal", i+2, []any{group.LabName, group.Label, group.Total, group.Counts["CANDIDATES"], group.Counts["NO_CANDIDATE"], group.Counts["NO_CATALOG"], group.Counts["UNCLASSIFIED"], group.Counts["DATE_UNKNOWN"]}); err != nil {
+			customerCMCErr(w, err)
+			return
+		}
+	}
 	notes := []string{
 		fmt.Sprintf("Jumlah permohonan unik: %d; sudah direview pada sumber yang sama: %d; CMC published pada lingkup snapshot: %d.", len(items), reviewed, len(catalog)),
 		"Periode menggunakan tanggal daftar permohonan kalibrasi, bukan tanggal review. Ekspor mengikuti cakupan akun dan filter.",
 		"Terverifikasi dibaca terhadap permohonan yang sudah direview; belum ditinjau dan sumber berubah tetap bagian dari seluruh permohonan.",
 		"Tidak ada pasangan otomatis bukan bukti ketidakmampuan lab. Penilaian rentang, satuan, kondisi, ketidakpastian dan pengakuan memerlukan review teknis.",
 		"Perubahan sumber permohonan atau katalog CMC mengharuskan tinjauan ulang. Snapshot KCDB tidak membuktikan inventaris semua direktorat lengkap.",
+		retrieval.Basis,
+		"Kandidat hanya memakai lab, besaran dari teks parameter/nama katalog, dan tanggal publikasi tidak setelah tanggal layanan. Kesetaraan alat, rentang, satuan, metode, kondisi dan ketidakpastian belum dinilai. Tidak ada kandidat bukan celah terkonfirmasi.",
 	}
 	for i, note := range notes {
 		if err = book.SetCellStr("Keterangan", fmt.Sprintf("A%d", i+1), note); err != nil {
@@ -103,6 +120,8 @@ func (api *spartaAPI) customerCMCExport(w http.ResponseWriter, r *http.Request) 
 	_ = book.SetColWidth("Sublingkup", "A", "B", 30)
 	_ = book.SetColWidth("Sublingkup", "C", "H", 22)
 	_ = book.SetColWidth("Keterangan", "A", "A", 115)
+	_ = book.SetColWidth("Pencocokan Awal", "A", "B", 32)
+	_ = book.SetColWidth("Pencocokan Awal", "C", "H", 25)
 	buffer, err := book.WriteToBuffer()
 	if err != nil {
 		customerCMCErr(w, err)

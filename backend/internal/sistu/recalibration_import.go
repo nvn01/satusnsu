@@ -52,13 +52,13 @@ func maintenanceLabKey(s string) string {
 	s = strings.ToLower(strings.Join(strings.Fields(s), ""))
 	s = strings.NewReplacer("snsu-", "", "snsu", "", "lab.", "", "lab", "", "-", "", "&", "dan", "/", "").Replace(s)
 	switch s {
-	case "m", "mrq", "massa", "massadanturunannya":
+	case "m", "mrq", "massa", "massadanturunannya", "massa,serpong", "massadanturunannya,serpong":
 		return "SNSU-MASSA"
-	case "p", "l", "panjang":
+	case "p", "l", "panjang", "panjang,serpong", "panjang430":
 		return "SNSU-PANJANG"
-	case "av", "auv", "akustikvibrasi", "akustikdanvibrasi":
+	case "av", "auv", "akustik", "akustikvibrasi", "akustikdanvibrasi", "akustikvibrasi,serpong", "akustikdanvibrasi,serpong":
 		return "SNSU-AKUSTIK-VIBRASI"
-	case "rp", "ri", "radiasipengion":
+	case "rp", "ri", "radiasipengion", "radiasipengion,mampang":
 		return "SNSU-RADIASI-PENGION"
 	case "b", "biologi":
 		return "SNSU-BIOLOGI"
@@ -81,6 +81,37 @@ func maintenanceCell(row []string, i int) string {
 	}
 	return ""
 }
+
+func maintenanceSourceNotes(row []string, columns map[int]string) string {
+	parts := []string{}
+	// Iterate by source column so review text and business hashes stay stable.
+	for i := 0; i < len(row); i++ {
+		if label, ok := columns[i]; ok && maintenanceCell(row, i) != "" {
+			parts = append(parts, label+": "+maintenanceCell(row, i))
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func maintenanceStoredRow(raw []byte) ([]string, error) {
+	cells := map[string]any{}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	// The old ledger contains numeric cells. Decoding as float64 and formatting
+	// with fmt.Sprint turns e.g. 86891050 into scientific notation, which is not
+	// an Indonesian monetary format and would silently hide a known estimate.
+	decoder.UseNumber()
+	if err := decoder.Decode(&cells); err != nil {
+		return nil, err
+	}
+	row := make([]string, 16)
+	for col := range row {
+		if value, ok := cells[string(rune('A'+col))]; ok && value != nil {
+			row[col] = fmt.Sprint(value)
+		}
+	}
+	return row, nil
+}
+
 func maintenanceParseSheets(sheets []maintenanceSourceSheet, kind, filename string, labs []Lab) ([]maintenanceCandidate, int) {
 	output := []maintenanceCandidate{}
 	excluded := 0
@@ -89,6 +120,7 @@ func maintenanceParseSheets(sheets []maintenanceSourceSheet, kind, filename stri
 			continue
 		}
 		year := 0
+		costKind := "UNKNOWN"
 		for i, row := range sheet.Rows {
 			if i > 2000 {
 				break
@@ -99,8 +131,19 @@ func maintenanceParseSheets(sheets []maintenanceSourceSheet, kind, filename stri
 					continue
 				}
 			}
-			if strings.HasPrefix(strings.ToUpper(maintenanceCell(row, 0)), "TA ") {
+			title := strings.ToUpper(maintenanceCell(row, 0))
+			if strings.HasPrefix(title, "TA ") || strings.HasPrefix(title, "PERENCANAAN REKAL ") {
 				year = maintenanceSourceYear(maintenanceCell(row, 0))
+				continue
+			}
+			if kind == "RECALIBRATION_PLAN" && strings.EqualFold(maintenanceCell(row, 1), "Lab") && strings.EqualFold(maintenanceCell(row, 2), "Standard") {
+				costKind = "UNKNOWN"
+				header := strings.ToLower(maintenanceCell(row, 11))
+				if strings.Contains(header, "estimasi") {
+					costKind = "ESTIMATE"
+				} else if strings.Contains(header, "realisasi") {
+					costKind = "REALIZATION"
+				}
 				continue
 			}
 			labCell, nameCol := 1, 2
@@ -126,13 +169,14 @@ func maintenanceParseSheets(sheets []maintenanceSourceSheet, kind, filename stri
 			v := maintenanceData{Name: name, Year: year, State: "REPORTED", CostKind: "ESTIMATE", Source: fmt.Sprintf("%s / %s!%d", filename, sheet.Name, i+1), SourceSheet: sheet.Name, SourceRow: i + 1}
 			if kind == "MAINTENANCE" {
 				v.CostRupiah = maintenanceRupiah(maintenanceCell(row, 4))
-				v.Notes = maintenanceCell(row, 5)
+				v.Notes = maintenanceSourceNotes(row, map[int]string{2: "Lab pada sumber", 4: "Estimasi biaya pada sumber", 5: "Keterangan", 6: "Catatan tambahan"})
 			} else {
+				v.CostKind = costKind
 				v.Manufacturer, v.Specification = maintenanceCell(row, 3), maintenanceCell(row, 4)
 				v.Period, v.Provider = maintenanceCell(row, 6), maintenanceCell(row, 8)
 				v.CurrencyText, v.ForeignFeeText = maintenanceCell(row, 9), maintenanceCell(row, 10)
 				v.CostRupiah = maintenanceRupiah(maintenanceCell(row, 11))
-				v.Notes = strings.Join([]string{maintenanceCell(row, 5), maintenanceCell(row, 7), maintenanceCell(row, 12), maintenanceCell(row, 13), maintenanceCell(row, 14)}, "\n")
+				v.Notes = maintenanceSourceNotes(row, map[int]string{1: "Lab pada sumber", 5: "Tujuan/alasan", 7: "Status sumber", 11: "Nilai IDR pada sumber", 12: "Kolom M pada sumber", 13: "Kolom N pada sumber", 14: "Kolom O pada sumber"})
 				y := maintenanceSourceYear(v.Period)
 				if y == 0 {
 					y = sheet.Years[i+1]
@@ -147,6 +191,9 @@ func maintenanceParseSheets(sheets []maintenanceSourceSheet, kind, filename stri
 			}
 			if kind == "RECALIBRATION_PLAN" && v.Period == "" {
 				issues = append(issues, "Jadwal belum terisi; perlu tinjauan PIC.")
+			}
+			if kind == "RECALIBRATION_PLAN" && v.CostRupiah != nil && v.CostKind == "UNKNOWN" {
+				issues = append(issues, "Kolom IDR belum membedakan estimasi dan realisasi; jenis biaya perlu ditinjau terhadap bukti.")
 			}
 			if v.CostRupiah == nil && maintenanceCell(row, map[bool]int{true: 4, false: 11}[kind == "MAINTENANCE"]) != "" {
 				issues = append(issues, "Nilai biaya belum dapat dibaca sebagai rupiah bulat; periksa sumber.")
@@ -260,15 +307,11 @@ func (api *API) maintenanceSource(r *http.Request, input maintenanceImportInput,
 			for len(sheet.Rows) < row {
 				sheet.Rows = append(sheet.Rows, make([]string, 16))
 			}
-			cells := map[string]any{}
-			if e = json.Unmarshal(raw, &cells); e != nil {
-				return nil, "", 0, e
+			parsed, parseErr := maintenanceStoredRow(raw)
+			if parseErr != nil {
+				return nil, "", 0, parseErr
 			}
-			for col := 0; col < 16; col++ {
-				if val, ok := cells[string(rune('A'+col))]; ok {
-					sheet.Rows[row-1][col] = fmt.Sprint(val)
-				}
-			}
+			sheet.Rows[row-1] = parsed
 		}
 		if e = rows.Err(); e != nil {
 			return nil, "", 0, e

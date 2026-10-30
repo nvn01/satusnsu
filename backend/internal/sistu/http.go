@@ -181,7 +181,7 @@ func (a access) writing(r *http.Request, labID string) error {
 	if !ok || !lab.CanEdit {
 		return fail(403, "PIC hanya dapat mengelola data laboratoriumnya")
 	}
-	if a.origin == "" || strings.TrimSuffix(r.Header.Get("Origin"), "/") != strings.TrimSuffix(a.origin, "/") || r.Header.Get("X-SatuSNSU-Request") != "sistu" || strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) != "application/json" {
+	if a.origin == "" || strings.TrimSuffix(r.Header.Get("Origin"), "/") != strings.TrimSuffix(a.origin, "/") || r.Header.Get("X-SatuSNSU-Request") != "sistu" || (strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) != "application/json" && !sourceMultipartUpload(r)) {
 		return fail(403, "Asal permintaan tidak sesuai aplikasi")
 	}
 	return nil

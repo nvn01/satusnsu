@@ -8,8 +8,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Full database workbooks may exceed the rewrite proxy's 30-second default.
   // Ordinary API handlers retain their own 15-second response deadline.
-  // Evidence uses an 8 MiB base64 envelope; AKIP accepts a 16 MiB workbook
-  // with multipart headers. Individual API handlers enforce their own limits.
+  // Sistu source files and AKIP accept 16 MiB files with multipart headers;
+  // ordinary evidence retains its 8 MiB JSON limit. Handlers enforce limits.
   experimental: { proxyTimeout: 95_000, proxyClientMaxBodySize: "18mb" },
   async redirects() {
     // Compatibility for old bookmarks, served by the same portal container.

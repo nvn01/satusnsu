@@ -275,8 +275,11 @@ func (v *DocumentInput) validate(evidence bool) error {
 	return nil
 }
 func fileType(name string, data []byte) (string, error) {
-	if len(data) == 0 || len(data) > 8*1024*1024 || !text(name, 180, true) || strings.ContainsAny(name, "/\\\r\n") {
-		return "", fail(400, "Berkas harus bernama jelas dan berukuran paling banyak 8 MB")
+	return fileTypeWithLimit(name, data, 8*1024*1024)
+}
+func fileTypeWithLimit(name string, data []byte, limit int) (string, error) {
+	if len(data) == 0 || len(data) > limit || !text(name, 180, true) || strings.ContainsAny(name, "/\\\r\n") {
+		return "", fail(400, fmt.Sprintf("Berkas harus bernama jelas dan berukuran paling banyak %d MB", limit/(1024*1024)))
 	}
 	ext := strings.ToLower(filepath.Ext(name))
 	mime := ""

@@ -257,7 +257,7 @@ func parseWorkbook(content []byte, year int, period, requestedScope string) ([]I
 		return nil, nil, fail(400, "Tahun, periode atau cakupan impor tidak valid")
 	}
 	out := []ImportRow{}
-	warnings := []string{"Hasil formula tersimpan merupakan nilai terlapor, bukan nilai terverifikasi. Impor tidak menjalankan makro atau menghitung ulang formula."}
+	warnings := []string{"Hasil formula tersimpan merupakan nilai terlapor, bukan nilai terverifikasi. Impor tidak menjalankan makro atau menghitung ulang formula.", "Periode impor adalah periode pencatatan cuplikan PK, bukan cutoff seragam seluruh sheet. Rekaman kegiatan mengikuti tanggal sumber; rekaman tanpa bulan tetap tahunan."}
 	if known["AKIP"] {
 		rows, e := parseExchange(f, year, period, requestedScope)
 		return rows, warnings, e
@@ -616,13 +616,44 @@ func supporting(s string) (supportingSpec, bool) {
 }
 func headerLike(s string) bool {
 	n := normalized(s)
-	for _, bad := range []string{"NO", "NO.", "LAB", "LABORATORIUM", "KEGIATAN", "JENIS KEGIATAN", "NAMA KEGIATAN", "NAMA", "TANGGAL", "JUDUL", "JUDUL KEGIATAN", "JUDUL PANDUAN", "JUMLAH PANDUAN", "ILC", "STANDARD", "JUDUL PUBLIKASI", "JUDUL/TEMA", "LAB-LINGKUP", "TEMA", "JENIS UP/CRM/NILAI ACUAN", "TINDAKLANJUT", "BACK TO MENU"} {
+	for _, bad := range []string{"NO", "NO.", "NO ORDER", "LAB", "LABORATORIUM", "ALAT", "NAMA ALAT", "REKALIBRASI PERALATAN STANDAR", "KEGIATAN", "JENIS KEGIATAN", "NAMA KEGIATAN", "NAMA", "TANGGAL", "JUDUL", "JUDUL KEGIATAN", "JUDUL PANDUAN", "JUMLAH PANDUAN", "ILC", "STANDARD", "JUDUL PUBLIKASI", "JUDUL/TEMA", "LAB-LINGKUP", "TEMA", "JENIS UP", "JENIS UP/CRM/NILAI ACUAN", "TINDAKLANJUT", "BACK TO MENU"} {
 		if n == bad {
 			return true
 		}
 	}
 	return false
 }
+
+// The selected import month describes the PK snapshot, not the date of every
+// historical/supporting activity. A literal range may identify a month while
+// still being insufficient evidence for an exact day.
+func supportingPeriod(raw string, year int) string {
+	if yearToken.FindString(raw) != strconv.Itoa(year) {
+		return ""
+	}
+	month := 0
+	for i, name := range months {
+		if strings.Contains(strings.ToLower(raw), strings.ToLower(name)) {
+			if month != 0 {
+				return ""
+			}
+			month = i + 1
+		}
+	}
+	if month == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%04d-%02d", year, month)
+}
+
+func supportingIdentity(x ImportRow, parts ...string) string {
+	values := []string{x.Key}
+	for _, part := range parts {
+		values = append(values, normalized(part))
+	}
+	return digest(values)
+}
+
 func parseSupporting(f *excelize.File, s string, year int, period string) []ImportRow {
 	spec, ok := supporting(s)
 	if !ok {
@@ -633,12 +664,16 @@ func parseSupporting(f *excelize.File, s string, year int, period string) []Impo
 	activeYear := year
 	header := map[int]string{}
 	publishedGuide := false
+	block := ""
 	for index := 3; index < len(rows); index++ {
 		row := index + 1
+		if a := at(f, s, "A", row); a != "" && num(a) == nil && !headerLike(a) && at(f, s, "C", row) == "" {
+			block = normalized(a)
+		}
 		for _, c := range []string{"A", "B"} {
 			v := at(f, s, c, row)
 			n := normalized(v)
-			heading := len(v) < 100 && (n == yearToken.FindString(v) || strings.HasPrefix(n, "TA ") || strings.HasPrefix(n, "T.A.") || strings.HasPrefix(n, "KTI ") || strings.HasPrefix(n, "PENYUSUNAN PANDUAN") || strings.HasPrefix(n, "KEGIATAN PENGEMBANGAN"))
+			heading := len(v) < 100 && (n == yearToken.FindString(v) || strings.HasPrefix(n, "TA ") || strings.HasPrefix(n, "T.A.") || strings.HasPrefix(n, "TAHUN ") || strings.HasPrefix(n, "KTI ") || strings.HasPrefix(n, "PERENCANAAN REKAL ") || strings.HasPrefix(n, "PENYUSUNAN PANDUAN") || strings.HasPrefix(n, "KEGIATAN PENGEMBANGAN"))
 			if heading {
 				if m := yearToken.FindString(v); m != "" {
 					if y, e := strconv.Atoi(m); e == nil {
@@ -661,6 +696,13 @@ func parseSupporting(f *excelize.File, s string, year int, period string) []Impo
 			publishedGuide = true
 			spec.title = "B"
 			spec.lab = "G"
+		}
+		if spec.kind == "COOPERATION" && headerLike(at(f, s, "C", row)) {
+			if normalized(at(f, s, "B", row)) == "TANGGAL" {
+				spec.date = "B"
+			} else {
+				spec.date = ""
+			}
 		}
 		title := at(f, s, spec.title, row)
 		if title == "" {
@@ -686,10 +728,14 @@ func parseSupporting(f *excelize.File, s string, year int, period string) []Impo
 		}
 		rowYear := activeYear
 		date := ""
+		dateText := ""
 		if spec.date != "" {
+			dateText = at(f, s, spec.date, row)
 			date = dateCell(f, s, spec.date+strconv.Itoa(row))
 			if date != "" {
 				rowYear, _ = strconv.Atoi(date[:4])
+			} else if y := yearToken.FindString(dateText); y != "" {
+				rowYear, _ = strconv.Atoi(y)
 			}
 		}
 		if spec.kind == "RECALIBRATION" || spec.kind == "PEER_REVIEW" {
@@ -706,10 +752,7 @@ func parseSupporting(f *excelize.File, s string, year int, period string) []Impo
 			}
 			status = "PUBLISHED_REPORTED"
 		}
-		p := period
-		if rowYear != year {
-			p = ""
-		}
+		p := supportingPeriod(dateText, rowYear)
 		if date != "" {
 			p = date[:7]
 		}
@@ -746,6 +789,22 @@ func parseSupporting(f *excelize.File, s string, year int, period string) []Impo
 			d.Status = "REPORTED"
 		}
 		x := candidate(f, s, row, spec.kind, sheetScope(s), rowYear, p, d, spec.maxCol, header)
+		switch spec.kind {
+		case "NARASUMBER":
+			x.Key = supportingIdentity(x, at(f, s, "G", row), at(f, s, "F", row))
+		case "EVENT":
+			if s != "KIPP" {
+				x.Key = supportingIdentity(x, at(f, s, "B", row), at(f, s, "C", row), at(f, s, "G", row))
+			}
+		case "COOPERATION":
+			if spec.date == "" {
+				x.Key = supportingIdentity(x, block, at(f, s, "D", row))
+			} else {
+				x.Key = supportingIdentity(x, block, dateText)
+			}
+		case "INTERNATIONAL":
+			x.Key = supportingIdentity(x, block, dateText)
+		}
 		if d.Code == "" {
 			x.Warnings = append(x.Warnings, "Sumber belum memiliki kode tetap. Identitas memakai judul/lab/tanggal; tinjau perubahan judul agar tidak membuat rekaman ganda.")
 		}

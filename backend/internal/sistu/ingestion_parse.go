@@ -80,14 +80,21 @@ func safeSourcePath(name string) (string, error) {
 }
 
 func manualSourceFiles(name string, data []byte) ([]driveFile, error) {
+	return manualSourceFilesMode(name, data, "")
+}
+
+func manualSourceFilesMode(name string, data []byte, archiveMode string) ([]driveFile, error) {
 	if len(data) == 0 || len(data) > sourceFileLimit {
-		return nil, fail(413, "Impor berkas berukuran 1–8 MB")
+		return nil, fail(413, "Impor berkas berukuran 1–16 MB")
 	}
-	if strings.ToLower(path.Ext(name)) != ".zip" {
+	if archiveMode != "" && archiveMode != "FILES" && archiveMode != "ORIGINAL" {
+		return nil, fail(400, "Pilihan pembacaan arsip tidak valid")
+	}
+	if strings.ToLower(path.Ext(name)) != ".zip" || archiveMode == "ORIGINAL" {
 		if _, err := safeSourcePath(name); err != nil {
 			return nil, err
 		}
-		media, err := fileType(path.Base(name), data)
+		media, err := sourceFileType(path.Base(name), data)
 		if err != nil {
 			return nil, err
 		}
@@ -128,7 +135,7 @@ func manualSourceFiles(name string, data []byte) ([]driveFile, error) {
 		if e != nil || len(content) > sourceFileLimit {
 			return nil, fail(400, "Anggota ZIP tidak lengkap")
 		}
-		media, e := fileType(path.Base(name), content)
+		media, e := sourceFileType(path.Base(name), content)
 		if e != nil {
 			return nil, fail(400, "Anggota ZIP belum didukung: "+truncateSourceText(name, 100))
 		}
@@ -437,7 +444,11 @@ func extractSourceText(ctx context.Context, name string, data []byte) (string, [
 		if command.Run() != nil {
 			return "", []string{"PDF tidak menghasilkan teks yang dapat dibaca; mungkin scan atau terenkripsi. OCR belum dijalankan."}, nil
 		}
-		return strings.TrimSpace(out.String()), []string{"Ekstraksi dibatasi 50 halaman. PDF scan memerlukan OCR terpisah dan review."}, nil
+		text := strings.TrimSpace(out.String())
+		if text == "" {
+			return "", []string{"PDF tidak memiliki teks yang dapat diekstrak pada 50 halaman pertama. Berkas tetap menjadi bukti; PDF scan memerlukan OCR terpisah dan review."}, nil
+		}
+		return text, []string{"Ekstraksi dibatasi 50 halaman. PDF scan memerlukan OCR terpisah dan review."}, nil
 	default:
 		return "", []string{"Format disimpan sebagai bukti; parser isi otomatis untuk format ini belum tersedia."}, nil
 	}

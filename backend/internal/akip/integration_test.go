@@ -321,9 +321,12 @@ func TestSuppliedAKIPWorkbookSourceCoverage(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	monthly, indicators := 0, 0
+	monthly, indicators, recalibrations := 0, 0, 0
 	seen := map[string]bool{}
 	for _, r := range rows {
+		if r.Kind == "RECALIBRATION" {
+			recalibrations++
+		}
 		if r.Kind == "INDICATOR" {
 			indicators++
 		}
@@ -338,7 +341,7 @@ func TestSuppliedAKIPWorkbookSourceCoverage(t *testing.T) {
 			}
 		}
 	}
-	if monthly != 1930 || indicators != 17 {
-		t.Fatalf("source grain mismatch: %d service rows, %d indicators", monthly, indicators)
+	if monthly != 1930 || indicators != 17 || recalibrations != 32 {
+		t.Fatalf("source grain mismatch: %d service rows, %d indicators, %d recalibration instruments", monthly, indicators, recalibrations)
 	}
 }

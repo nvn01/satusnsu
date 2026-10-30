@@ -102,7 +102,7 @@ func TestIsolatedMaintenanceFollowupJourneys(t *testing.T) {
 	if err = json.Unmarshal(preview.Body.Bytes(), &parsed); err != nil || len(parsed.Items) != 1 {
 		t.Fatal(preview.Body.String(), err)
 	}
-	if parsed.Items[0].Data.DueAt != "" || parsed.Items[0].Data.DueYear != 2027 || parsed.Items[0].Data.CostKind != "ESTIMATE" {
+	if parsed.Items[0].Data.DueAt != "" || parsed.Items[0].Data.DueYear != 2027 || parsed.Items[0].Data.CostKind != "UNKNOWN" {
 		t.Fatal("import lost source precision", parsed.Items[0])
 	}
 	batch.Reviewed = true

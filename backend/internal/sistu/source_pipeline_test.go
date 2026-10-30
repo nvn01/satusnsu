@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -91,5 +93,43 @@ func TestPDFWithoutExtractorRemainsEvidenceOnly(t *testing.T) {
 	text, warnings, err := extractSourceText(context.Background(), "scan.pdf", []byte("%PDF-1.7\n"))
 	if err != nil || text != "" || len(warnings) == 0 || !strings.Contains(warnings[0], "belum tersedia") {
 		t.Fatalf("unsupported PDF claimed as parsed: %q %#v %v", text, warnings, err)
+	}
+}
+
+func sourceTestPDF(content string) []byte {
+	objects := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+		fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(content), content),
+	}
+	var pdf bytes.Buffer
+	pdf.WriteString("%PDF-1.4\n")
+	offsets := []int{0}
+	for i, object := range objects {
+		offsets = append(offsets, pdf.Len())
+		fmt.Fprintf(&pdf, "%d 0 obj\n%s\nendobj\n", i+1, object)
+	}
+	xref := pdf.Len()
+	fmt.Fprintf(&pdf, "xref\n0 %d\n0000000000 65535 f \n", len(offsets))
+	for _, offset := range offsets[1:] {
+		fmt.Fprintf(&pdf, "%010d 00000 n \n", offset)
+	}
+	fmt.Fprintf(&pdf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets), xref)
+	return pdf.Bytes()
+}
+
+func TestPDFTextExtractionWithRuntimeTool(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("runtime PDF extraction requires poppler-utils")
+	}
+	text, warnings, err := extractSourceText(context.Background(), "rekalibrasi.pdf", sourceTestPDF("BT /F1 12 Tf 50 750 Td (Jadwal rekalibrasi 2026) Tj ET\n"))
+	if err != nil || !strings.Contains(text, "Jadwal rekalibrasi 2026") || len(warnings) == 0 {
+		t.Fatalf("valid PDF text was not extracted: text=%q warnings=%#v err=%v", text, warnings, err)
+	}
+	text, warnings, err = extractSourceText(context.Background(), "blank.pdf", sourceTestPDF(""))
+	if err != nil || text != "" || len(warnings) == 0 || !strings.Contains(warnings[0], "tidak memiliki teks") {
+		t.Fatalf("blank PDF was not distinguished: text=%q warnings=%#v err=%v", text, warnings, err)
 	}
 }

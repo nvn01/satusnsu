@@ -390,12 +390,8 @@ func (api *API) uploadDocumentSource(w http.ResponseWriter, r *http.Request) {
 	if !api.guard(w, r) {
 		return
 	}
-	var v struct {
-		Common
-		FileName string `json:"fileName"`
-		Content  []byte `json:"content"`
-	}
-	if err := decode(w, r, &v); err != nil {
+	var v sourceUploadInput
+	if err := decodeSourceUpload(w, r, &v); err != nil {
 		respondError(w, err)
 		return
 	}
@@ -403,7 +399,7 @@ func (api *API) uploadDocumentSource(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	files, err := manualSourceFiles(v.FileName, v.Content)
+	files, err := manualSourceFilesMode(v.FileName, v.Content, v.ArchiveMode)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -543,7 +539,7 @@ func (api *API) captureDocumentSource(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]any{"documentId": file.DocumentID, "versionId": file.VersionID, "replayed": true})
 		return
 	}
-	media, err := fileType(name, content)
+	media, err := sourceFileType(name, content)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -616,23 +612,43 @@ func (api *API) captureDocumentSource(w http.ResponseWriter, r *http.Request) {
 	}
 	versionID := sameVersion
 	if versionID == "" {
+		label, sourceURL, reference, copiedFrom := "Sumber "+file.SourceVersion, "", file.Path, ""
+		issuedAt, issuedYear := "", 0
+		if s.Provider == "DRIVE" {
+			sourceURL = "https://drive.google.com/file/d/" + file.FileID + "/view"
+		} else {
+			// A byte-identical, lab-owned archive copy may enrich the existing
+			// catalogue version without asserting a current Drive revision or
+			// replacing its historical source information with upload time.
+			var priorID, priorLabel, priorURL, priorReference, priorIssuedAt string
+			var priorIssuedYear int
+			err = tx.QueryRow(r.Context(), `SELECT id::text,COALESCE(label_versi,''),COALESCE(url_sumber,''),referensi_sumber,COALESCE(tanggal_dokumen::text,''),COALESCE(tahun_dokumen,0) FROM versi_dokumen_laboratorium WHERE dokumen_id=$1::uuid AND checksum_sha256=$2 ORDER BY urutan DESC LIMIT 1`, docID, sum).Scan(&priorID, &priorLabel, &priorURL, &priorReference, &priorIssuedAt, &priorIssuedYear)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				respondError(w, err)
+				return
+			}
+			err = nil
+			if priorID != "" && driveURLID(priorURL) != "" {
+				copiedFrom = priorID
+				sourceURL = priorURL
+				label = "Salinan " + priorLabel
+				reference = "Salinan byte-identik versi katalog " + priorID + "; sumber: " + priorReference + "; unggahan: " + file.Path
+				issuedAt, issuedYear = priorIssuedAt, priorIssuedYear
+			}
+		}
 		var attachmentID string
 		err = tx.QueryRow(r.Context(), `INSERT INTO lampiran(nama_berkas,jenis_media,kunci_penyimpanan,checksum_sha256,ukuran_bita) VALUES($1,$2,'db:sistu:'||gen_random_uuid()::text,$3,$4) RETURNING id::text`, name, media, sum, len(content)).Scan(&attachmentID)
 		if err == nil {
 			_, err = tx.Exec(r.Context(), `INSERT INTO isi_berkas_sistu(lampiran_id,isi) VALUES($1::uuid,$2)`, attachmentID, content)
 		}
-		url := ""
-		if s.Provider == "DRIVE" {
-			url = "https://drive.google.com/file/d/" + file.FileID + "/view"
-		}
 		if err == nil {
-			err = tx.QueryRow(r.Context(), `INSERT INTO versi_dokumen_laboratorium(dokumen_id,urutan,label_versi,url_sumber,referensi_sumber,checksum_sha256,nama_berkas,lampiran_id) SELECT $1::uuid,COALESCE(max(urutan),0)+1,$2,$3,$4,$5,$6,$7::uuid FROM versi_dokumen_laboratorium WHERE dokumen_id=$1::uuid RETURNING id::text`, docID, truncateSourceText("Sumber "+file.SourceVersion, 120), nullable(url), file.Path, sum, name, attachmentID).Scan(&versionID)
+			err = tx.QueryRow(r.Context(), `INSERT INTO versi_dokumen_laboratorium(dokumen_id,urutan,label_versi,url_sumber,referensi_sumber,checksum_sha256,nama_berkas,lampiran_id,tanggal_dokumen,tahun_dokumen) SELECT $1::uuid,COALESCE(max(urutan),0)+1,$2,$3,$4,$5,$6,$7::uuid,$8::date,$9::int FROM versi_dokumen_laboratorium WHERE dokumen_id=$1::uuid RETURNING id::text`, docID, truncateSourceText(label, 120), nullable(sourceURL), reference, sum, name, attachmentID, nullable(issuedAt), yearValue(issuedYear)).Scan(&versionID)
 		}
 		if err == nil {
 			_, err = tx.Exec(r.Context(), `UPDATE dokumen_laboratorium SET revisi=revisi+1,status_rekaman='DRAFT',diperbarui_pada=now() WHERE id=$1::uuid`, docID)
 		}
 		if err == nil {
-			err = appendEvent(r, tx, a, Common{LaboratoryID: s.LaboratoryID, Revision: revision, RequestID: v.RequestID}, docID, "VERSION_ADDED", true, requestHash(r.URL.Path, map[string]string{"file": file.ID, "version": file.SourceVersion, "checksum": sum}), map[string]string{"sourceId": s.ID, "sourceFileId": file.ID, "sourceVersion": file.SourceVersion, "versionId": versionID, "checksum": sum})
+			err = appendEvent(r, tx, a, Common{LaboratoryID: s.LaboratoryID, Revision: revision, RequestID: v.RequestID}, docID, "VERSION_ADDED", true, requestHash(r.URL.Path, map[string]string{"file": file.ID, "version": file.SourceVersion, "checksum": sum}), map[string]string{"sourceId": s.ID, "sourceFileId": file.ID, "sourceVersion": file.SourceVersion, "versionId": versionID, "checksum": sum, "copiedFromVersionId": copiedFrom})
 		}
 	}
 	if err == nil {

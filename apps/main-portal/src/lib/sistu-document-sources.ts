@@ -1,4 +1,4 @@
-import { apiFetch } from "./portal-api";
+import { apiFetch } from "./portal-api.ts";
 
 export type DocumentSource = { id: string; laboratoryId: string; provider: "DRIVE" | "MANUAL"; name: string; rootId: string; active: boolean; revision: number; checkedAt: string; status: string; message: string; files: number; stored: number };
 export type SourceFile = { id: string; sourceId: string; laboratoryId: string; fileId: string; path: string; name: string; mediaType: string; sourceVersion: string; capturedVersion: string; modifiedAt: string; size: number | null; status: string; note: string; documentId: string; versionId: string; checksum: string; capturedAt: string };
@@ -16,6 +16,18 @@ export async function documentSourceMutation<T>(url: string, body: unknown, meth
   return data as T;
 }
 export async function documentSourceRead<T>(url: string): Promise<T> { const response = await apiFetch(url, { credentials: "same-origin", cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Preview belum dapat dimuat."); return data as T; }
+export function documentSourceUploadForm(body: { laboratoryId: string; revision: number; requestId: string }, file: File, archiveMode: "FILES" | "ORIGINAL" = "FILES") {
+  if (file.size === 0 || file.size > 16 * 1024 * 1024) throw new Error("Pilih berkas berukuran 1–16 MB.");
+  const form = new FormData();
+  form.set("laboratoryId", body.laboratoryId); form.set("revision", String(body.revision)); form.set("requestId", body.requestId); form.set("archiveMode", archiveMode); form.set("file", file, file.name);
+  return form;
+}
+export async function documentSourceUpload<T>(url: string, body: { laboratoryId: string; revision: number; requestId: string }, file: File, archiveMode: "FILES" | "ORIGINAL" = "FILES"): Promise<T> {
+  const response = await apiFetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "X-SatuSNSU-Request": "sistu" }, body: documentSourceUploadForm(body, file, archiveMode) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Berkas sumber belum dapat diunggah.");
+  return data as T;
+}
 export function sourceFileBase64(file: File): Promise<string> {
   if (file.size === 0 || file.size > 8 * 1024 * 1024) return Promise.reject(new Error("Pilih berkas berukuran 1–8 MB."));
   return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error("Berkas belum dapat dibaca.")); reader.onload = () => { const value = reader.result; if (typeof value !== "string" || !value.includes(",")) reject(new Error("Berkas belum dapat dibaca.")); else resolve(value.slice(value.indexOf(",") + 1)); }; reader.readAsDataURL(file); });

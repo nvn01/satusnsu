@@ -23,7 +23,7 @@ import (
 	"time"
 )
 
-const sourceFileLimit = 8 * 1024 * 1024
+const sourceFileLimit = 16 * 1024 * 1024
 const sourceEntryLimit = 5000
 const sourceArchiveEntries = 100
 
@@ -311,7 +311,7 @@ func driveFileContent(ctx context.Context, f driveFile) ([]byte, string, error) 
 		return nil, "", fail(403, "Berkas tidak dapat diunduh dari sumber")
 	}
 	if n, _ := strconv.ParseInt(f.Size, 10, 64); n > sourceFileLimit {
-		return nil, "", fail(413, "Berkas melebihi 8 MB; gunakan tautan sumber atau berkas terpilih yang lebih kecil")
+		return nil, "", fail(413, "Berkas melebihi 16 MB; gunakan tautan sumber atau berkas terpilih yang lebih kecil")
 	}
 	name := f.Name
 	path := "files/" + f.ID
@@ -332,7 +332,7 @@ func driveFileContent(ctx context.Context, f driveFile) ([]byte, string, error) 
 	if err != nil {
 		return nil, "", err
 	}
-	if _, err = fileType(name, data); err != nil {
+	if _, err = sourceFileType(name, data); err != nil {
 		return nil, "", err
 	}
 	after, err := getDriveFile(ctx, f.ID)

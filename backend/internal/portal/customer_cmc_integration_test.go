@@ -112,6 +112,16 @@ func TestIsolatedCustomerCMCCoverage(t *testing.T) {
 		t.Fatal(w.Body.String(), err)
 	}
 	item := response.Items[0]
+	if item.Category != "UNREVIEWED" || item.Candidate.Status == "" || len(item.Candidate.NeedsReview) < 5 {
+		t.Fatal("candidate retrieval upgraded review or lost evidence gaps", item.Category, item.Candidate)
+	}
+	assertCode(call(pic, "GET", "/api/analytics/customer-cmc/records?lab=metkim&year=2026", nil), 403)
+	assertCode(call(pic, "GET", "/api/analytics/customer-cmc/records?candidate=VERIFIED", nil), 400)
+	w = call(pic, "GET", "/api/analytics/customer-cmc/records?year=2026&q="+label+"&candidate="+item.Candidate.Status, nil)
+	assertCode(w, 200)
+	if err = json.Unmarshal(w.Body.Bytes(), &response); err != nil || len(response.Items) != 1 || response.Items[0].Category != "UNREVIEWED" {
+		t.Fatal("candidate filter changed technical category", w.Body.String(), err)
+	}
 	input := customerCMCReview{RequestID: coverageTestID(), ServiceID: id, Category: "INSUFFICIENT", ServiceHash: item.SourceHash, CatalogHash: item.CatalogHash, Source: "Isolated source, missing requested uncertainty", Reason: "Review complete; insufficient technical evidence"}
 	assertCode(call(pic, "POST", "/api/analytics/customer-cmc/reviews", input), 200)
 	assertCode(call(pic, "POST", "/api/analytics/customer-cmc/reviews", input), 200)
@@ -190,6 +200,24 @@ func TestIsolatedCustomerCMCCoverage(t *testing.T) {
 	}
 	if exportTotal != summary.Total {
 		t.Fatal("export and aggregate period differ", exportTotal, summary.Total)
+	}
+	candidateRows, err := book.GetRows("Pencocokan Awal")
+	if err != nil || len(candidateRows) < 2 {
+		t.Fatal("candidate insights missing from actual workbook", err)
+	}
+	candidateTotal := 0
+	for _, row := range candidateRows[1:] {
+		if len(row) < 3 {
+			t.Fatal("candidate row lost denominator", row)
+		}
+		n, e := strconv.Atoi(row[2])
+		if e != nil {
+			t.Fatal(e)
+		}
+		candidateTotal += n
+	}
+	if candidateTotal != summary.Total {
+		t.Fatal("candidate and technical result cohorts differ", candidateTotal, summary.Total)
 	}
 	assertCode(call(director, "GET", "/api/analytics/customer-cmc?lab=metkim&year=2024,2026", nil), 403)
 	assertCode(call(director, "GET", "/api/analytics/customer-cmc?year=2026garbage", nil), 400)

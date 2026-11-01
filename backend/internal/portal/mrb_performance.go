@@ -478,7 +478,22 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			return nil, 400, errors.New("Tahun rekap MRB tidak valid")
 		}
 	}
-	all, err := api.fetchMrbPerformance(r.Context())
+	var all mrbPerformanceData
+	var err error
+	switch q.Get("metric") {
+	case "pnbp", "pnbp-monthly", "pnbp-quarterly":
+		// These plots are reported workbook cells. Loading the full historical
+		// certificate population for each chart/year request is unrelated to
+		// their values and can exhaust the HTTP write deadline in parallel.
+		var book mrbBook
+		var count int
+		book, count, err = api.fetchMrbBook(r.Context())
+		if err == nil {
+			all = buildMrbPerformance(book, count)
+		}
+	default:
+		all, err = api.fetchMrbPerformance(r.Context())
+	}
 	if err != nil {
 		return nil, 503, errors.New("Sumber rekap MRB belum dapat dimuat")
 	}

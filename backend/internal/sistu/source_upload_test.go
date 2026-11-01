@@ -3,6 +3,7 @@ package sistu
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"mime/multipart"
 	"net/http"
@@ -152,5 +153,35 @@ func TestSourceOriginalEvidenceFormatsAreNotExecutedOrExpanded(t *testing.T) {
 	}
 	if strings.HasPrefix(files[0].ID, "manual:") == false {
 		t.Fatal("original archive lost manual source identity")
+	}
+}
+
+func TestEncryptedOfficeSourceStaysDownloadOnly(t *testing.T) {
+	// An encrypted OOXML source uses an OLE container despite its .xlsx name.
+	// Preserve its literal bytes without treating it as a readable workbook.
+	data := make([]byte, 512)
+	copy(data, []byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1})
+	for _, marker := range []string{"EncryptionInfo", "EncryptedPackage"} {
+		for _, c := range marker {
+			data = append(data, byte(c), 0)
+		}
+		data = append(data, 0, 0)
+	}
+	files, err := manualSourceFilesMode("archive/protected.xlsx", data, "ORIGINAL")
+	if err != nil || len(files) != 1 || files[0].MimeType != "application/octet-stream" || !bytes.Equal(files[0].Content, data) {
+		t.Fatalf("encrypted original was rejected or changed: %#v %v", files, err)
+	}
+	if _, err := fileType("protected.xlsx", data); err == nil {
+		t.Fatal("ordinary attachment validation accepted encrypted workbook")
+	}
+	if _, err := sourceFileType("fake.xlsx", data[:512]); err == nil {
+		t.Fatal("arbitrary OLE content accepted as encrypted OOXML")
+	}
+	text, warnings, err := extractSourceText(context.Background(), "protected.xlsx", data)
+	if err != nil || text != "" || len(warnings) != 1 || !strings.Contains(warnings[0], "terenkripsi") {
+		t.Fatalf("encrypted source did not explain its extraction limit: %q %#v %v", text, warnings, err)
+	}
+	if _, _, err := workbookRows(data, ""); err == nil {
+		t.Fatal("encrypted source entered structured import")
 	}
 }

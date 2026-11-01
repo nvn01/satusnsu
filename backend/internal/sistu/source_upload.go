@@ -107,6 +107,14 @@ func decodeSourceUpload(w http.ResponseWriter, r *http.Request, v *sourceUploadI
 // These additional formats are immutable download-only evidence. They are not
 // executed, rendered as HTML, or admitted to structured workbook extraction.
 func sourceFileType(name string, data []byte) (string, error) {
+	if encryptedOfficeSource(name, data) {
+		if len(data) > sourceFileLimit || !text(name, 180, true) || strings.ContainsAny(name, "/\\\r\n") {
+			return "", fail(400, "Berkas arsip terenkripsi harus bernama jelas dan berukuran paling banyak 16 MB")
+		}
+		// Retain the original encrypted envelope for download. It is neither
+		// a readable XLSX nor eligible for automatic structured extraction.
+		return "application/octet-stream", nil
+	}
 	ext := strings.ToLower(path.Ext(name))
 	switch ext {
 	case ".xlsm":
@@ -147,4 +155,20 @@ func sourceFileType(name string, data []byte) (string, error) {
 	default:
 		return fileTypeWithLimit(name, data, sourceFileLimit)
 	}
+}
+
+func encryptedOfficeSource(name string, data []byte) bool {
+	if strings.ToLower(path.Ext(name)) != ".xlsx" || len(data) < 512 || !bytes.HasPrefix(data, []byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1}) {
+		return false
+	}
+	for _, name := range []string{"EncryptionInfo", "EncryptedPackage"} {
+		marker := make([]byte, (len(name)+1)*2)
+		for i := range name {
+			marker[i*2] = name[i]
+		}
+		if !bytes.Contains(data, marker) {
+			return false
+		}
+	}
+	return true
 }

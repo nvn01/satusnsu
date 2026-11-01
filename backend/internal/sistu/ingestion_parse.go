@@ -263,6 +263,9 @@ func inventoryCandidates(sheet string, rows [][]string, headerRow int) ([]Invent
 }
 
 func workbookRows(data []byte, requested string) (string, [][]string, error) {
+	if encryptedOfficeSource("source.xlsx", data) {
+		return "", nil, fail(400, "Workbook terenkripsi disimpan sebagai arsip asli untuk diunduh. Impor isi memerlukan salinan sumber yang dapat dibaca.")
+	}
 	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: 64 * 1024 * 1024, UnzipXMLSizeLimit: 8 * 1024 * 1024})
 	if err != nil {
 		return "", nil, fail(400, "Workbook tidak dapat dibaca atau terenkripsi")
@@ -425,6 +428,9 @@ func extractDOCXText(data []byte) (string, error) {
 }
 
 func extractSourceText(ctx context.Context, name string, data []byte) (string, []string, error) {
+	if encryptedOfficeSource(name, data) {
+		return "", []string{"Workbook terenkripsi disimpan sebagai arsip asli untuk diunduh; isi dan metadata otomatis belum dapat dibaca."}, nil
+	}
 	switch strings.ToLower(path.Ext(name)) {
 	case ".docx":
 		v, err := extractDOCXText(data)

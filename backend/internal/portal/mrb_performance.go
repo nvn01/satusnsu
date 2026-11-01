@@ -293,6 +293,7 @@ func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
 		}
 	}
 	push(monthly)
+	data.Charts = append(data.Charts, buildMrbPNBPQuarterly(book))
 	iku := mrbNewPlot("iku", "Capaian IKU terhadap target", "bullet", "Tiap indikator dibandingkan dengan targetnya sendiri (garis 100%). Tahun 2026 belum mempunyai realisasi; ditampilkan kosong. Tidak merata-ratakan indikator dengan satuan berbeda.", "% target")
 	for r := 59; r <= 64; r++ {
 		row := book[mrbIKUSheet][r]
@@ -509,6 +510,9 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 	if plot.ID == "pnbp-monthly" {
 		data.Title = "PNBP MRB per bulan"
 	}
+	if plot.ID == "pnbp-quarterly" {
+		data.Title = "PNBP pelaporan MRB per triwulan"
+	}
 	data.SourceLabel, data.GrainNote = plot.SourceLabel, plot.GrainNote
 	if plot.ID == "certificates" {
 		data.DateLabel = "Tanggal pengesahan (rekap Biologi tanpa tanggal)"
@@ -631,6 +635,9 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 	}
 	if plot.ID == "budget" {
 		data.BudgetReview = summarizeBudget(data)
+	}
+	if plot.ID == "pnbp-quarterly" && group == "Kategori" {
+		configurePNBPQuarterChart(data, q, pnbpQuarterLabCount(q))
 	}
 	data.Query = q
 	return data, 200, nil

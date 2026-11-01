@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals } from "../src/lib/service-subscopes.ts";
+import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext } from "../src/lib/service-subscopes.ts";
 
 test("director Sistu recap excludes service views while operational recap remains combined", () => {
   assert.deepEqual(subscopePresentationViews("management").map(([key]) => key), ["capabilities", "support"]);
@@ -8,6 +8,21 @@ test("director Sistu recap excludes service views while operational recap remain
   assert.equal(selectedSubscopeView("services", "support"), "services");
   assert.deepEqual(subscopePresentationViews("combined").map(([key]) => key), ["services", "capabilities", "support"]);
   assert.equal(selectedSubscopeView("combined", "support"), "support");
+});
+
+test("primary service insight calendar retains separate years and missing observations", () => {
+  const rows = [{ laboratoryId: "a", code: "gaya", name: "Gaya", year: 2025, month: 3, requests: 7, certificates: 3 }, { laboratoryId: "a", code: "gaya", name: "Gaya", year: 2026, month: 3, requests: 2, certificates: 0 }, { laboratoryId: "a", code: "torsi", name: "Torsi", year: 2026, month: 3, requests: 1, certificates: 1 }];
+  assert.deepEqual(serviceInsightMonths(rows), [
+    { year: 2025, requests: [null,null,7,null,null,null,null,null,null,null,null,null], certificates: [null,null,3,null,null,null,null,null,null,null,null,null] },
+    { year: 2026, requests: [null,null,3,null,null,null,null,null,null,null,null,null], certificates: [null,null,1,null,null,null,null,null,null,null,null,null] },
+  ]);
+});
+
+test("lab insight detail source retains scope and discards unsupported operational context", () => {
+  const params = new URLSearchParams({ lab: "massa", year: "2026", subscope: "gaya-torsi", measurement: "torsi", document: "private" });
+  assert.deepEqual(serviceAnalysisContext(params), { subscope: "gaya-torsi", measurement: "torsi" });
+  params.delete("subscope"); params.delete("measurement");
+  assert.deepEqual(serviceAnalysisContext(params), {});
 });
 
 test("service scope request translates field codes through authorized laboratories and preserves canonical selection", () => {

@@ -181,6 +181,14 @@ func tableFacetTitle(q url.Values, label string) string {
 	if q.Get("view") != "mrb" {
 		return ""
 	}
+	if q.Get("metric") == "pnbp-quarterly" {
+		if label == "Kategori" {
+			return "Triwulan"
+		}
+		if label == "Seri" {
+			return "Tahun"
+		}
+	}
 	if label == "Kategori" {
 		return map[string]string{"personnel": "Tim", "gender": "Tim", "education": "Pendidikan terakhir", "positions": "Jabatan fungsional", "training": "Program kompetensi", "ilc": "Jenis perbandingan", "guidelines": "Laboratorium", "papers": "Laboratorium", "cmc-profile": "Laboratorium", "cmc-count": "Laboratorium", "certificates": "Tahun", "development": "Tahun", "recalibration": "Tahun", "maintenance": "Tahun", "pnbp": "Tahun", "budget": "Tahun", "pnbp-monthly": "Bulan", "sni": "Tahun penetapan", "iku": "Indikator", "maintenance-estimates": "Pekerjaan pemeliharaan"}[q.Get("metric")]
 	}

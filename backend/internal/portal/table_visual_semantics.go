@@ -192,7 +192,7 @@ func sortChartPoints(chart *tableChart, key func(string) string) {
 func chartHasTimeAxis(chart tableChart, q url.Values) bool {
 	if q.Get("view") == "mrb" && chart.Group == "Kategori" {
 		switch q.Get("metric") {
-		case "pnbp-monthly":
+		case "pnbp-monthly", "pnbp-quarterly":
 			return true
 		case "pnbp", "budget", "certificates", "sni", "training":
 			for _, p := range chart.Points {

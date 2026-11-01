@@ -17,9 +17,26 @@ var serviceLaboratoryCodes = map[string]string{
 // field and canonical group can only narrow those laboratories. Operational
 // Sistu permissions and evidence endpoints are not involved in this drilldown.
 func (api *spartaAPI) selectServiceSubscope(r *http.Request, items []explorationRequest, field string) ([]explorationRequest, error) {
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if err != nil {
+		return nil, err
+	}
+	if resolver == nil {
+		return items, nil
+	}
+	result := []explorationRequest{}
+	for _, item := range items {
+		if resolver.Match("REQUEST", item.ID) {
+			result = append(result, item)
+		}
+	}
+	return result, nil
+}
+
+func (api *spartaAPI) serviceSubscopeResolver(r *http.Request, field string) (*subscope.Resolver, error) {
 	selected, measurement := r.URL.Query().Get("subscope"), r.URL.Query().Get("measurement")
 	if selected == "" && measurement == "" {
-		return items, nil
+		return nil, nil
 	}
 	code := ""
 	if field != "" {
@@ -47,15 +64,5 @@ func (api *spartaAPI) selectServiceSubscope(r *http.Request, items []exploration
 	if err != nil {
 		return nil, err
 	}
-	resolver, err := subscope.LoadServiceResolver(r.Context(), api.db, ids, selected, measurement)
-	if err != nil {
-		return nil, err
-	}
-	result := []explorationRequest{}
-	for _, item := range items {
-		if resolver.Match("REQUEST", item.ID) {
-			result = append(result, item)
-		}
-	}
-	return result, nil
+	return subscope.LoadServiceResolver(r.Context(), api.db, ids, selected, measurement)
 }

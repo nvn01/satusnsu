@@ -24,6 +24,31 @@ customer and PNBP menus contain no dedicated Massa section. Dashboard shortcuts
 to MRQ details resolve to Laboratorium / Massa. Billing is not presented as
 reconciled cash receipts.
 
+## Visible laboratory and quarterly insights (2026-11-01)
+
+Services → Laboratories starts with the authorized laboratory selector, then
+optional subscope and measurement choices. Canonical service summaries and
+monthly request/certificate observations follow the same selection. Service and
+certificate-history details/exports retain that context; fixed snapshots that
+cannot honor it are omitted under a selection. These order-derived insights do
+not belong to the executive Sistu management recap.
+
+Both director and deputy certificate pages show a primary calendar-quarter
+chart. MRB `/services/certificates` aliases the existing
+`/services/certificate-issued` destination. Counts use unique certificates by
+authorization date and keep years separate. Snapshot coverage and the last
+observed authorization are separate evidence. An empty period is not a reported
+zero without a known source boundary covering that period.
+
+MRB and deputy Financial → PNBP include a quarterly reported-PNBP chart sourced
+from individual `PNBP Per Lab` MRB monthly cells, with forming-cell provenance
+and a coverage sheet in XLSX exports. Numeric zero remains zero; absent cells
+and literal dash tokens are unavailable. Known partial sums remain labelled
+partial. The current source is through6August2026; the insight neither divides
+annual targets by four nor substitutes SPARTA billing. Deputy all-SNSU context
+explicitly identifies this as MRB reporting; TK selection displays unavailable
+without loading MRB values or widening TK director access.
+
 ## MRB mentor corrections (2026-10-08)
 
 CRM means Certified Reference Material. Mentor confirmation states MRB,

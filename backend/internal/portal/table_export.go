@@ -725,6 +725,38 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		check(workbook.SetColWidth("Catatan data", "A", "A", 30))
 		check(workbook.SetColWidth("Catatan data", "B", "B", 105))
 	}
+	if len(data.QuarterCoverage) > 0 {
+		const sheet = "Cakupan triwulan"
+		_, err := workbook.NewSheet(sheet)
+		check(err)
+		for i, label := range []string{"Triwulan", "Tahun", "Nilai diketahui", "Status cakupan", "Sel terisi", "Sel dalam cakupan", "Batas laporan / snapshot", "Pengesahan terakhir teramati"} {
+			cell, err := excelize.CoordinatesToCellName(i+1, 1)
+			check(err)
+			check(workbook.SetCellValue(sheet, cell, label))
+		}
+		for i, item := range data.QuarterCoverage {
+			var value, known, total any
+			if item.Value != nil {
+				value = *item.Value
+			}
+			if item.ReportedCells != nil {
+				known = *item.ReportedCells
+			}
+			if item.TotalCells != nil {
+				total = *item.TotalCells
+			}
+			status := map[string]string{"reported": "Terisi dalam cakupan", "partial": "Parsial", "missing": "Belum tersedia"}[item.Status]
+			for col, v := range []any{item.Label, item.Year, value, status, known, total, item.Cutoff, item.ObservedThrough} {
+				cell, err := excelize.CoordinatesToCellName(col+1, i+2)
+				check(err)
+				check(workbook.SetCellValue(sheet, cell, v))
+			}
+		}
+		check(workbook.SetCellValue(sheet, fmt.Sprintf("A%d", len(data.QuarterCoverage)+4), data.SourceLabel))
+		check(workbook.SetCellValue(sheet, fmt.Sprintf("A%d", len(data.QuarterCoverage)+5), data.GrainNote))
+		check(workbook.SetCellStyle(sheet, "A1", "H1", headerStyle))
+		check(workbook.SetColWidth(sheet, "A", "H", 24))
+	}
 	calcMode, enabled := "auto", true
 	check(workbook.SetCalcProps(&excelize.CalcPropsOptions{CalcMode: &calcMode, FullCalcOnLoad: &enabled, ForceFullCalc: &enabled}))
 	if firstError != nil {

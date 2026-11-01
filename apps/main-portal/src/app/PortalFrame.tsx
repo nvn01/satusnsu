@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { pagesForProfile, navigationForProfile, profileLabel } from "../lib/executive-pages";
+import { analysisRoutePage } from "../lib/analysis-pages";
 import PortalShell from "./PortalShell";
 import PortalAccount, { usePortalAccount } from "./PortalAccount";
 
@@ -19,7 +20,7 @@ function AccountFrame({ children }: { children: React.ReactNode }) {
   // client's first frame; mount role-dependent navigation after authentication.
   if (!user) return <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>;
   const [, section, slug] = pathname.split("/");
-  const page = user && pagesForProfile(user.profile).find(item => item.section === section && item.slug === slug);
+  const page = user && analysisRoutePage(pagesForProfile(user.profile), section, slug);
   const group = user && navigationForProfile(user.profile).find(item => item.section === page?.section);
   const label = user ? profileLabel(user.profile) : "SNSU";
   const reportIndex = pathname === "/reports" || pathname === "/reports/";

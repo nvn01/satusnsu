@@ -123,6 +123,7 @@ type tableData struct {
 	PostponementExecutors []postponementPersonCount `json:"postponementExecutors,omitempty"`
 	MaintenanceReview     *maintenanceReview        `json:"maintenanceReview,omitempty"`
 	BudgetReview          *budgetReview             `json:"budgetReview,omitempty"`
+	QuarterCoverage       []quarterCoverage         `json:"quarterCoverage,omitempty"`
 }
 
 type tableSourceResponse struct {
@@ -361,6 +362,13 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	}
 	data.Metrics = tableInsightMetrics(data, query)
 	configureTableYearComparison(data, query)
+	if view == "history" && hasContract && query.Get("chartId") == "history-quarters" {
+		coverage, coverageErr := api.certificateQuarterCoverage(r.Context(), api.reportField(r))
+		if coverageErr != nil {
+			return nil, 503, errors.New("Cakupan triwulan sertifikat belum dapat dimuat")
+		}
+		configureCertificateQuarterChart(data, query, coverage)
+	}
 	data.Query = query
 	return data, http.StatusOK, nil
 }

@@ -136,6 +136,12 @@
 @media(max-width:760px){.feedbackList>li{grid-template-columns:1fr;gap:8px}.feedbackList>li>div:first-child{display:flex;flex-wrap:wrap;gap:4px 12px}.feedbackList strong{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.page{animation:none}}
 .comparisonRegister { container-type: inline-size; }
+.quarterCoverage { list-style:none; margin:0; padding:0 24px 18px; display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:10px 18px; font-size:12px; }
+.quarterCoverage li { min-width:0; display:grid; gap:3px; }
+.quarterCoverage strong { font-weight:600; color:#21465d; }
+.quarterCoverage span { color:#526f82; }
+.quarterCoverage span[data-status="partial"] { color:#89541f; }
+@media(max-width:760px) { .quarterCoverage { padding:0 14px 16px; grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .comparisonRegister table { min-width: 0; table-layout: fixed; }
 .comparisonRegister tbody th { width: auto; }
 .comparisonRegister th:first-child { width: 28%; }

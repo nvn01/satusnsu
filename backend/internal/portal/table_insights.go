@@ -313,7 +313,7 @@ func mrbInsightMetrics(data *tableData, plot *mrbPlot) []tableMetric {
 				add(label+" "+latest, values[label], "IDR")
 			}
 		}
-	case "cmc-profile", "pnbp-monthly":
+	case "cmc-profile", "pnbp-monthly", "pnbp-quarterly":
 		labels := []string{}
 		for label := range years {
 			labels = append(labels, label)
@@ -321,8 +321,11 @@ func mrbInsightMetrics(data *tableData, plot *mrbPlot) []tableMetric {
 		sort.Strings(labels)
 		for _, year := range labels {
 			label := "CMC " + year
-			if plot.ID == "pnbp-monthly" {
+			if plot.ID == "pnbp-monthly" || plot.ID == "pnbp-quarterly" {
 				label = "Capaian PNBP " + year
+			}
+			if plot.ID == "pnbp-quarterly" {
+				label = "PNBP diketahui " + year + " (dapat parsial)"
 			}
 			add(label, years[year], plot.Unit)
 		}

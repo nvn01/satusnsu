@@ -64,6 +64,34 @@ func TestIsolatedServiceResolverMatchesAggregateRequestIdentities(t *testing.T) 
 				t.Fatal("service projection acquired operational document identities")
 			}
 		}
+		certificateRows, queryErr := db.Query(ctx, `SELECT DISTINCT f.certificate_no FROM subscope_service_facts f LEFT JOIN sub_lingkup_laboratorium s ON s.id=f.subscope_id WHERE f.lab=ANY($1::uuid[]) AND f.certificate_no IS NOT NULL AND (s.kode=$2 OR $2='unmapped' AND f.subscope_id IS NULL)`, ids, selection.Subscope)
+		if queryErr != nil {
+			t.Fatal(queryErr)
+		}
+		certificates := map[string]bool{}
+		for certificateRows.Next() {
+			var number string
+			if err = certificateRows.Scan(&number); err != nil {
+				certificateRows.Close()
+				t.Fatal(err)
+			}
+			certificates[number] = true
+			if !resolver.Match("CERTIFICATE", number) {
+				certificateRows.Close()
+				t.Fatal("canonical certificate vanished from service resolver", number)
+			}
+		}
+		err = certificateRows.Err()
+		certificateRows.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resolver.ServiceCertificates()) != len(certificates) {
+			t.Fatal("certificate attribution duplicated or widened source population")
+		}
+		if resolver.Match("CERTIFICATE", "unrelated-certificate") {
+			t.Fatal("unknown certificate passed selected canonical mapping")
+		}
 	}
 	if _, err = LoadServiceResolver(ctx, db, ids, "not-a-group", ""); err == nil {
 		t.Fatal("invalid group silently broadened the service cohort")

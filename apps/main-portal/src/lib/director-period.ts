@@ -48,6 +48,7 @@ export function directorPeriodQuery(params: URLSearchParams, year: string) {
 // These are existing permission-scoped, read-only source APIs. Their all-year
 // metadata supplies real reporting years without treating a title as evidence.
 export function directorYearRequests(page: AnalysisPage, scope = "mrb") {
+  if (page.section === "financial" && page.slug === "pnbp" && scope === "tk") return [];
   if (page.slug === "cmc") return ["/api/cmc/insights?directorate=mrb&year=0"];
   if (page.section === "cooperation") return ["/api/cooperation/summary?directorate=" + scope + "&year=0"];
   if (page.section === "sistu") return ["/api/sistu/summary?directorate=" + scope];

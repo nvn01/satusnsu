@@ -1,9 +1,12 @@
 package portal
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type certificateYear struct {
@@ -85,6 +88,21 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pencarian terlalu panjang"})
 		return
 	}
+	resolver, resolveErr := api.serviceSubscopeResolver(r, api.reportField(r))
+	if resolveErr != nil {
+		status := http.StatusServiceUnavailable
+		message := "Pemetaan sublingkup sertifikat belum dapat dimuat"
+		if errors.Is(resolveErr, subscope.ErrInvalidSelection) {
+			status = http.StatusBadRequest
+			message = resolveErr.Error()
+		}
+		writeJSON(w, status, map[string]string{"error": message})
+		return
+	}
+	var selectedCertificates []string
+	if resolver != nil {
+		selectedCertificates = resolver.ServiceCertificates()
+	}
 	var total int
 	err := api.db.QueryRow(r.Context(), `
 		SELECT count(*)::int FROM fakta_sertifikat f
@@ -92,7 +110,8 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
-		  AND `+certificateScopeSQL("f", 4), year, api.reportField(r), search, directorateScope(r.Context())).Scan(&total)
+		  AND ($5::text[] IS NULL OR f.nomor_sertifikat=ANY($5::text[]))
+		  AND `+certificateScopeSQL("f", 4), year, api.reportField(r), search, directorateScope(r.Context()), selectedCertificates).Scan(&total)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return
@@ -106,9 +125,10 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		  AND ($2='' OR bidang_pengukuran=$2)
 		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
 		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
+		  AND ($5::text[] IS NULL OR f.nomor_sertifikat=ANY($5::text[]))
 		  AND `+certificateScopeSQL("f", 4)+`
-		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $5 OFFSET $6`,
-		year, api.reportField(r), search, directorateScope(r.Context()), pageSize, (page-1)*pageSize)
+		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $6 OFFSET $7`,
+		year, api.reportField(r), search, directorateScope(r.Context()), selectedCertificates, pageSize, (page-1)*pageSize)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
 		return

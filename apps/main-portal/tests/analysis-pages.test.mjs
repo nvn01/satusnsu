@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { analysisPages, analysisGroups, analysisOverviewGroups, analysisSource, analysisDetailPath, analysisYears, dashboardDestination, findAnalysisPage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
+import { analysisPages, analysisGroups, analysisOverviewGroups, analysisSource, analysisDetailPath, analysisYears, dashboardDestination, findAnalysisPage, analysisRoutePage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
 
 test("ILC overview compares participation cells and source statuses without a duplicate lab total", () => {
   const page = findAnalysisPage("scientific", "key-comparison");
@@ -70,8 +70,9 @@ test("exploration root cohorts include calibration-only status and UP charts", (
 test("PNBP keeps official reports and legacy Massa billing links remain scoped", () => {
   const pnbp = analysisOverviewGroups(findAnalysisPage("financial", "pnbp"));
   assert.equal(pnbp.length, 1);
-  assert.equal(pnbp[0].year, "0");
-  assert.equal(pnbp[0].charts.length, 2);
+  assert.equal(pnbp[0].year, "2026");
+  assert.equal(pnbp[0].charts.length, 3);
+  assert.equal(pnbp[0].charts[0].source.metric, "pnbp-quarterly");
   assert.ok(pnbp[0].charts.every(chart => chart.source.view === "mrb"));
   const labPage = findAnalysisPage("services", "laboratories");
   assert.ok(analysisGroups(labPage).flatMap(group => group.charts).every(chart => chart.source.view !== "mrq"));
@@ -194,7 +195,7 @@ test("overview recaps open the 2026 cohort while retaining every historical indi
     const groups = analysisOverviewGroups(page);
     const visible = analysisGroups(page).flatMap(group => group.charts);
     assert.deepEqual([...new Set(groups.flatMap(group => group.charts.map(chart => chart.id)))].sort(), visible.map(chart => chart.id).sort(), page.slug);
-    if (visible.some(chart => chart.years)) assert.equal(groups[0].year, page.slug === "pnbp" ? "0" : "2026", page.slug);
+    if (visible.some(chart => chart.years)) assert.equal(groups[0].year, "2026", page.slug);
     for (const group of groups) for (const chart of group.charts) {
       const source = analysisSource(chart, "panjang", group.year);
       const href = new URL(analysisDetailPath(page, chart, "panjang", group.year), "https://portal.test");
@@ -228,10 +229,19 @@ test("P09 period selection reaches historical data and keeps fixed exports separ
   const certificates = findAnalysisPage("services", "certificate-issued");
   const groups = analysisOverviewGroups(certificates, "panjang", "2025");
   assert.equal(groups[1].year, "0");
-  assert.deepEqual(groups[0].charts.map(chart => chart.group), ["Bulan", "Bidang"]);
+  assert.deepEqual(groups[0].charts.map(chart => chart.group), ["Triwulan", "Bulan", "Bidang"]);
   assert.ok(certificates.charts.filter(chart => chart.source.view === "sparta").every(chart => chart.overview === false && !chart.years));
   assert.deepEqual(analysisYears(findAnalysisPage("financial", "maintenance").charts[1]), ["2026", "2025"]);
   assert.equal(analysisYears(findAnalysisPage("financial", "budget").charts[0]).at(-1), "2022");
+});
+
+test("certificate URL alias resolves the same MRB page with a primary quarterly insight", () => {
+  const old = analysisRoutePage(analysisPages, "services", "certificate-issued");
+  assert.equal(analysisRoutePage(analysisPages, "services", "certificates"), old);
+  assert.equal(old.charts[0].source.view, "history");
+  assert.equal(old.charts[0].source.chartId, "history-quarters");
+  assert.equal(old.charts[0].group, "Triwulan");
+  assert.equal(old.charts[0].overview, undefined);
 });
 
 test("automatic recap preserves survey versions, postponed events and undated sources", () => {

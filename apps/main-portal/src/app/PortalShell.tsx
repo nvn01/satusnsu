@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { apiFetch } from "../lib/portal-api";
-import { analysisPath } from "../lib/analysis-pages";
+import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
 import { navigationForProfile, pagesForProfile, profileLabel } from "../lib/executive-pages";
 import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
@@ -58,6 +58,8 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const profile = user?.profile;
   const navigationGroups = profile ? navigationForProfile(profile) : [];
   const analysisPages = profile ? pagesForProfile(profile) : [];
+  const [, routeSection, routeSlug] = pathname.split("/");
+  const currentPage = analysisRoutePage(analysisPages, routeSection, routeSlug);
   const label = profile ? profileLabel(profile) : "SNSU";
   const labContext = searchParams.get("lab") || defaultSistuLab(profile, user?.laboratories);
   const [signingOut, setSigningOut] = useState(false);
@@ -137,10 +139,10 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   }
 
   const akipContext = section === "akip";
-  const compactDirector = akipContext || profile === "admin" || profile === "akip" || (profile === "mrb" || profile === "deputy") && analysisPages.some(page => analysisPath(page) === pathname) || profile === "deputy" && pathname === "/";
+  const compactDirector = akipContext || profile === "admin" || profile === "akip" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/";
   return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
-      <div className="brand-block"><Link href="/" className="brand-home" aria-label="Satu SNSU · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
+      <div className="brand-block"><Link href="/" className="brand-home" aria-label="SATU SNSU Data & Kinerja · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
         {profile !== "cooperation" && profile !== "admin" && profile !== "akip" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
         {navigationGroups.map(group => {
@@ -155,7 +157,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
           const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;
           return <div className="nav-group" key={group.section}>
             <button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setGroupOverrides(previous => ({ ...previous, [group.section]: { open: !expanded, path: pathname } }))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown className="nav-chevron" size={16} aria-hidden="true" /></button>
-            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={pathname === analysisPath(page) ? "active" : undefined} aria-current={pathname === analysisPath(page) ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
+            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={currentPage === page ? "active" : undefined} aria-current={currentPage === page ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
           </div>;
         })}
       </nav>
@@ -166,7 +168,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
         <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
         <div className="date-block"><strong>{today}</strong></div>
         {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && profile !== "admin" && profile !== "akip" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
-        <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label="Buka menu akun"><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small>{user && (user.roles?.length || 0) > 1 && <label className="account-context">Konteks tugas<select aria-label="Konteks tugas" value={user.role} disabled={changingContext || signingOut} onChange={event => void changeContext(event.target.value)}>{user.roles?.map(context => <option key={context.role} value={context.role}>{context.label}</option>)}</select></label>}{contextError && <small role="alert">{contextError}</small>}<button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+        <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile" aria-label={"Buka menu akun " + initials + " " + (user?.displayName ?? "Memuat akun") + " " + jobTitle}><span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small>{user && (user.roles?.length || 0) > 1 && <label className="account-context">Konteks tugas<select aria-label="Konteks tugas" value={user.role} disabled={changingContext || signingOut} onChange={event => void changeContext(event.target.value)}>{user.roles?.map(context => <option key={context.role} value={context.role}>{context.label}</option>)}</select></label>}{contextError && <small role="alert">{contextError}</small>}<button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
       </div>
       {!compactDirector && <header className="top-header"><div className="page-intro"><div><span className="page-kicker">{label}</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>}
       {sourceStale ? <div className="source-version-notice" role="alert"><span>Sumber data sudah diperbarui. Muat ulang agar angka dan rincian memakai versi yang sama.</span><button type="button" onClick={() => window.location.reload()}>Muat ulang data</button></div> : null}

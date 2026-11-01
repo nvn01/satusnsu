@@ -11,6 +11,7 @@ import { hasPostponementSelection, postponementTableSelection, readPostponementS
 import { readMaintenanceFilters } from "../lib/maintenance-insights";
 import { readBudgetFilters } from "../lib/budget-insights";
 import { directorAnalysisSource, directorDetailPath, directorYear } from "../lib/director-period";
+import { serviceAnalysisContext } from "../lib/service-subscopes";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
 
@@ -24,7 +25,9 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false }: {
   const years = analysisYears(chart);
   const year = unifiedYear ? directorYear(initial.year) : years.includes(initial.year) ? initial.year : "0";
   const [period, setPeriod] = useState<AnalysisPeriodData>();
-  const source = unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot);
+  const context = page.labEntry ? serviceAnalysisContext(params) : {};
+  const supportsContext = ["history", "services"].includes(String(chart.source.view));
+  const source = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...(supportsContext ? context : {}) };
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
@@ -34,6 +37,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false }: {
   if (unifiedYear && params.get("form")) overviewQuery.set("form", params.get("form")!);
   if (unifiedYear && params.get("snapshot")) overviewQuery.set("snapshot", snapshot);
   if (chart.source.directorate !== undefined) overviewQuery.set("directorate", scope);
+  for (const [key, value] of Object.entries(context)) overviewQuery.set(key, value);
   const overview = analysisPath(page) + (overviewQuery.size ? "?" + overviewQuery : "");
   const controls = chart.labs || chart.fixedLab || chart.source.view === "recap";
   function updateScope(key: string, value: string) {
@@ -41,11 +45,12 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false }: {
     if (key === "lab") setLab(value); else setSnapshot(value);
     if (unifiedYear) { const next = new URLSearchParams(params); next.set("chart",chart.id); next.set("year",year); if (value) next.set(key,value); else next.delete(key); next.delete("cmc"); next.delete("explore"); router.replace(analysisPath(page)+"?"+next,{scroll:false}); }
   }
+  if (!supportsContext && Object.keys(context).length) return <section className={styles.page}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><p className={styles.focusNote}>Rincian sumber ini belum mendukung pilihan sublingkup. Gunakan insight layanan pada ringkasan untuk melihat cakupan yang dipilih.</p></section>;
   return <section className={styles.page} aria-label={title + " · " + scopeLabel(scope)}>
     <div className={styles.detailHeading}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><h2>{title}</h2></div>
     {page.slug === "cmc" && <nav className={styles.controls} aria-label="Jenis data CMC">{page.charts.map(option => <Link key={option.id} aria-current={option.id === chart.id ? "page" : undefined} href={unifiedYear ? directorDetailPath(page,option,lab,year) : analysisDetailPath(page,option,lab,year)}>{option.id === "mrb-cmc-count" ? "Jumlah CMC" : option.id === "cmc-published" ? "ID terbit KCDB" : "Pengajuan"}</Link>)}</nav>}
     {controls && <div className={styles.controls}>
-      {chart.labs && !chart.fixedLab && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
+      {chart.labs && !chart.fixedLab && !page.labEntry && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => updateScope("snapshot",event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
     </div>}

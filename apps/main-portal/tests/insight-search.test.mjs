@@ -122,7 +122,21 @@ test("TK and deputy results only link to charts their profile actually exposes",
     const entries = buildInsightCatalogue(allowed);
     const result = searchInsights(entries, "tagihan suhu", laboratoriesFor(profile === "tk" ? "tk" : ""));
     assert.ok(result.length > 0);
-    assert.ok(entries.every(item => !["mrb", "mrq", "validated", "delays"].includes(item.chart.source.view)));
+    assert.ok(entries.every(item => !["mrq", "validated", "delays"].includes(item.chart.source.view)));
+    const reporting = entries.filter(item => item.chart.source.view === "mrb");
+    assert.deepEqual(reporting.map(item => item.chart.source.metric).sort(), profile === "deputy" ? ["pnbp", "pnbp-monthly", "pnbp-quarterly"] : []);
+    assert.ok(reporting.every(item => profile === "deputy" && item.section === "financial" && item.page.slug === "pnbp"));
+    const financial = searchInsights(entries, "PNBP", laboratoriesFor(profile === "tk" ? "tk" : ""), "financial");
+    assert.equal(financial.length, profile === "deputy" ? 3 : 0);
+    for (const item of financial) {
+      const url = new URL(item.href, "https://example.test");
+      assert.equal(url.pathname, "/financial/pnbp");
+      assert.equal(url.searchParams.get("directorate"), "");
+      assert.equal(url.searchParams.get("chart"), item.insight.chart.id);
+      assert.equal(url.searchParams.has("lab"), false);
+      assert.match(item.insight.description, /MRB/);
+    }
+    assert.equal(searchInsights(entries, "PNBP suhu", laboratoriesFor(profile === "tk" ? "tk" : ""), "financial").length, 0, "MRB reporting cannot be presented as a Suhu laboratory insight");
     assert.equal(searchInsights(entries, "jabatan pegawai", laboratoriesFor("tk")).length, 0);
     for (const item of result) {
       const url = new URL(item.href, "https://example.test");

@@ -1,5 +1,23 @@
 export type SubscopePresentation = "combined" | "management" | "services";
 
+export function serviceAnalysisContext(params: Pick<URLSearchParams, "get">): Record<string, string> {
+  const context: Record<string, string> = {};
+  for (const key of ["subscope", "measurement"]) { const value = params.get(key); if (value) context[key] = value; }
+  return context;
+}
+
+export function serviceInsightMonths(rows: { year: number; month: number; requests: number; certificates: number }[]) {
+  const years = new Map<number, { year: number; requests: (number | null)[]; certificates: (number | null)[] }>();
+  for (const row of rows) {
+    if (row.month < 1 || row.month > 12) continue;
+    const value = years.get(row.year) ?? { year: row.year, requests: Array<number | null>(12).fill(null), certificates: Array<number | null>(12).fill(null) };
+    value.requests[row.month - 1] = (value.requests[row.month - 1] ?? 0) + row.requests;
+    value.certificates[row.month - 1] = (value.certificates[row.month - 1] ?? 0) + row.certificates;
+    years.set(row.year, value);
+  }
+  return [...years.values()].sort((a, b) => a.year - b.year);
+}
+
 export function subscopePresentationViews(presentation: SubscopePresentation): [string, string][] {
   const views: [string, string][] = [["services", "Layanan"], ["capabilities", "Kapabilitas"], ["support", "Dukungan tercatat"]];
   return views.filter(([key]) => presentation === "combined" || (presentation === "services" ? key === "services" : key !== "services"));

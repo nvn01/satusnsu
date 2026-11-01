@@ -46,3 +46,8 @@ test("source-year discovery includes different service metrics and survey forms"
   assert.deepEqual(survey,["p19","p10","p9"]);
   for(const form of ["p19","p10","p9"]) assert.deepEqual(directorOverviewGroups(findAnalysisPage("services","satisfaction-score"),"massa","2025",form).flatMap(group=>group.charts.map(chart=>chart.source.form)),[form]);
 });
+test("deputy TK PNBP unavailable state does not issue MRB-source discovery requests",()=>{
+  const pnbp=findAnalysisPage("financial","pnbp");
+  assert.deepEqual(directorYearRequests(pnbp,"tk"),[]);
+  assert.ok(directorYearRequests(pnbp,"mrb").some(path=>new URL(path,"https://portal.test").searchParams.get("metric")==="pnbp-quarterly"));
+});

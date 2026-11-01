@@ -112,8 +112,12 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		}
 		p.Basis = data.DateLabel + "; hari kalender. Cutoff resmi belum tersedia, bukan data live atau tahun penuh."
 	}
-	if view == "mrb" && (metric == "pnbp" || metric == "pnbp-monthly") && years["2026"] {
+	if view == "mrb" && (metric == "pnbp" || metric == "pnbp-monthly" || metric == "pnbp-quarterly") && years["2026"] {
 		p.Basis = "Laporan PNBP 2026 sampai 6 Agustus; bukan tahun penuh"
+	}
+	if view == "mrb" && metric == "pnbp-quarterly" {
+		p.Cutoff = "2026-08-06"
+		p.Basis = "Sel laporan bulanan MRB; laporan 2026 sampai 6 Agustus. Sel kosong dan teks minus belum terkonfirmasi; jumlah parsial bukan realisasi triwulan lengkap."
 	}
 	if view == "mrb" && (metric == "maintenance" || metric == "maintenance-estimates" || metric == "budget") {
 		p.Basis = "Rekap tahunan; rincian bulanan dan cutoff resmi belum tersedia"

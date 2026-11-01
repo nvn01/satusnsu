@@ -22,6 +22,7 @@ type dashboardChartContract struct {
 // The contract controls presentation only; values are aggregated from source rows.
 var dashboardChartContracts = map[string]dashboardChartContract{
 	"history-year":        {View: "history", Group: "Tahun", Type: "column", Title: "Sertifikat menurut tahun", Color: "119CD9"},
+	"history-quarters":    {View: "history", Group: "Triwulan", Type: "column", Title: "Sertifikat per triwulan", Color: "056992", Period: "quarter"},
 	"mrq-pnbp":            {View: "mrq", Metric: "pnbp", Group: "Sublingkup", Type: "doughnut", Title: "PNBP MRQ", Order: mrqScopeOrder},
 	"mrq-order":           {View: "mrq", Metric: "requests", Group: "Status", Type: "doughnut", Title: "Order MRQ"},
 	"mrq-requests-scope":  {View: "mrq", Metric: "requests", Group: "Sublingkup", Type: "bar", Title: "Permohonan per Sublingkup", Color: "056992", Order: mrqScopeOrder},

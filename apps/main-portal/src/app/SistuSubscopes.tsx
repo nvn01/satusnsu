@@ -36,7 +36,7 @@ export function SubscopeContext({ lab }: { lab: string }) {
 
 export default function SistuSubscopes({ data, lab, year, operational = false, presentation = "combined" }: { data?: SubscopeSummary; lab: string; year: string; operational?: boolean; presentation?: SubscopePresentation }) {
   const params = useSearchParams(), router = useRouter(), pathname = usePathname();
-  const [downloading, setDownloading] = useState(false), [notice, setNotice] = useState(""), [chart, setChart] = useState(false);
+  const [downloading, setDownloading] = useState(false), [notice, setNotice] = useState(""), [chart, setChart] = useState(presentation === "services");
   const view = selectedSubscopeView(presentation, params.get("scopeview"));
   function setView(value: string) { const next = new URLSearchParams(params); next.set("scopeview", value); router.replace(pathname + "?" + next, { scroll: false }); }
   if (!data) return <p className={styles.empty}>Rekap sublingkup belum tersedia pada cakupan ini.</p>;

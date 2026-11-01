@@ -1,4 +1,4 @@
-import { analysisPages, mrbLaboratories, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
+import { analysisPages, mrbLaboratories, quarterlyCertificates, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
 
 export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation" | "admin" | "akip";
 export type Directorate = "" | "mrb" | "tk";
@@ -21,7 +21,7 @@ const sharedLaboratoryCharts = analysisPages.find(page => page.labEntry)!.charts
 const sharedCertificateCharts = analysisPages.find(page => page.slug === "turnaround-time")!.charts.filter(chart => !["mrb", "deadlines", "delays"].includes(String(chart.source.view))).map(chart => ({ ...chart, overview: true }));
 const executivePages: AnalysisPage[] = [
   { section: "overview", slug: "directorates", label: "Perbandingan direktorat", charts: [history("Direktorat", "Sertifikat menurut direktorat"), history("Tahun", "Sertifikat menurut tahun"), service("requests", "Direktorat", "Permohonan menurut direktorat"), service("requests", "Jenis Layanan", "Jenis permohonan SNSU")], note: "Sertifikat dihitung menurut tanggal pengesahan; permohonan menurut tanggal daftar atau tahun sumber. Ini dua kohort berbeda. Baris tanpa direktorat tetap terlihat pada cakupan seluruh SNSU." },
-  { section: "services", slug: "certificates", label: "Sertifikat & penyelesaian", charts: [history("Tahun", "Riwayat sertifikat"), history("Bidang", "Sertifikat menurut laboratorium"), history("Jenis Pelanggan", "Jenis pelanggan sertifikat"), ...sharedCertificateCharts], note: "Riwayat memakai publikasi sertifikat; rincian durasi dan target mengikuti tanggal yang tersedia pada SPARTA. 2026 masih periode berjalan, dan target sumber belum menjadi target resmi PK." },
+  { section: "services", slug: "certificates", label: "Sertifikat & penyelesaian", charts: [quarterlyCertificates, history("Tahun", "Riwayat sertifikat"), history("Bidang", "Sertifikat menurut laboratorium"), history("Jenis Pelanggan", "Jenis pelanggan sertifikat"), ...sharedCertificateCharts], note: "Riwayat memakai publikasi sertifikat; rincian durasi dan target mengikuti tanggal yang tersedia pada SPARTA. 2026 masih periode berjalan, dan target sumber belum menjadi target resmi PK." },
   { section: "services", slug: "laboratories", label: "Laboratorium", charts: sharedLaboratoryCharts, labEntry: true, note: "Setiap laboratorium memakai indikator dan definisi yang sama. Sumber yang kosong ditampilkan apa adanya. Kelompok data publikasi dan snapshot Juli dipisahkan." },
   { section: "services", slug: "operations", label: "Permohonan & antrean", charts: [service("requests", "Jenis Layanan", "Jenis permohonan"), service("requests", "Bidang", "Permohonan per laboratorium"), service("requests", "Status Analitik", "Status permohonan"), service("queue", "Bidang", "Antrean kalibrasi per laboratorium"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean memakai status diproses pada snapshot dan acuan tanggal terakhir yang teramati, bukan backlog real-time atau backlog rate resmi." },
   { section: "services", slug: "rejections", label: "Penolakan & pembatalan", charts: [requestOutcomeOption] },
@@ -55,7 +55,7 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
   if (profile === "lab") return [...sistuPages, { section: "scientific", slug: "cmc", label: "Pengajuan CMC", charts: [] }, customerCMC, followup];
   const sistuSummary: AnalysisPage = { section: "sistu", slug: "overview", label: "Rekap Sistu laboratorium", charts: [] };
   if (profile === "mrb") return [...analysisPages, customerCMC, sistuSummary, ...akip, followup];
-  return [...executivePages, customerCMC, ...analysisPages.filter(page => page.section === "cooperation"), sistuSummary, ...akip, followup].filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, charts: page.charts.map(chart => ({ ...chart, source: { ...chart.source, directorate: scope } })) }));
+  return [...executivePages, ...(profile === "deputy" ? analysisPages.filter(page => page.section === "financial" && page.slug === "pnbp") : []), customerCMC, ...analysisPages.filter(page => page.section === "cooperation"), sistuSummary, ...akip, followup].filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, charts: page.charts.map(chart => ({ ...chart, source: { ...chart.source, directorate: scope } })) }));
 }
 type NavigationGroup = { label: string; section: string; icon: "science" | "qms" | "service" | "cooperation" | "financial" | "reports"; href?: string };
 export function navigationForProfile(profile: PortalProfile): readonly NavigationGroup[] {
@@ -77,6 +77,7 @@ export function navigationForProfile(profile: PortalProfile): readonly Navigatio
     { label: "Layanan", section: "services", icon: "service" as const },
     { label: "Pelanggan", section: "customers", icon: "cooperation" as const },
     { label: "Kerja sama", section: "cooperation", icon: "cooperation" as const },
+    ...(profile === "deputy" ? [{ label: "Finansial", section: "financial", icon: "financial" as const }] : []),
     sistu,
     akip,
     { label: "Pelaporan", section: "reports", icon: "qms" as const },

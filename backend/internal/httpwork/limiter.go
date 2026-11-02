@@ -13,6 +13,18 @@ type Limiter struct{ slots chan struct{} }
 
 func New(limit int) *Limiter { return &Limiter{slots: make(chan struct{}, limit)} }
 
+// BeginContext shares the same non-queuing capacity with HTTP file operations.
+// A background job has no socket to extend, but retains the90-second work cap.
+func (l *Limiter) BeginContext(parent context.Context) (context.Context, func(), error) {
+	select {
+	case l.slots <- struct{}{}:
+	default:
+		return parent, nil, ErrBusy
+	}
+	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
+	return ctx, func() { cancel(); <-l.slots }, nil
+}
+
 // Begin never queues a large upload or holds a database transaction while
 // waiting. The returned release function cancels work and returns its slot.
 func (l *Limiter) Begin(w http.ResponseWriter, r *http.Request) (*http.Request, func(), error) {

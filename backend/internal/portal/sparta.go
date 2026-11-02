@@ -18,6 +18,7 @@ import (
 	"github.com/nvn01/satusnsu/backend/internal/adminops"
 	"github.com/nvn01/satusnsu/backend/internal/akip"
 	"github.com/nvn01/satusnsu/backend/internal/cmc"
+	"github.com/nvn01/satusnsu/backend/internal/manualup"
 	"github.com/nvn01/satusnsu/backend/internal/sistu"
 	"golang.org/x/crypto/argon2"
 )
@@ -82,6 +83,9 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	cmc.Register(mux, db, api.application)
 	sistu.Register(mux, db, api.application)
 	akip.Register(mux, db, api.application)
+	manualup.Register(mux, db, api.application)
+	mux.HandleFunc("GET /api/reports/composer", api.scoped(api.reportComposerCatalogue))
+	mux.HandleFunc("GET /api/reports/composer/export", api.scoped(api.reportComposerExport))
 	api.registerCustomerCMCRoutes(mux)
 	mux.HandleFunc("GET /api/cooperation/summary", api.cooperationSummary)
 	mux.HandleFunc("GET /api/cooperation/records", api.cooperationList)

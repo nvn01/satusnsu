@@ -174,36 +174,23 @@ func pnbpQuarterCell(book mrbBook, row int, col string) *float64 {
 }
 
 func buildMrbPNBPQuarterly(book mrbBook) mrbPlot {
-	plot := mrbNewPlot("pnbp-quarterly", "PNBP pelaporan MRB per triwulan · 2025–2026", "grouped-column", "Penjumlahan sel laporan bulanan per laboratorium, bukan pembagian target tahunan atau tagihan SPARTA. Sel kosong dan teks tanda minus tidak dianggap nol. Nilai yang terisi sebagian tetap parsial; laporan 2026 sampai 6 Agustus.", "IDR")
-	plot.GrainNote = "Satu baris adalah satu sel laboratorium-bulan pada PNBP Per Lab. Sel sumber dan rumus asli dipertahankan; tahun dipisahkan."
-	for month := 0; month < 12; month++ {
-		for yi, start := range []int{6, 28} {
-			row := start + month
-			year := strconv.Itoa(2025 + yi)
-			for li, col := range []string{"C", "D", "E", "F", "G"} {
-				status := "Nilai dilaporkan"
-				value := pnbpQuarterCell(book, row, col)
-				if value == nil {
-					status = "Sel kosong / nilai belum terkonfirmasi"
-				}
-				plot.add(book, "PNBP Per Lab", row, col, fmt.Sprintf("TW %d", month/3+1), year, year, []string{"Akustik dan Vibrasi", "Massa", "Panjang", "Biologi", "Radiasi Pengion"}[li], "IDR", value, status, mrbString(book["PNBP Per Lab"][row], "B"))
-			}
-		}
-	}
-	mrbFinishPlot(&plot)
-	return plot
+	return buildScopedPNBPPlot(book, "pnbp-quarterly", "SNSU_MRB")
 }
 
-func pnbpQuarterLabCount(q url.Values) int {
+func pnbpQuarterLabCount(q url.Values, scope ...string) int {
+	total := 5
+	if len(scope) > 0 && scope[0] == "SNSU" {
+		total = 10
+	}
 	if q.Get("field") != "" {
 		return 1
 	}
 	filters := map[string][]string{}
 	_ = json.Unmarshal([]byte(q.Get("filters")), &filters)
-	if labs := filters["Laboratorium"]; len(labs) > 0 && len(labs) < 5 {
+	if labs := filters["Laboratorium"]; len(labs) > 0 && len(labs) < total {
 		return len(labs)
 	}
-	return 5
+	return total
 }
 
 func configurePNBPQuarterChart(data *tableData, q url.Values, labCount int) {
@@ -231,12 +218,16 @@ func configurePNBPQuarterChart(data *tableData, q url.Values, labCount int) {
 					sum += tableNumber(row.Cells[4])
 				}
 			}
-			item := quarterCoverage{Label: label, Year: year, Status: "missing", ReportedCells: &known, TotalCells: &total, Cutoff: "2026-08-06"}
+			cutoff := "2026-08-06"
+			if data.ReportingDirectorate == "SNSU_TK" || data.ReportingDirectorate == "SNSU" {
+				cutoff = ""
+			}
+			item := quarterCoverage{Label: label, Year: year, Status: "missing", ReportedCells: &known, TotalCells: &total, Cutoff: cutoff}
 			_, end := quarterBounds(year, quarter)
 			if known > 0 {
 				item.Value = mrbPointer(sum)
 				item.Status = "partial"
-				if known == total && end <= item.Cutoff {
+				if known == total && item.Cutoff != "" && end <= item.Cutoff {
 					item.Status = "reported"
 				}
 			}

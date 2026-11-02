@@ -94,6 +94,7 @@ type tableChart struct {
 type tableData struct {
 	Title                 string                    `json:"title"`
 	SourceLabel           string                    `json:"sourceLabel,omitempty"`
+	ReportingDirectorate  string                    `json:"reportingDirectorate,omitempty"`
 	GrainNote             string                    `json:"grainNote,omitempty"`
 	Period                *tablePeriod              `json:"period,omitempty"`
 	DateLabel             string                    `json:"dateLabel"`
@@ -237,7 +238,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	if view == "budget-outputs" {
 		return api.loadBudgetSourceTable(r)
 	}
-	if directorateScope(r.Context()) == "SNSU_TK" && (view == "mrb" || view == "mrq") {
+	if directorateScope(r.Context()) == "SNSU_TK" && (view == "mrb" && !isPNBPMetric(query.Get("metric")) || view == "mrq") {
 		return nil, 403, errors.New("Sumber MRB tidak tersedia untuk cakupan TK")
 	}
 	if view == "mrb" {

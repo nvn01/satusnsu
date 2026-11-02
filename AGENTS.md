@@ -14,7 +14,7 @@
 - Database: PostgreSQL.
 - Schema and migrations: Prisma schema and Prisma Migrate in `database/`.
 - Runtime database access from Go: pgx; Prisma Client is not used by Go services.
-- Deployment: server-native verification/build and Docker Compose on Oracle, with private Docker Hub backups. GitHub stores source; Actions are a manual fallback.
+- Deployment: GitHub Actions verifies/builds and pushes Docker Hub images; Oracle production pulls and runs those images over Tailnet. No staging environment.
 
 ## Application boundaries
 
@@ -25,10 +25,10 @@
 
 ## Delivery environments
 
-- Current release, changed again by the user on 18 October 2026: send a clean Git archive from Windows, then run checks and native ARM64 builds **on Oracle** and deploy the same local image with `--pull never`. Registry backup is attempted afterward and is retryable; registry availability does not gate deployment. Oracle-owned fixed tags use `<component>-oracle-X.Y.Z`, keeping them distinct from historical CI versions. Use `python scripts/release_oracle.py release --application main-portal --version X.Y.Z` (or `backend`); see `docs/oracle-release.md`. This supersedes the laptop-build path. Do not build application images or run npm/Go checks on the laptop for a release, start an unnecessary local preview, or deploy to Debian.
-- `scripts/release_oracle.py plan` is read-only. The laptop needs only Python/Git/SSH/SCP; no Docker Desktop, Node or Go. A checksum-verified source archive, isolated check containers and a dedicated resource-limited builder run on Oracle. The systemd job survives laptop disconnection. Registry credentials stay in Oracle's existing Docker credential store.
-- `.github/workflows/staging.yml` no longer runs on push. It and `promote-production.yml` remain manual fallbacks; do not dispatch them during the Oracle release path. `release_local.py` is a historical explicit fallback only.
-- Keep lint/typecheck/tests and Go test/vet before image publication. Build sequentially at 0.7 CPU / 3 GiB, with 8 GiB disk and 3500 MiB available RAM required. Preserve component-scoped deployment, health/auth checks, image/source/digest receipts and previous config/images for rollback. The worker restores the previous component/config if deployment checks fail; it never runs database migrations or prunes production images/volumes.
+- Current release policy, explicitly corrected by the user on 2 November 2026: **push GitHub → Actions verify/build/push Docker Hub → pull/deploy directly to Oracle production through Tailnet → verify the live application**. Do not create or deploy staging, including an isolated Oracle staging stack. Do not restore staging as a release gate.
+- `.github/workflows/build-images.yml` runs on pushes to main or explicit dispatch. Images use source-SHA tags. `promote-production.yml` requires a successful build of that exact SHA, adds immutable semantic-version tags without rebuilding, then deploys directly to Oracle. No moving staging tag is involved.
+- Run lint/typecheck/tests, Go test/vet and migration checks in GitHub Actions. Do not build or run npm/Go release checks on the laptop or Oracle. Historical `release_oracle.py`/`release_local.py` paths require a new explicit override to use.
+- Preserve component-scoped deployment, database backup before additive migrations, live health/auth checks, source/image/digest receipts, and previous config/images for rollback. Never prune production volumes or active/rollback images as part of deployment. Application interaction verification runs on production; do not add synthetic business data to production.
 - Initial production: `ubserver3`, OCI ARM64 at Tailscale `100.100.20.2`, through the existing Cloudflare Tunnel. Browser API requests use the application domain, not Oracle's public IP.
 - Later: use the approved BSN/PUSDATIN production server and its CI/CD policy when defined.
 - Never rebuild a separate production image. Keep the deployed image pinned and preserve the previous image for rollback.

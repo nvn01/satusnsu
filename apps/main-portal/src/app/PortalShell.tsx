@@ -56,7 +56,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const accountRef = useDismissibleDetails();
   const { user } = usePortalAccount();
   const profile = user?.profile;
-  const navigationGroups = profile ? navigationForProfile(profile) : [];
+  const navigationGroups = profile ? navigationForProfile(profile, user?.laboratories) : [];
   const analysisPages = profile ? pagesForProfile(profile) : [];
   const [, routeSection, routeSlug] = pathname.split("/");
   const currentPage = analysisRoutePage(analysisPages, routeSection, routeSlug);
@@ -146,7 +146,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
         {profile !== "cooperation" && profile !== "admin" && profile !== "akip" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>{profile === "lab" ? "Ruang kerja lab" : "Dashboard"}</span></Link> : null}
         {navigationGroups.map(group => {
-          if (profile === "akip" && group.section === "akip") return <div key="akip" className="nav-group">{analysisPages.map(item => {
+          if (profile === "akip" && group.section === "akip") return <div key="akip" className="nav-group">{analysisPages.filter(item => item.section === "akip").map(item => {
             const NavIcon = item.slug === "overview" ? LayoutDashboard : item.slug === "indicators" ? ClipboardCheck : item.slug === "ro" ? ListChecks : item.slug === "evidence" ? FolderOpen : FileSpreadsheet;
             const active = pathname === analysisPath(item) || item.slug === "overview" && ["/", "/akip", "/akip/"].includes(pathname);
             return <Link key={item.slug} className={`nav-parent${active ? " active" : ""}`} href={akipNavigationHref(item.slug as AkipSection, searchParams)} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><NavIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>{item.label}</span></Link>;

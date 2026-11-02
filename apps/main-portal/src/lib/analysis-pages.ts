@@ -171,7 +171,7 @@ export function analysisGroups(page: AnalysisPage, lab = "") {
     let label = page.label;
     if (page.slug === "human-resources") label = chart.source.metric === "training" ? "Pengembangan kompetensi" : "Komposisi SDM";
     else if (page.slug === "certificate-issued") label = view === "mrb" ? "Rekap pelaporan MRB" : view === "history" ? "Riwayat sertifikat" : view === "sparta" ? "Sertifikat SPARTA · 2026" : "Sertifikat layanan Massa";
-    else if (page.slug === "pnbp") label = view === "mrb" ? "PNBP pelaporan MRB" : "Tagihan layanan · Massa";
+    else if (page.slug === "pnbp") label = view === "mrb" ? "PNBP pelaporan " + (chart.source.directorate === "tk" ? "TK" : chart.source.directorate === "" ? "SNSU" : "MRB") : "Tagihan layanan · Massa";
     else if (page.slug === "customers") label = view === "services" ? "Sebaran pelanggan" : view === "sparta" ? "Sertifikat dan kantor pelanggan" : "Pelanggan dan tagihan sertifikat";
     else if (page.slug === "operations") label = view === "services" ? chart.source.metric === "materials" ? "Pesanan bahan acuan" : "Permohonan layanan" : view === "mrq" ? "Pelaksanaan layanan Massa" : view === "validated" ? "Kegiatan layanan bertanggal" : "Catatan ekspor kegiatan";
     else if (page.labEntry) label = view === "history" || view === "sparta" && !["sparta-customers"].includes(chart.id) ? "Sertifikat dan penyelesaian layanan" : view === "recap" ? "Nilai tagihan sertifikat" : view === "sparta" || chart.source.metric === "locations" ? "Pelanggan dan lokasi layanan" : "Permohonan dan pelaksanaan layanan";

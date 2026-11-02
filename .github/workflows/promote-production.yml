@@ -38,6 +38,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Require successful GitHub build for this source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-images.yml/runs?head_sha=$SOURCE_SHA&status=success&per_page=20")"
+          jq -e --arg sha "$SOURCE_SHA" '.workflow_runs | any(.head_sha == $sha and .conclusion == "success")' <<< "$runs" >/dev/null
       - name: Validate inputs and promote exact candidate manifests
         env:
           APPLICATION: ${{ inputs.application }}
@@ -67,11 +76,8 @@ jobs:
           esac
           for component in "${components[@]}"; do
             candidate="$IMAGE_REPOSITORY:${component}-git-$SOURCE_SHA"
-            stage="$IMAGE_REPOSITORY:${component}-stagging"
             target="$IMAGE_REPOSITORY:${component}-$VERSION"
             digest="$(docker buildx imagetools inspect --raw "$candidate" | sha256sum | cut -d' ' -f1)"
-            stage_digest="$(docker buildx imagetools inspect --raw "$stage" | sha256sum | cut -d' ' -f1)"
-            test "$digest" = "$stage_digest"
             if docker buildx imagetools inspect "$target" >/dev/null 2>&1; then
               existing="$(docker buildx imagetools inspect --raw "$target" | sha256sum | cut -d' ' -f1)"
               test "$digest" = "$existing"
@@ -89,6 +95,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
       - uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -99,6 +107,7 @@ jobs:
         env:
           SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
         run: |
+          test "$SSH_HOST" = 100.100.20.2
           install -m 700 -d ~/.ssh
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
       - name: Copy reviewed deployment files
@@ -107,7 +116,7 @@ jobs:
           SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
         run: |
           scp compose.ui-preview.yml "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/compose.pending.yml"
-          scp scripts/update-version.sh scripts/verify-preview-backup.sh scripts/deploy-oracle.sh \
+          scp scripts/update-version.sh scripts/deploy-oracle.sh \
             "$SSH_USER@$SSH_HOST:/docker/satusnsu-preview/scripts/"
       - name: Authenticate registry on Oracle
         env:

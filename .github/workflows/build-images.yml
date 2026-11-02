@@ -1,8 +1,8 @@
-name: Build Candidate Images (manual fallback)
+name: Build Production Images
 
 on:
-  # Builds now run on Oracle; do not consume hosted runner minutes on every push.
-  # Retain this workflow as an explicitly dispatched fallback.
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       application:
@@ -20,12 +20,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: satusnsu-stagging-${{ github.ref }}
+  group: satusnsu-build-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   IMAGE_REPOSITORY: novn01/satusnsu
-  STAGGING_TAG: stagging
 
 jobs:
   changes:
@@ -43,7 +42,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Build matrices
         id: matrix
@@ -88,6 +87,11 @@ jobs:
                 database_changed=true
               fi
               if grep -qE '^backend/' <<< "$changed_files"; then
+                backend_changed=true
+              fi
+              if grep -qE '^(\.github/workflows/|scripts/deploy-oracle\.sh|compose\.ui-preview\.yml)' <<< "$changed_files"; then
+                selected=(main-portal)
+                database_changed=true
                 backend_changed=true
               fi
             fi
@@ -146,6 +150,9 @@ jobs:
         working-directory: apps/${{ matrix.application }}
         run: npm run build
 
+      - name: Check production deployment script
+        run: bash -n scripts/deploy-oracle.sh
+
 
   verify-backend:
     name: Verify shared Go API
@@ -181,7 +188,6 @@ jobs:
           push: true
           platforms: linux/amd64,linux/arm64
           tags: |
-            ${{ env.IMAGE_REPOSITORY }}:backend-${{ env.STAGGING_TAG }}
             ${{ env.IMAGE_REPOSITORY }}:backend-git-${{ github.sha }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
@@ -266,7 +272,6 @@ jobs:
           push: true
           platforms: linux/amd64,linux/arm64
           tags: |
-            ${{ env.IMAGE_REPOSITORY }}:${{ matrix.application }}-${{ matrix.component }}-${{ env.STAGGING_TAG }}
             ${{ env.IMAGE_REPOSITORY }}:${{ matrix.application }}-${{ matrix.component }}-git-${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.application }}-${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.application }}-${{ matrix.component }}
@@ -307,7 +312,6 @@ jobs:
           push: true
           platforms: linux/${{ matrix.architecture }}
           tags: |
-            ${{ env.IMAGE_REPOSITORY }}:database-${{ env.STAGGING_TAG }}-${{ matrix.architecture }}
             ${{ env.IMAGE_REPOSITORY }}:database-git-${{ github.sha }}-${{ matrix.architecture }}
           cache-from: type=gha,scope=database-${{ matrix.architecture }}
           cache-to: type=gha,mode=max,scope=database-${{ matrix.architecture }}
@@ -331,11 +335,7 @@ jobs:
       - name: Assemble and inspect manifest
         run: |
           docker buildx imagetools create \
-            --tag "$IMAGE_REPOSITORY:database-$STAGGING_TAG" \
-            "$IMAGE_REPOSITORY:database-$STAGGING_TAG-amd64" \
-            "$IMAGE_REPOSITORY:database-$STAGGING_TAG-arm64"
-          docker buildx imagetools create \
             --tag "$IMAGE_REPOSITORY:database-git-${{ github.sha }}" \
             "$IMAGE_REPOSITORY:database-git-${{ github.sha }}-amd64" \
             "$IMAGE_REPOSITORY:database-git-${{ github.sha }}-arm64"
-          docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-$STAGGING_TAG"
+          docker buildx imagetools inspect "$IMAGE_REPOSITORY:database-git-${{ github.sha }}"

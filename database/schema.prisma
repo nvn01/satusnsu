@@ -132,6 +132,7 @@ enum LabRecordStatus {
 }
 
 model Laboratory {
+  manualUPRecords ManualUPRecord[]
   documentSources SistuDocumentSource[]
   documentSourceFiles SistuSourceFile[]
   documentIngestions SistuDocumentIngestion[]
@@ -176,6 +177,10 @@ model Laboratory {
 }
 
 model User {
+  manualUPVersions ManualUPVersion[]
+  manualUPReviews ManualUPReview[]
+  manualUPActions ManualUPAction[]
+  scheduledDocumentSources SistuDocumentSource[] @relation("SourceAutoCheckOwner")
   documentSourcesCreated SistuDocumentSource[]
   documentIngestionsCreated SistuDocumentIngestion[] @relation("IngestionCreator")
   documentIngestionsReviewed SistuDocumentIngestion[] @relation("IngestionReviewer")
@@ -1855,6 +1860,67 @@ model KnowledgePublication {
 
 // AKIP uses the shared source ledger. Definitions, reviewed values and source
 // reports are retained in immutable typed versions; published versions are pinned.
+model ManualUPRecord {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  sourceKey String @map("kunci_sumber") @db.VarChar(160)
+  revision Int @default(0) @map("revisi")
+  reviewedVersionId String? @map("versi_ditinjau_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("dibuat_pada") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  versions ManualUPVersion[] @relation("ManualUPVersions")
+  reviewedVersion ManualUPVersion? @relation("ManualUPReviewed",fields:[id,reviewedVersionId],references:[recordId,id],onDelete:Restrict,onUpdate:NoAction)
+  actions ManualUPAction[]
+  @@unique([laboratoryId,sourceKey])
+  @@index([laboratoryId,updatedAt(sort:Desc)],map:"manual_up_rekaman_lab_idx")
+  @@map("manual_up_rekaman")
+}
+
+model ManualUPVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recordId String @map("rekaman_id") @db.Uuid
+  sequence Int @map("urutan")
+  data Json
+  fingerprint String @map("sidik_data") @db.Char(64)
+  actorId String @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  record ManualUPRecord @relation("ManualUPVersions",fields:[recordId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  selectedBy ManualUPRecord[] @relation("ManualUPReviewed")
+  review ManualUPReview?
+  actions ManualUPAction[]
+  @@unique([recordId,sequence])
+  @@unique([recordId,id])
+  @@map("manual_up_versi")
+}
+
+model ManualUPReview {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  versionId String @unique @map("versi_id") @db.Uuid
+  decision String @map("keputusan") @db.VarChar(16)
+  note String @map("catatan")
+  actorId String @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  version ManualUPVersion @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@map("manual_up_tinjauan")
+}
+
+model ManualUPAction {
+  requestId String @id @map("id_permintaan") @db.Uuid
+  actorId String @map("aktor_id") @db.Uuid
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  recordId String @map("rekaman_id") @db.Uuid
+  versionId String @map("versi_id") @db.Uuid
+  result Json @map("hasil")
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  record ManualUPRecord @relation(fields:[recordId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  version ManualUPVersion @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@map("manual_up_tindakan")
+}
+
 model AkipRecord {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   kind String @map("jenis") @db.VarChar(32)
@@ -1996,6 +2062,13 @@ model SistuDocumentSource {
   checkedAt DateTime? @map("diperiksa_pada") @db.Timestamptz(6)
   checkStatus String @default("NOT_CHECKED") @map("status_pemeriksaan") @db.VarChar(32)
   checkMessage String? @map("pesan_pemeriksaan")
+  autoCheckEnabled Boolean @default(false) @map("pemeriksaan_otomatis")
+  autoCheckMinutes Int @default(60) @map("interval_pemeriksaan_menit")
+  nextCheckAt DateTime? @map("pemeriksaan_berikutnya") @db.Timestamptz(6)
+  checkLeaseUntil DateTime? @map("sewa_pemeriksaan_sampai") @db.Timestamptz(6)
+  checkStartedAt DateTime? @map("pemeriksaan_dimulai_pada") @db.Timestamptz(6)
+  consecutiveFailures Int @default(0) @map("kegagalan_beruntun")
+  autoCheckOwnerId String? @map("pengatur_pemeriksaan_id") @db.Uuid
   createdBy String @map("dibuat_oleh") @db.Uuid
   requestId String @unique @map("id_permintaan") @db.Uuid
   requestHash String @map("hash_permintaan") @db.Char(64)
@@ -2003,6 +2076,7 @@ model SistuDocumentSource {
   updatedAt DateTime @default(now()) @map("diperbarui_pada") @db.Timestamptz(6)
   laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict)
   creator User @relation(fields:[createdBy],references:[id],onDelete:Restrict)
+  autoCheckOwner User? @relation("SourceAutoCheckOwner",fields:[autoCheckOwnerId],references:[id],onDelete:Restrict)
   files SistuSourceFile[]
   events SistuSourceEvent[]
   @@unique([id,laboratoryId])

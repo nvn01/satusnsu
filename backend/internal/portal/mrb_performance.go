@@ -480,16 +480,16 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 	}
 	var all mrbPerformanceData
 	var err error
+	pnbpScope := directorateScope(r.Context())
 	switch q.Get("metric") {
 	case "pnbp", "pnbp-monthly", "pnbp-quarterly":
 		// These plots are reported workbook cells. Loading the full historical
 		// certificate population for each chart/year request is unrelated to
 		// their values and can exhaust the HTTP write deadline in parallel.
 		var book mrbBook
-		var count int
-		book, count, err = api.fetchMrbBook(r.Context())
+		book, _, err = api.fetchMrbBook(r.Context())
 		if err == nil {
-			all = buildMrbPerformance(book, count)
+			all.Charts = []mrbPlot{buildScopedPNBPPlot(book, q.Get("metric"), pnbpScope)}
 		}
 	default:
 		all, err = api.fetchMrbPerformance(r.Context())
@@ -523,10 +523,13 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		data.Title = "Sertifikat yang dilaporkan MRB"
 	}
 	if plot.ID == "pnbp-monthly" {
-		data.Title = "PNBP MRB per bulan"
+		data.Title = "PNBP pelaporan " + pnbpReportingLabel(pnbpScope) + " per bulan"
 	}
 	if plot.ID == "pnbp-quarterly" {
-		data.Title = "PNBP pelaporan MRB per triwulan"
+		data.Title = "PNBP pelaporan " + pnbpReportingLabel(pnbpScope) + " per triwulan"
+	}
+	if isPNBPMetric(plot.ID) {
+		data.ReportingDirectorate = pnbpReportingCode(pnbpScope)
 	}
 	data.SourceLabel, data.GrainNote = plot.SourceLabel, plot.GrainNote
 	if plot.ID == "certificates" {
@@ -550,6 +553,11 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			value = *o.Value
 		}
 		extra := map[string]string{"Lembar sumber": o.Sheet, "Baris sumber": strconv.Itoa(o.Row), "Sel sumber": o.Cell, "Catatan indikator": plot.Note, "Asal data": "Rekap Excel pelaporan MRB"}
+		cells := o.Source.Cells
+		if isPNBPMetric(plot.ID) {
+			cells = pnbpSourceCells(o.Source, pnbpScope)
+			extra["Asal data"] = "Rekap Excel pelaporan " + pnbpReportingLabel(pnbpScope)
+		}
 		if plot.ID == "maintenance-estimates" {
 			extra[maintenanceStatusGroup] = mrbStage(o.Status, "Pemeliharaan")
 			extra[maintenanceEstimateGroup] = maintenanceEstimateState(value)
@@ -560,12 +568,12 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 			day = tableDay(textValue(o.Source.Cells["attr_pengesahan"]))
 		}
 		keys := []string{}
-		for k := range o.Source.Cells {
+		for k := range cells {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			extra[mrbSourceCellLabel(o, k)] = textValue(o.Source.Cells[k])
+			extra[mrbSourceCellLabel(o, k)] = textValue(cells[k])
 		}
 		addExplorationRow(data, o.ID, "baris_impor · "+o.Sheet, o.Source.ID, day, []any{o.Category, o.Series, o.Year, o.Lab, value, o.Unit, o.Status, o.Subject}, extra)
 	}
@@ -652,7 +660,7 @@ func (api *spartaAPI) loadMrbTable(r *http.Request) (*tableData, int, error) {
 		data.BudgetReview = summarizeBudget(data)
 	}
 	if plot.ID == "pnbp-quarterly" && group == "Kategori" {
-		configurePNBPQuarterChart(data, q, pnbpQuarterLabCount(q))
+		configurePNBPQuarterChart(data, q, pnbpQuarterLabCount(q, data.ReportingDirectorate))
 	}
 	data.Query = q
 	return data, 200, nil

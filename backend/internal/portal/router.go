@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/nvn01/satusnsu/backend/internal/sistu"
 )
 
 type databasePinger interface {
@@ -40,6 +41,7 @@ func newPortal(runtimeCtx context.Context, service string, database *pgxpool.Poo
 	operations := registerSpartaRoutes(mux, service, database)
 	if runtimeCtx != nil {
 		operations.Start(runtimeCtx)
+		sistu.StartDocumentSourceSync(runtimeCtx, database)
 		return operations.Middleware(operations.PublicationReads(mux))
 	}
 	return mux

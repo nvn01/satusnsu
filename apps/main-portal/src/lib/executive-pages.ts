@@ -30,6 +30,7 @@ const executivePages: AnalysisPage[] = [
   { section: "customers", slug: "contribution", label: "Kontribusi tagihan", charts: [recap("contribution", "Kelompok Pelanggan", "Kelompok kontribusi pelanggan"), recap("contribution", "Kelompok Pelanggan", "Tagihan menurut kelompok pelanggan", true), recap("price", "Rentang Tagihan", "Tagihan menurut rentang sertifikat", true), recap("customers", "Nama Pemilik", "Pelanggan dengan tagihan terbesar", true)], note: "Nilai ini adalah tagihan sertifikat pada sumber, bukan penerimaan PNBP yang telah direkonsiliasi." },
   { section: "reports", slug: "coverage", label: "Rekap & cakupan data", charts: [], note: "Format laporan mengikuti template Pak Kris. Rekap5/6 tidak tersedia pada berkas sumber; tambahan data diberi nama jelas dan tidak menebak isi lembar yang hilang." },
 ];
+const manualUPPage: AnalysisPage = { section: "services", slug: "manual-up", label: "UP Kimia & Biologi · input manual", charts: [] };
 export function pagesForProfile(profile: PortalProfile, scope: Directorate = profile === "tk" ? "tk" : profile === "mrb" ? "mrb" : ""): AnalysisPage[] {
   if (profile === "admin") return [];
   const akip: AnalysisPage[] = [
@@ -38,7 +39,7 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
     { section: "akip", slug: "ro", label: "Rencana & Realisasi", charts: [] },
     { section: "akip", slug: "evidence", label: "Data Dukung", charts: [] },
   ];
-  if (profile === "akip") return [...akip, { section: "akip", slug: "imports", label: "Impor Excel", charts: [] }];
+  if (profile === "akip") return [...akip, { section: "akip", slug: "imports", label: "Impor Excel", charts: [] }, manualUPPage];
   const customerCMC: AnalysisPage = { section: "customers", slug: "cmc-coverage", label: "Cakupan pelanggan & CMC", charts: [], labFilter: true, periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"] };
   const sistuPages: AnalysisPage[] = [
     { section: "sistu", slug: "overview", label: "Ringkasan Sistu", charts: [] },
@@ -52,15 +53,16 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
   const followup: AnalysisPage = { section: "services", slug: "feedback-followup", label: "Tindak lanjut masukan", charts: [] };
   if (profile === "service") return [followup];
   if (profile === "cooperation") return [{ section: "cooperation", slug: "manage", label: "Register kerja sama", charts: [] }];
-  if (profile === "lab") return [...sistuPages, { section: "scientific", slug: "cmc", label: "Pengajuan CMC", charts: [] }, customerCMC, followup];
+  if (profile === "lab") return [...sistuPages, { section: "scientific", slug: "cmc", label: "Pengajuan CMC", charts: [] }, customerCMC, followup, manualUPPage];
   const sistuSummary: AnalysisPage = { section: "sistu", slug: "overview", label: "Rekap Sistu laboratorium", charts: [] };
-  if (profile === "mrb") return [...analysisPages, customerCMC, sistuSummary, ...akip, followup];
-  return [...executivePages, ...(profile === "deputy" ? analysisPages.filter(page => page.section === "financial" && page.slug === "pnbp") : []), customerCMC, ...analysisPages.filter(page => page.section === "cooperation"), sistuSummary, ...akip, followup].filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, charts: page.charts.map(chart => ({ ...chart, source: { ...chart.source, directorate: scope } })) }));
+  if (profile === "mrb") return [...analysisPages, customerCMC, sistuSummary, ...akip, followup, manualUPPage];
+  return [...executivePages, ...analysisPages.filter(page => page.section === "financial" && page.slug === "pnbp"), customerCMC, ...analysisPages.filter(page => page.section === "cooperation"), sistuSummary, ...akip, followup, manualUPPage].filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, ...(page.slug === "pnbp" ? { note: "PNBP pelaporan mengikuti direktorat dan sel sumber yang dipilih. Cakupan waktu TK belum dikonfirmasi; nilai kosong dan nol dibedakan." } : {}), charts: page.charts.map(chart => ({ ...chart, ...(page.slug === "pnbp" ? { title: chart.title.replace("PNBP MRB", "PNBP " + (scope === "tk" ? "TK" : scope === "mrb" ? "MRB" : "SNSU")) } : {}), source: { ...chart.source, directorate: scope } })) }));
 }
 type NavigationGroup = { label: string; section: string; icon: "science" | "qms" | "service" | "cooperation" | "financial" | "reports"; href?: string };
-export function navigationForProfile(profile: PortalProfile): readonly NavigationGroup[] {
+export function navigationForProfile(profile: PortalProfile, laboratories: readonly { code: string }[] = []): readonly NavigationGroup[] {
   const akip: NavigationGroup = { label: "AKIP", section: "akip", icon: "financial" };
-  if (profile === "akip") return [akip];
+  const manualUP: NavigationGroup = { label: "UP Kimia & Biologi", section: "services", icon: "service", href: "/services/manual-up" };
+  if (profile === "akip") return [akip, manualUP];
   if (profile === "admin") return [
     { label: "Ringkasan", section: "admin-overview", icon: "financial", href: "/admin-data" },
     { label: "Pembaruan Data", section: "admin-imports", icon: "reports", href: "/admin-data/imports" },
@@ -71,13 +73,13 @@ export function navigationForProfile(profile: PortalProfile): readonly Navigatio
   const sistu: NavigationGroup = { label: "Rekap Sistu lab", section: "sistu", icon: "qms", href: "/sistu/overview" };
   if (profile === "service") return [followup];
   if (profile === "cooperation") return [{ label: "Register kerja sama", section: "cooperation", icon: "cooperation", href: "/cooperation/manage" }];
-  if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, followup];
+  if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, followup, ...(laboratories.some(lab => ["SNSU-KIMIA","SNSU-BIOLOGI"].includes(lab.code)) ? [manualUP] : [])];
   return profile === "mrb" ? [...navigationGroups, sistu, akip, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }] : [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
     { label: "Layanan", section: "services", icon: "service" as const },
     { label: "Pelanggan", section: "customers", icon: "cooperation" as const },
     { label: "Kerja sama", section: "cooperation", icon: "cooperation" as const },
-    ...(profile === "deputy" ? [{ label: "Finansial", section: "financial", icon: "financial" as const }] : []),
+    { label: "Finansial", section: "financial", icon: "financial" as const },
     sistu,
     akip,
     { label: "Pelaporan", section: "reports", icon: "qms" as const },

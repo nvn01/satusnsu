@@ -29,6 +29,11 @@ type DocumentSource struct {
 	Message      string `json:"message"`
 	Files        int    `json:"files"`
 	Stored       int    `json:"stored"`
+	AutoCheckEnabled bool `json:"autoCheckEnabled"`
+	AutoCheckMinutes int `json:"autoCheckMinutes"`
+	NextCheckAt string `json:"nextCheckAt"`
+	CheckStartedAt string `json:"checkStartedAt"`
+	ConsecutiveFailures int `json:"consecutiveFailures"`
 }
 type SourceFile struct {
 	ID              string `json:"id"`
@@ -57,13 +62,14 @@ type SourceInput struct {
 	Active   bool   `json:"active"`
 }
 
-const sourceSelect = `SELECT jsonb_build_object('id',s.id,'laboratoryId',s.laboratorium_id,'provider',s.jenis,'name',s.nama,'rootId',COALESCE(s.folder_induk,''),'active',s.aktif,'revision',s.revisi,'checkedAt',COALESCE(s.diperiksa_pada::text,''),'status',s.status_pemeriksaan,'message',COALESCE(s.pesan_pemeriksaan,''),'files',(SELECT count(*) FROM berkas_sumber_sistu f WHERE f.sumber_id=s.id),'stored',(SELECT count(*) FROM berkas_sumber_sistu f WHERE f.sumber_id=s.id AND f.versi_dokumen_id IS NOT NULL)) FROM sumber_dokumen_sistu s WHERE s.laboratorium_id=ANY($1::uuid[])`
+const sourceSelect = `SELECT jsonb_build_object('id',s.id,'laboratoryId',s.laboratorium_id,'provider',s.jenis,'name',s.nama,'rootId',COALESCE(s.folder_induk,''),'active',s.aktif,'revision',s.revisi,'checkedAt',COALESCE(s.diperiksa_pada::text,''),'status',s.status_pemeriksaan,'message',COALESCE(s.pesan_pemeriksaan,''),'autoCheckEnabled',s.pemeriksaan_otomatis,'autoCheckMinutes',s.interval_pemeriksaan_menit,'nextCheckAt',COALESCE(s.pemeriksaan_berikutnya::text,''),'checkStartedAt',COALESCE(s.pemeriksaan_dimulai_pada::text,''),'consecutiveFailures',s.kegagalan_beruntun,'files',(SELECT count(*) FROM berkas_sumber_sistu f WHERE f.sumber_id=s.id),'stored',(SELECT count(*) FROM berkas_sumber_sistu f WHERE f.sumber_id=s.id AND f.versi_dokumen_id IS NOT NULL)) FROM sumber_dokumen_sistu s WHERE s.laboratorium_id=ANY($1::uuid[])`
 const sourceFileSelect = `SELECT jsonb_build_object('id',f.id,'sourceId',f.sumber_id,'laboratoryId',f.laboratorium_id,'fileId',f.id_berkas_sumber,'path',f.jalur,'name',f.nama_berkas,'mediaType',f.jenis_media,'sourceVersion',f.versi_sumber,'capturedVersion',COALESCE(f.versi_diambil,''),'modifiedAt',COALESCE(f.diubah_di_sumber::text,''),'size',f.ukuran_bita,'status',f.status,'note',COALESCE(f.catatan,''),'documentId',COALESCE(f.dokumen_id::text,''),'versionId',COALESCE(f.versi_dokumen_id::text,''),'checksum',COALESCE(f.checksum_sha256,''),'capturedAt',COALESCE(f.diambil_pada::text,'')) FROM berkas_sumber_sistu f WHERE f.laboratorium_id=ANY($1::uuid[]) AND f.sumber_id=$2::uuid`
 
 func (api *API) registerDocumentSourceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sistu/document-sources", api.documentSources)
 	mux.HandleFunc("POST /api/sistu/document-sources", api.saveDocumentSource)
 	mux.HandleFunc("PUT /api/sistu/document-sources/{source}", api.saveDocumentSource)
+	mux.HandleFunc("PUT /api/sistu/document-sources/{source}/schedule", api.sourceOperation(api.saveDocumentSourceSchedule))
 	mux.HandleFunc("GET /api/sistu/document-sources/{source}/files", api.documentSourceFiles)
 	mux.HandleFunc("POST /api/sistu/document-sources/{source}/refresh", api.sourceOperation(api.refreshDocumentSource))
 	mux.HandleFunc("POST /api/sistu/document-sources/{source}/upload", api.sourceOperation(api.uploadDocumentSource))
@@ -112,7 +118,7 @@ func (api *API) documentSources(w http.ResponseWriter, r *http.Request) {
 		roots[id] = driveRoots(id)
 	}
 	_, pdfErr := exec.LookPath("pdftotext")
-	respond(w, 200, map[string]any{"items": items, "laboratories": a.labs, "connection": map[string]any{"configured": driveAuthMode() != "NOT_CONFIGURED", "mode": driveAuthMode(), "allowedRoots": roots, "pdfTextAvailable": pdfErr == nil}, "limits": map[string]int{"fileBytes": sourceFileLimit, "archiveEntries": sourceArchiveEntries, "inventoryEntries": sourceEntryLimit}})
+	respond(w, 200, map[string]any{"items": items, "laboratories": a.labs, "connection": map[string]any{"configured": driveAuthMode() != "NOT_CONFIGURED", "mode": driveAuthMode(), "autoCheckAvailable": driveAutoCheckAvailable(), "autoCheckMessage": driveAutoCheckMessage(), "allowedRoots": roots, "pdfTextAvailable": pdfErr == nil}, "limits": map[string]int{"fileBytes": sourceFileLimit, "archiveEntries": sourceArchiveEntries, "inventoryEntries": sourceEntryLimit}})
 }
 
 func (api *API) saveDocumentSource(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +186,7 @@ func (api *API) saveDocumentSource(w http.ResponseWriter, r *http.Request) {
 		}
 		if err == nil {
 			var n int
-			err = tx.QueryRow(r.Context(), `UPDATE sumber_dokumen_sistu SET nama=$2,aktif=$3,revisi=revisi+1,diperbarui_pada=now() WHERE id=$1::uuid AND revisi=$4 AND laboratorium_id=$5::uuid RETURNING revisi`, id, v.Name, v.Active, v.Revision, v.LaboratoryID).Scan(&n)
+			err = tx.QueryRow(r.Context(), `UPDATE sumber_dokumen_sistu SET nama=$2,aktif=$3,pemeriksaan_otomatis=CASE WHEN $3 THEN pemeriksaan_otomatis ELSE false END,pemeriksaan_berikutnya=CASE WHEN $3 THEN pemeriksaan_berikutnya ELSE NULL END,revisi=revisi+1,diperbarui_pada=now() WHERE id=$1::uuid AND revisi=$4 AND laboratorium_id=$5::uuid RETURNING revisi`, id, v.Name, v.Active, v.Revision, v.LaboratoryID).Scan(&n)
 			if errors.Is(err, pgx.ErrNoRows) {
 				err = fail(409, "Sumber telah berubah")
 			}
@@ -309,7 +315,7 @@ func (api *API) refreshDocumentSource(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	counts, err := saveSourceInventory(r, tx, s, files, true)
+	counts, err := saveSourceInventory(r.Context(), tx, s, files, true)
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `UPDATE sumber_dokumen_sistu SET status_pemeriksaan='READY',pesan_pemeriksaan=NULL,diperiksa_pada=now(),diperbarui_pada=now(),revisi=revisi+1 WHERE id=$1::uuid`, s.ID)
 	}
@@ -344,13 +350,13 @@ func (api *API) lockSource(r *http.Request, tx pgx.Tx, a access, c Common) (Docu
 	return s, err
 }
 
-func saveSourceInventory(r *http.Request, tx pgx.Tx, s DocumentSource, files []driveFile, complete bool) (map[string]int, error) {
+func saveSourceInventory(ctx context.Context, tx pgx.Tx, s DocumentSource, files []driveFile, complete bool) (map[string]int, error) {
 	counts := map[string]int{"new": 0, "changed": 0, "same": 0, "removed": 0}
 	now := time.Now().UTC()
 	seen := []string{}
 	for _, f := range files {
 		var beforeVersion, beforePath, beforeName, beforeStatus string
-		err := tx.QueryRow(r.Context(), `SELECT versi_sumber,jalur,nama_berkas,status FROM berkas_sumber_sistu WHERE sumber_id=$1::uuid AND id_berkas_sumber=$2`, s.ID, f.ID).Scan(&beforeVersion, &beforePath, &beforeName, &beforeStatus)
+		err := tx.QueryRow(ctx, `SELECT versi_sumber,jalur,nama_berkas,status FROM berkas_sumber_sistu WHERE sumber_id=$1::uuid AND id_berkas_sumber=$2`, s.ID, f.ID).Scan(&beforeVersion, &beforePath, &beforeName, &beforeStatus)
 		key := "same"
 		if errors.Is(err, pgx.ErrNoRows) {
 			key = "new"
@@ -371,13 +377,13 @@ func saveSourceInventory(r *http.Request, tx pgx.Tx, s DocumentSource, files []d
 		if n, e := strconv.ParseInt(f.Size, 10, 64); e == nil && n >= 0 {
 			size = n
 		}
-		_, err = tx.Exec(r.Context(), `INSERT INTO berkas_sumber_sistu(sumber_id,laboratorium_id,id_berkas_sumber,jalur,nama_berkas,jenis_media,versi_sumber,diubah_di_sumber,ukuran_bita,status,isi_titipan,terlihat_pada) VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(sumber_id,id_berkas_sumber) DO UPDATE SET jalur=EXCLUDED.jalur,nama_berkas=EXCLUDED.nama_berkas,jenis_media=EXCLUDED.jenis_media,versi_sumber=EXCLUDED.versi_sumber,diubah_di_sumber=EXCLUDED.diubah_di_sumber,ukuran_bita=EXCLUDED.ukuran_bita,status=EXCLUDED.status,isi_titipan=COALESCE(EXCLUDED.isi_titipan,berkas_sumber_sistu.isi_titipan),terlihat_pada=EXCLUDED.terlihat_pada`, s.ID, s.LaboratoryID, f.ID, f.Path, f.Name, f.MimeType, f.Version, modified, size, f.Status, f.Content, now)
+		_, err = tx.Exec(ctx, `INSERT INTO berkas_sumber_sistu(sumber_id,laboratorium_id,id_berkas_sumber,jalur,nama_berkas,jenis_media,versi_sumber,diubah_di_sumber,ukuran_bita,status,isi_titipan,terlihat_pada) VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(sumber_id,id_berkas_sumber) DO UPDATE SET jalur=EXCLUDED.jalur,nama_berkas=EXCLUDED.nama_berkas,jenis_media=EXCLUDED.jenis_media,versi_sumber=EXCLUDED.versi_sumber,diubah_di_sumber=EXCLUDED.diubah_di_sumber,ukuran_bita=EXCLUDED.ukuran_bita,status=EXCLUDED.status,isi_titipan=COALESCE(EXCLUDED.isi_titipan,berkas_sumber_sistu.isi_titipan),terlihat_pada=EXCLUDED.terlihat_pada`, s.ID, s.LaboratoryID, f.ID, f.Path, f.Name, f.MimeType, f.Version, modified, size, f.Status, f.Content, now)
 		if err != nil {
 			return nil, err
 		}
 	}
 	if complete {
-		tag, err := tx.Exec(r.Context(), `UPDATE berkas_sumber_sistu SET status='REMOVED',catatan='Tidak ditemukan pada pemeriksaan lengkap terakhir; versi bukti tetap disimpan' WHERE sumber_id=$1::uuid AND NOT(id_berkas_sumber=ANY($2::text[])) AND status<>'REMOVED'`, s.ID, seen)
+		tag, err := tx.Exec(ctx, `UPDATE berkas_sumber_sistu SET status='REMOVED',catatan='Tidak ditemukan pada pemeriksaan lengkap terakhir; versi bukti tetap disimpan' WHERE sumber_id=$1::uuid AND NOT(id_berkas_sumber=ANY($2::text[])) AND status<>'REMOVED'`, s.ID, seen)
 		if err != nil {
 			return nil, err
 		}
@@ -419,7 +425,7 @@ func (api *API) uploadDocumentSource(w http.ResponseWriter, r *http.Request) {
 		respondError(w, fail(400, "Unggahan manual menggunakan sumber MANUAL tersendiri"))
 		return
 	}
-	counts, err := saveSourceInventory(r, tx, s, files, false)
+	counts, err := saveSourceInventory(r.Context(), tx, s, files, false)
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `UPDATE sumber_dokumen_sistu SET status_pemeriksaan='READY',pesan_pemeriksaan=NULL,diperiksa_pada=now(),diperbarui_pada=now(),revisi=revisi+1 WHERE id=$1::uuid`, s.ID)
 	}

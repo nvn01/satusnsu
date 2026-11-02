@@ -119,6 +119,10 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		p.Cutoff = "2026-08-06"
 		p.Basis = "Sel laporan bulanan MRB; laporan 2026 sampai 6 Agustus. Sel kosong dan teks minus belum terkonfirmasi; jumlah parsial bukan realisasi triwulan lengkap."
 	}
+	if view == "mrb" && isPNBPMetric(metric) && (data.ReportingDirectorate == "SNSU_TK" || data.ReportingDirectorate == "SNSU") {
+		p.Cutoff = ""
+		p.Basis = pnbpReportingNote(data.ReportingDirectorate)
+	}
 	if view == "mrb" && (metric == "maintenance" || metric == "maintenance-estimates" || metric == "budget") {
 		p.Basis = "Rekap tahunan; rincian bulanan dan cutoff resmi belum tersedia"
 	}

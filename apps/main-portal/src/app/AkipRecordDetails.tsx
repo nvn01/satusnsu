@@ -9,7 +9,8 @@ import styles from "./akip.module.css";
 
 export function AkipIndicatorDetails({ item, onClose }: { item: AkipIndicator; onClose: () => void }) {
   const values = akipRecordValues(item);
-  return <AkipPanel title={item.title} subtitle={`${item.code} · ${akipScopeLabel(item.scope)} · ${item.period || item.year}`} onClose={onClose}>
+  return <AkipPanel title={item.code ? `Indikator ${item.code}` : "Rincian indikator"} subtitle={`${akipScopeLabel(item.scope)} · ${item.period || item.year}`} onClose={onClose}>
+    <p className={styles.detailTitle}>{item.title}</p>
     <dl className={styles.facts}><div><dt>Target</dt><dd>{akipDisplayValue(item.target ?? item.targetText, item.unit)}</dd></div><div><dt>Satuan</dt><dd>{item.unit || "—"}</dd></div><div><dt>Realisasi dipublikasikan</dt><dd>{values.verified}</dd></div><div><dt>Capaian</dt><dd>{values.achievement}</dd></div><div><dt>Status</dt><dd><AkipStatus value={item.validationState} /></dd></div><div><dt>Cakupan sumber sampai</dt><dd>{akipDate(item.sourceCutoff)}</dd></div><div className={styles.full}><dt>Sumber</dt><dd>{item.source || "Belum dicantumkan"}</dd></div>{item.notes && <div className={styles.full}><dt>Catatan</dt><dd>{item.notes}</dd></div>}</dl>
     <p className={styles.sourceNote}>Nilai kosong berarti belum tersedia pada publikasi periode ini. Nilai kategori seperti tingkat SPIP dibaca sesuai sumber tanpa persentase capaian buatan.</p>
   </AkipPanel>;
@@ -42,10 +43,11 @@ export default function AkipRecordDetails({ id, onClose, onEdit, onChanged }: { 
   }
   const canReview = !!(data?.access.canReview && current && !current.published && current.reviewable !== false && current.reviewState !== "VERIFIED");
   const canPublish = !!(data?.access.canPublish && current?.reviewState === "VERIFIED" && !current.published);
-  return <AkipPanel title={data?.record.title || "Rincian rekaman AKIP"} subtitle={data ? `${akipScopeLabel(data.record.scope)} · ${data.record.period || data.record.year} · revisi ${data.record.revision}` : undefined} onClose={onClose}>
+  return <AkipPanel title={data?.record.kind === "INDICATOR" ? `Indikator ${data.record.data.code || "PK / IKU"}` : "Rincian data AKIP"} subtitle={data ? `${akipScopeLabel(data.record.scope)} · ${data.record.period || data.record.year}` : undefined} onClose={onClose}>
     <AkipMessage busy={resource.busy} error={resource.error} />
     {message && <p className={styles.notice} role="status">{message}</p>}{error && <p className={styles.error} role="alert">{error}</p>}
     {data && <>
+      <p className={styles.detailTitle}>{data.record.title}</p>
       <div className={styles.toolbar}><AkipStatus value={data.record.state} />{data.access.canEdit && <button type="button" disabled={busy || resource.busy} onClick={() => onEdit(data.record)}><Pencil size={14} aria-hidden="true" />Koreksi / versi baru</button>}</div>
       <nav className={styles.detailNav} aria-label="Bagian rincian rekaman">{([{ code: "data", label: "Data & sumber" }, { code: "review", label: "Review" }, { code: "history", label: "Riwayat" }] as const).map(item => <button type="button" key={item.code} aria-pressed={view === item.code} disabled={busy} onClick={() => setView(item.code)}>{item.label}</button>)}</nav>
       {view === "data" && <><AkipDataFacts data={data.record.data} source={data.record.source} />{current?.sourceFileUrl && <div className={styles.panelFooter}><button type="button" disabled={busy} onClick={() => void downloadSource(current.sourceFileUrl!, current.sequence)}>Unduh workbook sumber</button><button type="button" className={styles.primary} onClick={() => setView("review")}>Lanjut ke review</button></div>}</>}

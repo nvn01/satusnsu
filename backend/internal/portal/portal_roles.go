@@ -82,7 +82,7 @@ func resolvePortalScope(profile string, query url.Values) (string, int, error) {
 }
 
 func restrictedMRBSource(path string, query url.Values) bool {
-	return query.Get("view") == "mrb" || query.Get("view") == "mrq" ||
+	return query.Get("view") == "mrb" && !isPNBPMetric(query.Get("metric")) || query.Get("view") == "mrq" ||
 		path == "/api/analytics/mrb-performance" || path == "/api/analytics/mrq-dashboard" || path == "/api/analytics/mrq-dashboard/records" ||
 		path == "/api/analytics/budget-outputs" || path == "/api/analytics/budget-outputs/export" ||
 		path == "/api/analytics/mrb-performance/export" && query.Get("workbook") != "certificates"

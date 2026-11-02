@@ -43,7 +43,8 @@ export function AkipMessage({ busy, error }: { busy: boolean; error: string }) {
 }
 export function AkipPagination({ page, pageSize, total, busy = false, onPage }: { page: number; pageSize: number; total: number; busy?: boolean; onPage: (page: number) => void }) {
   const pages = akipPageCount(total, pageSize), current = Math.min(page, pages);
-  return <div className={styles.pagination} aria-label="Halaman data"><span>{total.toLocaleString("id-ID")} rekaman</span><button type="button" disabled={busy || current <= 1} onClick={() => onPage(current - 1)}><ChevronLeft size={15} aria-hidden="true" />Sebelumnya</button><span>Halaman {current} / {pages}</span><button type="button" disabled={busy || current >= pages} onClick={() => onPage(current + 1)}>Selanjutnya<ChevronRight size={15} aria-hidden="true" /></button></div>;
+  const start = total ? (current - 1) * pageSize + 1 : 0, end = Math.min(current * pageSize, total);
+  return <div className={styles.pagination} role="group" aria-label="Halaman data"><span>{start.toLocaleString("id-ID")}–{end.toLocaleString("id-ID")} dari {total.toLocaleString("id-ID")} rekaman</span>{pages > 1 && <nav aria-label="Pindah halaman"><button type="button" disabled={busy || current <= 1} onClick={() => onPage(current - 1)}><ChevronLeft size={15} aria-hidden="true" />Sebelumnya</button><span>Halaman {current} / {pages}</span><button type="button" disabled={busy || current >= pages} onClick={() => onPage(current + 1)}>Selanjutnya<ChevronRight size={15} aria-hidden="true" /></button></nav>}</div>;
 }
 
 export function AkipPanel({ title, subtitle, children, onClose }: { title: string; subtitle?: string; children: ReactNode; onClose: () => void }) {

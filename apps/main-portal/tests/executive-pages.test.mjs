@@ -32,8 +32,10 @@ test("executive catalogues expose scoped reported PNBP to TK and deputy without 
 
 test("lab PIC uses the same portal for CMC and reading service follow-up", () => {
   const pages = pagesForProfile("lab");
-  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "personnel", 0], ["sistu", "equipment", 0], ["sistu", "environment", 0], ["sistu", "capabilities", 0], ["sistu", "quality", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["customers", "cmc-coverage", 0], ["services", "feedback-followup", 0]]);
+  assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "personnel", 0], ["sistu", "equipment", 0], ["sistu", "environment", 0], ["sistu", "capabilities", 0], ["sistu", "quality", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["customers", "cmc-coverage", 0], ["services", "feedback-followup", 0], ["services", "manual-up", 0]]);
   assert.deepEqual(navigationForProfile("lab").map(group => group.href), [undefined, "/services/feedback-followup"]);
+  assert.equal(navigationForProfile("lab",[{code:"SNSU-MASSA"}]).some(group=>group.href==="/services/manual-up"),false);
+  assert.equal(navigationForProfile("lab",[{code:"SNSU-KIMIA"}]).some(group=>group.href==="/services/manual-up"),true);
   for (const profile of ["mrb", "tk", "deputy"]) {
     assert.deepEqual(pagesForProfile(profile).filter(p => p.section === "sistu").map(p => p.slug), ["overview"]);
     assert.equal(navigationForProfile(profile).find(g => g.section === "sistu").href, "/sistu/overview");

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"github.com/xuri/excelize/v2"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -73,7 +74,7 @@ func TestReportComposerWorkbookRetainsSourceRowsMissingAndNumericZero(t *testing
 	}
 	defer book.Close()
 	for _, tc := range []struct{ sheet, cell, want string }{{"01 Data", "A2", "0"}, {"01 Data", "A3", ""}, {"01 Data", "D2", "source-1"}, {"01 Diagram", "B2", "0"}, {"01 Diagram", "B4", ""}, {"01 Cakupan", "C2", "0"}, {"01 Cakupan", "C4", ""}, {"01 Cakupan", "D4", "Belum tersedia"}, {"Daftar laporan", "H13", "2026-08-06"}} {
-		value, err := book.GetCellValue(tc.sheet, tc.cell)
+		value, err := book.GetCellValue(tc.sheet, tc.cell, excelize.Options{RawCellValue: true})
 		if err != nil || value != tc.want {
 			t.Fatalf("%s!%s=%q want%q err%v", tc.sheet, tc.cell, value, tc.want, err)
 		}

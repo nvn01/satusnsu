@@ -234,9 +234,9 @@ jobs:
         working-directory: database
         run: npm run validate
 
-      - name: Apply migrations to clean PostgreSQL
+      - name: Verify schema migrations without production-source data seeds
         working-directory: database
-        run: npm run migrate:deploy
+        run: node scripts/ci-migrations.mjs
 
   build-images:
     name: Build ${{ matrix.application }} ${{ matrix.component }}

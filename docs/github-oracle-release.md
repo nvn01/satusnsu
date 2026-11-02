@@ -9,4 +9,6 @@ The user's 2 November 2026 instruction supersedes the older Oracle-native build 
 
 There is no staging deployment or staging-test prerequisite. Do not start Debian or an isolated Oracle application stack. Laptop and Oracle do not build application images. GitHub's ephemeral database service validates migrations during CI; it is not a deployed application environment.
 
+The empty CI database resolves an explicit allowlist of historical, data-only institutional source imports without executing them. Those immutable imports require actual source batches/hashes or current operational users and are already applied in production. CI still executes the schema migrations and new additive migrations. Production uses ordinary `prisma migrate deploy`, without this CI adapter or any skipped migration.
+
 Production stays on the existing Oracle Compose project and database. A failed deployment restores the previous application configuration/images; additive migrations and their database backup remain recorded.

@@ -82,6 +82,6 @@ export function navigationForProfile(profile: PortalProfile, laboratories: reado
     { label: "Finansial", section: "financial", icon: "financial" as const },
     sistu,
     akip,
-    { label: "Pelaporan", section: "reports", icon: "qms" as const },
+    { label: "Pelaporan", section: "reports", icon: "reports" as const, href: "/reports/" },
   ];
 }

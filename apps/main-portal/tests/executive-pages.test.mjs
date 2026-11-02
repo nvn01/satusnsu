@@ -17,6 +17,7 @@ test("executive catalogues expose scoped reported PNBP to TK and deputy without 
     assert.ok(navigationForProfile(profile).every(group => !["scientific", "qms"].includes(group.section)));
     assert.equal(navigationForProfile(profile).some(group => group.section === "financial"), true);
     assert.equal(pages.some(page => page.section === "financial" && page.slug === "pnbp"), true);
+    assert.equal(navigationForProfile(profile).find(group => group.section === "reports").href, "/reports/", "Report composer must be reachable from the executive sidebar");
     const certificates = pages.find(page => page.slug === "certificates");
     assert.equal(certificates.charts[0].group, "Triwulan");
     assert.equal(certificates.charts[0].source.view, "history");

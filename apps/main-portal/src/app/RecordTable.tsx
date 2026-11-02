@@ -291,7 +291,6 @@ function blobBase64(blob: Blob): Promise<string> {
 }
 
 export default function RecordTable({ source, initialGroup, initialSelection, explorable = false, onPeriodChange, onOutcomeContextChange }: { source: Record<string, string | number>; description: string; badge?: string; initialGroup?: string; initialSelection?: { search: string; filters: FilterValues; bounds: BoundsValues; range: Range; executorName?: string; executorId?: string; stage?: string; eventSort?: string }; explorable?: boolean; onPeriodChange?: (period?: AnalysisPeriodData) => void; onOutcomeContextChange?: (context?: RequestOutcomeContext) => void }) {
-  const requestOutcomes = source.view === "services" && source.metric === "request-outcomes";
   const baseQuery = new URLSearchParams(Object.entries(source).filter(([key]) => key !== "filters").map(([key, value]) => [key, String(value)])).toString();
   const [search, setSearch] = useState(initialSelection?.search ?? "");
   const [executorName, setExecutorName] = useState(initialSelection?.executorName ?? "");

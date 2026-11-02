@@ -5,6 +5,7 @@ import { apiFetch } from "../lib/portal-api";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { customerCMCCandidateLabels, customerCMCCategories, customerCMCRatio, customerCMCSourceURL, type CustomerCMCItem, type CustomerCMCPublished, type CustomerCMCReview, type CustomerCMCSummary } from "../lib/customer-cmc";
 import SistuModal from "./SistuModal";
+import SistuInfo from "./SistuInfo";
 import styles from "./sistu.module.css";
 
 type Records = { items: CustomerCMCItem[]; total: number; page: number; pageSize: number; catalog: CustomerCMCPublished[] };

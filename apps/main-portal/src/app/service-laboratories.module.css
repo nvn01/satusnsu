@@ -1,0 +1,13 @@
+.controls { margin:0 0 18px; }
+.row { display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px 12px; }
+.row label { display:grid; gap:5px; color:#526a78; font-size:12px; min-width:0; }
+.row select { box-sizing:border-box; height:36px; width:236px; max-width:100%; margin:0; padding:6px 10px; border:1px solid #c9d8e2; border-radius:6px; background:#fff; color:var(--ink); font:inherit; font-size:14px; }
+.row select:disabled { opacity:.6; }
+.subscopes { margin-top:12px; }
+.subscopes summary { width:fit-content; color:#056992; font-size:13px; cursor:pointer; }
+.subscopes[open] summary { margin-bottom:10px; }
+.subscopes .row { border-left:2px solid #d8e8f0; padding-left:12px; }
+.reset,.error button { min-height:36px; padding:6px 0; border:0; background:transparent; color:#056992; font:inherit; font-size:13px; cursor:pointer; }
+.error { margin:8px 0; color:#a83131; font-size:13px; }
+.row select:focus-visible,.reset:focus-visible,.error button:focus-visible,.subscopes summary:focus-visible { outline:2px solid #168fdb; outline-offset:3px; }
+@media(max-width:600px) { .row { align-items:stretch; } .row label { flex:1 1 180px; } .row select { width:100%; } .subscopes summary { max-width:100%; } }

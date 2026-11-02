@@ -55,7 +55,6 @@ export default function BudgetInsights({ page, year, onYearChange, unifiedYear =
       </InsightWidget>
       <InsightWidget title="Serapan dan output per RO" href={analysisPath(page)+"?"+new URLSearchParams({chart:"budget-ro",year})} chart="budget-ro">
         {rows?.length ? <BudgetRoPlot rows={rows} /> : <p className={styles.empty} role={current?.error ? "alert" : "status"}>{current?.error ?? (rows ? `Rekap RO ${year === "0" ? "pada sumber" : year} belum tersedia.` : "Memuat rincian RO…")}</p>}
-        <p className={styles.note}>Persentase mengikuti laporan. Rincian pagu, blokir, target dan bukti ada di Lihat data.</p>
       </InsightWidget>
     </div>
     {(annual?.error || current?.error) && <button onClick={() => setRevision(value => value + 1)} type="button">Coba lagi</button>}

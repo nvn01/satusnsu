@@ -253,7 +253,7 @@ func (api *spartaAPI) requestOutcomeTable(r *http.Request) (*tableData, int, err
 	if err != nil {
 		return nil, 503, errors.New("Sumber penolakan dan pembatalan belum dapat dimuat")
 	}
-	return buildRequestOutcomesForYears(items, directorateScope(r.Context()), selectedYears, field), 200, nil
+	return buildRequestOutcomesForYears(selectOutcomeCustomerType(items, r.URL.Query()), directorateScope(r.Context()), selectedYears, field), 200, nil
 }
 
 func configureOutcomeChart(data *tableData) {

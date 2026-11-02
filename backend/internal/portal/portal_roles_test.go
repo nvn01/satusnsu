@@ -19,6 +19,7 @@ func TestExecutiveScopeCannotBeExpandedByQuery(t *testing.T) {
 		{"tk", "directorate=all", "", 400}, {"deputy", "field=unknown", "", 400},
 		{"", "", "", 403},
 		{"lab", "", "", 403}, {"lab", "field=massa", "", 403},
+		{"up", "", "", 403}, {"up", "directorate=tk", "", 403},
 		{"admin", "", "", 403}, {"admin", "directorate=mrb", "", 403},
 	} {
 		q, _ := url.ParseQuery(tc.query)

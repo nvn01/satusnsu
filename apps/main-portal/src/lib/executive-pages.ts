@@ -1,6 +1,6 @@
 import { analysisPages, mrbLaboratories, quarterlyCertificates, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
 
-export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation" | "admin" | "akip";
+export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation" | "admin" | "akip" | "up";
 export type Directorate = "" | "mrb" | "tk";
 export const tkLaboratories = [
   { field: "pr", label: "Fotometri dan Radiometri" },
@@ -10,7 +10,7 @@ export const tkLaboratories = [
   { field: "metkim", label: "Kimia" },
 ];
 export const scopeLabel = (scope: Directorate) => scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : "SNSU · MRB dan TK";
-export const profileLabel = (profile: PortalProfile) => profile === "akip" ? "Tim AKIP SNSU" : profile === "admin" ? "Admin Data" : profile === "cooperation" ? "Tim Kerja Sama SNSU" : profile === "service" ? "Tim Layanan MRB" : profile === "lab" ? "PIC laboratorium" : profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
+export const profileLabel = (profile: PortalProfile) => profile === "up" ? "PIC UP laboratorium" : profile === "akip" ? "Tim AKIP SNSU" : profile === "admin" ? "Admin Data" : profile === "cooperation" ? "Tim Kerja Sama SNSU" : profile === "service" ? "Tim Layanan MRB" : profile === "lab" ? "PIC laboratorium" : profile === "deputy" ? "Deputi SNSU" : profile === "tk" ? "SNSU TK" : "SNSU MRB";
 export function laboratoriesFor(scope: Directorate) {
   return scope === "mrb" ? mrbLaboratories : scope === "tk" ? tkLaboratories : [...mrbLaboratories, ...tkLaboratories];
 }
@@ -33,6 +33,7 @@ const executivePages: AnalysisPage[] = [
 const manualUPPage: AnalysisPage = { section: "services", slug: "manual-up", label: "UP Kimia & Biologi · input manual", charts: [] };
 export function pagesForProfile(profile: PortalProfile, scope: Directorate = profile === "tk" ? "tk" : profile === "mrb" ? "mrb" : ""): AnalysisPage[] {
   if (profile === "admin") return [];
+  if (profile === "up") return [manualUPPage];
   const akip: AnalysisPage[] = [
     { section: "akip", slug: "overview", label: "Ringkasan AKIP", charts: [] },
     { section: "akip", slug: "indicators", label: profile === "akip" ? "Indikator & Review" : "Indikator Kinerja", charts: [] },
@@ -62,6 +63,7 @@ type NavigationGroup = { label: string; section: string; icon: "science" | "qms"
 export function navigationForProfile(profile: PortalProfile, laboratories: readonly { code: string }[] = []): readonly NavigationGroup[] {
   const akip: NavigationGroup = { label: "AKIP", section: "akip", icon: "financial" };
   const manualUP: NavigationGroup = { label: "UP Kimia & Biologi", section: "services", icon: "service", href: "/services/manual-up" };
+  if (profile === "up") return [manualUP];
   if (profile === "akip") return [akip, manualUP];
   if (profile === "admin") return [
     { label: "Ringkasan", section: "admin-overview", icon: "financial", href: "/admin-data" },

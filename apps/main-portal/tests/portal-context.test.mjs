@@ -13,6 +13,11 @@ test("AKIP has a dedicated workspace and does not acquire director or private la
   assert.equal(navigationForProfile("admin").some(p => p.section === "akip"), false);
 });
 
+test("UP PIC has only its scoped manual entry workspace", () => {
+  assert.deepEqual(pagesForProfile("up").map(p=>[p.section,p.slug]),[["services","manual-up"]]);
+  assert.deepEqual(navigationForProfile("up").map(p=>p.href),["/services/manual-up"]);
+});
+
 test("directors can discover aggregate AKIP while operational roles keep their own menus", () => {
   for (const profile of ["mrb","tk","deputy"]) {
     assert.equal(navigationForProfile(profile).find(p => p.section === "akip")?.href, undefined);

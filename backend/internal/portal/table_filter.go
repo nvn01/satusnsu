@@ -160,6 +160,20 @@ func buildTableFilterOptions(data *tableData) {
 				counts[value]++
 			}
 		}
+		// Keep contradictory advanced customer choices valid (zero results),
+		// instead of turning their intersection with the quick filter into an
+		// invalid request. Counts still describe only this customer cohort.
+		if data.Query.Get("customerType") != "" {
+			classes := map[string][]string{
+				"Jenis Order":     {"Eksternal (E)", "Internal (I)", "Belum terklasifikasi"},
+				"Jenis Pelanggan": {"Eksternal", "Internal/antar lab", "Tidak diketahui"},
+			}
+			for _, class := range classes[label] {
+				if _, exists := counts[class]; !exists {
+					counts[class] = 0
+				}
+			}
+		}
 		if data.Query.Get("compareYears") == "1" {
 			if label == "Bulan kalender" {
 				for _, month := range dashboardMonthNames {

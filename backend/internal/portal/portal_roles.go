@@ -21,6 +21,8 @@ func portalProfile(role string) string {
 		return "mrb"
 	case "lab_staff", "lab_head", "lab_executor", "lab_supervisor":
 		return "lab"
+	case "up_pic":
+		return "up"
 	case "akip_operator", "akip_reviewer":
 		return "akip"
 	case "service_followup_mrb":

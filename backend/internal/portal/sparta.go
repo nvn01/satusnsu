@@ -49,13 +49,13 @@ type accountLaboratory struct {
 }
 
 func (api *spartaAPI) loadLaboratories(ctx context.Context, user *signedInUser) error {
-	if user.Profile != "lab" {
+	if user.Profile != "lab" && user.Profile != "up" {
 		return nil
 	}
 	rows, err := api.db.Query(ctx, `SELECT l.id::text,l.kode,l.nama FROM keanggotaan_laboratorium m
-JOIN laboratorium l ON l.id=m.laboratorium_id WHERE m.pengguna_id=$1::uuid AND l.aktif
+JOIN laboratorium l ON l.id=m.laboratorium_id WHERE m.pengguna_id=$1::uuid AND l.aktif AND($2::text<>'up' OR l.kode IN('SNSU-KIMIA','SNSU-BIOLOGI'))
 AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date)
-AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) ORDER BY l.nama`, user.ID)
+AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) ORDER BY l.nama`, user.ID, user.Profile)
 	if err != nil {
 		return err
 	}

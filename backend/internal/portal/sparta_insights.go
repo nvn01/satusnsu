@@ -291,7 +291,8 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		COALESCE(r.data_mentah->>'Merk',''), COALESCE(r.data_mentah->>'Model',''),
 		f.tanggal_daftar, f.tanggal_pengesahan, NULLIF(r.data_mentah->>'Tgl target selesai','')::date,
 		f.teks_status_alur, r.nomor_baris_sumber, f.tanggal_pengesahan-f.tanggal_daftar,
-		COALESCE(NULLIF(r.data_mentah->>'Tanggal Pengisian Survey',''),'') <> ''`+from+
+		COALESCE(NULLIF(r.data_mentah->>'Tanggal Pengisian Survey',''),'') <> '',
+		COALESCE(f.kode_relasi_pelanggan,'')`+from+
 		fmt.Sprintf(` ORDER BY f.tanggal_pengesahan DESC, f.nomor_sertifikat DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
@@ -313,13 +314,14 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		SourceRow    int        `json:"sourceRow"`
 		DurationDays int        `json:"durationDays"`
 		SurveyFilled bool       `json:"surveyFilled"`
+		Relation     string     `json:"relation"`
 	}
 	records := []record{}
 	for rows.Next() {
 		var item record
 		if err := rows.Scan(&item.Certificate, &item.Order, &item.Division, &item.Customer,
 			&item.Instrument, &item.Brand, &item.Model, &item.Registered, &item.Authorized,
-			&item.Target, &item.Status, &item.SourceRow, &item.DurationDays, &item.SurveyFilled); err != nil {
+			&item.Target, &item.Status, &item.SourceRow, &item.DurationDays, &item.SurveyFilled, &item.Relation); err != nil {
 			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
 			return
 		}

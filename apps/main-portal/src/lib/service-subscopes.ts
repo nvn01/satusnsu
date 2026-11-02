@@ -1,8 +1,17 @@
+import { changeSubscopeFilter } from "./sistu-subscopes.ts";
+
 export type SubscopePresentation = "combined" | "management" | "services";
+
+export function serviceFilterQuery(params: URLSearchParams | string, key: string, value: string): URLSearchParams {
+  const next = changeSubscopeFilter(params, key, value);
+  next.delete("explore");
+  next.delete("scopeview");
+  return next;
+}
 
 export function serviceAnalysisContext(params: Pick<URLSearchParams, "get">): Record<string, string> {
   const context: Record<string, string> = {};
-  for (const key of ["subscope", "measurement"]) { const value = params.get(key); if (value) context[key] = value; }
+  for (const key of ["subscope", "measurement", "customerType"]) { const value = params.get(key); if (value) context[key] = value; }
   return context;
 }
 
@@ -59,6 +68,8 @@ export function servicesSubscopeHref(params: Pick<URLSearchParams, "get">, labor
   if (!query) return null;
   const lab = laboratories.find(item => item.id === query.get("lab"));
   if (lab) query.set("lab", lab.field || Object.entries(laboratoryCodes).find(([, code]) => code === lab.code)?.[0] || lab.id);
+  const customerType = params.get("customerType");
+  if (customerType) query.set("customerType", customerType);
   return "/services/laboratories?" + query;
 }
 
@@ -69,7 +80,7 @@ export function serviceOrderSource(params: Pick<URLSearchParams, "get">, laborat
   const year = params.get("year") || "2026";
   const source: Record<string, string> = { view: "services", metric: "requests", kind: "kalibrasi", cohort: "registered", field: field || "", directorate: params.get("directorate") || "", year: year.includes(",") ? "0" : year };
   if (year.includes(",")) { source.years = year; source.compareYears = "1"; }
-  for (const key of ["subscope", "measurement"]) { const value = params.get(key); if (value) source[key] = value; }
+  for (const [key, value] of Object.entries(serviceAnalysisContext(params))) source[key] = value;
   return source;
 }
 

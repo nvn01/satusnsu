@@ -43,9 +43,9 @@ JOIN aplikasi a ON a.id=g.aplikasi_id JOIN peran p ON p.id=g.peran_id
 JOIN pengguna u ON u.id=g.pengguna_id
 WHERE g.pengguna_id=$1::uuid AND a.kode=$2 AND a.aktif AND u.status_akun='ACTIVE'
 AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())
-AND (p.kode NOT IN ('lab_staff','lab_head','lab_executor','lab_supervisor') OR EXISTS(
+AND (p.kode NOT IN ('lab_staff','lab_head','lab_executor','lab_supervisor','up_pic') OR EXISTS(
  SELECT 1 FROM keanggotaan_laboratorium m JOIN laboratorium l ON l.id=m.laboratorium_id
- WHERE m.pengguna_id=u.id AND l.aktif AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date)
+ WHERE m.pengguna_id=u.id AND l.aktif AND (p.kode<>'up_pic' OR l.kode IN('SNSU-KIMIA','SNSU-BIOLOGI')) AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date)
  AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date)))
 ORDER BY CASE p.kode WHEN 'admin_data_technical' THEN -2 WHEN 'admin_data_manager' THEN -1
  WHEN 'snsu_deputy' THEN 0 WHEN 'snsu_mrb_director' THEN 1 WHEN 'snsu_tk_director' THEN 1

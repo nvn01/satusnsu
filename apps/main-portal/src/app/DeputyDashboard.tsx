@@ -87,12 +87,11 @@ export default function DeputyDashboard({ initialScope, coverage = false }: { in
         {monthly && <InsightWidget title={monthly.title} href={detail("certificates", "Tahun")} chart={monthly.id}><MrbVisual plot={monthly} overview /></InsightWidget>}
       </div>
       <div className={styles.tableScroll}><table><caption>Ringkasan direktorat · {period}</caption><thead><tr><th>Direktorat</th><th>Sertifikat</th><th>Pelanggan eksternal</th><th>Tagihan tercatat</th><th>Permohonan</th></tr></thead><tbody>{data.directorates.map(row => <tr key={row.code}><th scope="row">{row.code.replace("SNSU_", "SNSU ")}</th><td>{count(row.certificates)}</td><td>{count(row.customers)}</td><td>{row.certificates === row.missingAmount ? "–" : money(row.amount)}{row.missingAmount > 0 && <small>{count(row.missingAmount)} nilai belum tersedia</small>}</td><td>{count(row.requests)}</td></tr>)}</tbody></table></div>
-      <p className={styles.footnote}>Pelanggan SNSU dideduplikasi lintas direktorat. Tagihan belum merupakan realisasi PNBP.</p></section>
+      </section>
       <section className={styles.section}><h2>Komposisi layanan</h2><div className={styles.grid}>
         <InsightWidget title={"Sertifikat per laboratorium · " + period} href={detail("certificates", "Bidang")} chart="deputy-fields"><Diagram chart={{ title: "Sertifikat per laboratorium", type: "bar", group: "Bidang", groupLabel: "Laboratorium", valueLabel: "sertifikat", currency: false, points: data.fields.map(row => ({ label: row.label, value: row.count })) }} /></InsightWidget>
         <InsightWidget title={"Jenis permohonan · " + period} href={detail("operations", "Jenis Layanan")} chart="deputy-kinds"><MrbVisual overview plot={{ id: "deputy-kinds", title: "Jenis permohonan", type: "column", unit: "permohonan", note: "", categories: data.kinds.map(row => row.label), series: [{ label: "Permohonan", color: "056992", values: data.kinds.map(row => row.count) }] }} /></InsightWidget>
       </div></section>
-      <details className={styles.sources} open={coverage || undefined}><summary>Cakupan dan catatan data</summary><ul>{data.notes.map(note => <li key={note}>{note}</li>)}</ul><p>Publikasi sertifikat s.d. {data.cutoff || "belum tersedia"}. Acuan antrean: {data.queueReference}. Riwayat tahunan mencakup seluruh tahun sumber; ringkasan dan komposisi mengikuti pilihan tahun.</p></details>
     </div>}
   </section>;
 }

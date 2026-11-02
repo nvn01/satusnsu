@@ -194,6 +194,9 @@ func tableColumnType(label string) string {
 // once after normalization so table totals and both exports use the same rows.
 func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	query := r.URL.Query()
+	if err := validateCustomerTypeFilter(query); err != nil {
+		return nil, http.StatusBadRequest, err
+	}
 	if strings.Contains(query.Get("year"), ",") {
 		query.Set("years", query.Get("year"))
 		query.Set("year", "0")
@@ -315,6 +318,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	if hasContract {
 		normalizeDashboardChartPeriod(data, contract)
 	}
+	if err := filterTableCustomerType(data, query); err != nil {
+		return nil, http.StatusBadRequest, err
+	}
 	data.SourceTotal = len(data.Records)
 	configureTablePeriod(data, query)
 	if data.Period != nil && hasContract && (contract.View == "sparta" && contract.Period == "month" || contract.View == "validated" && contract.Period == "quarter") {
@@ -368,7 +374,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		if coverageErr != nil {
 			return nil, 503, errors.New("Cakupan triwulan sertifikat belum dapat dimuat")
 		}
-		configureCertificateQuarterChart(data, query, coverage)
+		configureCertificateQuarterChart(data, query, customerTypeQuarterCoverage(data, query, coverage))
 	}
 	data.Query = query
 	return data, http.StatusOK, nil
@@ -491,6 +497,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 				row.SourceTable = "aktivitas_layanan"
 			}
 			if view == "sparta" {
+				row.Details = append(row.Details, mrqField{Label: "Jenis Pelanggan", Value: mrqRelationLabel(textValue(record["relation"]))})
 				for _, extra := range []struct{ label, key string }{{"Merek", "brand"}, {"Model", "model"}, {"Tanggal Daftar", "registered"}, {"Target Selesai", "target"}, {"Status SPARTA", "status"}} {
 					value := textValue(record[extra.key])
 					if day := tableDay(value); day != "" {

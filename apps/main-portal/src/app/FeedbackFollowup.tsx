@@ -152,7 +152,6 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
         {data.total === 0 && <p className={styles.empty}>Belum ada masukan pada filter ini. Coba tahun, laboratorium, atau status lain.</p>}
         {data.pages > 1 && <nav className={styles.pagination} aria-label="Halaman daftar masukan"><button disabled={navigating || data.page <= 1} onClick={() => navigate({ p: String(data.page - 1), explore: "register" })}>Sebelumnya</button><span>Halaman {data.page} / {data.pages}</span><button disabled={navigating || data.page >= data.pages} onClick={() => navigate({ p: String(data.page + 1), explore: "register" })}>Berikutnya</button></nav>}
       </>}
-      <details className={styles.source}><summary>Sumber dan cara membaca</summary><p>{data.source}. {data.sourceNote}</p><p>Hanya masukan yang dapat dihubungkan secara unik ke order dan laboratorium. Tidak mencakup keluhan WhatsApp/email. Tidak ada asumsi SLA atau tanggal penanganan historis.</p>{data.canEdit && <p>Tim Layanan mencatat seluruh tindak lanjut MRB. PIC lab hanya membaca masukan labnya.</p>}</details>
     </>}
     {selected && <div className={styles.detail}>
       {!editing && <Link className={styles.back} href={`/services/feedback-followup?${feedbackQuery(initial, scope, { feedback: "", explore: "register" })}`}>← Kembali ke daftar masukan</Link>}

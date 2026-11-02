@@ -114,7 +114,6 @@ export default function MaintenanceInsights({ page, year, onYearChange, unifiedY
   };
   const href = (filters: MaintenanceFilters = {}) => maintenanceDetailHref(page, year, filters);
   const empty = <p className={styles.empty} role="status">{current?.error ? "Grafik belum dapat dimuat." : review ? "Tidak ada pekerjaan pada pilihan ini." : "Memuat insight…"}</p>;
-  const jobsTotal = review?.contributors.reduce((sum, row) => sum + row.estimate, 0) ?? 0;
   const rows: BarRow[] = !review ? [] : mode === "groups" ? review.groups.map(row => ({ key: row.label, label: row.label, value: row.estimate, context: `${count(row.records)} pekerjaan · ${row.known}/${row.records} estimasi terisi${row.missing ? ` · ${row.missing} kosong` : ""}`, href: href({ Laboratorium: [row.label] }) })) : review.contributors.map(row => ({ key: row.id, label: (year === "0" ? row.year + " · " : "") + row.subject, value: row.estimate, color: maintenanceColors[["Selesai tercatat", "Proses / rencana lainnya", "Status belum diisi"].indexOf(row.status)], context: row.lab + " · " + row.status, href: href({ Kategori: [row.category] }) }));
   return <section className={styles.insights} data-maintenance-executive="widgets" aria-label="Insight pemeliharaan sarana dan prasarana">
     <header className={styles.heading}><div>{!unifiedYear && <h1>Pemeliharaan sarana dan prasarana</h1>}<p>Rekap tahunan · {year === "0" ? "Semua tahun" : year}</p></div>{!unifiedYear && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => chooseYear(event.target.value)}><option value="0">Semua tahun</option>{page.periodYears?.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}</header>
@@ -122,26 +121,19 @@ export default function MaintenanceInsights({ page, year, onYearChange, unifiedY
     <dl className={styles.summary} aria-live="polite"><div><dt>{year === "0" ? `Catatan pekerjaan · ${review?.years.length ?? "…"} tahun` : "Pekerjaan tercatat"}</dt><dd>{review ? count(review.records) : "…"}</dd></div><div><dt>Estimasi diketahui{review && <span> · {review.known}/{review.records} terisi</span>}</dt><dd>{review ? maintenanceMoney(review.estimate) : "…"}</dd></div></dl>
     <div className={`${widgetStyles.overviewGrid} ${widgetStyles.smallGrid} ${styles.widgets}`}>
       <InsightWidget title="Jumlah pekerjaan per status" href={href()} chart="maintenance-status" interactive>
-        <p className={styles.note}>Jumlah pekerjaan pada tahun terpilih; selesai mengikuti status yang tercatat.</p>
         {review?.records ? <Bars paired currency={false} title="Jumlah pekerjaan menurut status" rows={review.statuses.map((row, i) => ({ key: row.label, label: row.label, value: row.records, color: maintenanceColors[i], href: href({ [maintenanceStatus]: [row.label] }) }))} /> : empty}
       </InsightWidget>
       <InsightWidget title="Estimasi per status" href={href()} chart="maintenance-status-estimates" interactive>
-        <p className={styles.note}>Estimasi yang terisi; belum menjadi realisasi pengeluaran.</p>
         {review?.records ? <><Bars paired title="Estimasi diketahui menurut status, dengan cakupan nominal" rows={review.statuses.map((row, i) => ({ key: row.label, label: row.label, value: row.estimate, valueLabel: row.records ? undefined : "—", color: maintenanceColors[i], context: row.records ? `${row.known}/${row.records} estimasi terisi${row.missing ? ` · ${row.missing} kosong` : ""}` : "Tidak ada pekerjaan", href: href({ [maintenanceStatus]: [row.label] }) }))} />
-      <div className={styles.followup}><Link href={href({ [maintenanceCoverage]: ["Belum diisi"] })}>{count(review.missing)} estimasi belum diisi</Link><Link href={href({ [maintenanceCoverage]: ["Nol tercatat"] })}>{count(review.zero)} tercatat Rp 0</Link><span>Rp 0 tidak memastikan pekerjaan tanpa biaya.</span></div></> : empty}
+      <div className={styles.followup}><Link href={href({ [maintenanceCoverage]: ["Belum diisi"] })}>{count(review.missing)} estimasi belum diisi</Link><Link href={href({ [maintenanceCoverage]: ["Nol tercatat"] })}>{count(review.zero)} tercatat Rp 0</Link></div></> : empty}
       </InsightWidget>
       <InsightWidget title="Pembentuk estimasi" href={href()} chart="maintenance-contributors" interactive>
         <div role="group" aria-label="Rincian pembentuk estimasi" className={styles.toggle}><button type="button" aria-pressed={mode === "groups"} onClick={() => setMode("groups")}>Kelompok sumber</button><button type="button" aria-pressed={mode === "jobs"} onClick={() => setMode("jobs")}>Pekerjaan</button></div>
-        <p className={styles.note}>{mode === "groups" ? "Nama kelompok mengikuti sumber; label yang berbeda tetap terpisah." : "Lima estimasi positif terbesar; nominal bukan ukuran risiko layanan."}</p>
-        {review?.records ? <><Bars title={mode === "groups" ? "Estimasi menurut kelompok sumber" : "Lima pekerjaan pembentuk estimasi terbesar"} rows={rows} />{mode === "jobs" && <p className={styles.note}>{review.contributors.length ? <>{count(review.contributors.length)} dari {count(review.positive)} pekerjaan bernominal positif membentuk {review.estimate ? count(jobsTotal / review.estimate * 100, 1) : "—"}% estimasi diketahui.</> : "Tidak ada estimasi positif pada pilihan ini."}</p>}</> : empty}
+        {review?.records ? <Bars title={mode === "groups" ? "Estimasi menurut kelompok sumber" : "Lima pekerjaan pembentuk estimasi terbesar"} rows={rows} /> : empty}
       </InsightWidget>
       <InsightWidget title="Rekap estimasi per tahun" href={href()} chart="maintenance-annual" interactive>
-        <p className={styles.note}>Tahun mengikuti filter di atas. Pilih batang untuk membuka tahun tersebut.</p>
         {review?.years.length ? <Annual review={review} year={year} onChoose={chooseYear} /> : empty}
-        <p className={styles.note}>Cakupan nominal dan pekerjaan berbeda; bulan serta cutoff resmi belum tersedia.</p>
       </InsightWidget>
     </div>
-    {!!review?.records && <p className={styles.hint}>Pilih batang untuk menelusuri data pembentuk; pilih tahun pada grafik untuk mengganti periode.</p>}
-    <footer className={styles.source}><p>Rekap Excel MRB · Pemeliharaan SARPRAS · satu baris pekerjaan per tahun, dapat mencakup beberapa unit.</p><details><summary>Definisi dan cakupan sumber</summary><p>Ringkasan mencakup seluruh pekerjaan pada tahun terpilih. Status selain selesai atau kosong dikelompokkan sebagai proses/rencana; keterangan asli tetap tersedia pada rincian. Nilai formula dievaluasi, subtotal tidak menjadi pekerjaan baru. Kosong dan tanda “-” tidak dianggap nol. Sumber tahunan tidak menyediakan tanggal pembaruan resmi, durasi perbaikan, pembayaran atau tingkat kekritisan alat.</p></details></footer>
   </section>;
 }

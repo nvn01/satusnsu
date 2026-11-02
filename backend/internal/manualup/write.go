@@ -21,17 +21,13 @@ func (api *API) begin(r *http.Request) (pgx.Tx, actor, error) {
 	}
 	return tx, a, nil
 }
-func lockLab(r *http.Request, tx pgx.Tx, a actor, lab Laboratory) error {
+func lockLab(r *http.Request, tx pgx.Tx, a actor, lab Laboratory, review bool) error {
 	// Lock current membership as well as the role grant for lab-bound writers.
 	var id string
 	if e := tx.QueryRow(r.Context(), `SELECT id::text FROM laboratorium WHERE id=$1::uuid AND aktif AND kode IN('SNSU-KIMIA','SNSU-BIOLOGI') FOR SHARE`, lab.ID).Scan(&id); e != nil {
 		return fail(403, "Laboratorium tidak aktif")
 	}
-	var global bool
-	if e := tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM hak_akses g JOIN aplikasi p ON p.id=g.aplikasi_id JOIN peran role ON role.id=g.peran_id WHERE g.pengguna_id=$1::uuid AND p.kode='main-portal' AND p.aktif AND g.aktif AND g.berlaku_mulai<=now()AND(g.berlaku_sampai IS NULL OR g.berlaku_sampai>now())AND role.kode IN('akip_operator','akip_reviewer'))`, a.ID).Scan(&global); e != nil {
-		return e
-	}
-	if !global {
+	if !review || !a.GlobalReview {
 		if e := tx.QueryRow(r.Context(), `SELECT m.laboratorium_id::text FROM keanggotaan_laboratorium m WHERE m.pengguna_id=$1::uuid AND m.laboratorium_id=$2::uuid AND(m.mulai_pada IS NULL OR m.mulai_pada<=current_date)AND(m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) FOR SHARE`, a.ID, lab.ID).Scan(&id); e != nil {
 			return fail(403, "Keanggotaan laboratorium tidak aktif")
 		}
@@ -89,7 +85,7 @@ func (api *API) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lab, _ := a.lab(in.LaboratoryID)
-	if e = lockLab(r, tx, a, lab); e != nil {
+	if e = lockLab(r, tx, a, lab, false); e != nil {
 		respondError(w, e)
 		return
 	}
@@ -165,10 +161,10 @@ func (api *API) review(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var id, labID string
+	var id, labID, author string
 	var revision, sequence int
 	var raw []byte
-	e = tx.QueryRow(r.Context(), `SELECT r.id::text,r.laboratorium_id::text,r.revisi,v.urutan,v.data FROM manual_up_rekaman r JOIN manual_up_versi v ON v.rekaman_id=r.id WHERE v.id=$1::uuid FOR UPDATE OF r`, vid).Scan(&id, &labID, &revision, &sequence, &raw)
+	e = tx.QueryRow(r.Context(), `SELECT r.id::text,r.laboratorium_id::text,r.revisi,v.urutan,v.data,v.aktor_id::text FROM manual_up_rekaman r JOIN manual_up_versi v ON v.rekaman_id=r.id WHERE v.id=$1::uuid FOR UPDATE OF r`, vid).Scan(&id, &labID, &revision, &sequence, &raw, &author)
 	if e != nil {
 		respondError(w, fail(404, "Versi rekaman tidak ditemukan"))
 		return
@@ -177,8 +173,12 @@ func (api *API) review(w http.ResponseWriter, r *http.Request) {
 		respondError(w, e)
 		return
 	}
+	if !isIndependentReview(a.ID, author) {
+		respondError(w, fail(403, "Tinjauan harus dilakukan oleh akun lain dari pencatat versi ini"))
+		return
+	}
 	lab, _ := a.lab(labID)
-	if e = lockLab(r, tx, a, lab); e != nil {
+	if e = lockLab(r, tx, a, lab, true); e != nil {
 		respondError(w, e)
 		return
 	}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext } from "../src/lib/service-subscopes.ts";
+import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext, serviceFilterQuery } from "../src/lib/service-subscopes.ts";
 
 test("director Sistu recap excludes service views while operational recap remains combined", () => {
   assert.deepEqual(subscopePresentationViews("management").map(([key]) => key), ["capabilities", "support"]);
@@ -23,6 +23,27 @@ test("lab insight detail source retains scope and discards unsupported operation
   assert.deepEqual(serviceAnalysisContext(params), { subscope: "gaya-torsi", measurement: "torsi" });
   params.delete("subscope"); params.delete("measurement");
   assert.deepEqual(serviceAnalysisContext(params), {});
+});
+
+test("lab selector resets stale subscope and pagination while retaining customer type and period", () => {
+  const params = new URLSearchParams({ lab: "massa", year: "2025,2026", directorate: "mrb", subscope: "gaya-torsi", measurement: "torsi", customerType: "internal", p: "3", q: "stale", explore: "old", scopeview: "services" });
+  const next = serviceFilterQuery(params, "lab", "panjang");
+  assert.equal(next.get("lab"), "panjang");
+  assert.equal(next.get("customerType"), "internal");
+  assert.equal(next.get("year"), "2025,2026");
+  assert.equal(next.get("directorate"), "mrb");
+  for (const key of ["subscope", "measurement", "p", "q", "explore", "scopeview"]) assert.equal(next.has(key), false, key);
+  assert.equal(serviceFilterQuery(next, "lab", "").has("lab"), false);
+});
+
+test("customer type is retained through service drilldowns without changing Sistu option counts", () => {
+  const params = new URLSearchParams({ lab: "massa", year: "2026", customerType: "external", subscope: "gaya-torsi" });
+  assert.deepEqual(serviceAnalysisContext(params), { subscope: "gaya-torsi", customerType: "external" });
+  assert.equal(serviceOrderSource(params).customerType, "external");
+  assert.equal(serviceSubscopeQuery(params).has("customerType"), false);
+  assert.match(servicesSubscopeHref(params, [{ id: "a", code: "SNSU-MASSA", field: "massa" }]), /customerType=external/);
+  params.delete("customerType");
+  assert.equal(serviceOrderSource(params).customerType, undefined);
 });
 
 test("service scope request translates field codes through authorized laboratories and preserves canonical selection", () => {

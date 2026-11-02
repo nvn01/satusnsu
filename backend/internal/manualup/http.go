@@ -24,6 +24,7 @@ type queryer interface {
 type actor struct {
 	ID, Origin   string
 	Laboratories []Laboratory
+	GlobalReview bool
 }
 type problem struct {
 	status  int
@@ -99,32 +100,14 @@ func (api *API) authorize(ctx context.Context, r *http.Request, q queryer, lock 
 	if e != nil {
 		return a, e
 	}
-	edit, review, labEdit, labReview := false, false, false, false
-	dirs := []string{}
+	roles := []string{}
 	for rows.Next() {
 		var role string
 		if e = rows.Scan(&a.ID, &a.Origin, &role); e != nil {
 			rows.Close()
 			return a, e
 		}
-		switch role {
-		case "akip_operator":
-			edit = true
-		case "akip_reviewer":
-			edit = true
-			review = true
-		case "snsu_deputy":
-			dirs = append(dirs, "SNSU_MRB", "SNSU_TK")
-		case "snsu_mrb_director", "director_viewer":
-			dirs = append(dirs, "SNSU_MRB")
-		case "snsu_tk_director", "snsu_tk_viewer":
-			dirs = append(dirs, "SNSU_TK")
-		case "lab_staff", "lab_executor":
-			labEdit = true
-		case "lab_supervisor", "lab_head":
-			labEdit = true
-			labReview = true
-		}
+		roles = append(roles, role)
 	}
 	e = rows.Err()
 	rows.Close()
@@ -134,11 +117,10 @@ func (api *API) authorize(ctx context.Context, r *http.Request, q queryer, lock 
 	if a.ID == "" {
 		return a, fail(401, "Sesi tidak aktif")
 	}
-	if edit {
-		dirs = []string{"SNSU_MRB", "SNSU_TK"}
-	}
-	sql = `SELECT l.id::text,l.kode,l.nama,l.kode_direktorat::text,($2 OR $3 AND m.pengguna_id IS NOT NULL),($4 OR $5 AND m.pengguna_id IS NOT NULL) FROM laboratorium l LEFT JOIN keanggotaan_laboratorium m ON m.laboratorium_id=l.id AND m.pengguna_id=$1::uuid AND(m.mulai_pada IS NULL OR m.mulai_pada<=current_date)AND(m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) WHERE l.aktif AND l.kode IN('SNSU-KIMIA','SNSU-BIOLOGI') AND(l.kode_direktorat::text=ANY($6::text[]) OR $3 AND m.pengguna_id IS NOT NULL) ORDER BY l.nama`
-	rows, e = q.Query(ctx, sql, a.ID, edit, labEdit, review, labReview, dirs)
+	p := upPermissions(roles)
+	a.GlobalReview = p.GlobalReview
+	sql = `SELECT l.id::text,l.kode,l.nama,l.kode_direktorat::text,($2 AND m.pengguna_id IS NOT NULL),($3 OR $4 AND m.pengguna_id IS NOT NULL) FROM laboratorium l LEFT JOIN keanggotaan_laboratorium m ON m.laboratorium_id=l.id AND m.pengguna_id=$1::uuid AND(m.mulai_pada IS NULL OR m.mulai_pada<=current_date)AND(m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) WHERE l.aktif AND l.kode IN('SNSU-KIMIA','SNSU-BIOLOGI') AND(l.kode_direktorat::text=ANY($5::text[]) OR $6 AND m.pengguna_id IS NOT NULL) ORDER BY l.nama`
+	rows, e = q.Query(ctx, sql, a.ID, p.LabInput, p.GlobalReview, p.LabReview, p.Directorates, p.LabRead)
 	if e != nil {
 		return a, e
 	}

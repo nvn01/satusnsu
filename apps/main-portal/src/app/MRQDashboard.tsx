@@ -56,7 +56,6 @@ const splitPalette = ["#056992", "#7da0b6", "#dc5b41"];
 const comparePalette = ["#056992", "#dc5b41"];
 const rupiah = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 const number = (n: number) => new Intl.NumberFormat("id-ID").format(n);
-const shortDate = (s: string) => s ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${s}T12:00:00Z`)) : "belum ada";
 const sum = (items: Value[]) => items.reduce((total, item) => total + item.value, 0);
 
 function Chart({
@@ -700,16 +699,11 @@ export default function MRQDashboard() {
           <span className={styles.eyebrow}>LABORATORIUM MASSA DAN BESARAN TERKAIT · 2026</span>
           <h2 id="mrq-title">Kinerja MRQ</h2>
         </div>
-        <div className={styles.cutoffs}>
-          <span>Permohonan sampai <strong>{shortDate(data.requestThrough)}</strong></span>
-          <span>Sertifikat sampai <strong>{shortDate(data.certificateThrough)}</strong></span>
-          <span>Aktivitas sampai <strong>{shortDate(data.activityThrough)}</strong></span>
-        </div>
       </div>
 
       <div className={styles.grid}>
         <Chart
-          title="PNBP MRQ"
+          title="Tagihan bertanggal bayar MRQ"
           note="Indikasi dari tagihan unik bernilai positif dengan tanggal bayar, bukan laporan realisasi kas resmi."
           onOpen={() =>
             openDrill({
@@ -1180,7 +1174,6 @@ export default function MRQDashboard() {
               })
             }
           />
-          {data.paidCustomerCoverage && <p className={styles.note}>{number(data.paidCustomerCoverage.eligibleBills)} tagihan dengan atribusi eksternal konsisten. {number(data.paidCustomerCoverage.ambiguousBills)} tagihan memiliki nama, klasifikasi atau nilai yang berbeda; {number(data.paidCustomerCoverage.otherExcludedBills)} tagihan internal, belum terklasifikasi atau tanpa nama tidak masuk peringkat. Total tagihan layanan tetap mencakup semuanya.</p>}
         </Chart>
 
         <Chart

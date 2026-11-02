@@ -18,6 +18,9 @@ func TestPortalRoleContextOnlySelectsGrantedSupportedRole(t *testing.T) {
 }
 
 func TestPortalRoleProfilesPreserveOperationalBoundaries(t *testing.T) {
+	if portalProfile("up_pic") != "up" {
+		t.Fatal("UP PIC must not receive a Sistu or director profile")
+	}
 	for _, role := range []string{"lab_executor", "lab_supervisor", "lab_head", "lab_staff"} {
 		if portalProfile(role) != "lab" {
 			t.Fatalf("%s must remain lab scoped", role)

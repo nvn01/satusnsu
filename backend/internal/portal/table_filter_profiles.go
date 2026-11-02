@@ -78,7 +78,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 	case "history":
 		labels = []string{"Jenis Order", "Jenis Pelanggan", "Bidang", "Nama Pemilik", "Tahun"}
 	case "sparta":
-		labels = []string{"Jenis Order", "Bidang", "Kantor Pelanggan", "Alat Pelanggan", "Status SPARTA"}
+		labels = []string{"Jenis Order", "Jenis Pelanggan", "Bidang", "Kantor Pelanggan", "Alat Pelanggan", "Status SPARTA"}
 		switch q.Get("chartId") {
 		case "sparta-duration":
 			labels = append(labels, "Rentang durasi")

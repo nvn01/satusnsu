@@ -23,7 +23,6 @@ export default function DashboardServiceFocus() {
   const onReady = useCallback((id: string) => setSettled(previous => previous.includes(id) ? previous : [...previous, id]), []);
   useDashboardReady("attention", settled.length === cards.length);
   return <DashboardSection title="Pemantauan layanan · 2026" className={styles.page}>
-    <p className={styles.focusNote}>Pengunduran target dihitung per kejadian. Revisi dihitung sebagai aktivitas bertanggal yang ditautkan ke sertifikat terbit 2026.</p>
     <div className={`${styles.overviewGrid} ${styles.smallGrid}`}>
       {cards.map(card => <OverviewChart key={card.option.id} {...card} lab="" eager onReady={onReady} />)}
     </div>

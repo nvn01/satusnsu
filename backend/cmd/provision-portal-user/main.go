@@ -18,8 +18,9 @@ import (
 
 func run() error {
 	var input struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
+		Username   string `json:"username"`
+		Password   string `json:"password"`
+		Laboratory string `json:"laboratory"`
 	}
 	decoder := json.NewDecoder(io.LimitReader(os.Stdin, 4096))
 	decoder.DisallowUnknownFields()
@@ -44,11 +45,20 @@ func run() error {
 	case "00600":
 		role = "akip_reviewer"
 		name = akipTeamName
+	case "00700", "00800":
+		identity, err := reviewedUPIdentity(input.Username, input.Laboratory)
+		if err != nil {
+			return err
+		}
+		role, name = "up_pic", identity.Name
 	case "admin_data":
 		role = "admin_data_manager"
 		name = "Admin Data SNSU"
 	default:
 		return fmt.Errorf("account is outside the reviewed provisioning scope")
+	}
+	if role != "up_pic" && input.Laboratory != "" {
+		return fmt.Errorf("laboratory mapping is outside this provisioning scope")
 	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
@@ -63,6 +73,14 @@ func run() error {
 		return fmt.Errorf("database unavailable")
 	}
 	defer db.Close()
+	if role == "up_pic" {
+		identity, _ := reviewedUPIdentity(input.Username, input.Laboratory)
+		if err := provisionUPPIC(ctx, db, identity, encoded); err != nil {
+			return err
+		}
+		fmt.Printf("Provisioned %s (%s, %s)\n", input.Username, role, identity.Laboratory)
+		return nil
+	}
 	if input.Username == "00600" {
 		if err := provisionAkipTeam(ctx, db, encoded); err != nil {
 			return err

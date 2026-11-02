@@ -89,16 +89,18 @@ func (api *API) detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lab, _ := a.lab(item.LaboratoryID)
-	rows, e := api.db.Query(r.Context(), `SELECT v.id::text,v.urutan,v.data,COALESCE(x.keputusan,'DRAFT'),COALESCE(x.catatan,''),to_char(v.dicatat_pada,'YYYY-MM-DD"T"HH24:MI:SSOF'),COALESCE(to_char(x.dicatat_pada,'YYYY-MM-DD"T"HH24:MI:SSOF'),'') FROM manual_up_versi v LEFT JOIN manual_up_tinjauan x ON x.versi_id=v.id WHERE v.rekaman_id=$1::uuid AND($2::bool OR v.id=$3::uuid) ORDER BY v.urutan DESC`, id, lab.CanEdit || lab.CanReview, nullableUUID(item.ReviewedVersionID))
+	rows, e := api.db.Query(r.Context(), `SELECT v.id::text,v.urutan,v.data,COALESCE(x.keputusan,'DRAFT'),COALESCE(x.catatan,''),to_char(v.dicatat_pada,'YYYY-MM-DD"T"HH24:MI:SSOF'),COALESCE(to_char(x.dicatat_pada,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),v.aktor_id::text FROM manual_up_versi v LEFT JOIN manual_up_tinjauan x ON x.versi_id=v.id WHERE v.rekaman_id=$1::uuid AND($2::bool OR v.id=$3::uuid) ORDER BY v.urutan DESC`, id, lab.CanEdit || lab.CanReview, nullableUUID(item.ReviewedVersionID))
 	if e != nil {
 		respondError(w, e)
 		return
 	}
 	versions := []Version{}
+	canReview := false
 	for rows.Next() {
 		var v Version
 		var data []byte
-		if e = rows.Scan(&v.ID, &v.Sequence, &data, &v.State, &v.Note, &v.RecordedAt, &v.ReviewedAt); e != nil {
+		var author string
+		if e = rows.Scan(&v.ID, &v.Sequence, &data, &v.State, &v.Note, &v.RecordedAt, &v.ReviewedAt, &author); e != nil {
 			rows.Close()
 			respondError(w, e)
 			return
@@ -109,6 +111,9 @@ func (api *API) detail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		versions = append(versions, v)
+		if v.ID == item.VersionID {
+			canReview = lab.CanReview && v.State == "DRAFT" && isIndependentReview(a.ID, author)
+		}
 	}
 	e = rows.Err()
 	rows.Close()
@@ -121,7 +126,7 @@ func (api *API) detail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, e)
 		return
 	}
-	respond(w, 200, map[string]any{"record": item, "laboratory": lab, "versions": versions, "conflicts": conflicts, "notices": notices})
+	respond(w, 200, map[string]any{"record": item, "laboratory": lab, "versions": versions, "canReview": canReview, "conflicts": conflicts, "notices": notices})
 }
 func nullableUUID(v string) any {
 	if v == "" {

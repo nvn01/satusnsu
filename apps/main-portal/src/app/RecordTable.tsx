@@ -18,7 +18,6 @@ import ChartShapeSelect from "./ChartShapeSelect";
 import SurveyScoreChart, { type QuestionScore } from "./SurveyScoreChart";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
-import { sourceDataNote } from "../lib/analysis-notes";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { chartPointSelection } from "../lib/chart-selection";
 import { completeRecordDetails, recordTableColumns, type RecordTableColumn } from "../lib/record-table-layout";
@@ -484,12 +483,6 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     </div>;
   }
   return <div className={styles.tableView}>
-    {requestOutcomes && <div className={styles.outcomeContext}>
-      <p><strong>Snapshot tersimpan · tahun pendaftaran {source.year === "0" ? "yang tersedia" : source.year}.</strong> Cutoff resmi sumber belum tersedia; ini bukan pembaruan langsung atau cakupan tahun penuh.</p>
-      {data?.outcomeContext && <p>Cakupan tahun/lab: {count(data.outcomeContext.population)} pendaftaran kalibrasi aktif. Grafik dan tabel di bawah menampilkan penolakan/pembatalan sesuai filter.</p>}
-      <p>Kelompok alasan merupakan pengelompokan awal dan dapat bertumpang tindih. Alasan asli menjadi acuan. Aktor keputusan: belum tersedia di sumber.</p>
-    </div>}
-    <details className={styles.sourceNote}><summary>Catatan data</summary><p>{sourceDataNote(source, group)}</p></details>
     <div className={styles.chartToolbar}>
     {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);

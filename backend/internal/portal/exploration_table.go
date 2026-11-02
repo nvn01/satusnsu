@@ -299,6 +299,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	if err != nil {
 		return nil, status, err
 	}
+	if err = filterTableCustomerType(data, q); err != nil {
+		return nil, http.StatusBadRequest, err
+	}
 	data.SourceTotal = len(data.Records)
 	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
 		data.PostponementExecutors = summarizePostponements(data).Executors

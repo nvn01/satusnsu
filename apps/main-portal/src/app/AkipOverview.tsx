@@ -15,7 +15,6 @@ export default function AkipOverview({ summary, filters }: { summary: AkipSummar
     <section className={styles.publicationState} aria-labelledby="akip-publication-heading" data-pending={operational && pendingIndicators > 0}>
       <div>
         <h2 id="akip-publication-heading">{counts.published === 0 ? "Capaian belum dipublikasikan" : "Publikasi kinerja tersedia"}</h2>
-        <p>{operational ? counts.published === 0 ? "Periksa target, nilai sumber, dan bukti sebelum menetapkan capaian yang digunakan pimpinan." : "Nilai resmi tetap tersedia selama pembaruan sumber diperiksa." : counts.published === 0 ? "Capaian akan tersedia setelah Tim AKIP menyelesaikan pemeriksaan dan publikasi." : "Capaian menggunakan data yang telah diperiksa dan dipublikasikan Tim AKIP."}</p>
       </div>
       <Link className={styles.button} href={akipHref("indicators", filters)}>{operational ? "Periksa indikator" : "Lihat indikator"}<ArrowRight size={16} aria-hidden="true" /></Link>
     </section>
@@ -28,7 +27,7 @@ export default function AkipOverview({ summary, filters }: { summary: AkipSummar
     </dl>
 
     <section className={styles.overviewRegister} aria-labelledby="akip-organization-heading">
-      <div className={styles.sectionHead}><div><h3 id="akip-organization-heading">PK / IKU per organisasi</h3><p className={styles.subtle}>Buka organisasi untuk memeriksa indikator dan nilai pada periode pilihan.</p></div></div>
+      <div className={styles.sectionHead}><h3 id="akip-organization-heading">PK / IKU per organisasi</h3></div>
       <div className={styles.organizationRegister}>
         <div className={styles.organizationLabels} data-operational={operational} aria-hidden="true"><span>Organisasi</span><span>Rekaman indikator</span>{operational && <span>Versi belum terbit</span>}<span /></div>
         {scopes.map(scope => {
@@ -42,7 +41,6 @@ export default function AkipOverview({ summary, filters }: { summary: AkipSummar
           </div>;
         })}
       </div>
-      <p className={styles.sourceNote}>{operational ? `${counts.imports.toLocaleString("id-ID")} unggahan Excel pada tahun ${filters.year}. Satu indikator dapat memiliki rekaman pada beberapa periode; jumlah rekaman bukan jumlah indikator. Status versi terbaru tidak menghapus publikasi sebelumnya.` : "Jumlah rekaman menunjukkan cakupan publikasi, bukan persentase capaian kinerja."}</p>
     </section>
 
     <nav className={styles.overviewTasks} aria-label="Bagian pekerjaan AKIP">

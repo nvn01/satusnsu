@@ -54,7 +54,6 @@ export default function CertificateHistory() {
         <p><span>Antarlaboratorium</span><strong style={{ background: relationShades[2] }}>{format(interlab)}</strong></p>
       </div>
     </div>
-    <p className={styles.periodNote}>2026 masih periode parsial pada sumber; bandingkan dengan tahun penuh melalui rincian data.</p>
     </div>
     {isOpen && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Sertifikat menurut tahun">
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Sertifikat menurut tahun</h2></div><button type="button" onClick={() => setIsOpen(false)} aria-label="Tutup">×</button></header>

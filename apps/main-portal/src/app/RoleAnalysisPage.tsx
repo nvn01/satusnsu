@@ -24,6 +24,8 @@ import DirectorAnalysisFrame from "./DirectorAnalysisFrame";
 import { directorYear } from "../lib/director-period";
 import { analysisRoutePage } from "../lib/analysis-pages";
 import { serviceAnalysisContext } from "../lib/service-subscopes";
+import { customerTypeContext } from "../lib/customer-type";
+import QuickCustomerFilter from "./QuickCustomerFilter";
 import { useSearchParams } from "next/navigation";
 import styles from "./analysis-detail.module.css";
 
@@ -32,7 +34,9 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const params = useSearchParams();
   if (!user) return null;
   const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
-  const page = analysisRoutePage(pagesForProfile(user.profile, scope), section, slug);
+  const availablePage = analysisRoutePage(pagesForProfile(user.profile, scope), section, slug);
+  const quickCustomerFilter = section === "services" && ["laboratories", "certificate-issued", "certificates"].includes(slug);
+  const page = availablePage && quickCustomerFilter && slug !== "laboratories" ? { ...availablePage, labFilter: true } : availablePage;
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
   if (section === "services" && slug === "manual-up") return <ManualUpWorkspace />;
   const unifiedYear = user.profile === "mrb" || user.profile === "deputy" || user.profile === "tk" && section === "financial" && page.slug === "pnbp";
@@ -46,12 +50,12 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (user.profile === "mrb" && section === "scientific" && slug === "cmc" && !page.charts.some(chart => chart.id === effective.chart)) return frame(<DirectorCmcPage initial={effective} unifiedYear />);
   if (page.slug === "feedback-followup") return frame(<FeedbackFollowup key={JSON.stringify([scope, effective])} scope={scope} initial={effective} unifiedYear={unifiedYear} />);
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
-  const key = JSON.stringify([section, slug, effective, user.profile]);
-  if (section === "services" && page.slug === "laboratories" && ["mrb", "tk", "deputy"].includes(user.profile)) return frame(<ServiceSubscopes key={key}>{field => page.charts.some(chart => chart.id === effective.chart)
+  const key = JSON.stringify([section, slug, effective, user.profile, params.get("customerType")]);
+  if (section === "services" && page.slug === "laboratories" && ["mrb", "tk", "deputy"].includes(user.profile)) return frame(<ServiceSubscopes key={key} filters={<QuickCustomerFilter />}>{field => page.charts.some(chart => chart.id === effective.chart)
     ? <AnalysisDetail key={key + field} page={page} initial={{ ...effective, lab: field }} unifiedYear={unifiedYear} />
     : <AnalysisOverview key={key + field} page={page} initialLab={field} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={serviceAnalysisContext(params)} />}</ServiceSubscopes>);
   return frame(<>
     {section === "services" && page.slug === "customers" && ["mrb", "tk", "deputy"].includes(user.profile) && <CustomerRelations />}
-    {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} />}
+    {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} quickCustomerFilter={quickCustomerFilter} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={quickCustomerFilter ? customerTypeContext(params) : undefined} quickCustomerFilter={quickCustomerFilter} />}
   </>);
 }

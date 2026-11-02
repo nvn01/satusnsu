@@ -12,7 +12,6 @@ export function AkipIndicatorDetails({ item, onClose }: { item: AkipIndicator; o
   return <AkipPanel title={item.code ? `Indikator ${item.code}` : "Rincian indikator"} subtitle={`${akipScopeLabel(item.scope)} · ${item.period || item.year}`} onClose={onClose}>
     <p className={styles.detailTitle}>{item.title}</p>
     <dl className={styles.facts}><div><dt>Target</dt><dd>{akipDisplayValue(item.target ?? item.targetText, item.unit)}</dd></div><div><dt>Satuan</dt><dd>{item.unit || "—"}</dd></div><div><dt>Realisasi dipublikasikan</dt><dd>{values.verified}</dd></div><div><dt>Capaian</dt><dd>{values.achievement}</dd></div><div><dt>Status</dt><dd><AkipStatus value={item.validationState} /></dd></div><div><dt>Cakupan sumber sampai</dt><dd>{akipDate(item.sourceCutoff)}</dd></div><div className={styles.full}><dt>Sumber</dt><dd>{item.source || "Belum dicantumkan"}</dd></div>{item.notes && <div className={styles.full}><dt>Catatan</dt><dd>{item.notes}</dd></div>}</dl>
-    <p className={styles.sourceNote}>Nilai kosong berarti belum tersedia pada publikasi periode ini. Nilai kategori seperti tingkat SPIP dibaca sesuai sumber tanpa persentase capaian buatan.</p>
   </AkipPanel>;
 }
 

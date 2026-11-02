@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext, serviceFilterQuery } from "../src/lib/service-subscopes.ts";
+import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext, serviceFilterQuery, SERVICE_COMPARE_VALUE, serviceComparisonSource, serviceComparisonHref } from "../src/lib/service-subscopes.ts";
 
 test("director Sistu recap excludes service views while operational recap remains combined", () => {
   assert.deepEqual(subscopePresentationViews("management").map(([key]) => key), ["capabilities", "support"]);
@@ -62,6 +62,37 @@ test("internal external comparison keeps unknown rows in the disclosed denominat
   assert.deepEqual(customerRelationTotals(rows, "0"), { total: 30, external: 13, internal: 8, interlab: 3, unknown: 6 });
   assert.deepEqual(customerRelationTotals(rows, "2025,2026"), { total: 30, external: 13, internal: 8, interlab: 3, unknown: 6 });
   assert.deepEqual(customerRelationTotals(rows, "2024"), { total: 0, external: 0, internal: 0, interlab: 0, unknown: 0 });
+});
+
+test("comparison is an explicit lab view and never a subscope sent to the source API", () => {
+  const original = new URLSearchParams({ lab: "massa", subscope: "gaya-torsi", measurement: "torsi", chart: "history-year", customerType: "internal", year: "2025,2026" });
+  const comparing = serviceFilterQuery(original, "subscope", SERVICE_COMPARE_VALUE);
+  assert.equal(comparing.get("compare"), "subscopes");
+  for (const key of ["subscope", "measurement", "chart"]) assert.equal(comparing.has(key), false);
+  assert.equal(comparing.get("customerType"), "internal");
+  assert.equal(comparing.get("year"), "2025,2026");
+  assert.equal(serviceFilterQuery(comparing, "lab", "").has("compare"), false);
+  assert.equal(serviceFilterQuery(comparing, "subscope", "tekanan").has("compare"), false);
+  assert.equal(original.get("measurement"), "torsi");
+});
+
+test("comparison counts use the same all-service and authorization cohorts as their drilldowns", () => {
+  const params = new URLSearchParams({ lab: "metkim", year: "2025,2026", customerType: "unknown", directorate: "tk", measurement: "old", document: "private" });
+  const lab = { id: "kimia", code: "SNSU-KIMIA" };
+  const requests = serviceComparisonSource(params, lab, "requests", "kimia");
+  assert.deepEqual(requests, { view: "services", metric: "requests", field: "metkim", year: "0", years: "2025,2026", compareYears: "1", directorate: "tk", customerType: "unknown", subscope: "kimia", pageSize: "5", group: "Jenis Layanan" });
+  assert.equal(requests.kind, undefined);
+  assert.equal(requests.cohort, undefined);
+  const certificates = serviceComparisonSource(params, lab, "certificates", "kimia");
+  assert.equal(certificates.view, "history");
+  assert.equal(certificates.metric, undefined);
+  assert.equal(certificates.measurement, undefined);
+  const href = new URL(serviceComparisonHref(params, lab, "certificates", "kimia"), "https://portal.invalid");
+  assert.equal(href.searchParams.get("subscope"), "kimia");
+  assert.equal(href.searchParams.get("customerType"), "unknown");
+  assert.equal(href.searchParams.get("year"), "2025,2026");
+  assert.equal(href.searchParams.get("chart"), "history-year");
+  assert.equal(href.searchParams.has("document"), false);
 });
 
 test("subscope request drilldown preserves selected source period and canonical scope without operational identities", () => {

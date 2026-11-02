@@ -1,12 +1,34 @@
 import { changeSubscopeFilter } from "./sistu-subscopes.ts";
 
 export type SubscopePresentation = "combined" | "management" | "services";
+export const SERVICE_COMPARE_VALUE = "__compare";
 
 export function serviceFilterQuery(params: URLSearchParams | string, key: string, value: string): URLSearchParams {
-  const next = changeSubscopeFilter(params, key, value);
+  const comparing = key === "subscope" && value === SERVICE_COMPARE_VALUE;
+  const next = changeSubscopeFilter(params, key, comparing ? "" : value);
+  if (comparing) next.set("compare", "subscopes");
+  else if (key === "lab" || key === "subscope" || key === "measurement") next.delete("compare");
+  if (comparing) next.delete("chart");
   next.delete("explore");
   next.delete("scopeview");
   return next;
+}
+
+export function serviceComparisonSource(params: Pick<URLSearchParams, "get">, laboratory: { id: string; code: string }, metric: "requests" | "certificates", subscope: string): Record<string, string> | null {
+  const selection = serviceOrderSource(params, laboratory);
+  if (!selection?.field) return null;
+  const source: Record<string, string> = { view: metric === "requests" ? "services" : "history", field: selection.field, year: selection.year, directorate: selection.directorate, subscope, pageSize: "5", group: metric === "requests" ? "Jenis Layanan" : "Tahun" };
+  if (metric === "requests") source.metric = "requests";
+  for (const key of ["years", "compareYears", "customerType"]) if (selection[key]) source[key] = selection[key];
+  return source;
+}
+
+export function serviceComparisonHref(params: Pick<URLSearchParams, "get">, laboratory: { id: string; code: string }, metric: "requests" | "certificates", subscope = ""): string {
+  const source = serviceComparisonSource(params, laboratory, metric, subscope);
+  const query = new URLSearchParams({ chart: metric === "requests" ? "services-requests-Jenis Layanan-count-" : "history-year", lab: source?.field || "", year: params.get("year") || "2026" });
+  for (const key of ["directorate", "customerType"]) { const value = params.get(key); if (value) query.set(key, value); }
+  if (subscope) query.set("subscope", subscope);
+  return "/services/laboratories?" + query;
 }
 
 export function serviceAnalysisContext(params: Pick<URLSearchParams, "get">): Record<string, string> {

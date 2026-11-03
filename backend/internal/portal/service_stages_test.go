@@ -1,9 +1,19 @@
 package portal
 
 import (
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func TestServiceStageMetricDispatchesThroughServicesBeforeReadingDatabase(t *testing.T) {
+	api := &spartaAPI{}
+	r := httptest.NewRequest("GET", "/api/table-view?view=services&metric=service-stages&phase=invalid&year=2026", nil)
+	_, status, err := api.serviceTable(r)
+	if status != 400 || err == nil || err.Error() != "Interval tanggal layanan tidak valid" {
+		t.Fatalf("source-stage metric was not dispatched to its parameter validation: %d %v", status, err)
+	}
+}
 
 func TestServiceStageDatesPreserveMissingInvalidAndSameDay(t *testing.T) {
 	for _, test := range []struct {

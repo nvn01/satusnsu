@@ -61,9 +61,6 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	}
 	items = selectRecap(items, year, field)
 	metric := q.Get("metric")
-	if metric == "service-stages" {
-		return api.serviceStageTable(r)
-	}
 	title := fmt.Sprintf("Rekap2 · %s · %d · %s", explorationScopeName(r.Context(), field), year, source.Label)
 	if year == 0 {
 		title = fmt.Sprintf("Rekap2 · %s · semua tahun · %s", explorationScopeName(r.Context(), field), source.Label)
@@ -141,6 +138,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := q.Get("metric")
+	if metric == "service-stages" {
+		return api.serviceStageTable(r)
+	}
 	if metric == "request-outcomes" {
 		if q.Get("value") == "amount" || q.Get("kind") != "" && q.Get("kind") != "kalibrasi" {
 			return nil, 400, errors.New("Analisis ini menghitung pendaftaran kalibrasi")

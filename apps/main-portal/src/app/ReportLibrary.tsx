@@ -85,7 +85,7 @@ function ReportComposer({ profile }: { profile: "mrb" | "tk" | "deputy" }) {
   const [field, setField] = useState("");
   const [subscope, setSubscope] = useState("");
   const [measurement, setMeasurement] = useState("");
-  const [selected, setSelected] = useState<string[]>(["certificates"]);
+  const [selected, setSelected] = useState<string[]>([]);
   const [result, setResult] = useState<{ query: string; data?: ComposerCatalogue; error?: string }>();
   const [activeDownload, setActiveDownload] = useState("");
   const exporting = activeDownload !== "";

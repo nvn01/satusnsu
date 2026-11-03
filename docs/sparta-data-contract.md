@@ -41,3 +41,26 @@ Tanggal mulai/akhir dipilih terpisah lewat tombol `Tanggal Mulai` dan `Tanggal A
 Skrip persiapan dan SQL berisi data sumber berada di `C:\Project\job\work\sparta-analysis`, di luar repositori aplikasi. Skrip memeriksa nama dan jumlah kolom, kunci unik sertifikat, tanggal, serta jumlah baris. SQL impor bersifat idempoten menurut SHA-256 berkas dan baris sumber. Jalankan migrasi sebelum impor. Untuk snapshot baru, lakukan pemeriksaan ulang format dan angka; jangan menyalin tabel SPARTA per lab.
 
 Setelah impor snapshot September pada database yang belum memuat berkas lain, cek `baris_impor=9335`, `fakta_sertifikat=1775`, `massa=488`, dan `massa sampai 2026-07-08=329`. Pada uji database bersih, menjalankan SQL impor dua kali menghasilkan jumlah baris yang tetap sama.
+
+## Durasi tahapan dan batas atribusi peran
+
+Turnaround Time memakai pasangan parameter tanggal pada `tb_pendaftarankalibrasi`, melalui baris impor SPARTA aktif yang terhubung tepat ke ID pendaftaran. Rincian dan Excel mempertahankan nama parameter, literal tanggal, tabel dan ID sumber. Satu baris adalah satu entri alat pada pendaftaran, bukan alat fisik unik lintas order. Tahun mengikuti tanggal pendaftaran.
+
+| Interval | Parameter awal | Parameter akhir |
+| --- | --- | --- |
+| Penerimaan UPK ke lab | `attr_diterima_upk` | `attr_diterima_lab` |
+| Penerimaan lab ke cek fungsi | `attr_diterima_lab` | `attr_dicek_lab` |
+| Cek fungsi ke mulai ukur | `attr_dicek_lab` | `attr_mulai_pengukuran` |
+| Pengukuran | `attr_mulai_pengukuran` | `attr_selesai_pengukuran` |
+| Penyusunan laporan | `attr_selesai_pengukuran` | `attr_selesai_laporan` |
+| Selesai laporan ke verifikasi | `attr_selesai_laporan` | `attr_verifikasi` |
+| Verifikasi ke persetujuan | `attr_verifikasi` | `attr_persetujuan` |
+| Persetujuan ke pengesahan | `attr_persetujuan` | `attr_pengesahan` |
+| Pengesahan ke siap diambil | `attr_pengesahan` | `attr_alat_dapat_diambil` |
+| Siap diambil ke diambil | `attr_alat_dapat_diambil` | `attr_alat_sudah_diambil` |
+
+Durasi adalah hari kalender di antara dua tanggal valid; median hanya memakai pasangan valid. Tanggal kosong, tidak valid dan terbalik dipisahkan. Dua tanggal sama menghasilkan nol yang sah. Tanggal disimpan sebagai teks: YYYY-MM-DD dan DD-MM-YYYY dibaca ketat, tanpa menebak bulan/tahun.
+
+Tanggal akhir pada snapshot tidak membuktikan waktu mulai penanganan seseorang, pengembalian laporan, pengajuan ulang, jam kejadian atau siklus review lengkap. Nama penugasan bukan bukti pengubah target atau penyebab. Karena itu tidak ada atribusi tahap/peran dari posisi tanggal pengunduran atau kata kunci alasan. Alasan penolakan, pembatalan dan perubahan target mengikuti teks sumber tanpa kategori sebab otomatis.
+
+Standar penyelia dua hari, kepala lab satu hari dan direktur satu hari berasal dari penjelasan pengguna pada 3 November 2026. Evaluasi telat per peran belum diaktifkan: log serah-terima/keputusan/pengembalian tiap putaran, pemetaan peran ke aksi/parameter dan definisi hari kerja/kalender masih harus dipastikan. Catatan pesan/posisi bebas tidak otomatis diubah menjadi event workflow. Nilai durasi kalender tetap dapat dilihat tanpa menyatakan pelanggaran SLA.

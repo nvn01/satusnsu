@@ -31,6 +31,26 @@ test("executive catalogues expose scoped reported PNBP to TK and deputy without 
   assert.ok(link.includes("lab=suhu"));
 });
 
+test("source-backed late authorizations remain available in each executive timing scope", () => {
+  for (const profile of ["mrb", "tk", "deputy"]) {
+    const scope = profile === "deputy" ? "" : profile;
+    const page = pagesForProfile(profile).find(page => page.slug === "turnaround-time");
+    assert.ok(page);
+    for (const group of ["Bidang", "Lama Keterlambatan", "Bulan"]) {
+      const chart = page.charts.find(chart => chart.source.view === "delays" && chart.group === group);
+      assert.ok(chart, `${profile} must expose source-based lateness by ${group}`);
+      assert.equal(chart.labs, true);
+      assert.equal(chart.years, true);
+      assert.equal(analysisSource(chart, "", "2026").directorate, scope);
+      assert.equal(analysisSource(chart, "", "2026").year, "2026");
+      const href = new URL(analysisDetailPath(page, chart, "", "2026"), "https://data.satusnsu.site");
+      assert.equal(href.searchParams.get("chart"), chart.id);
+      assert.equal(href.searchParams.get("directorate"), profile === "mrb" ? null : scope);
+    }
+    assert.equal(page.charts.filter(chart => chart.source.metric === "service-stages").length, 11);
+  }
+});
+
 test("lab PIC uses the same portal for CMC and reading service follow-up", () => {
   const pages = pagesForProfile("lab");
   assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "personnel", 0], ["sistu", "equipment", 0], ["sistu", "environment", 0], ["sistu", "capabilities", 0], ["sistu", "quality", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["customers", "cmc-coverage", 0], ["services", "feedback-followup", 0], ["services", "manual-up", 0]]);

@@ -122,7 +122,8 @@ test("TK and deputy results only link to charts their profile actually exposes",
     const entries = buildInsightCatalogue(allowed);
     const result = searchInsights(entries, "tagihan suhu", laboratoriesFor(profile === "tk" ? "tk" : ""));
     assert.ok(result.length > 0);
-    assert.ok(entries.every(item => !["mrq", "validated", "delays"].includes(item.chart.source.view)));
+    assert.ok(entries.every(item => !["mrq", "validated"].includes(item.chart.source.view)));
+    assert.ok(entries.filter(item => item.chart.source.view === "delays").every(item => item.page.slug === "turnaround-time" && item.chart.source.directorate === (profile === "tk" ? "tk" : "")));
     const reporting = entries.filter(item => item.chart.source.view === "mrb");
     assert.deepEqual(reporting.map(item => item.chart.source.metric).sort(), ["pnbp", "pnbp-monthly", "pnbp-quarterly"]);
     assert.ok(reporting.every(item => item.section === "financial" && item.page.slug === "pnbp"));

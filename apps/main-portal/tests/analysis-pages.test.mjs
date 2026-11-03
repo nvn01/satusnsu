@@ -160,10 +160,11 @@ test("all dated detail sources default to every source year without a hidden yea
   assert.deepEqual([...seen].sort(), ["budget-outputs", "cmc", "deadlines", "delays", "history", "mrb", "recap", "services", "survey"]);
 });
 
-test("TAT omits removed comparisons and inferred sub-scopes", () => {
+test("TAT keeps source-backed lateness and omits inferred sub-scopes", () => {
   const page = analysisPages.find(page => page.slug === "turnaround-time");
   assert.equal(page.charts.filter(chart => chart.overview !== false).length, 1);
-  assert.ok(!page.charts.some(chart => ["sparta-target", "delays-Lama Keterlambatan", "deadlines-Arah Perubahan", "postponed-Pengukuran vs Target Lama"].includes(chart.id)));
+  assert.ok(!page.charts.some(chart => ["sparta-target", "deadlines-Arah Perubahan", "postponed-Pengukuran vs Target Lama"].includes(chart.id)));
+  assert.ok(["Bidang", "Lama Keterlambatan", "Bulan"].every(group => page.charts.some(chart => chart.source.view === "delays" && chart.group === group && chart.labs && chart.years)));
   assert.ok(!findAnalysisPage("scientific","cmc").charts.some(chart=>chart.id === "mrb-cmc-profile"));
   assert.ok(!findAnalysisPage("services","laboratories").charts.some(chart=>chart.id === "sparta-target"));
   assert.ok(!findAnalysisPage("services","laboratories").charts.some(chart=>chart.id === "sparta-duration"));

@@ -8,6 +8,10 @@ import { apiFetch } from "../lib/portal-api";
 import type { ServiceStageReview, ServicePhaseSummary } from "../lib/service-stages";
 import { insightNumber as count } from "../lib/postponement-insights";
 import PostponementExplorer from "./PostponementExplorer";
+import InsightWidget from "./InsightWidget";
+import ServiceTimingWidget, { TimingBars } from "./ServiceTimingWidget";
+import { analysisPeriodTitle } from "../lib/analysis-period";
+import shared from "./analysis-detail.module.css";
 import styles from "./service-turnaround.module.css";
 
 type Props = { page: AnalysisPage; scope: string; lab: string; year: string; initialSelection?: string; laboratories: readonly { field: string; label: string }[]; years: string[]; unifiedYear: boolean; onScopeChange: (lab: string, year: string) => void };
@@ -38,29 +42,28 @@ export default function ServiceTurnaround(props: Props) {
     const next = new URLSearchParams({ chart: "stage-" + code, year, ...(lab ? { lab } : {}), ...(scope ? { directorate: scope } : {}) });
     return analysisPath(page) + "?" + next;
   }
-  const total = review?.phases.find(phase => phase.code === "lab-total");
+  const delayedCharts = page.charts.filter(option => option.source.view === "delays" && ["Bidang", "Lama Keterlambatan", "Bulan"].includes(option.group));
   const groups = [
-    { label: "Penerimaan, pengukuran dan laporan", codes: ["receipt", "function-check", "measurement-start", "measurement", "report"] },
-    { label: "Verifikasi dan pengesahan", codes: ["verification", "approval", "authorization"] },
-    { label: "Pengambilan alat", codes: ["ready", "collection"] },
+    { label: "Median penerimaan dan pengukuran", codes: ["lab-total", "receipt", "function-check", "measurement-start", "measurement"] },
+    { label: "Median laporan dan pengesahan", codes: ["report", "verification", "approval", "authorization"] },
+    { label: "Median pengambilan alat", codes: ["ready", "collection"] },
   ];
-  function phaseRows(phases: ServicePhaseSummary[]) {
-    const maximum = Math.max(1, ...phases.map(phase => phase.medianDays ?? 0));
-    return <div className={styles.rows}>{phases.map(phase => <Link key={phase.code} href={detail(phase.code)} className={styles.row} aria-label={`${phase.label}: ${phase.medianDays === null ? "durasi belum tersedia" : count(phase.medianDays) + " hari kalender"}; ${count(phase.valid)} pasangan tanggal valid. Lihat data`}>
-      <span>{phase.label}</span><div className={styles.plot} aria-hidden="true"><i style={{ width: `${(phase.medianDays ?? 0) / maximum * 100}%` }} /></div><strong>{phase.medianDays === null ? "—" : count(phase.medianDays)}</strong><small>{count(phase.valid)} pasangan</small>
-    </Link>)}</div>;
+  function phaseChart(phases: ServicePhaseSummary[], title: string) {
+    return <><div className={styles.unit}>Hari kalender</div><TimingBars chart={{ title, group: "Interval tanggal", groupLabel: "Interval tanggal", valueLabel: "Hari kalender", type: "bar", currency: false, points: phases.map(phase => ({ label: phase.label, value: phase.medianDays ?? 0, missing: phase.medianDays === null })) }} labelLink={label => { const phase = phases.find(item => item.label === label)!; return <Link href={detail(phase.code)} title={`${phase.from} → ${phase.to} · ${count(phase.valid)} pasangan valid`}>{phase.label}</Link>; }} /></>;
   }
   return <section aria-label="Turnaround Time berdasarkan parameter SPARTA" className={styles.page}>
     {!unifiedYear && <h1>Turnaround Time</h1>}
-    <div className={styles.tabs} role="group" aria-label="Jenis analisis waktu layanan"><button type="button" aria-pressed={mode === "stages"} onClick={() => navigate("stages")}>Durasi tahapan</button><button type="button" aria-pressed={mode === "targets"} onClick={() => navigate("targets")}>Perubahan target</button></div>
+    <div className={styles.tabs} role="group" aria-label="Jenis analisis waktu layanan"><button type="button" aria-pressed={mode === "stages"} onClick={() => navigate("stages")}>Ringkasan waktu</button><button type="button" aria-pressed={mode === "targets"} onClick={() => navigate("targets")}>Perubahan target</button></div>
     {mode === "targets" ? <>{!unifiedYear && <div className={styles.filters}><label>Tahun kejadian<select aria-label="Tahun perubahan target" value={year} onChange={event => navigate(mode, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>}<PostponementExplorer {...props} unifiedYear /></> : <>
       <div className={styles.filters}>{!unifiedYear && <label>Tahun pendaftaran<select aria-label="Tahun pendaftaran tahapan" value={year} onChange={event => navigate(mode, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}<label>Laboratorium<select aria-label="Laboratorium durasi tahapan" value={lab} onChange={event => navigate(mode, event.target.value)}><option value="">Seluruh laboratorium</option>{laboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label><span>Permohonan terdaftar · {year === "0" ? "semua tahun" : year}</span></div>
+      <section className={styles.section} aria-label="Pengesahan melewati target terakhir"><h2>Pengesahan melewati target terakhir</h2><div className={shared.overviewGrid + " " + styles.grid}>{delayedCharts.map(option => <ServiceTimingWidget key={option.id} page={page} option={option} lab={lab} year={year} unifiedYear={unifiedYear} />)}</div></section>
+      <section className={styles.section} aria-label="Durasi tahapan layanan"><h2>Durasi tahapan · permohonan terdaftar {year === "0" ? "semua tahun" : year}</h2>
       {current?.error && <p role="alert">{current.error}</p>}
       {!review && !current?.error && <p role="status">Memuat tanggal tahapan SPARTA…</p>}
       {review && <>
-        <div className={styles.metrics}><div><span>Permohonan alat</span><strong>{count(review.requests)}</strong></div><div><span>Median penerimaan lab → pengesahan</span><strong>{total?.medianDays == null ? "—" : count(total.medianDays)}<small> hari kalender</small></strong></div><div><span>Pasangan tanggal total yang valid</span><strong>{count(total?.valid ?? 0)}</strong><Link href={detail("lab-total")}>Lihat data</Link></div></div>
-        <div className={styles.grid}>{groups.map(group => <article key={group.label} className={styles.card}><h2>{group.label}</h2><div className={styles.columns}><span>Interval tanggal SPARTA</span><span>Median hari kalender</span></div>{phaseRows(review.phases.filter(phase => group.codes.includes(phase.code)))}</article>)}</div>
+        <div className={shared.overviewGrid + " " + styles.grid}>{groups.map(group => { const title = analysisPeriodTitle(group.label, undefined, year); return <InsightWidget key={group.label} title={title} href={detail(group.codes[0])} chart={"timing-" + group.codes[0]} interactive>{phaseChart(review.phases.filter(phase => group.codes.includes(phase.code)), title)}</InsightWidget>; })}</div>
       </>}
+      </section>
     </>}
   </section>;
 }

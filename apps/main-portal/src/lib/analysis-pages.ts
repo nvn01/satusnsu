@@ -50,7 +50,7 @@ const revisionsByLab: AnalysisOption = { id: "validated-revisi-lab", title: "Rev
 export const customerProvinceMap: AnalysisOption = { ...service("locations", "Provinsi", "Sebaran permohonan pelanggan per provinsi"), id: "customer-province-map", overview: false, source: { view: "services", metric: "locations", year: 2026, chartType: "map" } };
 const deadline = (group: string, title: string): AnalysisOption => ({ id: "deadlines-" + group, title, source: { view: "deadlines", year: 2026, kind: "target_selesai", chartType: "bar" }, group, labs: true, years: true });
 const postponed = (group: string, title: string): AnalysisOption => ({ ...deadline(group, title), id: "postponed-" + group, source: { view: "deadlines", year: 0, kind: "target_selesai", direction: "postponed", chartType: "bar" } });
-const delayed = (group: string, title: string): AnalysisOption => ({ id: "delays-" + group, title, source: { view: "delays", year: 0, chartType: "bar" }, group, labs: true, years: true });
+const delayed = (group: string, title: string): AnalysisOption => ({ id: "delays-" + group, title, source: { view: "delays", year: 0, chartType: group === "Bulan" ? "column" : "bar" }, group, labs: true, years: true });
 const massaDetails = [mrq("mrq-certificates", "Massa · sertifikat per sublingkup", "certificates"), mrq("mrq-customer-split", "Massa · internal dan eksternal", "certificates"), mrq("mrq-cert-months", "Massa · sertifikat per bulan", "certificates"), mrq("mrq-scope-months", "Massa · sertifikat per bulan dan sublingkup", "certificates"), mrq("mrq-order", "Massa · status order", "requests"), mrq("mrq-requests-scope", "Massa · permohonan per sublingkup", "requests"), mrq("mrq-request-months", "Massa · pendaftaran per bulan", "requests"), mrq("mrq-executor", "Massa · pelaksanaan", "executor"), mrq("mrq-supervisor", "Massa · penyeliaan", "supervisor"), mrq("mrq-order-customers", "Massa · permohonan pelanggan eksternal terbanyak", "requests")];
 const laboratoryCharts: AnalysisOption[] = [
   { ...service("requests", "Bidang", "Permohonan menurut laboratorium"), combinedOnly: true },
@@ -94,7 +94,9 @@ export const analysisPages: AnalysisPage[] = [
     { ...postponed("Bulan", "Kejadian pengunduran per bulan"), overview: false },
     { ...postponed("Kelompok tambahan target", "Besar pengunduran target"), overview: false },
     { ...sparta("sparta-duration", "Durasi daftar sampai pengesahan · 2026"), overview: false },
-    { ...delayed("Bidang", "Alat melewati target terakhir menurut laboratorium"), overview: false },
+    { ...delayed("Bidang", "Pengesahan lewat target menurut laboratorium"), overview: false },
+    { ...delayed("Lama Keterlambatan", "Lama keterlambatan pengesahan"), overview: false },
+    { ...delayed("Bulan", "Pengesahan lewat target menurut bulan"), overview: false },
     { ...delayed("Pola tanggal snapshot", "Pola tanggal pengukuran dan pengesahan pada alat terlambat"), overview: false },
     { ...deadline("Bidang", "Kejadian perubahan target menurut laboratorium"), overview: false }, { ...deadline("Alasan", "Alasan perubahan target selesai"), overview: false },
   ], note: "Riwayat target menghitung kejadian perubahan tenggat, termasuk permohonan yang belum menerbitkan sertifikat. Rincian memuat order, alat, target lama–baru, selisih hari, alasan sumber, dan pengesahan yang dapat dicocokkan. Satu order dapat memiliki beberapa alat dan perubahan; perubahan target tidak otomatis membuktikan penyebab keterlambatan. Target snapshot belum menjadi SLA resmi pada PK." },

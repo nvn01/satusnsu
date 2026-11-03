@@ -35,6 +35,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
   if (unifiedYear || page.slug === "turnaround-time" || page.periodYears) overviewQuery.set("year", year);
   if (hasPostponementSelection(selection)) overviewQuery.set("explore", JSON.stringify(selection));
+  if (page.slug === "turnaround-time" && chart.source.direction === "postponed") overviewQuery.set("timing", "targets");
   if ((unifiedYear || page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);
   if (unifiedYear && params.get("form")) overviewQuery.set("form", params.get("form")!);
   if (unifiedYear && params.get("snapshot")) overviewQuery.set("snapshot", snapshot);
@@ -42,6 +43,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   for (const [key, value] of Object.entries(context)) overviewQuery.set(key, value);
   const overview = analysisPath(page) + (overviewQuery.size ? "?" + overviewQuery : "");
   const controls = chart.labs || chart.fixedLab || chart.source.view === "recap";
+  const phaseCharts = chart.source.metric === "service-stages" ? page.charts.filter(option => option.source.metric === "service-stages") : [];
   function updateScope(key: string, value: string) {
     setPeriod(undefined);
     if (key === "lab") setLab(value); else setSnapshot(value);
@@ -54,6 +56,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
     <div className={styles.detailHeading}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><h2>{title}</h2></div>
     {page.slug === "cmc" && <nav className={styles.controls} aria-label="Jenis data CMC">{page.charts.map(option => <Link key={option.id} aria-current={option.id === chart.id ? "page" : undefined} href={unifiedYear ? directorDetailPath(page,option,lab,year) : analysisDetailPath(page,option,lab,year)}>{option.id === "mrb-cmc-count" ? "Jumlah CMC" : option.id === "cmc-published" ? "ID terbit KCDB" : "Pengajuan"}</Link>)}</nav>}
     {controls && <div className={styles.controls}>
+      {!!phaseCharts.length && <label>Interval tanggal<select aria-label="Interval tanggal layanan" value={chart.id} onChange={event => { setPeriod(undefined); const next = new URLSearchParams(params); next.set("chart", event.target.value); next.delete("explore"); next.delete("p"); next.delete("page"); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}>{phaseCharts.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>}
       {chart.labs && !chart.fixedLab && !page.labEntry && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => updateScope("snapshot",event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}

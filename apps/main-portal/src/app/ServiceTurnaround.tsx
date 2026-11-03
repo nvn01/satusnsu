@@ -23,7 +23,7 @@ export default function ServiceTurnaround(props: Props) {
     if (mode !== "stages") return;
     const controller = new AbortController();
     apiFetch("/api/table-view?" + key, { signal: controller.signal, cache: "no-store" })
-      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Durasi tahapan belum dapat dimuat"); return data; })
+      .then(async response => { const data = await response.json(); if (!response.ok || !data.serviceStageReview) throw new Error(data.error || "Durasi tahapan belum dapat dimuat"); return data; })
       .then(data => { if (!controller.signal.aborted) setResult({ key, review: data.serviceStageReview }); })
       .catch(error => { if (!controller.signal.aborted) setResult({ key, error: error instanceof Error ? error.message : "Durasi tahapan belum dapat dimuat" }); });
     return () => controller.abort();

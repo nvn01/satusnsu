@@ -101,7 +101,7 @@ export const analysisPages: AnalysisPage[] = [
   { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },
   { section: "services", slug: "satisfaction-score", label: "Satisfaction Score", labFilter: true, charts: [
     ...(["p19", "p10", "p9"] as const).map(form => ({ ...survey("scores", "Pertanyaan", "Skor setiap pertanyaan · " + ({ p19: "P1–P19", p10: "P1–P10", p9: "P1–P9" }[form]), form), overview: form === "p19", source: { view: "survey", metric: "scores", year: 0, form, chartType: "likert" } })),
-    { ...survey("topics", "Topik", "Topik masukan pelanggan (olahan)"), overview: false },
+    { ...survey("topics", "Topik", "Ketersediaan kategori masukan pada sumber"), overview: false },
     { ...survey("responses", "Bidang", "Isian survei menurut laboratorium"), overview: false },
     { ...survey("comments", "Bidang", "Masukan pelanggan"), overviewTitle: "Cuplikan masukan pelanggan", overview: false },
     { ...survey("answers", "Nilai Jawaban", "Nilai jawaban pada isian P1–P10", "p10"), overview: false },

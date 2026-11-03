@@ -218,7 +218,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string, directorView ...bool
 		}
 		addExplorationRow(data, "deadline:"+item.ID, item.SourceTable, item.SourceID, item.Day, []any{
 			item.Order, explorationLabName(item.Field), item.Instrument, item.Day, item.OldTarget, item.NewTarget, difference, direction, reason, item.CurrentTarget, item.Certificate, item.Authorized, status, vsOld, vsNew, comparison, item.Executors, item.Supervisors,
-			item.MeasurementStart, item.MeasurementEnd, deadlineReasonGroup(item.Reason), deadlineReasonQuality(item.Reason), deadlineMeasurementContext(item), deadlineChangeTiming(item),
+			item.MeasurementStart, item.MeasurementEnd, deadlineSourceReason(item.Reason), deadlineReasonQuality(item.Reason), deadlineMeasurementContext(item), deadlineChangeTiming(item),
 		}, extras)
 		if director {
 			enrichPostponementRow(data, item)

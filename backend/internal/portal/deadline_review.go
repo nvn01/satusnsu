@@ -18,7 +18,7 @@ func deadlineReasonQuality(reason string) string {
 	return "Alasan terisi"
 }
 
-func deadlineReasonGroup(reason string) string {
+func deadlineSourceReason(reason string) string {
 	if deadlineReasonQuality(reason) == "Alasan belum rinci" {
 		return "Alasan belum rinci"
 	}

@@ -25,8 +25,8 @@ func TestFeedbackKeepsSourceRowsButCountsRepeatedOrderCommentsOnce(t *testing.T)
 	if data.Total != 4 || metrics["Masukan berbeda"] != 3 || metrics["Isian dengan komentar"] != 4 || data.Chart.RecordCount != 3 {
 		t.Fatalf("comments, source rows and customers were conflated: %+v", metrics)
 	}
-	if data.Records[0].SourceID != "14" || data.Records[0].Cells[4] != "Belum dikelompokkan" || data.Records[1].Cells[4] != "Pelayanan umum" {
-		t.Fatal("newest-first ordering or reviewed-only topic coding lost")
+	if data.Records[0].SourceID != "14" || data.Records[0].Cells[4] != "Belum dikelompokkan" || data.Records[1].Cells[4] != "Belum dikelompokkan" {
+		t.Fatal("newest-first order lost or dashboard-authored categories were treated as source facts")
 	}
 	if err := filterTableFacets(data, url.Values{"filters": {`{"Bidang":["Massa"],"Jenis Order":["Eksternal (E)"]}`}}); err != nil {
 		t.Fatal(err)
@@ -43,12 +43,12 @@ func TestFeedbackKeepsSourceRowsButCountsRepeatedOrderCommentsOnce(t *testing.T)
 	}
 }
 
-func TestFeedbackTopicsRetainMultiTopicTextAndNeverInferNewLabels(t *testing.T) {
+func TestFeedbackTopicsRetainLiteralTextWithoutDashboardAuthoredCategories(t *testing.T) {
 	comment := "Pertahankan kualitas pelayanan yang sudah baik, tingkatkan komunikasi kepada pelanggan serta optimalkan ketepatan waktu penyelesaian pekerjaan"
 	item := surveyResponse{ID: "a", SourceID: "1", Order: "E-26-01-001", Year: "2026", Date: "2026-01-02", Field: "massa", Comment: comment}
 	data := buildSurveyFeedbackTable([]surveyResponse{item}, "topics", "MRB")
-	if len(data.Records) != 2 || data.Records[0].Cells[3] != comment || data.Records[0].Groups["ID Masukan"] != data.Records[1].Groups["ID Masukan"] {
-		t.Fatal("multi-topic feedback text or identity was lost")
+	if len(data.Records) != 1 || data.Records[0].Cells[3] != comment || data.Records[0].Cells[4] != "Belum dikelompokkan" {
+		t.Fatal("literal feedback was duplicated into inferred categories")
 	}
 	q := url.Values{"view": {"survey"}, "metric": {"topics"}, "group": {"Topik"}}
 	configureTableFilters(data, q)
@@ -56,10 +56,10 @@ func TestFeedbackTopicsRetainMultiTopicTextAndNeverInferNewLabels(t *testing.T) 
 	filterTable(data, "", "", "")
 	data.Chart = buildTableChart(data, "Topik")
 	configureSurveyChart(data, "topics")
-	if len(data.Chart.Points) != 2 || metricValues(tableInsightMetrics(data, q))["Masukan berbeda"] != 1 {
-		t.Fatal("multiple topics were counted as multiple customers")
+	if len(data.Chart.Points) != 1 || metricValues(tableInsightMetrics(data, q))["Masukan berbeda"] != 1 {
+		t.Fatal("unclassified source feedback count changed")
 	}
-	if err := filterTableFacets(data, url.Values{"filters": {`{"Topik":["Komunikasi & informasi"]}`}}); err != nil {
+	if err := filterTableFacets(data, url.Values{"filters": {`{"Topik":["Belum dikelompokkan"]}`}}); err != nil {
 		t.Fatal(err)
 	}
 	filterTable(data, "", "", "")

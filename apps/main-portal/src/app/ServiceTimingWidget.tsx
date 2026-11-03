@@ -37,5 +37,12 @@ export default function ServiceTimingWidget({ page, option, lab, year, unifiedYe
   const title = analysisPeriodTitle(option.title, current?.period, year);
   const href = unifiedYear ? directorDetailPath(page, option, lab, year) : analysisDetailPath(page, option, lab, year);
   const chart = current?.chart ? { ...current.chart, title } : undefined;
-  return <InsightWidget title={title} href={href} chart={option.id}>{current?.error ? <p className={shared.emptyPreview} role="alert">{current.error}</p> : !chart ? <p className={shared.emptyPreview} role="status">Memuat diagram…</p> : current.total === 0 ? <p className={shared.emptyPreview}>Tidak ada pengesahan yang melewati target terakhir pada pilihan ini.</p> : chart.type === "bar" ? <TimingBars chart={chart} /> : chart.type === "column" ? <MrbVisual overview plot={{ id: option.id, title, note: "", unit: chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: chart.points.map(point => point.color), categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "C43D3D", values: chart.points.map(point => point.missing ? null : point.value) }] }} /> : <Diagram chart={chart} />}</InsightWidget>;
+  return <InsightWidget title={title} href={href} chart={option.id}>
+    {current?.error ? <p className={shared.emptyPreview} role="alert">{current.error}</p>
+      : !chart ? <p className={shared.emptyPreview} role="status">Memuat diagram…</p>
+      : current?.total === 0 ? <p className={shared.emptyPreview}>Tidak ada pengesahan yang melewati target terakhir pada pilihan ini.</p>
+      : chart.type === "bar" ? <TimingBars chart={chart} />
+      : chart.type === "column" ? <MrbVisual overview plot={{ id: option.id, title, note: "", unit: chart.valueLabel, type: chart.type, categoryLabel: chart.groupLabel || chart.group, pointColors: chart.points.map(point => point.color), categories: chart.points.map(point => point.label), series: chart.series?.map(series => ({ ...series, values: series.values.map((value, i) => series.missing?.[i] ? null : value) })) ?? [{ label: chart.valueLabel, color: "C43D3D", values: chart.points.map(point => point.missing ? null : point.value) }] }} />
+      : <Diagram chart={chart} />}
+  </InsightWidget>;
 }

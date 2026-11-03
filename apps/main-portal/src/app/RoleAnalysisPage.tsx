@@ -18,7 +18,6 @@ import CooperationWorkspace from "./CooperationWorkspace";
 import CooperationInsights from "./CooperationInsights";
 import ManualUpWorkspace from "./ManualUpWorkspace";
 import ServiceSubscopes from "./ServiceSubscopes";
-import CustomerRelations from "./CustomerRelations";
 import CustomerCmcCoverage from "./CustomerCmcCoverage";
 import DirectorAnalysisFrame from "./DirectorAnalysisFrame";
 import { directorYear } from "../lib/director-period";
@@ -55,7 +54,6 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
     ? <AnalysisDetail key={key + field} page={page} initial={{ ...effective, lab: field }} unifiedYear={unifiedYear} />
     : <AnalysisOverview key={key + field} page={page} initialLab={field} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={serviceAnalysisContext(params)} />}</ServiceSubscopes>);
   return frame(<>
-    {section === "services" && page.slug === "customers" && ["mrb", "tk", "deputy"].includes(user.profile) && <CustomerRelations />}
     {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} quickCustomerFilter={quickCustomerFilter} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={quickCustomerFilter ? customerTypeContext(params) : undefined} quickCustomerFilter={quickCustomerFilter} />}
   </>);
 }

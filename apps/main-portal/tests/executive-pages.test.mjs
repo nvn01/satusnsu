@@ -51,6 +51,24 @@ test("source-backed late authorizations remain available in each executive timin
   }
 });
 
+test("customer composition uses scoped certificate records in every executive portfolio", () => {
+  for (const profile of ["mrb", "tk", "deputy"]) {
+    const page = pagesForProfile(profile).find(page => page.slug === (profile === "mrb" ? "customers" : "portfolio"));
+    assert.ok(page.periodYears.includes("2026"));
+    const chart = page.charts.find(chart => chart.id === "history-customer-relations");
+    assert.ok(chart, `${profile} needs a certificate-cohort customer composition`);
+    assert.equal(chart.source.view, "history");
+    assert.equal(chart.source.chartType, "pie");
+    assert.equal(chart.group, "Jenis Pelanggan");
+    const source = analysisSource(chart, "", "2025");
+    assert.equal(source.year, "2025");
+    assert.equal(source.directorate, profile === "deputy" ? "" : profile);
+    const href = new URL(analysisDetailPath(page, chart, "", "2025"), "https://data.satusnsu.site");
+    assert.equal(href.searchParams.get("chart"), chart.id);
+    assert.equal(href.searchParams.get("year"), "2025");
+  }
+});
+
 test("lab PIC uses the same portal for CMC and reading service follow-up", () => {
   const pages = pagesForProfile("lab");
   assert.deepEqual(pages.map(page => [page.section, page.slug, page.charts.length]), [["sistu", "overview", 0], ["sistu", "personnel", 0], ["sistu", "equipment", 0], ["sistu", "environment", 0], ["sistu", "capabilities", 0], ["sistu", "quality", 0], ["sistu", "documents", 0], ["scientific", "cmc", 0], ["customers", "cmc-coverage", 0], ["services", "feedback-followup", 0], ["services", "manual-up", 0]]);

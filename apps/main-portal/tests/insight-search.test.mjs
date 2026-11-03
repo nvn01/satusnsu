@@ -90,7 +90,8 @@ test("catalogue comes from actual allowed chart routes and keeps distinct cohort
   assert.ok(catalogue.length > 75);
   assert.equal(new Set(catalogue.map(item => item.key)).size, catalogue.length);
   assert.ok(!catalogue.some(item => item.chart.id === "customer-province-map"));
-  assert.ok(!catalogue.some(item => ["mrb-cmc-profile", "sparta-target", "delays-Lama Keterlambatan", "deadlines-Arah Perubahan"].includes(item.chart.id)));
+  assert.ok(!catalogue.some(item => ["mrb-cmc-profile", "sparta-target", "deadlines-Arah Perubahan"].includes(item.chart.id)));
+  for (const group of ["Bidang", "Lama Keterlambatan", "Bulan"]) assert.ok(catalogue.some(item => item.chart.source.view === "delays" && item.chart.group === group));
   for (const item of catalogue) {
     const match = search(item.title).find(result => result.insight.key === item.key);
     assert.ok(match, item.title);

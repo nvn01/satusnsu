@@ -147,13 +147,13 @@ func buildDeadlineTable(items []deadlineEvent, kind string, directorView ...bool
 		{"Ketepatan Target", "text"},
 		{"Pelaksana tercatat pada alat", "text"}, {"Penyelia tercatat pada alat", "text"},
 		{"Mulai Pengukuran (snapshot)", "date"}, {"Selesai Pengukuran (snapshot)", "date"},
-		{"Kelompok Alasan", "text"}, {"Kelengkapan Alasan", "text"},
+		{"Alasan sumber", "text"}, {"Kelengkapan Alasan", "text"},
 		{"Pengukuran vs Target Lama", "text"}, {"Waktu Perubahan", "text"},
-	}, []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target", "Bulan", "Kelompok Alasan", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat"})
+	}, []string{"Bidang", "Alasan", "Arah Perubahan", "Status Sertifikat", "Ketepatan Target", "Bulan", "Alasan sumber", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat"})
 	data.DateCol = 3
 	data.SourceLabel = "SQL SPARTA · aktivitas_layanan terkait permohonan"
 	data.GrainNote = "Satu baris menunjukkan satu kali perubahan target pada satu alat. Satu order bisa berisi beberapa alat, dan target tiap alat bisa berubah beberapa kali. Selisih hari positif berarti target menjadi lebih lambat. Pelaksana dan penyelia berasal dari kegiatan yang terhubung ke alat yang sama, bukan orang yang mengubah target atau bukti penyebab keterlambatan. Nama pengubah target tidak tersedia. Tanggal pengesahan memakai sertifikat terakhir yang terhubung di aplikasi. Alasan mengikuti isian sumber."
-	data.GrainNote += " Kelompok alasan adalah olahan kata kunci, bukan kesimpulan penyebab. Kelengkapan alasan membantu memilih catatan untuk ditinjau; alasan terisi belum berarti alasannya benar atau telah disetujui. Tanggal pengukuran berasal dari snapshot alat, bukan rekonstruksi kondisi saat target diubah."
+	data.GrainNote += " Alasan ditampilkan sesuai teks sumber tanpa klasifikasi sebab dari kata kunci. Alasan terisi belum berarti benar atau telah disetujui. Tanggal pengukuran berasal dari snapshot alat, bukan rekonstruksi kondisi saat target diubah."
 	if kind == "target_selesai" {
 		data.GrainNote += " Satu alat berarti satu entri alat pada satu permohonan, bukan alat fisik unik lintas pendaftaran. Selisih memakai hari kalender, bukan hari kerja atau SLA resmi. Frekuensi ringkasan mengikuti hasil filter; frekuensi riwayat pada Rincian memakai seluruh catatan tersimpan untuk ID permohonan yang sama. Cutoff resmi snapshot belum tersedia, bukan data live atau tahun penuh. Tanggal tidak wajar/tidak terpetakan tidak dihitung; literal sumber tetap tersedia."
 	}
@@ -161,7 +161,7 @@ func buildDeadlineTable(items []deadlineEvent, kind string, directorView ...bool
 	if director {
 		data.Groups = append(data.Groups, postponementPersonGroup, postponementStageGroup)
 		data.Groups = append(data.Groups, "Kelompok tambahan target")
-		data.GrainNote += " Grafik pelaksana individu memakai ID sumber dan menghitung tiap pasangan kejadian/pelaksana sekali. Event bersama dapat muncul pada beberapa orang; total bar individu tidak aditif. Indikasi tahap memakai interval ketat antara dua milestone bertetangga pada tanggal perubahan, bukan status telat resmi atau bukti penyebab. Tanggal transisi sama, tanggal tidak urut/kosong dan rentang awal yang luas dipertahankan sebagai belum pasti. Persetujuan terpisah dari verifikasi dan pengesahan sumber; snapshot status bukan riwayat tahap."
+		data.GrainNote += " Relasi pelaksana memakai ID penugasan pada sumber; bukan penilaian keterlambatan per orang. Kejadian bersama dapat muncul pada beberapa orang sehingga total antarorang tidak aditif. Tidak ada penetapan tahap penanggung jawab dari alasan atau posisi tanggal perubahan; tanggal sumber dipertahankan sebagai bukti saja."
 		for _, item := range items {
 			for _, person := range uniqueDeadlinePeople(item.ExecutorPeople) {
 				if name, ok := canonicalNames[person.ID]; !ok || person.Name < name {

@@ -10,7 +10,7 @@ import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
-import PostponementExplorer from "./PostponementExplorer";
+import ServiceTurnaround from "./ServiceTurnaround";
 import MaintenanceInsights from "./MaintenanceInsights";
 import BudgetInsights from "./BudgetInsights";
 import SurveyScoreChart from "./SurveyScoreChart";
@@ -185,7 +185,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     for (const key of ["p", "page", "explore"]) query.delete(key);
     router.replace(analysisPath(page) + "?" + query, { scroll: false });
   }
-  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}><PostponementExplorer page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
+  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}><ServiceTurnaround page={page} scope={scope} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>

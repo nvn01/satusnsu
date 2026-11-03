@@ -61,6 +61,9 @@ func (api *spartaAPI) recapTable(r *http.Request) (*tableData, int, error) {
 	}
 	items = selectRecap(items, year, field)
 	metric := q.Get("metric")
+	if metric == "service-stages" {
+		return api.serviceStageTable(r)
+	}
 	title := fmt.Sprintf("Rekap2 · %s · %d · %s", explorationScopeName(r.Context(), field), year, source.Label)
 	if year == 0 {
 		title = fmt.Sprintf("Rekap2 · %s · semua tahun · %s", explorationScopeName(r.Context(), field), source.Label)
@@ -342,6 +345,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	configureExplorationChart(data, q)
 	configurePostponementChart(data, q)
 	data.Metrics = tableInsightMetrics(data, q)
+	if q.Get("view") == "services" && q.Get("metric") == "service-stages" {
+		data.ServiceStageReview = summarizeServiceStages(data)
+	}
 	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
 		data.PostponementReview = summarizePostponements(data)
 	}

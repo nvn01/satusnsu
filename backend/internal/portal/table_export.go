@@ -708,9 +708,6 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 		if data.Period != nil {
 			notes = append(notes, [2]string{"Periode", data.Period.Label}, [2]string{"Dasar tanggal", data.Period.Basis})
 		}
-		if data.Chart.Overlapping && data.Chart.RequestOutcomes {
-			notes = append(notes, [2]string{"Kelompok alasan sementara", "Satu ID dapat masuk beberapa kelompok; jangan menjumlahkan angka antarbatang sebagai total pendaftaran."})
-		}
 		if data.Chart.Overlapping && data.Chart.Group == postponementPersonGroup {
 			notes = append(notes, [2]string{"Pelaksana individu", "Satu kejadian terkait beberapa orang dihitung sekali untuk tiap ID pelaksana. Jumlah antarbatang tidak sama dengan kejadian unik. Penugasan snapshot bukan bukti pengubah target/penyebab."})
 		}

@@ -6,9 +6,9 @@ import { RotateCcw, X } from "lucide-react";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { apiFetch } from "../lib/portal-api";
 import { emptyPostponementSelection, hasPostponementSelection, postponementFilterChips, postponementQuery, readPostponementSelection, unrecordedExecutor, type PostponementSelection } from "../lib/postponement-selection";
-import { insightNumber as count, medianInsight, monthlyInsight, personInsight, stageInsight, stageLabels } from "../lib/postponement-insights";
+import { insightNumber as count, medianInsight, monthlyInsight, personInsight } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
-import { ExtensionPlot, MonthlyPlot, PeoplePlot, StageCoverage, StagePlot } from "./PostponementCharts";
+import { ExtensionPlot, MonthlyPlot, PeoplePlot } from "./PostponementCharts";
 import InsightWidget from "./InsightWidget";
 import styles from "./postponement-explorer.module.css";
 
@@ -48,7 +48,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     router.replace(analysisPath(page) + "?" + next, { scroll: false });
   };
   const selectedPerson = peopleOptions.find(person => person.id === applied.person);
-  const chips = postponementFilterChips(applied, selectedPerson?.name ?? "", stageLabels[applied.stage]);
+  const chips = postponementFilterChips(applied, selectedPerson?.name ?? "", "");
   const detail = (group: string) => {
     const option = page.charts.find(chart => chart.source.direction === "postponed" && chart.group === group)!;
     const query = new URLSearchParams({ chart: option.id,year,...(lab ? { lab } : {}) });
@@ -74,7 +74,6 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       <div><dt>Median tambahan target</dt><dd>{!review ? "…" : review.medianExtensionDays == null ? "—" : "+" + count(review.medianExtensionDays) + " hari"}</dd></div>
     </dl>
     <div className={styles.canvas}>
-      <InsightWidget title={review ? stageInsight(review) : "Indikasi tahap"} href={detail("Indikasi tahap saat pengunduran")} chart="postponed-stages" interactive>{review?.events ? <><StagePlot stages={review.stages} selected={applied.stage} onChoose={stage => choose({ ...applied, stage: applied.stage === stage ? "" : stage })} /><StageCoverage review={review} /></> : empty}</InsightWidget>
       <InsightWidget title={review ? personInsight(people) : "Pelaksana terkait"} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>{people.length ? <><PeoplePlot people={visiblePeople} selected={applied.person} onChoose={person => choose({ ...applied, person: applied.person === person ? "" : person, executor: "", name: "" })} /><div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div></> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}{!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}</InsightWidget>
       <InsightWidget title={review ? monthlyInsight(review) : "Tren bulanan"} href={detail("Bulan")} chart="postponed-monthly">{review?.monthly?.length ? <MonthlyPlot review={review} /> : review?.events ? <p className={styles.empty}>Tanggal kejadian belum tersedia untuk grafik bulanan.</p> : empty}</InsightWidget>
       <InsightWidget title={review ? medianInsight(review) : "Besar pengunduran"} href={detail("Kelompok tambahan target")} chart="postponed-extension">{review?.extensionEvents ? <><ExtensionPlot review={review} /><p className={styles.axisCaption}>Tambahan hari kalender · kelompok rentang</p></> : review?.events ? <p className={styles.empty}>Selisih target positif yang valid belum tersedia.</p> : empty}</InsightWidget>

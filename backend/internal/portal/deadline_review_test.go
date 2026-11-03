@@ -15,11 +15,11 @@ func TestDeadlineReviewKeepsOriginalReasonAndLinkedActorContext(t *testing.T) {
 	if data.Records[0].Groups["Kelengkapan Alasan"] != "Alasan belum rinci" || data.Records[0].Groups["Waktu Perubahan"] != "Sesudah target lama" || data.Records[0].Groups["Pengukuran vs Target Lama"] != "Mulai setelah target lama" {
 		t.Fatal("wrong review context")
 	}
-	if data.Records[1].Groups["Kelengkapan Alasan"] != "Alasan umum" || data.Records[1].Groups["Pengukuran vs Target Lama"] != "Selesai setelah target lama" {
+	if data.Records[1].Groups["Kelengkapan Alasan"] != "Alasan terisi" || data.Records[1].Groups["Pengukuran vs Target Lama"] != "Selesai setelah target lama" {
 		t.Fatal("wrong measurement context")
 	}
-	if data.Records[2].Groups["Kelompok Alasan"] != "Ketersediaan / penugasan petugas" || data.Records[2].Groups["Pengukuran vs Target Lama"] != "Selesai paling lambat target lama" {
-		t.Fatal("source context not classified")
+	if data.Records[2].Groups["Alasan sumber"] != items[2].Reason || data.Records[2].Groups["Pengukuran vs Target Lama"] != "Selesai paling lambat target lama" {
+		t.Fatal("literal source reason changed or date context lost")
 	}
 }
 

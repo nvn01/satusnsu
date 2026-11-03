@@ -40,14 +40,14 @@ test("sorting is shared URL state without counting as an active data filter", ()
   assert.deepEqual(postponementTableSelection(readPostponementSelection('{"orderKind":"Belum terklasifikasi"}')).filters, { "Jenis Order": ["Belum terklasifikasi"] });
 });
 
-test("individual and stage links preserve the exact event cohort in detail and export", () => {
+test("individual links preserve source cohort while retired stage inference is cleared", () => {
   const selection = readPostponementSelection(JSON.stringify({ person:"1152", stage:"verification", query:"source detail" }));
   const query = postponementQuery(selection), table = postponementTableSelection(selection);
   assert.equal(query.get("executorId"), "1152");
-  assert.equal(query.get("stage"), "verification");
+  assert.equal(query.get("stage"), null);
   assert.equal(query.get("q"), "source detail");
   assert.equal(table.executorId, query.get("executorId"));
-  assert.equal(table.stage, query.get("stage"));
+  assert.equal(table.stage, "");
   assert.equal(table.search, query.get("q"));
   assert.deepEqual(readPostponementSelection('{"person":"Maharani","stage":"director-is-cause"}'),emptyPostponementSelection);
   assert.equal(postponementQuery({ ...emptyPostponementSelection, person:unrecordedExecutor }).get("executorId"),unrecordedExecutor);
@@ -56,7 +56,7 @@ test("individual and stage links preserve the exact event cohort in detail and e
 test("every retained legacy selection is exposed as a removable overview chip", () => {
   const selection = readPostponementSelection(JSON.stringify({ person: "1152", stage: "insufficient", name: "Ratna", orderKind: "Internal (I)", executor: "Legacy group", reason: "Alasan umum", query: "source ID", sort: "days-desc" }));
   const chips = postponementFilterChips(selection, "Name", "Tanggal belum cukup");
-  assert.deepEqual(chips.map(chip => chip.key).sort(), Object.keys(selection).sort());
+  assert.deepEqual(chips.map(chip => chip.key).sort(), Object.keys(selection).filter(key => !["stage", "reason"].includes(key)).sort());
   assert.ok(chips.every(chip => chip.label.includes(": ")));
   assert.deepEqual(postponementFilterChips(emptyPostponementSelection, "", ""), []);
 });

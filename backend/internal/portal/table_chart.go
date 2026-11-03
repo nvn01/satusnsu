@@ -18,7 +18,7 @@ func configureTableChart(data *tableData, query url.Values) error {
 		return errors.New("Pengunduran per pelaksana dan indikasi tahap memakai batang horizontal; relasi orang tidak aditif")
 	}
 	if isOutcomeQuery(query) && kind != "bar" && kind != "column" {
-		return errors.New("Analisis pendaftaran memakai batang atau kolom; kelompok alasan dapat bertumpang tindih")
+		return errors.New("Analisis pendaftaran memakai batang atau kolom berdasarkan status atau alasan sumber")
 	}
 	switch kind {
 	case "likert":

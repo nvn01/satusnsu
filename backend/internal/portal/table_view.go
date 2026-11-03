@@ -121,6 +121,7 @@ type tableData struct {
 	NumericLabels         []string                  `json:"-"`
 	OutcomeContext        *requestOutcomeContext    `json:"outcomeContext,omitempty"`
 	PostponementReview    *postponementReview       `json:"postponementReview,omitempty"`
+	ServiceStageReview    *serviceStageReview       `json:"serviceStageReview,omitempty"`
 	PostponementExecutors []postponementPersonCount `json:"postponementExecutors,omitempty"`
 	MaintenanceReview     *maintenanceReview        `json:"maintenanceReview,omitempty"`
 	BudgetReview          *budgetReview             `json:"budgetReview,omitempty"`

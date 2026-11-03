@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,7 +13,7 @@ import (
 	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 )
 
-const outcomeReasonGroup = "Kelompok alasan sementara"
+const outcomeReasonGroup = "Alasan sumber"
 const outcomeStatusGroup = "Status sumber"
 const outcomeActorUnknown = "Belum tersedia di sumber"
 const outcomeReasonUnknown = "Alasan belum tersedia"
@@ -32,24 +31,6 @@ type requestOutcomeContext struct {
 	Population int      `json:"population"`
 	Years      []int    `json:"years"`
 	Labs       []string `json:"labs"`
-}
-
-// Rules screen the CURRENT primary reason only. They do not assign an official
-// business cause, infer an actor, or mutate the source status. A row can match
-// several groups; the unique-registration denominator never sums their counts.
-var outcomeReasonRules = []struct {
-	label   string
-	pattern *regexp.Regexp
-}{
-	{"Kapabilitas / rentang", regexp.MustCompile(`(?is)\b(belum|tidak) (mempunyai|memiliki) kemampuan\b|di\s*luar (rentang|jangkauan|kemampuan|lingkup)|belum mampu|tidak (mempunyai|memiliki) standar`)},
-	{"Alat / standar sementara", regexp.MustCompile(`(?is)(standar|standard).{0,80}(rekalibrasi|re[- ]?kalibrasi|perbaikan|rusak|tidak tersedia|belum tersedia)|(rekalibrasi|re[- ]?kalibrasi|perbaikan|rusak).{0,80}(standar|standard)`)},
-	{"Kapasitas / kuota", regexp.MustCompile(`(?is)\bkuota\b|\bkapasitas\b|\bantrian\b|\bantrean\b|keterbatasan (sdm|personel)|(layanan|kalibrasi|penerimaan order).{0,70}\b(penuh|full)\b|lab.{0,35}mengikuti kegiatan ilc`)},
-	{"Administratif / duplikasi / spam", regexp.MustCompile(`(?is)duplik|double|doble|\bganda\b|\bspam\b|salah (input|isi)|kesalahan.{0,25}(input|pengisian)|(ganti|diganti).{0,25}nomor|nomor.{0,25}(baru|ganti)|(1|satu)\s*(nomor\s*)?(pendaftaran|order|nominal|no pendaftaran).{0,70}(1|satu)\s*(nomor|optical|nominal|order|chamber|no pendaftaran)|beban dwt.{0,100}1 nomor order|order per detektor|pendaftaran ulang dengan memilih|masuk ke order baru`)},
-	{"Alasan pelanggan", regexp.MustCompile(`(?is)(batal|dibatalkan).{0,35}pelanggan|pelanggan.{0,35}(batal|tidak jadi)|tidak jadi kalibrasi`)},
-	{"Metode / kondisi UUT", regexp.MustCompile(`(?is)non[ -]?(reflect|reflekt|reflet)|tidak (reflektif|memantulkan)|(uut|artefak|alat pelanggan).{0,60}(rusak|tidak berfungsi)|tidak lolos uji fungsi|artefak.{0,80}(tidak stabil|mpe)`)},
-	{"Alat tidak datang", regexp.MustCompile(`(?is)alat.{0,35}(tidak datang|batal datang|belum (diterima|datang))|alat.{0,35}tidak.{0,25}(dikirim|diserahkan)`)},
-	{"Jadwal / kebijakan lain", regexp.MustCompile(`(?is)reschedul|dijadwalkan|jadwal|pandemi|perubahan organisasi`)},
-	{"Kebijakan lingkup / prioritas", regexp.MustCompile(`(?is)(bisa|dapat) dilayani di lab kalibrasi|dikerjakan oleh lk|kelas (akurasi )?rendah|layanan kalibrasi.{0,70}(tidak tersedia|dihentikan)`)},
 }
 
 func outcomeText(value string) string {
@@ -84,21 +65,7 @@ func outcomeReasonTags(reason string) []string {
 	if outcomeText(reason) == "" {
 		return []string{outcomeReasonUnknown}
 	}
-	labels := []string{}
-	// Preserve negated statements and vague 'system damage' for human review.
-	lower := strings.ToLower(reason)
-	if strings.Contains(lower, "tidak ada keterbatasan") || strings.Contains(lower, "bukan karena") || strings.Contains(lower, "tidak penuh") {
-		return []string{"Belum jelas"}
-	}
-	for _, rule := range outcomeReasonRules {
-		if rule.pattern.MatchString(reason) {
-			labels = append(labels, rule.label)
-		}
-	}
-	if len(labels) == 0 {
-		labels = append(labels, "Belum jelas")
-	}
-	return labels
+	return []string{outcomeText(reason)}
 }
 
 func outcomeConflicts(p requestOutcome) string {
@@ -161,7 +128,7 @@ func buildRequestOutcomesForYears(items []requestOutcome, scope string, selected
 	}, []string{outcomeStatusGroup, outcomeReasonGroup, "Bidang", "Tahun Pendaftaran"})
 	data.DateCol = 7
 	data.SourceLabel = "Snapshot SPARTA tersimpan · bukan pembaruan langsung"
-	data.GrainNote = "Satu baris adalah satu ID pendaftaran kalibrasi, bukan nomor order unik. Kelompok alasan masih sementara dan dapat bertumpang tindih; periksa alasan asli. Cutoff resmi sumber belum tersedia, sehingga cakupan tahun tidak dinyatakan lengkap. Aktor keputusan belum tersedia di sumber; staf, penyelia dan pengirim pesan bukan bukti penolak."
+	data.GrainNote = "Satu baris adalah satu ID pendaftaran kalibrasi, bukan nomor order unik. Alasan mengikuti teks pada parameter sumber tanpa klasifikasi sebab dari kata kunci. Cutoff resmi sumber belum tersedia, sehingga cakupan tahun tidak dinyatakan lengkap. Aktor keputusan belum tersedia di sumber; staf, penyelia dan pengirim pesan bukan bukti penolak."
 	context := &requestOutcomeContext{Years: []int{}, Labs: []string{}}
 	years, labs, seen := map[int]bool{}, map[string]bool{}, map[string]bool{}
 	for _, p := range items {
@@ -274,7 +241,7 @@ func configureOutcomeChart(data *tableData) {
 		return data.Chart.Points[i].Value > data.Chart.Points[j].Value
 	})
 	data.Chart.RequestOutcomes = true
-	data.Chart.Overlapping = data.Chart.Group == outcomeReasonGroup
+	data.Chart.Overlapping = false
 	data.Chart.ValueLabel = "Jumlah pendaftaran"
 	data.Chart.RecordCount = len(data.Records)
 }

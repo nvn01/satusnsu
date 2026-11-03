@@ -46,7 +46,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 	case "deadlines":
 		labels = []string{"Jenis Order", "Arah Perubahan", "Bidang", "Alasan"}
 		if q.Get("direction") == "postponed" {
-			labels = append(labels, "Kelompok Alasan", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat", postponementPersonGroup, postponementStageGroup)
+			labels = append(labels, "Alasan sumber", "Kelengkapan Alasan", "Pengukuran vs Target Lama", "Waktu Perubahan", "Pelaksana tercatat pada alat", "Penyelia tercatat pada alat", postponementPersonGroup, postponementStageGroup)
 		}
 		numeric = []string{"Selisih Target (hari)"}
 	case "delays":
@@ -58,6 +58,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 			labels = append(labels, "Merek", "Model")
 		}
 		switch metric {
+		case "service-stages":
+			labels = []string{"Jenis Order", "Bidang", "Kelengkapan tanggal", "Status SPARTA", "Pelanggan", "Alat"}
+			numeric = []string{"Durasi (hari kalender)"}
 		case "request-outcomes":
 			labels = []string{"Bidang", outcomeStatusGroup, outcomeReasonGroup, "Alasan utama", "Kelengkapan alasan", "Konflik status", "Tahun Pendaftaran"}
 		case "queue":

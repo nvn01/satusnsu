@@ -14,8 +14,6 @@ func deadlineReasonQuality(reason string) string {
 	switch lower {
 	case "null", "n/a", "na", "none":
 		return "Alasan belum rinci"
-	case "proses kalibrasi", "masih proses kalibrasi", "kalibrasi", "proses", "pengukuran":
-		return "Alasan umum"
 	}
 	return "Alasan terisi"
 }
@@ -24,29 +22,7 @@ func deadlineReasonGroup(reason string) string {
 	if deadlineReasonQuality(reason) == "Alasan belum rinci" {
 		return "Alasan belum rinci"
 	}
-	lower := strings.ToLower(reason)
-	contains := func(terms ...string) bool {
-		for _, term := range terms {
-			if strings.Contains(lower, term) {
-				return true
-			}
-		}
-		return false
-	}
-	switch {
-	case contains("pelanggan", "customer", "pemohon"):
-		return "Kebutuhan / kelengkapan pelanggan"
-	case contains("utilitas", "perbaikan", "rekalib", "dikalibrasi ulang", "standar utama", "mesin", "kerusakan"):
-		return "Peralatan dan fasilitas"
-	case contains("penugasan", "ditugaskan", "cuti", "libur", "dinas", "pelaksana", "personel"):
-		return "Ketersediaan / penugasan petugas"
-	case contains("laporan", "ketidakpastian", "verifik", "validasi", "penyelia", "tte", "bsre", "sertifikat"):
-		return "Laporan dan pengesahan"
-	case contains("kalibrasi", "pengukuran", "setting", "analisis", "olah data"):
-		return "Pengukuran dan analisis"
-	default:
-		return "Alasan lainnya"
-	}
+	return strings.TrimSpace(reason)
 }
 
 func reviewTargetDay(value string) (time.Time, bool) {

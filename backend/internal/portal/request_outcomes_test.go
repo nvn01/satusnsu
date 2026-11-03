@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestRequestOutcomeWorkbookRecalculatesOverlappingMembership(t *testing.T) {
+func TestRequestOutcomeWorkbookRecalculatesLiteralReasonCounts(t *testing.T) {
 	multi := outcomeFixture("multi", "Order dibatalkan Lab")
 	multi.CancellationReason = "Standar rusak sehingga lab tidak memiliki kemampuan"
 	single := outcomeFixture("single", "Pendaftaran ditolak")
@@ -30,15 +30,18 @@ func TestRequestOutcomeWorkbookRecalculatesOverlappingMembership(t *testing.T) {
 		cell := fmt.Sprintf("B%d", i+2)
 		formula, _ := workbook.GetCellFormula("Diagram", cell)
 		value, err := workbook.CalcCellValue("Diagram", cell)
-		if err != nil || value != fmt.Sprint(point.Value) || !strings.HasPrefix(formula, "SUM(") {
-			t.Fatalf("overlapping chart recalculation differs: %s %s %v want %v", formula, value, err, point.Value)
+		if err != nil || value != fmt.Sprint(point.Value) || formula == "" {
+			t.Fatalf("source-reason chart recalculation differs: %s %s %v want %v", formula, value, err, point.Value)
 		}
 	}
-	// Editing one row's group membership must change the dependent count.
-	if err := workbook.SetCellValue("Data", "G2", "Alat / standar sementara"); err != nil {
+	// Editing literal reasons must change the dependent count, not cached values.
+	if err := workbook.SetCellValue("Data", "G2", data.Chart.Points[0].Label); err != nil {
 		t.Fatal(err)
 	}
-	if value, err := workbook.CalcCellValue("Diagram", "B2"); err != nil || value != "1" {
+	if err := workbook.SetCellValue("Data", "G3", data.Chart.Points[0].Label); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := workbook.CalcCellValue("Diagram", "B2"); err != nil || value != "2" {
 		t.Fatalf("membership formula is a frozen cached count: %s %v", value, err)
 	}
 	if note, err := workbook.GetCellValue("Catatan data", "B2"); err != nil || !strings.Contains(note, "Cutoff resmi sumber belum tersedia") || !strings.Contains(note, "Aktor keputusan belum tersedia") {
@@ -74,7 +77,7 @@ func TestRequestOutcomeGrainScopeAndSourceReasons(t *testing.T) {
 	if data.Records[0].Cells[5] != "Belum mempunyai kemampuan" || data.Records[1].Cells[5] != "Duplikasi Order" || data.Records[2].Cells[5] != outcomeReasonUnknown {
 		t.Fatalf("primary reason followed wrong status or fabricated missing: %+v", data.Records)
 	}
-	if !strings.Contains(data.Records[1].Groups["Catatan penerimaan sebelumnya"], "kemampuan") || len(data.Records[1].MultiGroups[outcomeReasonGroup]) != 1 || data.Records[1].MultiGroups[outcomeReasonGroup][0] != "Administratif / duplikasi / spam" {
+	if !strings.Contains(data.Records[1].Groups["Catatan penerimaan sebelumnya"], "kemampuan") || len(data.Records[1].MultiGroups[outcomeReasonGroup]) != 1 || data.Records[1].MultiGroups[outcomeReasonGroup][0] != "Duplikasi Order" {
 		t.Fatal("an old acceptance reason became the current cancellation classification")
 	}
 	for _, row := range data.Records {
@@ -122,7 +125,7 @@ func TestRequestOutcomeSelectedYearsKeepPopulationInScope(t *testing.T) {
 	}
 }
 
-func TestRequestOutcomeMultilineOverlapAndFiltersKeepUniqueRows(t *testing.T) {
+func TestRequestOutcomeMultilineLiteralReasonsAndFiltersKeepUniqueRows(t *testing.T) {
 	row := outcomeFixture("multi", "Order dibatalkan Lab")
 	row.CancellationReason = "Standar (CMM)\nyang dimiliki lab rusak parah, sehingga lab tidak memiliki kemampuan"
 	other := outcomeFixture("other", "Pendaftaran ditolak")
@@ -134,25 +137,17 @@ func TestRequestOutcomeMultilineOverlapAndFiltersKeepUniqueRows(t *testing.T) {
 		return d
 	}
 	data := build()
-	if len(data.Records[0].MultiGroups[outcomeReasonGroup]) != 2 {
-		t.Fatalf("multiline technical evidence/overlap lost: %+v", data.Records[0].MultiGroups)
+	if len(data.Records[0].MultiGroups[outcomeReasonGroup]) != 1 || data.Records[0].MultiGroups[outcomeReasonGroup][0] != row.CancellationReason {
+		t.Fatalf("multiline reason was classified into invented causes: %+v", data.Records[0].MultiGroups)
 	}
-	for _, label := range []string{"Kapabilitas / rentang", "Alat / standar sementara"} {
-		if err := filterTableFacets(data, url.Values{"filters": {`{"Kelompok alasan sementara":["` + label + `"]}`}}); err != nil {
-			t.Fatal(err)
-		}
-		if label == "Alat / standar sementara" && len(data.Records) != 1 {
-			t.Fatal("multi-tag filter did not select its forming source registration")
-		}
+	if err := filterTableFacets(data, url.Values{"filters": {`{"Alasan sumber":["Di luar rentang ukur"]}`}}); err != nil || len(data.Records) != 1 || data.Records[0].ID != "request-outcome:other" {
+		t.Fatalf("literal source-reason filter changed the registration cohort: %v %+v", err, data.Records)
 	}
 	data = build()
-	if err := filterTableFacets(data, url.Values{"filters": {`{"Kelompok alasan sementara":["Kapabilitas / rentang","Alat / standar sementara"]}`}}); err != nil || len(data.Records) != 2 {
-		t.Fatalf("OR over tags duplicated a registration: %v", err)
-	}
 	data.Chart = buildTableChart(data, outcomeReasonGroup)
 	configureOutcomeChart(data)
-	if data.Chart.RecordCount != 2 || !data.Chart.Overlapping || chartCanShowComposition(data.Chart) {
-		t.Fatal("overlapping causes became a composition/denominator")
+	if data.Chart.RecordCount != 2 || data.Chart.Overlapping || len(data.Chart.Points) != 2 {
+		t.Fatal("literal reasons duplicated the denominator")
 	}
 	if err := configureTableChart(data, url.Values{"view": {"services"}, "metric": {"request-outcomes"}, "chartType": {"pie"}}); err == nil {
 		t.Fatal("overlapping classification accepted pie")
@@ -161,8 +156,8 @@ func TestRequestOutcomeMultilineOverlapAndFiltersKeepUniqueRows(t *testing.T) {
 		t.Fatal("metrics summed tags instead of registrations")
 	}
 	columns, exported := tableExportRows(data)
-	if len(exported) != 2 || !strings.Contains(textValue(exported[0][6]), "; ") || len(columns) <= len(data.Columns) {
-		t.Fatal("export lost unique rows, overlap labels or provenance")
+	if len(exported) != 2 || textValue(exported[0][6]) != row.CancellationReason || len(columns) <= len(data.Columns) {
+		t.Fatal("export lost unique rows, literal reason or provenance")
 	}
 }
 
@@ -173,8 +168,8 @@ func TestRequestOutcomeUnknownDatesConflictsAndNonOutcomeRegression(t *testing.T
 		}
 	}
 	for _, reason := range []string{"Sistem mengalami kerusakan", "Bukan karena standar rusak", "Kuota tidak penuh"} {
-		if got := outcomeReasonTags(reason); len(got) != 1 || got[0] != "Belum jelas" {
-			t.Fatalf("ambiguous/negated cause was asserted: %q %v", reason, got)
+		if got := outcomeReasonTags(reason); len(got) != 1 || got[0] != reason {
+			t.Fatalf("source reason was replaced by an inferred category: %q %v", reason, got)
 		}
 	}
 	if outcomeDate("25-09-2026") != "2026-09-25" || outcomeDate("2026-09-25") != "2026-09-25" || outcomeDate("31-02-2026") != "" {

@@ -8,14 +8,14 @@ import (
 	"testing"
 )
 
-func TestPostponementIndicationUsesOnlyStrictAdjacentMilestones(t *testing.T) {
+func TestPostponementSnapshotDoesNotAttributeDelayToARole(t *testing.T) {
 	base := deadlineEvent{ReceivedLab: "2026-01-01", MeasurementStart: "2026-01-03", MeasurementEnd: "2026-01-05", ReportEnd: "2026-01-07", Verified: "2026-01-09", Approval: "2026-01-11", SourceAuthorized: "2026-01-13", Authorized: "2026-02-01"}
-	for i, code := range []string{"waiting-measurement", "measurement", "report", "verification", "approval", "authorization"} {
+	for i := range 6 {
 		item := base
 		item.Day = fmt.Sprintf("2026-01-%02d", 2+i*2)
 		stage, dates := indicatePostponementStage(item)
-		if stage.Code != code || !stage.Certain || len(dates) != 10 || !strings.Contains(stage.Evidence, item.Day) {
-			t.Fatalf("wrong bounded evidence: %+v", stage)
+		if stage.Code != "not-attributed" || stage.Certain || len(dates) != 10 || !strings.Contains(stage.Evidence, "pengembalian") {
+			t.Fatalf("date interval invented role responsibility: %+v", stage)
 		}
 	}
 	for _, scenario := range []struct{ day, verified, code string }{
@@ -30,7 +30,7 @@ func TestPostponementIndicationUsesOnlyStrictAdjacentMilestones(t *testing.T) {
 		item.Day = scenario.day
 		item.Verified = scenario.verified
 		stage, _ := indicatePostponementStage(item)
-		if stage.Code != scenario.code || stage.Certain {
+		if stage.Code != "not-attributed" || stage.Certain {
 			t.Fatalf("uncertainty was attributed: %+v", stage)
 		}
 	}
@@ -72,7 +72,7 @@ func TestIndividualMembershipUsesSourceIdentityAndKeepsSharedEventsUnique(t *tes
 	if err != nil || value != "2" {
 		t.Fatalf("actual workbook membership did not recalculate per ID: %q %v", value, err)
 	}
-	if err := selectPostponementEvents(data, eventQuery(url.Values{"executorId": {"22"}, "stage": {"waiting-measurement"}})); err != nil || len(data.Records) != 1 || data.Records[0].ID != "deadline:1" {
+	if err := selectPostponementEvents(data, eventQuery(url.Values{"executorId": {"22"}, "stage": {"not-attributed"}})); err != nil || len(data.Records) != 1 || data.Records[0].ID != "deadline:1" {
 		t.Fatalf("crossfilter duplicated/lost event: %v", err)
 	}
 }

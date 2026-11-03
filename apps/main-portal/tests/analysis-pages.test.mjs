@@ -162,7 +162,7 @@ test("all dated detail sources default to every source year without a hidden yea
 
 test("TAT omits removed comparisons and inferred sub-scopes", () => {
   const page = analysisPages.find(page => page.slug === "turnaround-time");
-  assert.equal(page.charts.filter(chart => chart.overview !== false).length, 2);
+  assert.equal(page.charts.filter(chart => chart.overview !== false).length, 1);
   assert.ok(!page.charts.some(chart => ["sparta-target", "delays-Lama Keterlambatan", "deadlines-Arah Perubahan", "postponed-Pengukuran vs Target Lama"].includes(chart.id)));
   assert.ok(!findAnalysisPage("scientific","cmc").charts.some(chart=>chart.id === "mrb-cmc-profile"));
   assert.ok(!findAnalysisPage("services","laboratories").charts.some(chart=>chart.id === "sparta-target"));
@@ -180,7 +180,7 @@ test("2026 sources and links retain period without mixing survey patterns or pos
   assert.deepEqual(survey.charts.filter(chart => chart.overview !== false && chart.source.metric === "answers"), []);
   assert.deepEqual(survey.charts.filter(chart => chart.source.metric === "scores").map(chart => chart.source.form), ["p19", "p10", "p9"]);
   const postponed = findAnalysisPage("services","turnaround-time").charts.filter(chart => chart.source.direction === "postponed");
-  assert.deepEqual(postponed.map(chart => chart.group),["Pelaksana individu","Indikasi tahap saat pengunduran","Bidang","Kelompok Alasan","Pelaksana tercatat pada alat","Alasan","Bulan","Kelompok tambahan target"]);
+  assert.deepEqual(postponed.map(chart => chart.group),["Pelaksana individu","Bidang","Pelaksana tercatat pada alat","Alasan","Bulan","Kelompok tambahan target"]);
   for (const chart of [...postponed, ...survey.charts.filter(chart => chart.source.form)]) {
     assert.equal(new URL(dashboardDestination(chart.source,chart.group),"https://portal.test").searchParams.get("chart"),chart.id);
   }
@@ -258,8 +258,8 @@ test("automatic recap preserves survey versions, postponed events and undated so
     assert.equal(new URL(analysisDetailPath(surveyPage, detail), "https://portal.test").searchParams.get("chart"), id);
   }
   const tat = analysisOverviewGroups(findAnalysisPage("services", "turnaround-time"))[0];
-  assert.deepEqual(tat.charts.filter(chart => chart.source.direction === "postponed").map(chart => chart.group), ["Pelaksana individu", "Indikasi tahap saat pengunduran"]);
-  assert.ok(tat.charts.every(chart=>chart.source.direction === "postponed"));
+  assert.deepEqual(tat.charts.map(chart => chart.source.metric), ["service-stages"]);
+  assert.ok(tat.charts.every(chart=>chart.source.phase === "lab-total"));
   for (const slug of ["key-comparison", "snsu-guideline"]) {
     assert.ok(analysisOverviewGroups(findAnalysisPage("scientific", slug)).every(group => group.year === "0"), slug);
   }

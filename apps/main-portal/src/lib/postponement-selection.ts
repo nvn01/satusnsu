@@ -27,7 +27,9 @@ export function readPostponementSelection(raw = ""): PostponementSelection {
     if (!postponementSorts.some(item => item.value === selection.sort)) selection.sort = "newest";
     if (!postponementOrderKinds.some(item => item === selection.orderKind)) selection.orderKind = "";
     if (selection.person !== unrecordedExecutor && !/^\d{1,40}$/.test(selection.person)) selection.person = "";
-    if (!["waiting-measurement", "measurement", "report", "verification", "approval", "authorization", "same-day", "insufficient", "before-lab", "date-order", "after-authorization"].includes(selection.stage)) selection.stage = "";
+    // Retired inferred-stage/reason-group links must not leave hidden filters.
+    selection.stage = "";
+    selection.reason = "";
   } catch { /* An invalid shared URL opens the unfiltered overview. */ }
   return selection;
 }
@@ -36,7 +38,6 @@ export function postponementTableSelection(selection: PostponementSelection) {
   const filters: Record<string, string[]> = {};
   if (selection.orderKind) filters["Jenis Order"] = [selection.orderKind];
   if (selection.executor) filters["Pelaksana tercatat pada alat"] = [selection.executor === unrecordedExecutor ? "" : selection.executor];
-  if (selection.reason) filters["Kelompok Alasan"] = [selection.reason];
   return { search: selection.query, executorName: selection.name, executorId: selection.person, stage: selection.stage, eventSort: selection.sort, filters, bounds: {}, range: { from: "", to: "" } };
 }
 

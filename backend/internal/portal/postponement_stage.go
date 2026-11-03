@@ -46,17 +46,7 @@ var postponementStages = []struct {
 	Code, Label string
 	Certain     bool
 }{
-	{"waiting-measurement", "Menunggu pengukuran", true},
-	{"measurement", "Pengukuran", true},
-	{"report", "Penyusunan laporan", true},
-	{"verification", "Verifikasi", true},
-	{"approval", "Persetujuan", true},
-	{"authorization", "Pengesahan", true},
-	{"same-day", "Peralihan tahap pada tanggal sama", false},
-	{"insufficient", "Tanggal belum cukup untuk satu tahap", false},
-	{"before-lab", "Sebelum penerimaan lab (rentang luas)", false},
-	{"date-order", "Urutan tanggal perlu diperiksa", false},
-	{"after-authorization", "Sesudah tanggal pengesahan tersimpan", false},
+	{"not-attributed", "Penanggung jawab tidak diatribusikan", false},
 }
 
 func stageIndication(code, evidence string) postponementStage {
@@ -76,8 +66,8 @@ func sourceMilestone(label, raw string) deadlineMilestone {
 	return deadlineMilestone{label, date}
 }
 
-// Only strictly neighboring milestone intervals support a single indication.
-// Missing dates are never bridged, and date-only ties never imply within-day order.
+// A date snapshot is not a handoff/return event log. Preserve its parameters but
+// do not reconstruct an active role, responsibility or delay from their order.
 func indicatePostponementStage(item deadlineEvent) (postponementStage, []deadlineMilestone) {
 	core := []deadlineMilestone{
 		sourceMilestone("Penerimaan lab", item.ReceivedLab),
@@ -89,37 +79,7 @@ func indicatePostponementStage(item deadlineEvent) (postponementStage, []deadlin
 		sourceMilestone("Pengesahan sumber", item.SourceAuthorized),
 	}
 	milestones := append([]deadlineMilestone{sourceMilestone("Registrasi", item.Registered), sourceMilestone("Konfirmasi", item.Confirmation), sourceMilestone("Penerimaan UPK", item.ReceivedUPK)}, core...)
-	event := sourceMilestone("Perubahan target", item.Day).Date
-	if event == "" {
-		return stageIndication("insufficient", "Tanggal kejadian belum tersedia atau perlu diperiksa."), milestones
-	}
-	last := ""
-	for _, milestone := range core {
-		if milestone.Date != "" {
-			if last > milestone.Date {
-				return stageIndication("date-order", "Ada tanggal milestone yang berlawanan dengan urutan alur. Tidak ditetapkan ke satu tahap."), milestones
-			}
-			last = milestone.Date
-		}
-	}
-	for _, milestone := range core {
-		if milestone.Date == event {
-			return stageIndication("same-day", "Tanggal perubahan sama dengan satu atau lebih milestone. Jam dan urutan dalam hari yang sama tidak tersedia."), milestones
-		}
-	}
-	if end := core[len(core)-1].Date; end != "" && event > end {
-		return stageIndication("after-authorization", "Perubahan tercatat sesudah tanggal pengesahan sumber pada snapshot; perlu ditinjau, bukan tahap aktif yang pasti."), milestones
-	}
-	for i := 0; i+1 < len(core); i++ {
-		a, b := core[i], core[i+1]
-		if a.Date != "" && b.Date != "" && a.Date < event && event < b.Date {
-			return stageIndication(postponementStages[i].Code, fmt.Sprintf("%s (%s) < perubahan (%s) < %s (%s). Indikasi dari dua milestone bertetangga pada snapshot.", a.Label, a.Date, event, b.Label, b.Date)), milestones
-		}
-	}
-	if core[0].Date != "" && event < core[0].Date {
-		return stageIndication("before-lab", "Perubahan mendahului penerimaan lab. Rincian registrasi/konfirmasi/persetujuan awal belum cukup untuk satu tahap pasti."), milestones
-	}
-	return stageIndication("insufficient", "Tidak tersedia dua milestone bertetangga yang membatasi tanggal perubahan secara ketat. Tanggal kosong tidak dianggap nol."), milestones
+	return stageIndication("not-attributed", "Tanggal snapshot tidak memuat log serah-terima, keputusan dan pengembalian setiap putaran. Peran atau penyebab keterlambatan tidak ditetapkan."), milestones
 }
 
 // Source IDs, never concatenated names, define a person. Missing IDs remain
@@ -175,14 +135,14 @@ func enrichPostponementRow(data *tableData, item deadlineEvent) {
 	row.Groups[postponementPersonGroup] = strings.Join(membership, "; ")
 	row.Groups[postponementStageGroup] = stage.Label
 	fields := map[string]string{
-		postponementPersonGroup:            row.Groups[postponementPersonGroup],
-		postponementStageGroup:             stage.Label,
-		"Dasar indikasi tahap":             stage.Evidence,
-		"Pemetaan peran tahap (sementara)": "Verifikasi → penyelia; persetujuan → kepala lab; pengesahan → direktur. Asumsi awal pengguna, dapat direvisi; bukan identitas pengubah atau bukti penyebab.",
-		"Dasar relasi pelaksana":           "Penugasan tersimpan pada permohonan yang sama; tidak membuktikan penugasan saat setiap kejadian atau siapa yang mengubah target. Event bersama dihitung satu kali per ID pelaksana, sehingga total per orang tidak aditif.",
-		"Status detail sumber (snapshot)":  item.StatusDetail,
-		"Persetujuan (literal sumber)":     item.Approval,
-		"Konfirmasi (literal sumber)":      item.Confirmation,
+		postponementPersonGroup:           row.Groups[postponementPersonGroup],
+		postponementStageGroup:            stage.Label,
+		"Dasar indikasi tahap":            stage.Evidence,
+		"Dasar atribusi peran":            "Tidak ditetapkan; tanggal snapshot dan penugasan bukan log serah-terima/keputusan/pengembalian tiap peran.",
+		"Dasar relasi pelaksana":          "Penugasan tersimpan pada permohonan yang sama; tidak membuktikan penugasan saat setiap kejadian atau siapa yang mengubah target. Event bersama dihitung satu kali per ID pelaksana, sehingga total per orang tidak aditif.",
+		"Status detail sumber (snapshot)": item.StatusDetail,
+		"Persetujuan (literal sumber)":    item.Approval,
+		"Konfirmasi (literal sumber)":     item.Confirmation,
 	}
 	for _, milestone := range milestones {
 		fields["Tanggal "+milestone.Label+" (snapshot)"] = milestone.Date

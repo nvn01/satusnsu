@@ -20,7 +20,7 @@ export default function PostponementRegister({ rows, total, start }: { rows: Rec
         </summary>
         <div className={styles.body}>
           <p className={styles.instrument}><strong>{field(row, "Alat") || "Alat belum tercatat"}</strong><span>Registrasi {field(row, "No. Registrasi") || "belum tercatat"} · Alat SPARTA {field(row, "ID Alat SPARTA") || "belum tercatat"}</span></p>
-          <p className={styles.fullReason}>{field(row, "Alasan") || "Alasan belum diisi"}<small>{field(row, "Kelengkapan Alasan")} · {field(row, "Kelompok Alasan")} (olahan)</small></p>
+          <p className={styles.fullReason}>{field(row, "Alasan") || "Alasan belum diisi"}</p>
           {row.postponement && <section className={styles.stageEvidence} aria-label="Bukti indikasi tahap"><h4>{row.postponement.stage.label}</h4><p>{row.postponement.stage.evidence}</p><ol className={styles.milestones}>{row.postponement.milestones.map(milestone => <li key={milestone.label}><span>{milestone.label}</span><strong>{day(milestone.date)}</strong></li>)}</ol><p>Verifikasi → penyelia; persetujuan → kepala lab; pengesahan → direktur: pemetaan awal yang dapat direvisi. Tanggal adalah snapshot, bukan log workflow lengkap atau identitas pengubah.</p></section>}
           <dl>
             <div><dt>Target lama → baru</dt><dd>{day(field(row, "Target Lama"))} → {day(field(row, "Target Baru"))}</dd></div>

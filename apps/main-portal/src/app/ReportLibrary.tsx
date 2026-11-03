@@ -77,7 +77,7 @@ function CompleteReportDownloads({ profile, onBusyChange }: { profile: "mrb" | "
 }
 
 function ReportComposer({ profile }: { profile: "mrb" | "tk" | "deputy" }) {
-  const [mode, setMode] = useState<"single" | "combined" | "complete">("single");
+  const [mode, setMode] = useState<"single" | "combined" | "complete">("complete");
   const [category, setCategory] = useState("");
   const [completeBusy, setCompleteBusy] = useState(false);
   const [year, setYear] = useState("2026");
@@ -136,7 +136,7 @@ function ReportComposer({ profile }: { profile: "mrb" | "tk" | "deputy" }) {
   return <section className={styles.composer} aria-labelledby="report-composer-title">
     <header className={styles.composerHeading}><h1 id="report-composer-title">Pelaporan</h1></header>
     <div className={styles.modes} role="group" aria-label="Jenis laporan">
-      {([['single','Per submenu'],['combined','Gabungkan'],['complete','Laporan lengkap']] as const).map(([value,label]) => <button type="button" key={value} aria-pressed={mode === value} disabled={exporting || completeBusy} onClick={() => { setMode(value); setStatus(""); setExportError(""); }}>{label}</button>)}
+      {([['complete','Laporan lengkap'],['single','Per submenu'],['combined','Gabungkan']] as const).map(([value,label]) => <button type="button" key={value} aria-pressed={mode === value} disabled={exporting || completeBusy} onClick={() => { setMode(value); setStatus(""); setExportError(""); }}>{label}</button>)}
     </div>
     {mode === "complete" ? <CompleteReportDownloads profile={profile} onBusyChange={setCompleteBusy} /> : <>
       <div className={styles.filters}>

@@ -3,14 +3,14 @@ import { test } from "node:test";
 import { axisTicks, medianInsight, monthlyInsight, monthTickIndices, personInsight, stageInsight, wrapInsightLabel } from "../src/lib/postponement-insights.ts";
 
 test("findings follow the current cohort and do not invent a unique leader on ties", () => {
-  assert.equal(stageInsight({ events: 2, stages: [{ label: "Verifikasi", certain: true, events: 2 }, { label: "Pengukuran", certain: true, events: 0 }] }), "Verifikasi paling sering terindikasi");
-  assert.equal(stageInsight({ events: 2, stages: [{ label: "A", certain: true, events: 1 }, { label: "B", certain: true, events: 1 }] }), "2 tahap sama sering terindikasi");
+  assert.equal(stageInsight({ events: 2, stages: [{ label: "Verifikasi", certain: true, events: 2 }, { label: "Pengukuran", certain: true, events: 0 }] }), "Penanggung jawab tidak diatribusikan");
+  assert.equal(stageInsight({ events: 2, stages: [{ label: "A", certain: true, events: 1 }, { label: "B", certain: true, events: 1 }] }), "Penanggung jawab tidak diatribusikan");
   assert.equal(monthlyInsight({ monthly: [{ month: "2026-03", events: 3 }, { month: "2026-04", events: 3 }] }), "2 bulan mencatat puncak 3 pengunduran");
 });
 
 test("executor findings remain neutral for one leader and tied counts", () => {
   for (const people of [[{ name: "Ahmad Badrus Soleh", events: 78 }], [{ name: "A", events: 2 }, { name: "B", events: 2 }]]) {
-    assert.equal(personInsight(people), "Kejadian pengunduran per pelaksana");
+    assert.equal(personInsight(people), "Perubahan target pada penugasan tercatat");
   }
 });
 
@@ -35,7 +35,7 @@ test("monthly findings distinguish years and describe observed counts, never a p
 
 test("empty and unidentifiable cohorts have no stale median or stage finding", () => {
   assert.equal(stageInsight({ events: 0, stages: [] }), "Belum ada kejadian pengunduran");
-  assert.equal(stageInsight({ events: 3, stages: [{ certain: false, events: 3 }] }), "Tahap belum dapat dipetakan");
+  assert.equal(stageInsight({ events: 3, stages: [{ certain: false, events: 3 }] }), "Penanggung jawab tidak diatribusikan");
   assert.equal(personInsight([]), "Belum ada pelaksana teridentifikasi");
   assert.equal(monthlyInsight({ monthly: [] }), "Belum ada catatan bulanan");
   assert.equal(medianInsight({ medianExtensionDays: null }), "Belum ada selisih target valid");

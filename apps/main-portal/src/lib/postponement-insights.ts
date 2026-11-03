@@ -28,12 +28,11 @@ function leaders<T extends { events: number }>(rows: T[]) {
 
 export function stageInsight(review?: PostponementReview) {
   if (!review?.events) return "Belum ada kejadian pengunduran";
-  const top = leaders(review.stages.filter(stage => stage.certain));
-  return !top.length ? "Tahap belum dapat dipetakan" : top.length === 1 ? top[0].label + " paling sering terindikasi" : `${insightNumber(top.length)} tahap sama sering terindikasi`;
+  return "Penanggung jawab tidak diatribusikan";
 }
 
 export function personInsight(people: PostponementPersonCount[]) {
-  return people.some(person => person.events > 0) ? "Kejadian pengunduran per pelaksana" : "Belum ada pelaksana teridentifikasi";
+  return people.some(person => person.events > 0) ? "Perubahan target pada penugasan tercatat" : "Belum ada pelaksana teridentifikasi";
 }
 
 export function monthTickIndices(length: number, plotWidth: number) {

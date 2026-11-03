@@ -1,5 +1,6 @@
 import { pageDataNotes } from "./analysis-notes.ts";
 import { REQUEST_OUTCOME_CHART } from "./request-outcomes.ts";
+import { servicePhaseDefinitions } from "./service-stages.ts";
 
 export type AnalysisOption = {
   id: string;
@@ -85,10 +86,9 @@ export const analysisPages: AnalysisPage[] = [
   { section: "services", slug: "laboratories", label: "Laboratorium", labEntry: true, charts: laboratoryCharts, note: "Permohonan dan lokasi memakai seluruh tahun sumber SPARTA; sertifikat bulanan memakai ekspor 2026. Riwayat sertifikat dan nilai tagihan memakai sumber serta cutoff masing-masing, yang dapat diperiksa lewat Lihat data. Nilai tagihan belum otomatis menjadi penerimaan kas. Data yang belum tersedia tidak diganti dengan angka perkiraan." },
   { section: "services", slug: "certificate-issued", label: "Sertifikat & penyelesaian", labFilter: true, periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"], charts: [quarterlyCertificates, issuedHistory("history-month-issued", "Sertifikat disahkan per bulan", "Bulan", { chartType: "line" }), issuedHistory("history-labs-issued", "Sertifikat menurut laboratorium", "Bidang", { chartType: "bar" }), issuedHistory("history-year-issued", "Riwayat sertifikat database", "Tahun", { chartId: "history-year", year: 0 }), { ...mrb("certificates", "Sertifikat yang dilaporkan MRB · 2021–2025", "grouped-column"), overview: false }, ...[sparta("sparta-months", "Sertifikat disahkan per bulan · ekspor 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · ekspor 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan · ekspor 2026"), sparta("sparta-status", "Status pada sertifikat · ekspor 2026")].map(chart => ({ ...chart, overview: false }))] },
   { section: "services", slug: "turnaround-time", label: "Turnaround Time", labFilter: true, charts: [
-    postponed("Pelaksana individu", "Kejadian pengunduran target per pelaksana individu"),
-    postponed("Indikasi tahap saat pengunduran", "Indikasi tahap saat target dimundurkan"),
+    ...servicePhaseDefinitions.map(phase => ({ id: "stage-" + phase.code, title: phase.label, source: { view: "services", metric: "service-stages", phase: phase.code, chartType: "bar", year: 0 }, group: "Kelengkapan tanggal", labs: true, years: true, overview: phase.code === "lab-total" })),
+    { ...postponed("Pelaksana individu", "Perubahan target pada penugasan tercatat"), overview: false },
     { ...postponed("Bidang", "Kejadian pengunduran target menurut laboratorium"), overview: false },
-    { ...postponed("Kelompok Alasan", "Kelompok alasan pengunduran target (olahan)"), overview: false },
     { ...postponed("Pelaksana tercatat pada alat", "Pengunduran target · pelaksana dan alasan"), preview: "postponement-register" as const, overview: false },
     { ...postponed("Alasan", "Alasan asli pengunduran target"), overview: false },
     { ...postponed("Bulan", "Kejadian pengunduran per bulan"), overview: false },
@@ -191,7 +191,7 @@ const recap2026Charts: Record<string, readonly string[]> = {
   sni: ["mrb-sni"],
   "human-resources": ["mrb-training"],
   laboratories: ["services-requests-Jenis Layanan-count-", "services-requests-Status Analitik-count-"],
-  "turnaround-time": ["postponed-Bidang", "postponed-Kelompok Alasan", "postponed-Pelaksana tercatat pada alat"],
+  "turnaround-time": ["postponed-Bidang", "postponed-Alasan", "postponed-Pelaksana tercatat pada alat"],
   "backlog-rate": ["services-queue-Bidang-count-", "services-queue-Kelompok Umur-count-"],
   "satisfaction-score": ["survey-scores-p19"],
   customers: ["recap-frequency-count", "recap-contribution-amount"],

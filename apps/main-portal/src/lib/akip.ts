@@ -72,6 +72,7 @@ export function akipScopeLabel(value: string) { return ({ MRB: "SNSU MRB", TK: "
 export function akipReviewState(value: string) {
   return ({ DRAFT: "Draf", PENDING: "Menunggu review", VERIFIED: "Terverifikasi", REJECTED: "Ditolak", PUBLISHED: "Dipublikasikan", NEW: "Baru", CHANGED: "Berubah", SAME: "Sama", CONFLICT: "Konflik", INVALID: "Tidak valid", SKIPPED: "Dilewati", APPLIED: "Diterapkan", PREVIEW: "Pratinjau", READY: "Siap direview", PARTIAL: "Diterapkan sebagian", INSPECTED: "Selesai diperiksa", MISSING: "Belum tersedia" } as Record<string, string>)[value] || value || "Belum diketahui";
 }
+export function akipWorkStatus(value?: string) { return value === "REPORTED" ? "Tercatat pada sumber" : value || "Perkembangan belum dicatat"; }
 export function akipEventLabel(value: string) { return ({ SAVE: "Versi disimpan", SUBMIT: "Diajukan untuk review", REVIEW: "Review dicatat", PUBLISH: "Publikasi dicatat", APPLY: "Impor diterapkan", IMPORT: "Workbook diperiksa" } as Record<string, string>)[value] || akipReviewState(value); }
 export function akipDate(value?: string | null) {
   if (!value) return "Belum diketahui";

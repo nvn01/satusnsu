@@ -143,3 +143,17 @@
 .workQueue .sectionHead{margin-bottom:12px}
 .workQueue table{margin:0}
 .registerScroll{overflow:auto}
+.form,.fields,.observationEntry,.entryScroll{min-width:0;max-width:100%}
+@media(max-width:700px){
+ .entryTable{min-width:0;display:block}
+ .entryTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .entryTable tbody{display:block}
+ .entryTable tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--sistu-line,#dce6eb);border-radius:5px;padding:10px;margin-bottom:10px;gap:10px}
+ .entryTable td{display:block;min-width:0;border:0;padding:0}
+ .entryTable td:first-child{grid-column:1/-1}
+ .entryTable td:last-child{grid-column:1/-1}
+ .entryTable td::before{content:attr(data-label);display:block;font-size:11px;color:var(--sistu-muted,#526879);margin-bottom:5px}
+ .entryTable td:last-child::before{display:none}
+ .entryTable td input,.entryTable td:first-child input{min-width:0;width:100%;box-sizing:border-box}
+ .entryTable td:last-child button{min-height:38px}
+}

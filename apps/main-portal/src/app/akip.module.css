@@ -149,4 +149,22 @@
   .pagination{align-items:flex-start;flex-direction:column}.pagination nav{width:100%;justify-content:space-between;gap:7px}.pagination nav button{font-size:12px}
 }
 @media(max-width:1100px){.summaryNumbers>div{padding:15px}.overviewColumns{grid-template-columns:1fr;gap:18px}.organizationRow{padding:16px 18px}.filterHint{display:none}.registerTools .actions{margin-left:0}.searchField{max-width:none}.table .indicatorName{min-width:250px}.rowAction{white-space:normal}}
+.workTable tbody tr:hover{background:#f8fbfc}
+@media(max-width:600px){
+ .page .header{flex-direction:row;align-items:center;flex-wrap:nowrap}
+ .page .header .actions{flex-shrink:0}
+ .page .workTable,.workTable thead,.workTable tbody{display:block;width:100%;min-width:0}
+ .workTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .workTable tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--line);padding-bottom:8px}
+ .workTable tbody tr:last-child{border-bottom:0}
+ .workTable td{display:block;min-width:0;border-bottom:0;padding:10px 12px 5px;white-space:normal;font-size:12px}
+ .page .workTable .titleCell{grid-column:1/-1;min-width:0;width:auto;background:#f6fafc;padding:12px}
+ .workTable .titleCell strong{font-size:13px;line-height:1.6}
+ .workTable td:not(:first-child)::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;margin-bottom:4px}
+ .workTable td:last-child{grid-column:1/-1;padding-top:9px;padding-bottom:7px}
+ .workTable td:last-child::before{display:none}
+ .workTable td:last-child button{min-height:38px}
+ .workTable .valueCell{text-align:left;min-width:0}
+ .workTable .actions{justify-content:flex-start}
+}
 @media(max-width:600px){.page{padding:2px 0 6px}.page h1{font-size:22px}.page .header{align-items:flex-start;gap:12px;margin-bottom:15px}.header .subtle{font-size:12px}.page .filters{margin-bottom:18px;gap:10px}.page .filters label,.page .filters label:first-child{flex:1;min-width:110px}.page .filters label:first-child{flex-basis:100%}.summaryNumbers{grid-template-columns:1fr 1fr}.summaryNumbers>div{padding:13px 12px}.summaryNumbers>div+div{border-left:0}.summaryNumbers>div:nth-child(even){border-left:1px solid var(--line)}.summaryNumbers>div:nth-child(n+3){border-top:1px solid var(--line)}.summaryNumbers strong{font-size:25px}.summaryNumbers span{font-size:12px}.summaryNumbers small{font-size:11px}.reviewNotice{padding:12px}.organizationRow{padding:15px 13px}.rowAction{font-size:0}.rowAction svg{width:18px;height:18px}.surfaceHead{padding:14px 13px}.workLinks a{padding:14px 13px}.workflowNote{gap:8px;font-size:11px}.workflowNote strong{width:100%}.searchField{min-width:100%!important}.statusFilter{width:100%}.registerTools .actions{width:100%;justify-content:flex-start}.page .indicatorTable .indicatorName{min-width:245px}.previewHead{align-items:flex-start}.previewHead button{flex-shrink:0}.detailNav{gap:18px}.panel .detailNav button{font-size:12px}.panel .facts{gap:14px}}

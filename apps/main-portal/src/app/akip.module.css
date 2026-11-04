@@ -6,6 +6,19 @@
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 
 /* AKIP uses the portal canvas directly; each page has one working surface. */
+.dailyWork{margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.dailyWork h2{font-size:19px;line-height:1.4}
+.quickAdd{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 18px}
+.quickAdd button{font-size:12px;min-height:34px;padding:7px 10px}
+.fileLibrary{padding-block:12px}
+.panel .fileLibrary{border:1px solid var(--line);padding:14px;margin:12px 0;border-radius:5px}
+.panel .fileLibrary .tableWrap{max-height:330px;overflow:auto}
+.fileLibrary .upload>.actions{margin-top:14px;justify-content:flex-end}
+.fileLibrary .searchField{max-width:390px}
+.fileLibrary .form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fileLibrary .searchField input{padding-left:11px}
+@media(max-width:600px){.fileLibrary .form{grid-template-columns:1fr}}
+.status[data-state=PENDING]{background:#e9f2fc;color:#285a87}
 .tableWrap{position:relative}
 .table th{overflow-wrap:normal}
 .panel[open]{display:flex;flex-direction:column;overflow:hidden}

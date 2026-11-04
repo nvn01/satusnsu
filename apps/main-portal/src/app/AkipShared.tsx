@@ -7,6 +7,8 @@ import { apiFetch } from "../lib/portal-api";
 import { akipResponse } from "../lib/akip-api";
 import { akipDate, akipDisplayValue, akipFieldLabels, akipPageCount, akipReviewState, akipSafeLink, type AkipData } from "../lib/akip";
 import styles from "./akip.module.css";
+import { akipWorkLabel } from "../lib/akip-work";
+import AkipAttachmentDownload from "./AkipAttachmentDownload";
 
 export function useAkipResource<T>(path: string | null, refresh = 0) {
   const [state, setState] = useState<{ path: string | null; data: T | null; busy: boolean; error: string }>({ path: null, data: null, busy: true, error: "" });
@@ -69,9 +71,10 @@ export function AkipDataFacts({ data, source }: { data: AkipData; source?: strin
   };
   const keys: (keyof AkipData)[] = ["code", "unit", "target", "targetText", "reportedValue", "reportedTextValue", "value", "textValue", "numerator", "denominator", "baseline", "baselineYear", "roCode", "componentCode", "planned", "realized", "laboratory", "status", "startDate", "endDate", "sourceCutoff", "definitionConfirmed", "definition", "basis", "sourceReference", "notes"];
   return <>
+    {data.work && Object.values(data.work).some(Boolean) && <><h3>Pelaksanaan pekerjaan</h3><dl className={styles.facts}>{Object.entries(data.work).filter(([,value]) => value !== "").map(([key,value]) => <div key={key}><dt>{akipWorkLabel(key)}</dt><dd>{value}</dd></div>)}</dl></>}
     <dl className={styles.facts}>{keys.filter(key => data[key] !== undefined && data[key] !== null && data[key] !== "").map(key => <div key={key} className={["definition", "basis", "sourceReference", "notes"].includes(key) ? styles.full : undefined}><dt>{akipFieldLabels[key] || key}</dt><dd>{value(key)}</dd></div>)}</dl>
     {data.fields?.length ? <><h3>Isian pada sumber</h3><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">Isian</th><th scope="col">Nilai tersimpan</th><th scope="col">Sel</th>{data.fields.some(field => field.formula) && <th scope="col">Rumus sumber</th>}</tr></thead><tbody>{data.fields.map((field, index) => <tr key={field.cell + ":" + field.name + ":" + index}><th scope="row">{field.name}</th><td>{field.value || "—"}</td><td className={styles.sourceCells}>{field.cell || "—"}</td>{data.fields?.some(item => item.formula) && <td className={styles.sourceCells}>{field.formula || "—"}</td>}</tr>)}</tbody></table></div></> : null}
-    {data.evidence?.length ? <><div className={styles.sectionHead}><h3>Bukti pendukung</h3></div>{data.evidence.map((proof, index) => <div className={styles.version} key={proof.reference + ":" + index}><p>{akipSafeLink(proof.url) ? <a href={akipSafeLink(proof.url)} target="_blank" rel="noopener noreferrer">{proof.label || "Buka bukti sumber"} ↗</a> : proof.label || "Bukti sumber"}</p><p className={styles.subtle}>{proof.reference || "Referensi belum dicantumkan"}</p></div>)}</> : null}
+    {data.evidence?.length ? <><div className={styles.sectionHead}><h3>Bukti pendukung</h3></div>{data.evidence.map((proof, index) => <div className={styles.version} key={proof.reference + ":" + index}><p>{akipSafeLink(proof.url) ? <a href={akipSafeLink(proof.url)} target="_blank" rel="noopener noreferrer">{proof.label || "Buka bukti sumber"} ↗</a> : proof.label || "Bukti sumber"}</p><p className={styles.subtle}>{proof.reference || "Referensi belum dicantumkan"}</p>{proof.attachmentId && <AkipAttachmentDownload id={proof.attachmentId} />}</div>)}</> : null}
     {source && <p className={styles.sourceNote}>Sumber: {source}</p>}
   </>;
 }

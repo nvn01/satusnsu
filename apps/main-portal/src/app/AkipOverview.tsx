@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { ArrowRight, FileSpreadsheet, FolderOpen, ListChecks } from "lucide-react";
-import { akipHref, akipScopeLabel, type AkipFilters, type AkipSummary } from "../lib/akip";
+import { akipHref, akipScopeLabel, type AkipFilters, type AkipSummary, type AkipKind } from "../lib/akip";
 import { akipIndicatorCoverage, akipPeriodLabel } from "../lib/akip-presentation";
 import styles from "./akip.module.css";
+import AkipDailyWork from "./AkipDailyWork";
 
-export default function AkipOverview({ summary, filters }: { summary: AkipSummary; filters: AkipFilters }) {
+export default function AkipOverview({ summary, filters, kinds, onChanged }: { summary: AkipSummary; filters: AkipFilters; kinds: AkipKind[]; onChanged: () => void }) {
   const operational = !summary.access.aggregateOnly;
   const scopes = filters.scope ? [filters.scope] : summary.access.scopes;
   const counts = summary.counts;
   const coverage = akipIndicatorCoverage(summary.indicators), pendingIndicators = coverage.unpublished;
   return <>
+    {operational && <AkipDailyWork key={akipHref("overview",filters)} access={summary.access} filters={filters} kinds={kinds} onChanged={onChanged} />}
     <section className={styles.publicationState} aria-labelledby="akip-publication-heading" data-pending={operational && pendingIndicators > 0}>
       <div>
         <h2 id="akip-publication-heading">{counts.published === 0 ? "Capaian belum dipublikasikan" : "Publikasi kinerja tersedia"}</h2>

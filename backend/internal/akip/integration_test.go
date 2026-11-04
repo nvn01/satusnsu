@@ -40,7 +40,8 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal("invalid isolated database configuration")
 	}
 	name := cfg.ConnConfig.Database
-	if !strings.HasPrefix(name, "akip_test") && !strings.HasPrefix(name, "p02_test") {
+	ciDatabase := os.Getenv("GITHUB_ACTIONS") == "true" && name == "satusnsu_ci" && (cfg.ConnConfig.Host == "localhost" || cfg.ConnConfig.Host == "127.0.0.1")
+	if !ciDatabase && !strings.HasPrefix(name, "akip_test") && !strings.HasPrefix(name, "p02_test") {
 		t.Fatal("refusing AKIP tests outside akip_test*/p02_test* database")
 	}
 	pool, e := pgxpool.NewWithConfig(context.Background(), cfg)

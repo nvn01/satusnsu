@@ -31,6 +31,7 @@ func sourceFingerprint(d Data) string {
 	d.Baseline = nil
 	d.BaselineYear = nil
 	d.Evidence = nil
+	d.Work = nil
 	return fingerprint(d)
 }
 func compareCandidate(x ImportRow, existing Record) ImportRow {
@@ -38,7 +39,7 @@ func compareCandidate(x ImportRow, existing Record) ImportRow {
 	x.BaseRevision = existing.Revision
 	before := existing.Data
 	x.Before = &before
-	if x.Status == "INVALID" || x.Status == "CONFLICT" {
+	if x.Status == "INVALID" || x.Status == "CONFLICT" || x.After == nil {
 		return x
 	}
 	baseline := before
@@ -50,6 +51,24 @@ func compareCandidate(x ImportRow, existing Record) ImportRow {
 	} else {
 		x.Status = "CHANGED"
 		x.Warnings = append(x.Warnings, "Perubahan sumber menjadi versi draf baru; publikasi sebelumnya tetap tersedia sampai versi baru diverifikasi.")
+	}
+	// Preserve native work and proofs when a new imported snapshot is applied.
+	x.After.Work = existing.Data.Work
+	seen := map[string]bool{}
+	proofs := []Evidence{}
+	for _, items := range [][]Evidence{x.After.Evidence, existing.Data.Evidence} {
+		for _, proof := range items {
+			key := digest(proof)
+			if !seen[key] {
+				proofs = append(proofs, proof)
+				seen[key] = true
+			}
+		}
+	}
+	x.After.Evidence = proofs
+	if len(proofs) > 30 {
+		x.Status = "INVALID"
+		x.Errors = append(x.Errors, "Bukti gabungan melampaui 30; tinjau rekaman sebelum menerapkan sumber baru.")
 	}
 	return x
 }

@@ -40,6 +40,9 @@ func remember(ctx context.Context, tx pgx.Tx, requestID, actorID, kind, hash, re
 	return e
 }
 func appendVersion(ctx context.Context, tx pgx.Tx, a actor, id string, in Input, sourceRow *int64) (string, string, int, error) {
+	if e := validateAttachments(ctx, tx, in.Scope, in.Data.Evidence); e != nil {
+		return "", "", 0, e
+	}
 	if id == "" {
 		key := in.SourceKey
 		if key == "" {

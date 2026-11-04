@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, FileCheck, Pencil, X } from "lucide-react";
+import { Check, FileCheck, Pencil, Send, X } from "lucide-react";
 import { akipDownload, akipMutation } from "../lib/akip-api";
 import { akipDate, akipEventLabel, akipScopeLabel, type AkipIndicator, type AkipRecord, type AkipRecordDetail, akipRecordValues, akipDisplayValue } from "../lib/akip";
 import { AkipDataFacts, AkipMessage, AkipPanel, AkipStatus, useAkipRequestIdentity, useAkipResource } from "./AkipShared";
@@ -28,15 +28,15 @@ export default function AkipRecordDetails({ id, onClose, onEdit, onChanged }: { 
     catch (cause) { setError(cause instanceof Error ? cause.message : "Sumber belum dapat diunduh."); }
     finally { setBusy(false); }
   }
-  async function action(decision: "VERIFIED" | "REJECTED" | "PUBLISH") {
+  async function action(decision: "VERIFIED" | "REJECTED" | "PUBLISH" | "SUBMIT") {
     if (!data || !current || busy) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const path = `/api/akip/versions/${current.id}/${decision === "PUBLISH" ? "publish" : "review"}`;
-      const payload = { revision: data.record.revision, note: note.trim(), ...(decision === "PUBLISH" ? {} : { decision }) };
+      const path = `/api/akip/versions/${current.id}/${decision === "PUBLISH" ? "publish" : decision === "SUBMIT" ? "submit" : "review"}`;
+      const payload = { revision: data.record.revision, note: note.trim(), ...(["PUBLISH","SUBMIT"].includes(decision) ? {} : { decision }) };
       await akipMutation(path, { ...payload, requestId: requestIdentity(path, payload) });
       setNote(""); setRefresh(value => value + 1); onChanged();
-      setMessage(decision === "PUBLISH" ? "Versi terverifikasi sudah dipublikasikan." : decision === "VERIFIED" ? "Hasil review tersimpan sebagai terverifikasi." : "Hasil review tersimpan sebagai ditolak.");
+      setMessage(decision === "SUBMIT" ? "Versi ini telah diajukan untuk review AKIP." : decision === "PUBLISH" ? "Versi terverifikasi sudah dipublikasikan." : decision === "VERIFIED" ? "Hasil review tersimpan sebagai terverifikasi." : "Hasil review tersimpan sebagai ditolak.");
     } catch (cause) { if (!(cause instanceof DOMException && cause.name === "AbortError")) setError(cause instanceof Error ? cause.message : "Tindakan belum dapat diproses."); }
     finally { setBusy(false); }
   }
@@ -49,7 +49,7 @@ export default function AkipRecordDetails({ id, onClose, onEdit, onChanged }: { 
       <p className={styles.detailTitle}>{data.record.title}</p>
       <div className={styles.toolbar}><AkipStatus value={data.record.state} />{data.access.canEdit && <button type="button" disabled={busy || resource.busy} onClick={() => onEdit(data.record)}><Pencil size={14} aria-hidden="true" />Koreksi / versi baru</button>}</div>
       <nav className={styles.detailNav} aria-label="Bagian rincian rekaman">{([{ code: "data", label: "Data & sumber" }, { code: "review", label: "Review" }, { code: "history", label: "Riwayat" }] as const).map(item => <button type="button" key={item.code} aria-pressed={view === item.code} disabled={busy} onClick={() => setView(item.code)}>{item.label}</button>)}</nav>
-      {view === "data" && <><AkipDataFacts data={data.record.data} source={data.record.source} />{current?.sourceFileUrl && <div className={styles.panelFooter}><button type="button" disabled={busy} onClick={() => void downloadSource(current.sourceFileUrl!, current.sequence)}>Unduh workbook sumber</button><button type="button" className={styles.primary} onClick={() => setView("review")}>Lanjut ke review</button></div>}</>}
+      {view === "data" && <><AkipDataFacts data={data.record.data} source={data.record.source} /><div className={styles.panelFooter}>{current?.sourceFileUrl && <button type="button" disabled={busy} onClick={() => void downloadSource(current.sourceFileUrl!, current.sequence)}>Unduh workbook sumber</button>}{data.access.canEdit && data.record.state === "DRAFT" && <button type="button" className={styles.primary} disabled={busy || resource.busy} onClick={() => void action("SUBMIT")}><Send size={14} aria-hidden="true" />Ajukan review</button>}{(canReview || canPublish) && <button type="button" onClick={() => setView("review")}>Buka review</button>}</div>{data.record.state === "PENDING" && <p className={styles.notice}>Menunggu review AKIP. Perubahan isi akan membuat draf versi baru.</p>}{data.record.state === "REJECTED" && <p className={styles.notice}>Periksa catatan review, lalu perbarui rekaman dan ajukan versi baru.</p>}</>}
       {view === "review" && <><div className={styles.reviewContext}><h3>Periksa sebelum menetapkan hasil</h3><p>Pastikan nilai, definisi, periode, dan bukti pada bagian Data & sumber sudah sesuai. Publikasi akan membuat versi terverifikasi tersedia bagi pimpinan.</p><button type="button" onClick={() => setView("data")}>Lihat data & sumber</button></div>
       {(canReview || canPublish) ? <form className={styles.reviewForm} onSubmit={event => { event.preventDefault(); void action(canPublish ? "PUBLISH" : "VERIFIED"); }}>
         <h3>{canPublish ? "Publikasi versi terverifikasi" : "Review versi terkini"}</h3>

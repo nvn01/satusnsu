@@ -231,6 +231,7 @@ model User {
   subscopeMappingHistory SubscopeMappingHistory[]
 
   akipVersions AkipRecordVersion[]
+  akipAttachments AkipAttachment[]
   akipReviews AkipReview[]
   akipPublications AkipPublication[]
   akipApplications AkipImportApplied[]
@@ -1921,6 +1922,24 @@ model ManualUPAction {
   @@map("manual_up_tindakan")
 }
 
+model AkipAttachment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope String @map("cakupan") @db.VarChar(8)
+  year Int @map("tahun")
+  title String @map("judul") @db.VarChar(240)
+  fileName String @map("nama_berkas") @db.VarChar(180)
+  mediaType String @map("jenis_media") @db.VarChar(150)
+  checksum String @map("checksum_sha256") @db.Char(64)
+  size Int @map("ukuran_bita")
+  content Bytes @map("isi") @db.ByteA
+  actorId String @map("aktor_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@unique([scope,year,checksum])
+  @@index([year,scope,recordedAt(sort:Desc),id],map:"akip_berkas_filter_idx")
+  @@map("akip_berkas")
+}
+
 model AkipRecord {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   kind String @map("jenis") @db.VarChar(32)
@@ -2048,6 +2067,7 @@ model AkipAction {
   version AkipRecordVersion? @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   batch ImportBatch? @relation(fields:[batchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   @@index([recordId,recordedAt(sort:Desc)],map:"akip_tindakan_rekaman_idx")
+  @@index([versionId,kind],map:"akip_tindakan_versi_idx")
   @@map("akip_tindakan")
 }
 

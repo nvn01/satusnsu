@@ -25,9 +25,10 @@ var Kinds = []Kind{
 }
 
 type Evidence struct {
-	Label     string `json:"label"`
-	URL       string `json:"url,omitempty"`
-	Reference string `json:"reference"`
+	Label        string `json:"label"`
+	URL          string `json:"url,omitempty"`
+	Reference    string `json:"reference"`
+	AttachmentID string `json:"attachmentId,omitempty"`
 }
 type Field struct {
 	Name    string `json:"name"`
@@ -36,35 +37,36 @@ type Field struct {
 	Formula string `json:"formula,omitempty"`
 }
 type Data struct {
-	Title               string     `json:"title"`
-	Code                string     `json:"code,omitempty"`
-	Unit                string     `json:"unit,omitempty"`
-	Target              *float64   `json:"target"`
-	TargetText          string     `json:"targetText,omitempty"`
-	ReportedValue       *float64   `json:"reportedValue"`
-	ReportedTextValue   string     `json:"reportedTextValue,omitempty"`
-	Value               *float64   `json:"value"`
-	TextValue           string     `json:"textValue,omitempty"`
-	Numerator           *float64   `json:"numerator"`
-	Denominator         *float64   `json:"denominator"`
-	Baseline            *float64   `json:"baseline"`
-	BaselineYear        *int       `json:"baselineYear,omitempty"`
-	Definition          string     `json:"definition,omitempty"`
-	DefinitionConfirmed bool       `json:"definitionConfirmed"`
-	Basis               string     `json:"basis,omitempty"`
-	SourceCutoff        string     `json:"sourceCutoff,omitempty"`
-	SourceReference     string     `json:"sourceReference"`
-	Notes               string     `json:"notes,omitempty"`
-	Status              string     `json:"status,omitempty"`
-	StartDate           string     `json:"startDate,omitempty"`
-	EndDate             string     `json:"endDate,omitempty"`
-	Laboratory          string     `json:"laboratory,omitempty"`
-	ROCode              string     `json:"roCode,omitempty"`
-	ComponentCode       string     `json:"componentCode,omitempty"`
-	Planned             *float64   `json:"planned"`
-	Realized            *float64   `json:"realized"`
-	Evidence            []Evidence `json:"evidence"`
-	Fields              []Field    `json:"fields"`
+	Title               string            `json:"title"`
+	Code                string            `json:"code,omitempty"`
+	Unit                string            `json:"unit,omitempty"`
+	Target              *float64          `json:"target"`
+	TargetText          string            `json:"targetText,omitempty"`
+	ReportedValue       *float64          `json:"reportedValue"`
+	ReportedTextValue   string            `json:"reportedTextValue,omitempty"`
+	Value               *float64          `json:"value"`
+	TextValue           string            `json:"textValue,omitempty"`
+	Numerator           *float64          `json:"numerator"`
+	Denominator         *float64          `json:"denominator"`
+	Baseline            *float64          `json:"baseline"`
+	BaselineYear        *int              `json:"baselineYear,omitempty"`
+	Definition          string            `json:"definition,omitempty"`
+	DefinitionConfirmed bool              `json:"definitionConfirmed"`
+	Basis               string            `json:"basis,omitempty"`
+	SourceCutoff        string            `json:"sourceCutoff,omitempty"`
+	SourceReference     string            `json:"sourceReference"`
+	Notes               string            `json:"notes,omitempty"`
+	Status              string            `json:"status,omitempty"`
+	StartDate           string            `json:"startDate,omitempty"`
+	EndDate             string            `json:"endDate,omitempty"`
+	Laboratory          string            `json:"laboratory,omitempty"`
+	ROCode              string            `json:"roCode,omitempty"`
+	ComponentCode       string            `json:"componentCode,omitempty"`
+	Planned             *float64          `json:"planned"`
+	Realized            *float64          `json:"realized"`
+	Evidence            []Evidence        `json:"evidence"`
+	Fields              []Field           `json:"fields"`
+	Work                map[string]string `json:"work,omitempty"`
 }
 type Record struct {
 	ID             string `json:"id"`
@@ -220,7 +222,7 @@ func (d Data) validate(kind string, publish bool) error {
 	if strings.TrimSpace(d.Title) == "" || len([]rune(d.Title)) > 2000 {
 		return fail(400, "Judul wajib diisi dan paling panjang 2000 karakter")
 	}
-	if len(d.Fields) > 100 || len(d.Evidence) > 30 {
+	if len(d.Fields) > 100 || len(d.Evidence) > 30 || len(d.Work) > 40 {
 		return fail(400, "Terlalu banyak kolom atau bukti dalam satu rekaman")
 	}
 	raw, e := json.Marshal(d)
@@ -255,6 +257,9 @@ func (d Data) validate(kind string, publish bool) error {
 		return fail(400, "Tanggal akhir mendahului tanggal awal")
 	}
 	for _, v := range d.Evidence {
+		if v.AttachmentID != "" && !uuidPattern.MatchString(v.AttachmentID) {
+			return fail(400, "Identitas berkas bukti tidak valid")
+		}
 		if strings.TrimSpace(v.Reference) == "" || len(v.Reference) > 4000 || strings.ContainsRune(v.Label+v.Reference+v.URL, 0) {
 			return fail(400, "Bukti memerlukan referensi sumber yang valid")
 		}
@@ -263,6 +268,11 @@ func (d Data) validate(kind string, publish bool) error {
 			if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 				return fail(400, "Tautan bukti harus HTTPS yang valid")
 			}
+		}
+	}
+	for key, value := range d.Work {
+		if !workKeyPattern.MatchString(key) || len([]rune(value)) > 4000 || strings.ContainsRune(value, 0) {
+			return fail(400, "Isian pekerjaan tidak valid atau terlalu panjang")
 		}
 	}
 	for _, v := range d.Fields {

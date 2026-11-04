@@ -41,7 +41,7 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
     { section: "akip", slug: "ro", label: "Rencana & Realisasi", charts: [] },
     { section: "akip", slug: "evidence", label: "Data Dukung", charts: [] },
   ];
-  if (profile === "akip") return [...akip, { section: "akip", slug: "imports", label: "Impor Excel", charts: [] }, manualUPPage];
+  if (profile === "akip") return [...akip, { section: "akip", slug: "documents", label: "Berkas AKIP", charts: [] }, { section: "akip", slug: "imports", label: "Impor Excel", charts: [] }, manualUPPage];
   const customerCMC: AnalysisPage = { section: "customers", slug: "cmc-coverage", label: "Cakupan pelanggan & CMC", charts: [], labFilter: true, periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"] };
   const sistuPages: AnalysisPage[] = [
     { section: "sistu", slug: "overview", label: "Ringkasan Sistu", charts: [] },

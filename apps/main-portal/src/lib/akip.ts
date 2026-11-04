@@ -1,15 +1,18 @@
-export type AkipSection = "overview" | "indicators" | "ro" | "evidence" | "imports";
+export type AkipSection = "overview" | "indicators" | "ro" | "evidence" | "documents" | "imports";
 export type AkipAccess = { canRead: boolean; canEdit: boolean; canReview: boolean; canPublish: boolean; aggregateOnly: boolean; scopes: string[] };
 export type AkipKind = { code: string; label: string };
 export type AkipAccessResponse = { access: AkipAccess; years: number[]; kinds: AkipKind[]; templates: { sheet: string; kind: string; description: string }[] };
 export type AkipFilters = { year: number; period: string; scope: string };
-export type AkipEvidence = { label: string; url?: string; reference: string };
+export type AkipEvidence = { label: string; url?: string; reference: string; attachmentId?: string };
+export type AkipAttachment = { id: string; scope: string; year: number; title: string; fileName: string; mediaType: string; checksum: string; size: number; recordedAt: string };
+export type AkipAttachmentList = { rows: AkipAttachment[]; total: number; page: number; pageSize: number };
+export type AkipWorkbench = { counts: Record<string, number>; rows: AkipRecord[] };
 export type AkipData = {
   title: string; code?: string; unit?: string; target?: number | null; targetText?: string; reportedValue?: number | null; reportedTextValue?: string; value?: number | null; textValue?: string;
   numerator?: number | null; denominator?: number | null; baseline?: number | null; baselineYear?: number | null;
   definition?: string; definitionConfirmed?: boolean; basis?: string; sourceCutoff?: string; sourceReference?: string;
   notes?: string; status?: string; startDate?: string; endDate?: string; laboratory?: string; roCode?: string; componentCode?: string;
-  planned?: number | null; realized?: number | null; evidence?: AkipEvidence[]; fields?: { name: string; value: string; cell: string; formula?: string }[];
+  planned?: number | null; realized?: number | null; evidence?: AkipEvidence[]; fields?: { name: string; value: string; cell: string; formula?: string }[]; work?: Record<string, string>;
 };
 export type AkipIndicator = {
   id: string; revision: number; versionId: string; code: string; title: string; scope: string; year: number; period: string; unit: string;
@@ -40,6 +43,7 @@ export const akipSections: { code: AkipSection; label: string; description: stri
   { code: "indicators", label: "Indikator & Review", description: "Periksa target, nilai sumber, dan hasil review PK / IKU." },
   { code: "ro", label: "Rencana & Realisasi", description: "Kelola kegiatan dan anggaran menurut Rincian Output (RO)." },
   { code: "evidence", label: "Data Dukung", description: "Kelola catatan kegiatan dan bukti yang mendukung pelaporan." },
+  { code: "documents", label: "Berkas AKIP", description: "Simpan dan gunakan kembali berkas pendukung pekerjaan." },
   { code: "imports", label: "Impor Excel", description: "Unggah workbook, periksa perubahan, lalu simpan pilihan sebagai draf." },
 ];
 export const akipMonths = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -56,18 +60,19 @@ export function akipFilterIndicators(rows: AkipIndicator[], search: string, stat
 export const akipImportStates = ["NEW", "CHANGED", "SAME", "CONFLICT", "INVALID", "SKIPPED", "APPLIED"] as const;
 export const akipReadonlyAccess: AkipAccess = { canRead: false, canEdit: false, canReview: false, canPublish: false, aggregateOnly: true, scopes: [] };
 export const akipUploadLimit = 16 * 1024 * 1024;
+export const akipAttachmentPath = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? `/api/akip/attachments/${id}/file` : "";
 export const akipFieldLabels: Record<string, string> = {
   title: "Judul", code: "Kode", unit: "Satuan", target: "Target", targetText: "Target kategori", reportedValue: "Nilai terlapor", reportedTextValue: "Kategori terlapor", value: "Nilai tervalidasi", textValue: "Kategori tervalidasi",
   numerator: "Pembilang", denominator: "Penyebut", baseline: "Baseline", baselineYear: "Tahun baseline", definition: "Definisi", definitionConfirmed: "Definisi dikonfirmasi", basis: "Dasar perhitungan",
-  sourceCutoff: "Cakupan sampai", sourceReference: "Referensi sumber", notes: "Catatan", status: "Status pada sumber", startDate: "Tanggal mulai", endDate: "Tanggal akhir", laboratory: "Laboratorium",
-  roCode: "Kode RO", componentCode: "Kode komponen", planned: "Rencana", realized: "Realisasi", evidence: "Bukti pendukung", fields: "Isian sumber",
+  sourceCutoff: "Cakupan sampai", sourceReference: "Referensi sumber", notes: "Catatan", status: "Status pekerjaan", startDate: "Tanggal mulai", endDate: "Tanggal akhir", laboratory: "Laboratorium",
+  roCode: "Kode RO", componentCode: "Kode komponen", planned: "Rencana", realized: "Realisasi", evidence: "Bukti pendukung", fields: "Isian sumber", work: "Isian pekerjaan",
 };
 
 export function akipScopeLabel(value: string) { return ({ MRB: "SNSU MRB", TK: "SNSU TK", SNSU: "Deputi SNSU" } as Record<string, string>)[value] || value || "Seluruh akses"; }
 export function akipReviewState(value: string) {
   return ({ DRAFT: "Draf", PENDING: "Menunggu review", VERIFIED: "Terverifikasi", REJECTED: "Ditolak", PUBLISHED: "Dipublikasikan", NEW: "Baru", CHANGED: "Berubah", SAME: "Sama", CONFLICT: "Konflik", INVALID: "Tidak valid", SKIPPED: "Dilewati", APPLIED: "Diterapkan", PREVIEW: "Pratinjau", READY: "Siap direview", PARTIAL: "Diterapkan sebagian", INSPECTED: "Selesai diperiksa", MISSING: "Belum tersedia" } as Record<string, string>)[value] || value || "Belum diketahui";
 }
-export function akipEventLabel(value: string) { return ({ SAVE: "Versi disimpan", REVIEW: "Review dicatat", PUBLISH: "Publikasi dicatat", APPLY: "Impor diterapkan", IMPORT: "Workbook diperiksa" } as Record<string, string>)[value] || akipReviewState(value); }
+export function akipEventLabel(value: string) { return ({ SAVE: "Versi disimpan", SUBMIT: "Diajukan untuk review", REVIEW: "Review dicatat", PUBLISH: "Publikasi dicatat", APPLY: "Impor diterapkan", IMPORT: "Workbook diperiksa" } as Record<string, string>)[value] || akipReviewState(value); }
 export function akipDate(value?: string | null) {
   if (!value) return "Belum diketahui";
   // PostgreSQL OF may return an hour-only offset, which browsers do not parse.

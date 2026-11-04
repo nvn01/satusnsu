@@ -9,6 +9,7 @@ import AkipImports from "./AkipImports";
 import AkipRecords from "./AkipRecords";
 import AkipIndicators from "./AkipIndicators";
 import AkipOverview from "./AkipOverview";
+import AkipAttachments from "./AkipAttachments";
 import styles from "./akip.module.css";
 
 function PublishedCoverage({ summary, kinds, section }: { summary: AkipSummary; kinds: AkipKind[]; section: "ro" | "evidence" }) {
@@ -29,7 +30,7 @@ export default function AkipWorkspace({ section = "overview", initialYear, initi
   const access = config?.access || akipReadonlyAccess;
   const scope = filters.scope && access.scopes.includes(filters.scope) ? filters.scope : access.scopes.length === 1 ? access.scopes[0] : "";
   const effectiveFilters = { ...filters, scope };
-  const currentSection = access.aggregateOnly && section === "imports" ? "overview" : section;
+  const currentSection = access.aggregateOnly && ["imports","documents"].includes(section) ? "overview" : section;
   const needsSummary = ["overview", "indicators"].includes(currentSection) || access.aggregateOnly;
   const summaryResource = useAkipResource<AkipSummary>(config?.access.canRead && needsSummary ? "/api/akip/summary?" + akipQuery(effectiveFilters) : null, refresh), summary = summaryResource.data;
   const years = [...new Set([...(config?.years || []), filters.year])].sort((a, b) => b - a);
@@ -49,13 +50,14 @@ export default function AkipWorkspace({ section = "overview", initialYear, initi
       <div className={styles.filters}>
         {currentSection !== "imports" && <label>Organisasi<select value={scope} disabled={access.scopes.length <= 1} onChange={event => change("scope", event.target.value)}>{access.scopes.length > 1 && <option value="">Semua organisasi</option>}{access.scopes.map(value => <option key={value} value={value}>{akipScopeLabel(value)}</option>)}</select></label>}
         <label>Tahun<select value={filters.year} onChange={event => change("year", event.target.value)}>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
-        {currentSection !== "imports" && <label>Periode<select value={filters.period} onChange={event => change("period", event.target.value)}><option value="">Semua bulan</option>{akipMonths.map((month, index) => <option key={month} value={`${filters.year}-${String(index + 1).padStart(2, "0")}`}>{month}</option>)}</select></label>}
+        {currentSection !== "imports" && currentSection !== "documents" && <label>Periode<select value={filters.period} onChange={event => change("period", event.target.value)}><option value="">Semua bulan</option>{akipMonths.map((month, index) => <option key={month} value={`${filters.year}-${String(index + 1).padStart(2, "0")}`}>{month}</option>)}</select></label>}
       </div>
       {currentSection !== "imports" && needsSummary && <AkipMessage busy={summaryResource.busy && !summary} error={summaryResource.error} />}
-      {currentSection === "overview" && summary && <AkipOverview summary={summary} filters={effectiveFilters} />}
+      {currentSection === "overview" && summary && <AkipOverview summary={summary} filters={effectiveFilters} kinds={config.kinds} onChanged={reload} />}
       {currentSection === "indicators" && summary && <AkipIndicators key={resourceKey} summary={summary} config={config} filters={effectiveFilters} busy={summaryResource.busy} onChanged={reload} />}
       {(currentSection === "ro" || currentSection === "evidence") && (access.aggregateOnly ? summary && <PublishedCoverage summary={summary} kinds={config.kinds} section={currentSection} /> : <AkipRecords key={currentSection + resourceKey} section={currentSection} access={access} kinds={config.kinds} filters={effectiveFilters} refresh={refresh} onChanged={reload} />)}
       {currentSection === "imports" && !access.aggregateOnly && <AkipImports key={resourceKey} access={access} templates={config.templates} kinds={config.kinds} filters={effectiveFilters} refresh={refresh} onChanged={reload} />}
+      {currentSection === "documents" && !access.aggregateOnly && <AkipAttachments key={resourceKey+":"+refresh} access={access} filters={effectiveFilters} />}
     </>}
     {config && !config.access.canRead && <p className={styles.empty}>Akun ini belum memiliki akses AKIP.</p>}
   </section>;

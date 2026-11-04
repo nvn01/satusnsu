@@ -170,7 +170,7 @@ jobs:
 
   build-backend:
     name: Build shared Go API
-    needs: [changes, verify-backend]
+    needs: [changes, verify-backend, verify-database]
     if: needs.changes.outputs.backend_changed == 'true'
     runs-on: ubuntu-24.04
     steps:
@@ -195,7 +195,7 @@ jobs:
   verify-database:
     name: Verify Prisma schema and migrations
     needs: changes
-    if: needs.changes.outputs.database_changed == 'true'
+    if: needs.changes.outputs.database_changed == 'true' || needs.changes.outputs.backend_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -237,6 +237,18 @@ jobs:
       - name: Verify schema migrations without production-source data seeds
         working-directory: database
         run: node scripts/ci-migrations.mjs
+
+      - name: Setup Go for AKIP database integration tests
+        uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.1
+          cache-dependency-path: backend/go.sum
+
+      - name: Verify AKIP workflows against the migrated disposable CI database
+        working-directory: backend
+        env:
+          AKIP_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/satusnsu_ci
+        run: go test ./internal/akip -count=1
 
   build-images:
     name: Build ${{ matrix.application }} ${{ matrix.component }}

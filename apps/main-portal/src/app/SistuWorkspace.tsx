@@ -11,7 +11,7 @@ import SistuDocumentSources from "./SistuDocumentSources";
 import SistuEditor, { type SistuForm } from "./SistuEditor";
 import styles from "./sistu.module.css";
 import SistuInfo from "./SistuInfo";
-import { useSistuRequest } from "../lib/use-sistu";
+import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import SistuPersonnel from "./SistuPersonnel";
 import SistuEnvironment from "./SistuEnvironment";
 import SistuCapabilities from "./SistuCapabilities";
@@ -46,7 +46,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const pathname = usePathname();
   const lab = params.get("lab") || defaultSistuLab(user?.profile, user?.laboratories);
   const [refresh, setRefresh] = useState(0);
-  const [form, setForm] = useState<SistuForm | null>(null);
+  const [form, setForm] = useState<SistuForm | null>(module === "documents" && params.get("new") === "1" ? {type:"document"} : null);
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
   const sourceView = module === "documents" && params.get("view") === "sources";
@@ -83,7 +83,14 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   function saved(id: string) {
     const current = form; setForm(null); setRefresh(n => n + 1); setNotice("Perubahan tersimpan. Riwayat sebelumnya tetap tersedia.");
     if (current?.type === "asset" && !current.asset) navigate({ asset: id }, "/sistu/equipment");
-    if (current?.type === "document" && !current.document && !current.assetId) navigate({ document: id }, "/sistu/documents");
+    if (current?.type === "document" && !current.document && !current.assetId) navigate({ document: id, new:"" }, "/sistu/documents");
+  }
+  async function downloadDocument(document: SistuCatalog["documents"][number]) {
+    if (!document.latest?.hasFile || downloading) return;
+    setDownloading(true); setNotice("");
+    try { await sistuDownload(`/api/sistu/documents/${document.id}/versions/${document.latest.id}/file`,document.latest.fileName || "dokumen"); setNotice("Unduhan berkas dimulai."); }
+    catch(cause) { setNotice(cause instanceof Error ? cause.message : "Berkas belum dapat diunduh."); }
+    finally { setDownloading(false); }
   }
   return <section className={styles.page} aria-label="Ruang kerja Sistu">
     <div className={styles.scope}><div className={styles.breadcrumb}><Link className={styles.contextBack} href="/">Ruang kerja lab</Link><span aria-hidden="true">/</span><strong>{selectedLab?.name ?? "Memuat laboratorium…"}</strong></div>{catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => { setForm(null); navigate({ lab: e.target.value, asset: "", document: "", q: "", field: "", kind: "", due: "", state: "", p: "" }); }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}</div>
@@ -109,10 +116,10 @@ function SistuWorkspaceBody({ module }: { module: string }) {
       {module === "documents" && (params.get("view") !== "sources" || !!selectedDocument) && (selectedDocument ? <>{documentDetail.error ? <p className={styles.error} role="alert">{documentDetail.error}</p> : !documentDetail.data ? <p role="status">Memuat dokumen dan versinya…</p> : <DocumentDetailView detail={documentDetail.data} back={destination("documents", Object.fromEntries([...params].filter(([key]) => !["document", "lab"].includes(key))))} assetHref={id => destination("equipment", { asset: id })} onEdit={() => setForm({ type: "document", document: documentDetail.data!.item })} onVersion={() => setForm({ type: "version", document: documentDetail.data!.item })} />}</> : <>
         <div className={styles.toolbar}><div><h3>Dokumen laboratorium</h3><span className={styles.note}>{total} dokumen sesuai filter</span></div><div className={styles.actions}><button className={styles.button} disabled={downloading} onClick={() => download("documents")}>Unduh Excel</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "document" })}>Tambah dokumen</button>}</div></div>
         <Filters key={params.toString()} filter={filter} fields={fields} onChange={patch => navigate({ ...patch, p: "" })} />
-        <section className={styles.section}>{documents.length ? <table className={styles.table}><thead><tr><th>Judul / kode</th><th>Jenis &amp; lingkup</th><th>Versi sumber</th><th>Rekaman</th><th>Aksi</th></tr></thead><tbody>{documents.slice((page - 1) * 20, page * 20).map(d => <tr key={d.id}><td><strong>{d.title}</strong><small>{d.code || "Kode belum dicantumkan"}</small></td><td data-label="Jenis"><span>{documentKinds[d.kind]}<small>{d.fields.join(" · ") || "Lingkup belum tercatat"}</small></span></td><td data-label="Versi"><span>{d.latest?.label || "Belum dicantumkan"}<small>{sistuDate(d.latest?.issuedAt || "", d.latest?.issuedYear || 0)}</small></span></td><td data-label="Rekaman"><span><State value={d.state} /><small>Ditautkan ke {d.assetCount} alat</small></span></td><td><div className={styles.rowActions}><Link href={destination("documents", { ...filter, p: String(page), document: d.id })}>Rincian</Link>{canEdit && <button className={styles.quiet} onClick={() => setForm({ type: "document", document: d })}>Edit</button>}</div></td></tr>)}</tbody></table> : <Empty title="Belum ada dokumen pada cakupan ini" text="Unggah bukti atau tautkan sumber. Dokumen juga dapat ditambahkan dari rincian alat." />}
+        <section className={styles.section}>{documents.length ? <table className={styles.table}><thead><tr><th>Judul / kode</th><th>Jenis &amp; lingkup</th><th>Versi sumber</th><th>Rekaman</th><th>Aksi</th></tr></thead><tbody>{documents.slice((page - 1) * 20, page * 20).map(d => <tr key={d.id}><td><strong>{d.title}</strong><small>{d.code || "Kode belum dicantumkan"}</small></td><td data-label="Jenis"><span>{documentKinds[d.kind]}<small>{d.fields.join(" · ") || "Lingkup belum tercatat"}</small></span></td><td data-label="Versi"><span>{d.latest?.label || "Belum dicantumkan"}<small>{sistuDate(d.latest?.issuedAt || "", d.latest?.issuedYear || 0)}</small></span></td><td data-label="Rekaman"><span><State value={d.state} /><small>Ditautkan ke {d.assetCount} alat</small></span></td><td><div className={styles.rowActions}><Link href={destination("documents", { ...filter, p: String(page), document: d.id })}>Rincian</Link>{d.latest?.hasFile && <button className={styles.quiet} disabled={downloading} onClick={() => void downloadDocument(d)}>Unduh</button>}{canEdit && d.state !== "ARCHIVED" && <button className={styles.quiet} onClick={() => setForm({ type: "version", document: d })}>Versi baru</button>}</div></td></tr>)}</tbody></table> : <Empty title="Belum ada dokumen pada cakupan ini" text="Unggah berkas pendukung ke aplikasi. Dokumen yang sama dapat digunakan kembali dari rincian alat atau pekerjaan." />}
         <Pagination page={page} pages={pages} onChange={p => navigate({ p: String(p) })} /><p className={styles.sourceNote}>Versi sumber dan urutan penyimpanan dibedakan. “Dicatat” menunjukkan rekaman telah dilengkapi; pengesahan teknis tetap mengikuti bukti dan kewenangan yang berlaku.</p></section>
       </>)}
-      {form && selectedLab?.canEdit && <SistuEditor key={pathname + ":" + lab + ":" + form.type + ":" + (form.asset?.id || form.document?.id || "new")} form={form} lab={selectedLab} documents={catalog.data.documents} onClose={() => setForm(null)} onSaved={saved} />}
+      {form && selectedLab?.canEdit && <SistuEditor key={pathname + ":" + lab + ":" + form.type + ":" + (form.asset?.id || form.document?.id || "new")} form={form} lab={selectedLab} documents={catalog.data.documents} onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={saved} />}
     </>}
   </section>;
 }

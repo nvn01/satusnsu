@@ -216,11 +216,13 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	api := &API{db: db}
 	mux.HandleFunc("GET /api/akip/access", api.access)
 	mux.HandleFunc("GET /api/akip/summary", api.summary)
+	mux.HandleFunc("GET /api/akip/workbench", api.workbench)
 	mux.HandleFunc("GET /api/akip/records", api.records)
 	mux.HandleFunc("GET /api/akip/records/{id}", api.detail)
 	mux.HandleFunc("POST /api/akip/records", api.save)
 	mux.HandleFunc("POST /api/akip/records/{id}/versions", api.save)
 	mux.HandleFunc("POST /api/akip/versions/{id}/review", api.review)
+	mux.HandleFunc("POST /api/akip/versions/{id}/submit", api.submit)
 	mux.HandleFunc("POST /api/akip/versions/{id}/publish", api.publish)
 	mux.HandleFunc("GET /api/akip/imports", api.imports)
 	mux.HandleFunc("POST /api/akip/imports", api.upload)
@@ -228,4 +230,7 @@ func Register(mux *http.ServeMux, db *pgxpool.Pool, application string) {
 	mux.HandleFunc("GET /api/akip/imports/{id}/file", api.sourceFile)
 	mux.HandleFunc("POST /api/akip/imports/{id}/apply", api.apply)
 	mux.HandleFunc("GET /api/akip/export", api.export)
+	mux.HandleFunc("GET /api/akip/attachments", api.attachments)
+	mux.HandleFunc("POST /api/akip/attachments", api.uploadAttachment)
+	mux.HandleFunc("GET /api/akip/attachments/{id}/file", api.attachmentFile)
 }

@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const currentSelect = `SELECT r.id::text,r.jenis,r.cakupan,r.tahun,r.periode,r.kunci_sumber,r.revisi,v.id::text,v.data->>'title',CASE WHEN EXISTS(SELECT 1 FROM akip_publikasi p WHERE p.versi_id=v.id)THEN 'PUBLISHED' ELSE COALESCE((SELECT keputusan FROM akip_review x WHERE x.versi_id=v.id ORDER BY x.dicatat_pada DESC,x.id DESC LIMIT 1),'DRAFT')END,v.data,v.referensi_sumber,to_char(r.diperbarui_pada,'YYYY-MM-DD"T"HH24:MI:SSOF') FROM akip_rekaman r JOIN akip_versi_rekaman v ON v.rekaman_id=r.id AND v.urutan=r.revisi `
+const versionState = `COALESCE((SELECT keputusan FROM akip_review x WHERE x.versi_id=v.id ORDER BY x.dicatat_pada DESC,x.id DESC LIMIT 1),CASE WHEN EXISTS(SELECT 1 FROM akip_tindakan t WHERE t.versi_id=v.id AND t.jenis='SUBMIT')THEN 'PENDING' ELSE 'DRAFT' END)`
+const recordState = `CASE WHEN EXISTS(SELECT 1 FROM akip_publikasi p WHERE p.versi_id=v.id)THEN 'PUBLISHED' ELSE ` + versionState + ` END`
+const currentSelect = `SELECT r.id::text,r.jenis,r.cakupan,r.tahun,r.periode,r.kunci_sumber,r.revisi,v.id::text,v.data->>'title',` + recordState + `,v.data,v.referensi_sumber,to_char(r.diperbarui_pada,'YYYY-MM-DD"T"HH24:MI:SSOF') FROM akip_rekaman r JOIN akip_versi_rekaman v ON v.rekaman_id=r.id AND v.urutan=r.revisi `
 const publishedSelect = `SELECT DISTINCT ON(r.id)r.id::text,r.jenis,r.cakupan,r.tahun,r.periode,r.kunci_sumber,r.revisi,v.id::text,v.data->>'title','PUBLISHED',v.data,v.referensi_sumber,to_char(p.diterbitkan_pada,'YYYY-MM-DD"T"HH24:MI:SSOF') FROM akip_rekaman r JOIN akip_publikasi p ON p.rekaman_id=r.id JOIN akip_versi_rekaman v ON v.id=p.versi_id `
 
 func scanRecord(row pgx.Row) (Record, error) {
@@ -229,13 +231,13 @@ func (api *API) records(w http.ResponseWriter, r *http.Request) {
 		respondError(w, e)
 		return
 	}
-	kind, q := r.URL.Query().Get("kind"), strings.TrimSpace(r.URL.Query().Get("q"))
-	if kind != "" && !validKind(kind) || len(q) > 200 {
+	kind, q, state := r.URL.Query().Get("kind"), strings.TrimSpace(r.URL.Query().Get("q")), r.URL.Query().Get("state")
+	if kind != "" && !validKind(kind) || len(q) > 200 || !validRecordState(state) {
 		respondError(w, fail(400, "Filter rekaman tidak valid"))
 		return
 	}
-	where := ` WHERE r.tahun=$1 AND r.cakupan=ANY($2::text[])AND($3='' OR r.periode=$3 OR r.periode='')AND($4='' OR r.jenis=$4)AND($5='' OR strpos(lower(v.data->>'title'),lower($5))>0 OR strpos(lower(v.data->>'code'),lower($5))>0)`
-	args := []any{year, scopes, period, kind, q}
+	where := ` WHERE r.tahun=$1 AND r.cakupan=ANY($2::text[])AND($3='' OR r.periode=$3 OR r.periode='')AND($4='' OR r.jenis=$4)AND($5='' OR strpos(lower(concat_ws(' ',v.data->>'title',v.data->>'code',v.data->>'sourceReference',v.data->>'laboratory',v.data->'work')),lower($5))>0)AND($6='' OR ` + recordState + `=$6)`
+	args := []any{year, scopes, period, kind, q, state}
 	var total int
 	e = api.db.QueryRow(r.Context(), `SELECT count(*) FROM akip_rekaman r JOIN akip_versi_rekaman v ON v.rekaman_id=r.id AND v.urutan=r.revisi`+where, args...).Scan(&total)
 	if e != nil {
@@ -243,7 +245,7 @@ func (api *API) records(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	args = append(args, size, (page-1)*size)
-	records, e := queryRecords(r.Context(), api.db, currentSelect+where+` ORDER BY r.diperbarui_pada DESC,r.id LIMIT $6 OFFSET $7`, args...)
+	records, e := queryRecords(r.Context(), api.db, currentSelect+where+` ORDER BY r.diperbarui_pada DESC,r.id LIMIT $7 OFFSET $8`, args...)
 	if e != nil {
 		respondError(w, e)
 		return
@@ -274,7 +276,7 @@ func (api *API) detail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, e)
 		return
 	}
-	rows, e := api.db.Query(r.Context(), `SELECT v.id::text,v.urutan,v.data,v.referensi_sumber,to_char(v.dicatat_pada,'YYYY-MM-DD"T"HH24:MI:SSOF'),COALESCE((SELECT keputusan FROM akip_review x WHERE x.versi_id=v.id ORDER BY x.dicatat_pada DESC,x.id DESC LIMIT 1),'DRAFT'),EXISTS(SELECT 1 FROM akip_publikasi p WHERE p.versi_id=v.id),u.nama_tampilan,COALESCE(x.batch_impor_id::text,''),COALESCE(b.checksum_berkas,'') FROM akip_versi_rekaman v JOIN pengguna u ON u.id=v.aktor_id LEFT JOIN baris_impor x ON x.id=v.baris_impor_id LEFT JOIN batch_impor b ON b.id=x.batch_impor_id WHERE v.rekaman_id=$1::uuid ORDER BY v.urutan DESC`, id)
+	rows, e := api.db.Query(r.Context(), `SELECT v.id::text,v.urutan,v.data,v.referensi_sumber,to_char(v.dicatat_pada,'YYYY-MM-DD"T"HH24:MI:SSOF'),`+versionState+`,EXISTS(SELECT 1 FROM akip_publikasi p WHERE p.versi_id=v.id),u.nama_tampilan,COALESCE(x.batch_impor_id::text,''),COALESCE(b.checksum_berkas,'') FROM akip_versi_rekaman v JOIN pengguna u ON u.id=v.aktor_id LEFT JOIN baris_impor x ON x.id=v.baris_impor_id LEFT JOIN batch_impor b ON b.id=x.batch_impor_id WHERE v.rekaman_id=$1::uuid ORDER BY v.urutan DESC`, id)
 	if e != nil {
 		respondError(w, e)
 		return

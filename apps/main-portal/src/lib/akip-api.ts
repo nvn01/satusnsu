@@ -13,6 +13,10 @@ export async function akipDownload(path: string, fileName: string) {
   const response = await apiFetch(path, { credentials: "same-origin", cache: "no-store" });
   if (!response.ok) { await akipResponse(response); return; }
   const url = URL.createObjectURL(await response.blob()), link = document.createElement("a");
-  link.href = url; link.download = fileName; document.body.append(link); link.click(); link.remove();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  let serverName = /filename="([^"]+)"/i.exec(disposition)?.[1] || /(?:^|;)\s*filename=([^;\s]+)/i.exec(disposition)?.[1] || "";
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  if (encoded) { try { serverName = decodeURIComponent(encoded); } catch { /* use the plain filename */ } }
+  link.href = url; link.download = serverName && !/[\\/\r\n]/.test(serverName) ? serverName : fileName; document.body.append(link); link.click(); link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

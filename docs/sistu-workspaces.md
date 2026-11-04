@@ -1,5 +1,13 @@
 # Sistu laboratory workspaces
 
+## Daily work and internal documents
+
+The operational overview exposes its lab-wide recording-review queue directly, with a compact first eight items, expansion up to the server's balanced 30-item queue, reasons and record links. Source year/subscope filters below apply to the recap; the queue explicitly covers all years/subscopes. Quick actions open document upload or direct environmental entry and link to equipment, personnel and quality work. Existing technical and role boundaries remain unchanged.
+
+Documents are file-first: direct upload to the existing PostgreSQL `lampiran` / `isi_berkas_sistu` / document-version storage, optional external URL, original download from the register, metadata details and a new-version action. New versions preserve earlier content and history. Updating a source link is not required for ordinary application-owned files; Drive remains an optional migration/source-inventory path.
+
+Environment supports **Catat pengamatan** and **Impor CSV**. Direct entry records up to 200 rows per session using the same server preview, duplicate checks, source bounds, authorization and save path as imports. Time is explicitly WIB, or the operator chooses ordered observations when exact time is unknown. Blank values remain null and numeric zero remains zero. Each session is separate: entry does not silently append to, combine, or overwrite a historical source series. For corrections, archive the prior series and enter/import the corrected session with a clear source reference. Technical calculations and approval of measurement suitability are not inferred from these records.
+
 ## Meeting follow-ups: equipment, sources and task contexts
 
 Equipment adds a Maintenance view with `No | Lab | Pemeliharaan | Biaya` and a separate Recalibration Plans selection. Details/history retain period precision, source, estimated versus realized cost and optional asset links. A facility need not be represented by an invented instrument. Source workbook preview/apply is atomic and version checked. Recalibration plans do not overwrite the existing `kalibrasi_alat` records.
@@ -68,7 +76,7 @@ Initial M4 candidates are 23 draft, unconfirmed insitu records (18 in 2026 and f
 
 ## M5 overview and evidence index
 
-PIC Ringkasan projects a maximum of five real review objects across modules, followed by graphical monitoring and recent recorded changes. Waiting quality verification takes precedence; other candidates are draft identities or explicitly unresolved work phases. A draft is not an overdue or unfit object. The queue spans source years and links the existing identity/version; it neither creates tasks nor ranks technical risk. Initial SOURCE_IMPORTED events are excluded from the recent-user-change list.
+PIC Ringkasan projects up to 30 real review objects across modules, initially showing eight rows with an expansion control, followed by graphical monitoring and recent recorded changes. Waiting quality verification takes precedence; other candidates are draft identities or explicitly unresolved work phases. A draft is not an overdue or unfit object. The queue spans source years and links the existing identity/version; it neither creates tasks nor ranks technical risk. Initial SOURCE_IMPORTED events are excluded from the recent-user-change list.
 
 The shared recap has three views: laboratory monitoring, capabilities and record coverage. Source year filters activities, environmental observations, assurance, KAN, competence evidence and CMC submissions. Inventory, method identities, catalogue and future calibration schedules retain all source years. Room choices include lab identity; parameter/unit groups stay separate. Coverage shows composition within each type, not relative counts between types, compliance or readiness. Directors receive only the SQL aggregate projection and no operational drill-down/export. Summary, queue and evidence index each use read-only repeatable-read snapshots.
 

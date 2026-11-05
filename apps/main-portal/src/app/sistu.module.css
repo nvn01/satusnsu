@@ -181,6 +181,7 @@
 .subscopeContext { padding:13px 16px; background:#fff; border:1px solid var(--sistu-line); border-radius:var(--ui-radius); margin-bottom:18px; align-items:center; gap:14px; }
 .subscopeContext>a { font-size:12px; text-decoration:none; }
 .filters { gap:10px; }
+form.filters { margin-bottom:16px; }
 .filters label { font-size:11px; font-weight:550; }
 .toolbar:has(>.filters) { padding:14px 16px; background:#fff; border:1px solid var(--sistu-line); border-radius:var(--ui-radius); }
 .filters input { width:230px; }
@@ -253,7 +254,8 @@
 .page .documentTitle { display:block; color:var(--sistu-ink); font-size:12px; line-height:1.65; font-weight:600; text-decoration:none; overflow-wrap:anywhere; }
 .page .documentTitle:hover { color:var(--sistu-blue); text-decoration:underline; }
 .versionLabel { display:block; font-size:11px; color:var(--sistu-muted); }
-.page .versionLabel { color:var(--sistu-muted); text-decoration:none; }
+.versionMeta { display:block; }
+.page .versionLabel { color:var(--sistu-blue); text-decoration:underline; text-decoration-color:#b8d6e7; }
 .page .versionLabel:hover { color:var(--sistu-blue); text-decoration:underline; }
 .overviewActionBar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
 .overviewActionBar .dailyActions { margin:0; }
@@ -296,6 +298,7 @@
   .filterBar .filters label { min-width:0; }
   .filterBar .filters [data-measurement-filter] { grid-column:1/-1; }
   .catalogFilters .filters { align-items:flex-end; }
+  .filters input,.filters select { width:100%; min-width:0; }
   .catalogFilters .primarySearch { flex:1 1 160px; }
   .catalogFilters [data-secondary-filter] { display:none; order:3; }
   .catalogFilters[data-expanded=true] [data-secondary-filter] { display:grid; }

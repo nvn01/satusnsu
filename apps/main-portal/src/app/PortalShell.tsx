@@ -141,6 +141,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const akipContext = section === "akip";
   const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
   return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+    <a className="skip-link" href="#page-content">Langsung ke isi halaman</a>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="SATU SNSU Data & Kinerja · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
@@ -172,7 +173,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       </div>
       {!compactDirector && <header className="top-header"><div className="page-intro"><div><span className="page-kicker">{label}</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>}
       {sourceStale ? <div className="source-version-notice" role="alert"><span>Sumber data sudah diperbarui. Muat ulang agar angka dan rincian memakai versi yang sama.</span><button type="button" onClick={() => window.location.reload()}>Muat ulang data</button></div> : null}
-      <div className="dashboard-canvas">{children}</div>
+      <div id="page-content" tabIndex={-1} className="dashboard-canvas">{children}</div>
       <Suspense fallback={null}><NavigationFeedback /></Suspense>
     </main>
   </div>;

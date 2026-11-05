@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./portal-polish.css";
 import PortalFrame from "./PortalFrame";
 
 export const metadata: Metadata = {

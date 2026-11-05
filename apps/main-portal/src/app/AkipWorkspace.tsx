@@ -37,6 +37,7 @@ export default function AkipWorkspace({ section = "overview", initialYear, initi
   const page = akipSections.find(item => item.code === currentSection)!;
   const publishedOnly = access.aggregateOnly && currentSection !== "overview";
   const title = publishedOnly && currentSection === "indicators" ? "Indikator Kinerja" : page.label;
+  const description = access.aggregateOnly ? currentSection === "overview" ? "Pantau hasil yang dipublikasikan dan cakupan data kinerja organisasi." : currentSection === "indicators" ? "Target, realisasi, dan capaian indikator dari versi yang dipublikasikan." : currentSection === "ro" ? "Rencana dan realisasi RO yang telah dipublikasikan pada cakupan pilihan." : "Cakupan data dukung yang telah dipublikasikan oleh Tim AKIP." : page.description;
   function reload() { setRefresh(value => value + 1); }
   function change(key: keyof AkipFilters, value: string) {
     const next = key === "year" ? { ...filters, year: Number(value), period: "" } : { ...filters, [key]: value };
@@ -44,13 +45,13 @@ export default function AkipWorkspace({ section = "overview", initialYear, initi
   }
   const resourceKey = akipQuery(effectiveFilters);
   return <section className={styles.page} aria-busy={accessResource.busy || summaryResource.busy}>
-    <header className={styles.header}><h1>{title}</h1><div className={styles.actions}><button type="button" className={styles.iconButton} aria-label="Muat ulang data AKIP" title="Muat ulang data" disabled={accessResource.busy || summaryResource.busy} onClick={reload}><RefreshCw size={16} aria-hidden="true" /></button></div></header>
+    <header className={styles.header}><div><h1>{title}</h1><p className={styles.subtle}>{description}</p></div><div className={styles.actions}><button type="button" className={styles.iconButton} aria-label="Muat ulang data AKIP" title="Muat ulang data" disabled={accessResource.busy || summaryResource.busy} onClick={reload}><RefreshCw size={16} aria-hidden="true" /></button></div></header>
     <AkipMessage busy={accessResource.busy && !config} error={accessResource.error} />
     {config?.access.canRead && <>
-      <div className={styles.filters}>
+      <div className={styles.filters} role="group" aria-label="Cakupan data AKIP">
         {currentSection !== "imports" && <label>Organisasi<select value={scope} disabled={access.scopes.length <= 1} onChange={event => change("scope", event.target.value)}>{access.scopes.length > 1 && <option value="">Semua organisasi</option>}{access.scopes.map(value => <option key={value} value={value}>{akipScopeLabel(value)}</option>)}</select></label>}
         <label>Tahun<select value={filters.year} onChange={event => change("year", event.target.value)}>{years.map(year => <option key={year} value={year}>{year}</option>)}</select></label>
-        {currentSection !== "imports" && currentSection !== "documents" && <label>Periode<select value={filters.period} onChange={event => change("period", event.target.value)}><option value="">Semua bulan</option>{akipMonths.map((month, index) => <option key={month} value={`${filters.year}-${String(index + 1).padStart(2, "0")}`}>{month}</option>)}</select></label>}
+        {currentSection !== "imports" && currentSection !== "documents" && <label>Periode<select value={filters.period} onChange={event => change("period", event.target.value)}><option value="">Semua periode</option>{akipMonths.map((month, index) => <option key={month} value={`${filters.year}-${String(index + 1).padStart(2, "0")}`}>{month}</option>)}</select></label>}
       </div>
       {currentSection !== "imports" && needsSummary && <AkipMessage busy={summaryResource.busy && !summary} error={summaryResource.error} />}
       {currentSection === "overview" && summary && <AkipOverview summary={summary} filters={effectiveFilters} kinds={config.kinds} onChanged={reload} />}

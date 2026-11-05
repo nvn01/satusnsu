@@ -17,7 +17,7 @@ export function SubscopeFilters({ options, lab, pending = false, onChange, child
   const groups = scopeOptions(options, lab), details = measurementOptions(options, lab, selected);
   return <div className={styles.filters} aria-busy={pending}>
     {children}<label>Sublingkup<select value={selected} disabled={pending} onChange={e => onChange("subscope", e.target.value)}><option value="">Semua sublingkup</option>{groups.map(o => <option key={o.code} value={o.code}>{o.name}</option>)}<option value="unmapped">Belum terpetakan</option></select></label>
-    <label>Detail pengukuran<select value={measurement} disabled={pending || !selected || !details.length} onChange={e => onChange("measurement", e.target.value)}><option value="">Seluruh detail dalam sublingkup</option>{details.map(o => <option key={o.code} value={o.code}>{o.name}</option>)}</select></label>
+    <label data-measurement-filter>Detail pengukuran<select value={measurement} disabled={pending || !selected || !details.length} onChange={e => onChange("measurement", e.target.value)}><option value="">Seluruh detail dalam sublingkup</option>{details.map(o => <option key={o.code} value={o.code}>{o.name}</option>)}</select></label>
     {selected && <button className={styles.quiet} disabled={pending} onClick={() => onChange("subscope", "")}>Semua sublingkup</button>}
   </div>;
 }

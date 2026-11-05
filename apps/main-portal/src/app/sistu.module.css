@@ -169,6 +169,7 @@
 .page .quiet { font-size:12px; text-decoration:none; padding:5px 8px; }
 .page .quiet:hover { background:var(--ui-accent-soft); border-radius:6px; }
 .page input,.page select,.dialog input,.dialog select,.dialog textarea { min-height:var(--ui-control-height); border-color:#cbd9e4; border-radius:7px; font-size:12px; }
+.page input[type=checkbox],.page input[type=radio],.dialog input[type=checkbox],.dialog input[type=radio] { min-height:16px; height:16px; width:16px; accent-color:var(--ui-accent); }
 .page input:disabled,.page select:disabled { background:#f4f7fa; color:#81909d; cursor:not-allowed; }
 .section { border-radius:var(--ui-radius); padding:18px; margin-bottom:20px; }
 .toolbar { gap:14px; margin-bottom:16px; align-items:center; }

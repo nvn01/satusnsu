@@ -1,9 +1,9 @@
-.trigger { display: flex; align-items: center; gap: 10px; flex: 0 1 290px; min-width: 44px; min-height: 42px; margin: 0 20px 0 auto; padding: 9px 13px; color: #fff; background: #ffffff18; border: 1px solid #ffffff80; border-radius: 8px; cursor: pointer; text-align: left; }
+.trigger { display: flex; align-items: center; gap: 10px; flex: 0 1 290px; min-width: 44px; min-height: 38px; margin: 0 20px 0 auto; padding: 8px 12px; color: var(--ui-muted); background: #f6f8fb; border: 1px solid var(--ui-line); border-radius: 7px; cursor: pointer; text-align: left; }
 .trigger > svg { flex: 0 0 auto; }
 .trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
 .trigger kbd { margin-left: auto; font: inherit; font-size: 11px; opacity: .85; white-space: nowrap; }
-.trigger:hover { background: #ffffff2b; }
-.trigger:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.trigger:hover { color: var(--ui-accent); background: var(--ui-accent-soft); }
+.trigger:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 3px; }
 .dialog { width: min(760px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 64px); padding: 0; border: 1px solid #bdd8e9; border-radius: 16px; background: #fff; color: #173d52; box-shadow: 0 24px 80px #073a5552; }
 .dialog::backdrop { background: #14364c80; }
 .panel { display: flex; flex-direction: column; max-height: calc(100dvh - 66px); }

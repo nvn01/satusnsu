@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { FileText, Users, Wrench, ClipboardCheck, ArrowRight } from "lucide-react";
+import { sistuDate } from "../lib/sistu";
 import { environmentGroups, environmentRooms, objectLabels, type OverviewSummary } from "../lib/sistu-overview";
 import { AggregateEnvironmentPlot, CountBars } from "./SistuCharts";
 import SistuCapabilityInsights from "./SistuCapabilityInsights";
@@ -14,7 +16,7 @@ import styles from "./sistu.module.css";
 export default function SistuRecap({ data, year, lab, operational = false, onMappingSaved }: { data: OverviewSummary; year: string; lab: string; operational?: boolean; onMappingSaved?: () => void }) {
  const params = useSearchParams(), router = useRouter();
  const displayYear = year === "0" ? "Semua tahun" : year;
- const view = ["subscopes", "monitor", "capabilities", "records", ...(operational ? ["mappings"] : [])].includes(params.get("recap") || "") ? params.get("recap")! : "subscopes", roomChoice = params.get("space") || "";
+ const view = ["insight", "subscopes", "monitor", "capabilities", "records", ...(operational ? ["mappings"] : [])].includes(params.get("recap") || "") ? params.get("recap")! : operational ? "insight" : "subscopes", roomChoice = params.get("space") || "";
  function select(key: string, value: string) { const q = new URLSearchParams(params); q.set(key, value); router.replace("/sistu/overview?" + q, { scroll: false }); }
  function setView(value: string) { select("recap", value); }
  const rooms = environmentRooms(data.environment, data.labs), room = rooms.some(r => r.key === roomChoice) ? roomChoice : rooms[0]?.key || "";
@@ -22,10 +24,19 @@ export default function SistuRecap({ data, year, lab, operational = false, onMap
  const total = (key: "equipment" | "personnel" | "documents" | "unknownCondition") => data.labs.reduce((n, l) => n + l[key], 0);
  const env = groups.flatMap(g => g.rows);
  const coverage = data.coverage || [], kinds = [...new Set(coverage.map(r => r.kind))];
- const views = [["subscopes", "Sublingkup"], ["monitor", "Pantauan lab"], ["capabilities", "Kapabilitas"], ["records", "Cakupan rekaman"], ...(operational ? [["mappings", "Pemetaan"]] : [])];
+ const views = [["insight", "Ringkasan"], ["subscopes", "Sublingkup"], ["monitor", "Pantauan lab"], ["capabilities", "Kapabilitas"], ["records", "Cakupan rekaman"], ...(operational ? [["mappings", "Pemetaan"]] : [])];
  function tabKey(key: string, current: number) { const next = key === "Home" ? 0 : key === "End" ? views.length - 1 : key === "ArrowRight" ? (current + 1) % views.length : key === "ArrowLeft" ? (current + views.length - 1) % views.length : -1; if (next < 0) return false; setView(views[next][0]); document.getElementById("recap-tab-" + views[next][0])?.focus(); return true; }
  return <>
   <div className={styles.recapNav}><div className={styles.overviewTabs} role="tablist" aria-label="Tampilan rekap Sistu">{views.map(([key, label], i) => <button key={key} id={"recap-tab-" + key} role="tab" tabIndex={view === key ? 0 : -1} aria-selected={view === key} aria-controls={"recap-panel-" + key} onKeyDown={e => { if (tabKey(e.key, i)) e.preventDefault(); }} onClick={() => setView(key)}>{label}</button>)}</div></div>
+  <div role="tabpanel" id="recap-panel-insight" aria-labelledby="recap-tab-insight" hidden={view !== "insight"}>
+   <div className={styles.insightHeading}><h2>Gambaran laboratorium</h2><span>Identitas aktif · seluruh tahun sumber</span></div>
+   <div className={styles.insightTotals}>
+    {[{label:"Peralatan",value:total("equipment"),note:`${total("unknownCondition").toLocaleString("id-ID")} kondisi belum tercatat`,icon:Wrench,module:"equipment"},{label:"Dokumen",value:total("documents"),note:"Dokumen dalam katalog",icon:FileText,module:"documents"},{label:"Personel",value:total("personnel"),note:"Profil yang tercatat",icon:Users,module:"personnel"},{label:"Rekaman draf",value:coverage.filter(r=>r.state==="DRAFT").reduce((n,r)=>n+r.count,0),note:"Seluruh jenis rekaman",icon:ClipboardCheck,module:""}].map(({label,value,note,icon:Icon,module})=><article className={styles.insightCard} key={label}><div className={styles.insightCardLabel}><span>{label}</span><Icon size={18} aria-hidden="true" /></div><strong>{value.toLocaleString("id-ID")}</strong><small>{note}</small>{operational && (module ? <Link href={sistuScopeHref(module,params,{lab})} aria-label={"Lihat "+label.toLowerCase()}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link> : <button onClick={()=>setView("records")}>Lihat cakupan<ArrowRight size={14} aria-hidden="true" /></button>)}</article>)}
+   </div>
+   <div className={styles.insightHeading}><h2>Layanan per sublingkup</h2><span>{displayYear} · tanggal daftar / pengesahan</span></div>
+   {data.subscopes && <div className={styles.sourceCoverage}><span>Cutoff sumber <strong>{sistuDate(data.subscopes.periods.sourceCutoff)}</strong></span><span>Permohonan terakhir <strong>{sistuDate(data.subscopes.periods.requestThrough)}</strong></span><span>Pengesahan terakhir <strong>{sistuDate(data.subscopes.periods.certificateThrough)}</strong></span></div>}
+   {data.subscopes?.rows.length ? <div className={styles.insightCharts}>{[{title:"Permohonan masuk",key:"requests" as const,unit:"ID permohonan unik · tanggal daftar"},{title:"Sertifikat terbit",key:"certificates" as const,unit:"Nomor sertifikat unik · tanggal pengesahan"}].map(chart=><section className={styles.insightChart} key={chart.key}><CountBars title={chart.title} unit={chart.unit} rows={data.subscopes!.rows.map(row=>({label:data.labs.length>1 ? row.laboratoryName+" · "+row.name : row.name,count:row.services[chart.key]}))} /><button className={styles.insightFooter} onClick={()=>setView("subscopes")}>Lihat data<ArrowRight size={15} aria-hidden="true" /></button></section>)}</div> : <p className={styles.empty}>Belum ada data layanan pada tahun dan sublingkup ini.</p>}
+  </div>
   <div role="tabpanel" id="recap-panel-subscopes" aria-labelledby="recap-tab-subscopes" hidden={view !== "subscopes"}><SistuSubscopes data={data.subscopes} year={year} lab={lab} operational={operational} presentation={operational ? "combined" : "management"} /></div>
   <div role="tabpanel" id="recap-panel-monitor" aria-labelledby="recap-tab-monitor" hidden={view !== "monitor"}>
    <section className={styles.overviewPanel}><div className={styles.sectionHead}><h3>Rentang pengamatan lingkungan · {displayYear}</h3>{rooms.length > 0 && <label className={styles.roomPicker}>Ruang pengamatan<select value={room} onChange={e => select("space", e.target.value)}>{rooms.map(r => <option value={r.key} key={r.key}>{r.label}</option>)}</select></label>}</div>

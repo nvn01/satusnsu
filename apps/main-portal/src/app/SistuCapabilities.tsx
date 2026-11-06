@@ -78,7 +78,6 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
       </>}
     </WorkspaceRegister>
    </>}
-   </>}
    {form && !detailError && <CapabilityForm key={view.kind + (item?.id || "new") + (version?.id || "")} kind={view.kind as CapabilityKind} lab={lab} item={id ? item : undefined} initial={id ? version : undefined} onClose={() => setForm(false)} onSaved={saved => { setForm(false); setRefresh(n => n + 1); setNotice("Versi tersimpan; riwayat dan bukti sebelumnya tetap tersedia."); navigate({ record: saved, version: "" }); }} />}
   </>}
  </>;

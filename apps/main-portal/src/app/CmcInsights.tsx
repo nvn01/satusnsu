@@ -10,6 +10,7 @@ import CmcEditor from "./CmcEditor";
 import { usePortalAccount } from "./PortalAccount";
 import { type SistuLab } from "../lib/sistu";
 import { CmcSistuEvidence } from "./SistuEvidence";
+import { SistuSearch } from "./SistuRegisterFilters";
 
 type Detail = { record: CmcRecord; related: CmcRecord[]; canEdit: boolean };
 export default function CmcInsights({ scope, initial, workspaceLab, coverageHref }: { scope: Directorate; initial: CmcInitial; workspaceLab?: SistuLab; coverageHref?: string }) {
@@ -40,19 +41,33 @@ export default function CmcInsights({ scope, initial, workspaceLab, coverageHref
   const label = user?.profile === "lab" ? user.laboratories?.map(lab => lab.name).join(" · ") ?? "Laboratorium Anda" : scopeLabel(scope);
   const canCreate = data?.laboratories.some(lab => lab.canEdit);
   const editor = (record?: CmcRecord) => data && <CmcEditor key={record ? record.id + ":" + record.revision : "new"} record={record} laboratories={data.laboratories} onCancel={() => { setCreating(false); setEditing(false); }} onSaved={id => { setCreating(false); setEditing(false); setSaved("Pembaruan tersimpan. Riwayat dan bukti telah diperbarui."); setRetry(value => value + 1); if (id !== detailId) navigate({}, id); }} onConflict={id => { setEditing(false); setCreating(false); setRetry(value => value + 1); if (id !== detailId) navigate({}, id); }} />;
+  const searchInput = <input type="search" value={search} placeholder="Judul, ID CMC atau referensi" maxLength={200} onChange={event => setSearch(event.target.value)} />;
+  const statusPanel = data && <section className={styles.statusSection} aria-label="Status pengajuan tercatat">
+    <div><h2>Status pada cakupan terpilih</h2><p>{data.scopeTotal} pengajuan</p></div>
+    <div className={styles.plot} aria-label="Jumlah catatan menurut status">
+      <p className={styles.axis}>Jumlah pengajuan</p>
+      {Object.entries(cmcStatuses).filter(([code]) => (data.counts[code] ?? 0) > 0).map(([code, label]) =>
+        <button type="button" key={code} className={styles.barRow} aria-pressed={selectedStatus === code} onClick={() => navigate({ status: selectedStatus === code ? "" : code, page: "1" })}>
+          <span>{label}</span><span className={styles.track}><i className={code === "PUBLISHED" ? styles.published : ""} style={{ width: (data.counts[code] / max * 100) + "%" }} /></span><strong>{data.counts[code]}</strong>
+        </button>
+      )}
+      {!data.scopeTotal && <p>Tidak ada catatan untuk pilihan ini.</p>}
+    </div>
+  </section>;
   return <section className={workspaceLab ? styles.insights + " " + styles.embedded : styles.insights} aria-label={"Pengajuan CMC · " + label} data-cmc-tracking>
     <header className={styles.heading}>
-      <div>{workspaceLab ? <h2>Pengajuan CMC</h2> : <h1>Pengajuan CMC</h1>}<p>{label} · Identitas, versi dan riwayat pengajuan</p></div>
+      <div>{workspaceLab ? <h2>Pengajuan CMC</h2> : <h1>Pengajuan CMC</h1>}<p>{workspaceLab ? "Identitas, bukti, dan riwayat pengajuan laboratorium." : label + " · Identitas, versi dan riwayat pengajuan"}</p></div>
       {(data || coverageHref) && <div className={styles.actions}>
-        {coverageHref && <Link href={coverageHref}>Cakupan pelanggan terhadap CMC →</Link>}
-        {data && <a href={"/api/cmc/export?" + queryString} download>Ekspor pengajuan &amp; riwayat</a>}
-        {canCreate && !detailId && !creating && <button type="button" onClick={() => { setCreating(true); setSaved(""); }}>Catat pengajuan / versi baru</button>}
+        {coverageHref && <Link href={coverageHref}>Cakupan pelanggan →</Link>}
+        {data && <a href={"/api/cmc/export?" + queryString} download>{workspaceLab ? "Ekspor & riwayat" : "Ekspor pengajuan & riwayat"}</a>}
+        {canCreate && !detailId && !creating && <button type="button" onClick={() => { setCreating(true); setSaved(""); }}>{workspaceLab ? "Catat pengajuan" : "Catat pengajuan / versi baru"}</button>}
       </div>}
     </header>
     <form className={styles.filters} onSubmit={event => { event.preventDefault(); navigate({ q: search, page: "1" }); }}>
+      {workspaceLab && <SistuSearch label="Cari pengajuan">{searchInput}</SistuSearch>}
       <label>Tahun pengajuan<select aria-label="Tahun pengajuan CMC" value={initial.year || "0"} onChange={event => navigate({ year: event.target.value, page: "1" })}><option value="0">Semua tahun</option>{data?.years.map(year => <option value={year} key={year}>{year}</option>)}</select></label>
       {!workspaceLab && <label>Laboratorium<select aria-label="Laboratorium CMC" value={initial.lab} onChange={event => navigate({ lab: event.target.value, page: "1" })}><option value="">Semua lab pada cakupan ini</option>{data?.laboratories.filter(lab => !scope || lab.directorate === "SNSU_" + scope.toUpperCase()).map(lab => <option value={lab.field} key={lab.id}>{lab.name.replace("Laboratorium SNSU ", "")}</option>)}</select></label>}
-      <label>Cari pengajuan<input type="search" value={search} placeholder="Judul, ID CMC atau referensi" maxLength={200} onChange={event => setSearch(event.target.value)} /></label><button type="submit">Cari</button>
+      {workspaceLab ? <label className={styles.statusFilter}>Status<select value={selectedStatus} onChange={event => navigate({ status: event.target.value, page: "1" })}><option value="">Semua status</option>{Object.entries(cmcStatuses).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label> : <><label>Cari pengajuan{searchInput}</label><button type="submit">Cari</button></>}
     </form>
     {saved && <p role="status">{saved}</p>}
     {creating && editor()}
@@ -68,11 +83,12 @@ export default function CmcInsights({ scope, initial, workspaceLab, coverageHref
       {detail.related.length > 0 && <div><h3>Versi lain pada identitas yang sama</h3>{detail.related.map(record => <button type="button" key={record.id} onClick={() => navigate({}, record.id)}>{record.identifier}</button>)}</div>}
       <details className={styles.source}><summary>Rincian sumber pengajuan</summary><p>ID catatan: <code>{detail.record.id}</code> · Baris impor: {detail.record.sourceRowId ?? "Input PIC"}</p><p>{detail.record.sourceReference}</p><dl>{["B", "C", "D", "E", "F"].map((key, i) => <div key={key}><dt>{["Kode lab pada impor", "Judul pada impor", "Tanggal submit pada impor", "Status pada impor", "CMC ID pada impor"][i]}</dt><dd>{detail.record.raw[key] == null ? "Belum diisi" : String(detail.record.raw[key])}</dd></div>)}</dl></details>
     </section> : !creating && data && <>
-      <section className={styles.statusSection} aria-label="Status pengajuan tercatat"><div><h2>Status pada cakupan terpilih</h2><p>{data.scopeTotal} pengajuan</p></div><div className={styles.plot} aria-label="Jumlah catatan menurut status"><p className={styles.axis}>Jumlah pengajuan</p>{Object.entries(cmcStatuses).filter(([code]) => (data.counts[code] ?? 0) > 0).map(([code, label]) => <button type="button" key={code} className={styles.barRow} aria-pressed={selectedStatus === code} onClick={() => navigate({ status: selectedStatus === code ? "" : code, page: "1" })}><span>{label}</span><span className={styles.track}><i className={code === "PUBLISHED" ? styles.published : ""} style={{ width: (data.counts[code] / max * 100) + "%" }} /></span><strong>{data.counts[code]}</strong></button>)}{!data.scopeTotal && <p>Tidak ada catatan untuk pilihan ini.</p>}</div></section>
+      {!workspaceLab && statusPanel}
       <section aria-label="Daftar pengajuan CMC"><div className={styles.listHeading}><h2>{selectedStatus ? cmcStatuses[selectedStatus] + " · " : "Daftar pengajuan · "}{data.total} catatan</h2>{selectedStatus && <button type="button" onClick={() => navigate({ status: "", page: "1" })}>Semua status</button>}</div>
         {data.records.length ? <table className={styles.register}><caption className={styles.srOnly}>Pengajuan pada tahun dan laboratorium terpilih</caption><thead><tr><th scope="col">Pengajuan</th><th scope="col">Status dan bukti</th><th scope="col">Tahun pengajuan</th><th scope="col">Riwayat</th></tr></thead><tbody>{data.records.map(record => { const latest = cmcCurrent(record); return <tr key={record.id} data-cmc-id={record.id}><th scope="row"><strong>{record.title}</strong><span>{labName(record.laboratoryId)}</span><code>{record.identifier ?? "ID resmi belum dicantumkan"}</code></th><td data-label="Status dan bukti"><strong>{cmcStatuses[latest?.status ?? "UNKNOWN"]}</strong><span>{latest?.verifiedAt ? "Terverifikasi KCDB · " + cmcDate(latest.verifiedAt) : "Dilaporkan pada rekap · belum diverifikasi"}</span></td><td data-label="Tahun pengajuan">{record.submissionYear ?? "Belum diketahui"}<span>{record.submissionKind === "REVISION" ? "Revisi" : record.submissionKind === "NEW" ? "Baru" : "Jenis belum dijelaskan"}</span></td><td><button type="button" onClick={() => navigate({}, record.id)} aria-label={"Buka riwayat " + (record.identifier ?? record.title)}>Buka riwayat</button></td></tr>; })}</tbody></table> : <p className={styles.empty}>Tidak ada pengajuan pada filter ini. Tahun tanpa catatan tidak berarti tidak ada aktivitas CMC.</p>}
         {data.total > data.pageSize && <nav className={styles.pagination} aria-label="Halaman pengajuan CMC"><button disabled={data.page === 1} onClick={() => navigate({ page: String(data.page - 1) })}>Sebelumnya</button><span>Halaman {data.page} dari {Math.ceil(data.total / data.pageSize)}</span><button disabled={data.page * data.pageSize >= data.total} onClick={() => navigate({ page: String(data.page + 1) })}>Berikutnya</button></nav>}
       </section>
+      {workspaceLab && statusPanel}
       {data.incomplete.length > 0 && <details className={styles.source}><summary>{data.incomplete.length} baris sumber belum lengkap</summary><ul>{data.incomplete.map(item => <li key={item.sourceId}>{labName(item.laboratoryId)} · CMC Submission baris {item.row}{item.dateText ? " · " + item.dateText : ""}</li>)}</ul></details>}
       {scope === "mrb" && <Link href="/scientific/cmc?chart=mrb-cmc-count">Lihat stok CMC per laboratorium</Link>}
     </>}

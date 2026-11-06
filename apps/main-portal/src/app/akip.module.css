@@ -208,3 +208,82 @@
  .fileLibrary .toolbar{align-items:flex-start;gap:12px}.fileLibrary .toolbar>div{flex:1;min-width:0}.fileLibrary .toolbar h3{font-size:16px}.fileLibrary .toolbar>button{font-size:12px;padding-inline:9px;flex-shrink:0}.fileLibrary .recordTools{padding:12px;gap:11px}.fileLibrary .recordTools>label:first-child{min-width:0;flex:1 1 100%}.fileLibrary .recordTools .searchField{min-width:0!important;flex:1 1 170px}.fileLibrary .recordTools>button{align-self:flex-end}.fileLibrary .upload{padding:14px}
  .page .fileTable,.panel .fileTable,.fileTable tbody{display:block;width:100%}.fileTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.fileTable tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding:13px;gap:10px 12px}.fileTable tbody tr:last-child{border-bottom:0}.fileTable th[scope=row]{grid-column:1/-1;width:auto;padding:0;border:0}.fileTable td{display:block;min-width:0;border:0;padding:0;font-size:12px}.fileTable td .actions{gap:7px}.fileTable td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;margin-bottom:3px}.fileIdentity{gap:11px}.fileIdentity strong{font-size:13px}.fileIdentity small{font-size:11px}.fileType{flex-basis:40px;height:48px}.fileTable td:last-child{align-self:center}.emptyState{padding:28px 18px}.emptyState h3{font-size:15px}.panel .fileLibrary{padding:12px}
 }
+/* Workspaces place actions and filtering in the register that they affect. */
+.page .recordTools, .page .fileLibrary .recordTools, .panel .fileLibrary .recordTools,
+.page .registerTools {
+  display: flex;
+  gap: 9px 12px;
+  align-items: end;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.recordTools .kindSelect { width: min(100%, 220px); }
+.recordTools .inlineFields { display: flex; align-items: end; gap: 6px; flex: 1 1 265px; min-width: 0; }
+.recordTools .inlineFields label { flex: 1; min-width: 0; }
+.recordTools .inlineFields input { min-width: 0; }
+.recordTools > label { flex: 0 1 auto; min-width: min(135px, 100%); }
+.registerTools .searchField { flex: 1 1 230px; max-width: 460px; }
+.recordModes { margin-bottom: 13px; }
+.page .recordModes button { border-color: transparent; background: transparent; }
+.page .recordModes button[aria-pressed=true] { background: white; border-color: #c4d9e7; color: #086b9e; font-weight: 650; }
+.page .registerTable :is(th,td) { padding-inline: 15px; }
+.page .registerTable .titleCell { width: 39%; max-width: none; }
+.page .registerTable[data-financial=true] .titleCell { width: 32%; }
+.page .registerTable .indicatorName { width: 45%; max-width: none; }
+.indicatorReview { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.page .indicatorReview button { padding-inline: 9px; min-height: 34px; }
+.historyActions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.historyActions label { min-width: 100px; }
+.importSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 24px;
+  padding: 12px 16px;
+  margin: 0 0 14px;
+  border: 1px solid #d3e5f1;
+  border-radius: 8px;
+  background: #eef6fc;
+  color: #36566d;
+  list-style: none;
+}
+.importSteps li { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.importSteps li span { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: #d9eaf7; color: #075d8b; font-size: 11px; font-weight: 650; }
+.overviewBoard { margin-bottom: 16px; }
+.overviewBoard .publicationState { margin: 0; padding: 15px 16px; }
+.overviewBoard .publicationState .button { flex-shrink: 0; }
+.overviewBoard .insightStats { margin: 13px 0 17px; }
+.overviewBoard .insightStats[data-compact=true] > div { padding: 12px; }
+.overviewBoard .insightStats dt { margin-bottom: 5px; }
+.overviewBoard .insightStats small { margin-top: 5px; }
+.overviewBoard .overviewRegister { margin: 0; }
+.organizationCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 9px; }
+.organizationCard { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 11px 11px 1px; background: #f8fafc; }
+.organizationCard h4 { margin: 0; font-size: 14px; line-height: 1.3; color: var(--ink); }
+.organizationCard p, .organizationCard small { display: block; color: var(--muted); font-size: 11px; }
+.organizationCard dl { margin: 8px 0 7px; }
+.organizationCard dl > div { display: flex; justify-content: space-between; gap: 5px; align-items: baseline; }
+.organizationCard dt { color: var(--muted); font-size: 11px; }
+.organizationCard dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.overviewDestinations h3 { margin-bottom: 5px; }
+.overviewDestinations a { display: grid; grid-template-columns: 18px minmax(0,1fr) 14px; gap: 8px; align-items: center; padding: 12px 0; color: var(--ink); text-decoration: none; }
+.overviewDestinations a + a { border-top: 1px solid var(--line); }
+.overviewDestinations a:hover strong { color: var(--accent); text-decoration: underline; }
+.overviewDestinations a svg { color: var(--accent); }
+.overviewDestinations a span { display: block; color: var(--muted); font-size: 11px; }
+.fileLibrary .upload { border: 0; border-bottom: 1px solid var(--line); margin: 0; border-radius: 0; }
+.fileLibrary .libraryCount { margin: 10px 15px !important; }
+@media(max-width:600px) {
+  .page .registerTable .titleCell, .page .registerTable[data-financial=true] .titleCell, .page .registerTable .indicatorName { width: auto; }
+  .page .indicatorReview button { min-height: 44px; }
+  .indicatorReview { justify-content: space-between; }
+  .recordTools .kindSelect, .recordTools > label { flex: 1 1 145px; }
+  .historyActions label { flex: 0 1 100%; }
+  .overviewBoard .publicationState { padding: 12px; }
+  .overviewBoard .publicationState .button { min-height: 44px; }
+  .overviewBoard .insightStats[data-compact=true] > div { padding: 9px 7px; }
+  .overviewBoard .insightStats dd { font-size: 22px; }
+  .organizationCards { grid-template-columns: minmax(0,1fr); }
+}

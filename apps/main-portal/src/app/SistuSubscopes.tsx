@@ -10,15 +10,16 @@ import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { CountBars } from "./SistuCharts";
 import SistuInfo from "./SistuInfo";
 import styles from "./sistu.module.css";
+import layout from "./workspace-layout.module.css";
 import { selectedSubscopeView, subscopePresentationViews, type SubscopePresentation } from "../lib/service-subscopes";
 
-export function SubscopeFilters({ options, lab, pending = false, onChange, children }: { options: SubscopeOption[]; lab: string; pending?: boolean; onChange: (key: string, value: string) => void; children?: ReactNode }) {
+export function SubscopeFilters({ options, lab, pending = false, onChange, children, compact = false }: { options: SubscopeOption[]; lab: string; pending?: boolean; onChange: (key: string, value: string) => void; children?: ReactNode; compact?: boolean }) {
   const params = useSearchParams(), selected = params.get("subscope") || "", measurement = params.get("measurement") || "";
   const groups = scopeOptions(options, lab), details = measurementOptions(options, lab, selected);
-  return <div className={styles.filters} aria-busy={pending}>
+  return <div className={compact ? layout.scopeControls : styles.filters} aria-busy={pending} role="group" aria-label="Cakupan sublingkup">
     {children}<label>Sublingkup<select value={selected} disabled={pending} onChange={e => onChange("subscope", e.target.value)}><option value="">Semua sublingkup</option>{groups.map(o => <option key={o.code} value={o.code}>{o.name}</option>)}<option value="unmapped">Belum terpetakan</option></select></label>
-    <label data-measurement-filter>Detail pengukuran<select value={measurement} disabled={pending || !selected || !details.length} onChange={e => onChange("measurement", e.target.value)}><option value="">Seluruh detail dalam sublingkup</option>{details.map(o => <option key={o.code} value={o.code}>{o.name}</option>)}</select></label>
-    {selected && <button className={styles.quiet} disabled={pending} onClick={() => onChange("subscope", "")}>Semua sublingkup</button>}
+    {(!compact || !!selected && (details.length > 0 || !!measurement)) && <label data-measurement-filter>Detail pengukuran<select value={measurement} disabled={pending || !selected || !details.length} onChange={e => onChange("measurement", e.target.value)}><option value="">Seluruh detail dalam sublingkup</option>{details.map(o => <option key={o.code} value={o.code}>{o.name}</option>)}</select></label>}
+    {!compact && selected && <button className={styles.quiet} disabled={pending} onClick={() => onChange("subscope", "")}>Semua sublingkup</button>}
   </div>;
 }
 
@@ -28,9 +29,9 @@ export function SubscopeContext({ lab }: { lab: string }) {
   const params = useSearchParams(), router = useRouter();
   const { data, error } = useSistuRequest<SubscopeSummary>("/api/sistu/subscopes?" + new URLSearchParams({ lab, year: "0" }));
   function change(key: string, value: string) { const next = changeSubscopeFilter(params.toString(), key, value); router.replace(window.location.pathname + "?" + next, { scroll: false }); }
-  return <div className={styles.subscopeContext}>
-    <Link href={sistuScopeHref("overview", params, { lab, recap: "subscopes" })}>Rekap sublingkup →</Link>
-    {error ? <p role="alert" className={styles.error}>{error}</p> : data ? <SubscopeFilters options={data.options} lab={lab} onChange={change} /> : <p role="status" className={styles.note}>Memuat pilihan sublingkup…</p>}
+  return <div className={styles.compactScope}>
+    {error ? <p role="alert" className={styles.error}>{error}</p> : <SubscopeFilters options={data?.options || []} lab={lab} onChange={change} pending={!data} compact />}
+    <Link className={layout.link} href={sistuScopeHref("overview", params, { lab, recap: "subscopes" })}>Rekap sublingkup →</Link>
   </div>;
 }
 

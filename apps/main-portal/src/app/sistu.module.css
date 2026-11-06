@@ -326,3 +326,116 @@ form.filters { margin-bottom:16px; }
   .insightChart .chartFigure { padding:16px; }
   .insightChart .countRow { grid-template-columns:90px minmax(0,1fr) 30px; gap:9px; }
 }
+.compactScope, .recapToolbar, .sourcePicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.compactScope label, .recapToolbar label, .registerFilters label, .sourcePicker label, .liveSearch, .seriesPicker {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--sistu-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.compactScope select, .recapToolbar select { max-width: min(100%, 250px); }
+.page .workTabs, .page .moduleTabs { gap: 0 19px; flex-wrap: wrap; margin: 0 0 12px; }
+.page .workTabs a, .page .moduleTabs a { min-height: 38px; }
+.registerFilters { display: flex; align-items: end; flex-wrap: wrap; gap: 9px 12px; min-width: 0; }
+.registerFilters > label { flex: 0 1 auto; min-width: min(110px, 100%); }
+.registerFilters select { width: 100%; }
+.registerSearch { flex: 1 1 290px; max-width: 540px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; min-width: 0; }
+.registerSearch input, .liveSearch input { width: 100%; min-width: 0; }
+.registerSearch button { flex-shrink: 0; white-space: nowrap; }
+.liveSearch { flex: 1 1 280px; width: min(100%, 540px); }
+.page .registerFilters .advancedFilters {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.page .registerFilters .advancedFilters[open] { flex-basis: 100%; order: 3; }
+.page .registerFilters .advancedFilters > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ui-control-height);
+  padding: 6px 10px;
+  margin: 0;
+  border: 1px solid #cbd9e4;
+  border-radius: 7px;
+  background: #fff;
+  color: #08648f;
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.page .registerFilters .advancedFilters > summary::-webkit-details-marker { display: none; }
+.advancedFields { display: flex; flex-wrap: wrap; align-items: end; gap: 9px 12px; padding: 9px 0 0; }
+.advancedFields label { flex: 0 1 auto; min-width: min(132px,100%); }
+.page .registerModes { margin: 0 0 13px; }
+.page .table:is(.inventoryTable,.personnelTable,.capabilityTable,.qualityTable,.maintenanceRegister,.documentTable,.sourceFilesTable) thead th { border-top: 0; }
+.table:is(.inventoryTable,.personnelTable,.capabilityTable,.qualityTable,.maintenanceRegister,.sourceFilesTable) th:first-child { width: 36%; }
+.inventoryTable th:last-child, .personnelTable th:last-child, .sourceFilesTable th:last-child { width: 124px; }
+.table .rowActions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.table .rowActions a { font-weight: 600; }
+.table .rowActions button { min-height: 34px; }
+.table tbody td:first-child > strong { color: var(--sistu-ink); }
+.sourcePicker { align-items: center; }
+.sourcePicker label { flex: 1 1 250px; max-width: 520px; }
+.sourcePicker select { width: 100%; }
+.sourceOperations, .environmentContent, .embeddedCmc { padding: 14px 18px; min-width: 0; }
+.sourceOperations .actions { align-items: end; }
+.environmentChart { padding: 14px 0 0; }
+.environmentChart .sectionHead { align-items: center; }
+.seriesPicker { width: min(100%, 510px); }
+.seriesPicker select { width: 100%; }
+.environmentChart .statLine { gap: 8px 20px; margin: 0 0 12px; padding: 9px 0; }
+.environmentChart .statLine strong { font-size: 20px; }
+.environmentChart .statLine span { font-size: 12px; }
+.recapToolbar { align-items: center; justify-content: space-between; gap: 10px 14px; border-bottom: 1px solid var(--sistu-line); margin-bottom: 14px; padding: 0 0 8px; }
+.recapToolbar .overviewTabs { flex-wrap: wrap; overflow: visible; gap: 0 17px; }
+.recapToolbar .overviewTabs button { padding: 8px 0; }
+.page header .overviewActionBar { margin: 0; }
+.overviewLayout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.overviewLayout > section { min-width: 0; }
+.overviewLayout .insightHeading { margin: 0 0 10px; }
+.overviewLayout .insightHeading p { margin: 3px 0 0; color: var(--sistu-muted); font-size: 12px; }
+.overviewLayout .sourceCoverage { margin: 0 0 10px; gap: 4px 14px; }
+.serviceLegend { display: flex; gap: 6px 13px; align-items: center; flex-wrap: wrap; color: var(--sistu-muted); font-size: 11px; margin: 4px 0 9px; }
+.serviceLegend > span { display: inline-flex; align-items: center; gap: 5px; }
+.serviceLegend > span::before { content: ""; width: 8px; height: 8px; background: var(--series-color); border-radius: 3px; }
+.serviceLegend small { margin-left: auto; font-size: inherit; }
+.serviceLegend [data-series=requests], .serviceBar[data-series=requests] { --series-color: #1485b5; }
+.serviceLegend [data-series=certificates], .serviceBar[data-series=certificates] { --series-color: #228276; }
+.serviceComparison { margin: 0; }
+.serviceComparison > div { display: grid; grid-template-columns: minmax(91px, 1fr) minmax(0, 2.6fr); align-items: center; gap: 9px; padding: 6px 0; border-top: 1px solid var(--sistu-line); }
+.serviceComparison dt { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.serviceComparison dd { display: grid; gap: 1px; margin: 0; }
+.serviceBar { display: grid; grid-template-columns: minmax(0,1fr) 37px; gap: 8px; align-items: center; }
+.serviceTrack { display: block; height: 5px; border-radius: 9px; background: #e8eef4; overflow: hidden; }
+.serviceTrack i { display: block; height: 100%; background: var(--series-color); }
+.serviceBar strong { text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600; }
+.overviewLayout .insightFooter { margin-top: 7px; }
+.inventorySnapshot .insightTotals { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin: 0; }
+.inventorySnapshot .insightCard { padding: 11px; background: #f8fafc; }
+.inventorySnapshot .insightCardLabel { gap: 6px; }
+.inventorySnapshot .insightCardLabel svg { flex-shrink: 0; }
+.inventorySnapshot .insightCard strong { font-size: 26px; }
+.inventorySnapshot .insightCard small { line-height: 1.35; }
+@container(max-width:820px) {
+  .overviewLayout { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width:700px) {
+  .page .table:is(.inventoryTable,.personnelTable,.capabilityTable,.qualityTable,.maintenanceRegister,.sourceFilesTable) tbody tr { padding: 12px; }
+  .page .table:is(.inventoryTable,.personnelTable,.capabilityTable,.qualityTable,.maintenanceRegister,.sourceFilesTable) tbody tr:first-child { border-top: 0; }
+  .page .table .rowActions button { min-height: 42px; }
+  .sourceOperations, .environmentContent, .embeddedCmc { padding: 12px; }
+  .page .registerFilters .advancedFilters > summary { min-height: 42px; }
+  .recapToolbar .overviewTabs { column-gap: 12px; }
+  .recapToolbar .overviewTabs button { min-height: 42px; }
+  .overviewLayout .sourceCoverage { font-size: 11px; }
+}

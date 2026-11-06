@@ -12,6 +12,7 @@ import SistuInfo from "./SistuInfo";
 import { History, Upload, ClipboardPen, Wrench, Users, ShieldCheck, ChevronDown } from "lucide-react";
 import { changeSubscopeFilter, preserveSubscopeHref, scopeParameters } from "../lib/sistu-subscopes";
 import { SubscopeFilters } from "./SistuSubscopes";
+import { WorkspaceHeading } from "./WorkspaceLayout";
 import styles from "./sistu.module.css";
 
 export default function SistuOverview() {
@@ -30,8 +31,10 @@ export default function SistuOverview() {
   catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan belum tersedia."); } finally { setDownloading(false); }
  }
  return <section className={styles.page} aria-label="Ringkasan kerja Sistu">
-  {summary.data && summary.data.laboratories.filter(l => l.canEdit).length > 1 && <div className={styles.scope}><label>Laboratorium<select value={selected?.id || lab} onChange={e => filter("lab", e.target.value)}>{summary.data.laboratories.filter(l => l.canEdit).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label></div>}
-  {notice && <p className={styles.notice} role="status">{notice}</p>}
+  <WorkspaceHeading title="Ringkasan Sistu" context={selected ? `Sistu · ${selected.name}` : "Sistu · Ruang kerja laboratorium"}
+    description="Layanan, rekaman laboratorium, dan pekerjaan yang perlu ditinjau."
+    tools={<>
+  {summary.data && summary.data.laboratories.filter(l => l.canEdit).length > 1 && <label>Laboratorium<select value={selected?.id || lab} onChange={e => filter("lab", e.target.value)}>{summary.data.laboratories.filter(l => l.canEdit).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
   {selected?.canEdit && <div className={styles.overviewActionBar}>
    <Link className={styles.primary} href={preserveSubscopeHref("/sistu/environment?"+new URLSearchParams({lab,new:"1"}),params)}><ClipboardPen size={16} aria-hidden="true" />Catat pengamatan</Link>
    <button className={`${styles.button} ${styles.mobileActionToggle}`} type="button" aria-expanded={actionsOpen} aria-controls="sistu-quick-actions" onClick={()=>setActionsOpen(open=>!open)}>Tindakan lain<ChevronDown size={15} aria-hidden="true" /></button>
@@ -42,8 +45,11 @@ export default function SistuOverview() {
    <Link href={preserveSubscopeHref("/sistu/quality?"+new URLSearchParams({lab}),params)}><ShieldCheck size={16} aria-hidden="true" />Tindakan mutu</Link>
    </nav>
   </div>}
-  <div className={styles.filterBar}><SubscopeFilters options={summary.data?.subscopes?.options || []} lab={selected?.id || lab} pending={pending || !summary.data} onChange={filter}><label>Tahun data sumber<select value={year} disabled={pending} onChange={e => filter("year", e.target.value)}>{[...new Set([0, Number(year), 2026, ...summary.data?.years || []])].sort((a, b) => b - a).map(y => <option key={y} value={y}>{y === 0 ? "Semua tahun" : y}</option>)}</select></label></SubscopeFilters></div>
-  {summary.error ? <p className={styles.error} role="alert">{summary.error}</p> : !summary.data ? <p role="status">Memuat rekap Sistu…</p> : <SistuRecap data={summary.data} year={year} lab={selected?.id || lab} operational onMappingSaved={() => { setNotice("Pemetaan sublingkup tersimpan beserta riwayatnya."); setRefresh(n => n + 1); }} />}
+  </>} />
+  {notice && <p className={styles.notice} role="status">{notice}</p>}
+  {summary.error ? <p className={styles.error} role="alert">{summary.error}</p> : !summary.data ? <p role="status">Memuat rekap Sistu…</p> :
+    <SistuRecap data={summary.data} year={year} lab={selected?.id || lab} operational onMappingSaved={() => { setNotice("Pemetaan sublingkup tersimpan beserta riwayatnya."); setRefresh(n => n + 1); }}
+      filters={<SubscopeFilters options={summary.data.subscopes?.options || []} lab={selected?.id || lab} pending={pending} onChange={filter} compact><label>Tahun data sumber<select value={year} disabled={pending} onChange={e => filter("year", e.target.value)}>{[...new Set([0, Number(year), 2026, ...summary.data.years || []])].sort((a, b) => b - a).map(y => <option key={y} value={y}>{y === 0 ? "Semua tahun" : y}</option>)}</select></label></SubscopeFilters>} />}
   <section className={styles.workQueue} aria-labelledby="sistu-work-queue">
    <div className={styles.sectionHead}><div><h2 id="sistu-work-queue">Rekaman untuk ditinjau <span className={styles.countBadge}>{bench.data?.reviewTotal.toLocaleString("id-ID") ?? "—"}</span></h2><p className={styles.note}>Seluruh tahun dan sublingkup laboratorium · tidak mengikuti filter rekap di atas</p></div></div>
    {bench.error ? <p className={styles.error} role="alert">{bench.error}</p> : !bench.data ? <p role="status">Memuat pekerjaan…</p> : bench.data.review.length ? <>

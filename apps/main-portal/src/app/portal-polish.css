@@ -37,6 +37,13 @@ button, input, select, textarea { font-family: var(--font-ui); }
 .skip-link { position: fixed; top: 8px; left: 50%; z-index: 100; transform: translate(-50%, -150%); padding: 12px 18px; border-radius: 8px; background: var(--ui-ink); color: white; text-decoration: none; }
 .skip-link:focus { transform: translate(-50%, 0); }
 #page-content:focus { outline: none; }
+.app-shell.operations-shell .dashboard-canvas {
+  margin: 22px 26px 30px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
 @media (max-width: 1100px) { :root { --sidebar-width: 236px; } }
 @media (max-width: 760px) {
   .topbar { padding-inline: 14px; }
@@ -48,6 +55,7 @@ button, input, select, textarea { font-family: var(--font-ui); }
   .lab-shell .page-intro h1 { font-size: 23px; }
   .lab-shell .dashboard-canvas { margin: 18px 14px 24px; }
   .compact-director-shell .dashboard-canvas { margin: 14px 10px; padding: 16px 14px; }
+  .app-shell.operations-shell .dashboard-canvas { margin: 18px 14px 24px; }
   .menu-button { width: 42px; height: 42px; flex-basis: 42px; }
   .nav-parent { min-height: 46px; }
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, FileSpreadsheet, RefreshCw, Upload } from "lucide-react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, FileSpreadsheet, RefreshCw, Upload } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { akipDownload, akipMutation, akipResponse } from "../lib/akip-api";
 import { akipCanSelectRow, akipChangeFields, akipDate, akipFileError, akipReviewState, akipScopeLabel, type AkipAccess, type AkipAccessResponse, type AkipBatch, type AkipBatchList, type AkipFilters, type AkipImportDetail, type AkipImportRow, type AkipKind } from "../lib/akip";
 import { AkipDataFacts, AkipMessage, AkipPagination, AkipPanel, AkipStatus, useAkipRequestIdentity, useAkipResource } from "./AkipShared";
+import { WorkspaceRegister } from "./WorkspaceLayout";
 import styles from "./akip.module.css";
 
 const countLabels: [keyof AkipBatch["counts"], string][] = [["new", "Baru"], ["changed", "Berubah"], ["same", "Sama"], ["conflict", "Konflik"], ["invalid", "Tidak valid"], ["skipped", "Dilewati"], ["applied", "Diterapkan"]];
@@ -71,7 +72,7 @@ function ImportPreview({ id, kinds, refresh, onClose, onChanged }: { id: string;
   </section>;
 }
 
-export default function AkipImports({ access, filters, templates, kinds, refresh, onChanged }: { access: AkipAccess; filters: AkipFilters; templates: AkipAccessResponse["templates"]; kinds: AkipKind[]; refresh: number; onChanged: () => void }) {
+export default function AkipImports({ access, filters, templates, kinds, refresh, onChanged, yearControl }: { access: AkipAccess; filters: AkipFilters; templates: AkipAccessResponse["templates"]; kinds: AkipKind[]; refresh: number; onChanged: () => void; yearControl: ReactNode }) {
   const [page, setPage] = useState(1), [selectedBatch, setSelectedBatch] = useState<string | null>(null), [file, setFile] = useState<File | null>(null), [scope, setScope] = useState(filters.scope || access.scopes[0] || ""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [showTemplates, setShowTemplates] = useState(false), [showUpload, setShowUpload] = useState(false), [period, setPeriod] = useState(filters.period);
   const input = useRef<HTMLInputElement>(null);
   const resource = useAkipResource<AkipBatchList>(`/api/akip/imports?` + new URLSearchParams({ year: String(filters.year), page: String(page) }), refresh), data = resource.data;
@@ -90,9 +91,27 @@ export default function AkipImports({ access, filters, templates, kinds, refresh
   return <div>
     {message && <p className={styles.notice} role="status">{message}</p>}
     {selectedBatch ? <ImportPreview key={selectedBatch} id={selectedBatch} kinds={kinds} refresh={refresh} onClose={() => { setSelectedBatch(null); setMessage(""); }} onChanged={onChanged} /> : <>
-    <div className={styles.toolbar}><div><h3>Riwayat unggahan</h3><p className={styles.subtle}>Buka file untuk memeriksa baris baru, perubahan, dan konflik.</p></div><div className={styles.actions}><button type="button" onClick={() => setShowTemplates(true)}><FileSpreadsheet size={14} aria-hidden="true" />Template yang dikenali</button>{access.canEdit && <button type="button" className={styles.primary} onClick={() => { setError(""); setFile(null); setShowUpload(true); }}><Upload size={15} aria-hidden="true" />Unggah Excel</button>}</div></div>
+    <ol className={styles.importSteps} aria-label="Alur impor Excel">
+      <li><span>1</span>Unggah workbook</li><li><span>2</span>Periksa perubahan</li><li><span>3</span>Simpan pilihan sebagai draf</li>
+    </ol>
+    <WorkspaceRegister title="Riwayat unggahan" count={data?.total}
+      description="Tinjau hasil pemeriksaan setiap workbook dan status penerapannya."
+      actions={<div className={styles.historyActions}>{yearControl}<button type="button" onClick={() => setShowTemplates(true)}><FileSpreadsheet size={14} aria-hidden="true" />Template</button>{access.canEdit && <button type="button" className={styles.primary} onClick={() => { setError(""); setFile(null); setShowUpload(true); }}><Upload size={15} aria-hidden="true" />Unggah Excel</button>}</div>}>
     <AkipMessage busy={resource.busy && !data} error={resource.error} />
-    {data && (data.rows.length ? <><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">Workbook</th><th scope="col">Cakupan</th><th scope="col">Hasil pemeriksaan</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead><tbody>{data.rows.map(batch => <tr key={batch.id}><td className={styles.titleCell}><strong>{batch.fileName}</strong><small>{akipDate(batch.createdAt)}</small></td><td>{akipScopeLabel(batch.scope)}<small>{batch.period || batch.year}</small></td><td>{batch.counts.new} baru · {batch.counts.changed} berubah<small>{batch.counts.conflict} konflik · {batch.counts.invalid} tidak valid</small></td><td><AkipStatus value={batch.status} /></td><td><button type="button" disabled={busy} onClick={() => setSelectedBatch(batch.id)}>Tinjau</button></td></tr>)}</tbody></table></div><AkipPagination page={data.page} pageSize={data.pageSize} total={data.total} busy={resource.busy} onPage={setPage} /></> : <p className={styles.empty}>Belum ada unggahan pada tahun ini. Pemeriksaan workbook akan muncul di sini beserta hasil dan riwayat penerapannya.</p>)}
+    {data && (data.rows.length ? <>
+      <div className={styles.tableWrap}><table className={`${styles.table} ${styles.workTable} ${styles.registerTable}`}>
+        <thead><tr><th scope="col">Workbook / diunggah</th><th scope="col">Cakupan</th><th scope="col">Hasil pemeriksaan</th><th scope="col">Penerapan</th><th scope="col" className={styles.actionColumn}>Aksi</th></tr></thead>
+        <tbody>{data.rows.map(batch => <tr key={batch.id}>
+          <td className={styles.titleCell}><strong>{batch.fileName}</strong><small>{akipDate(batch.createdAt)}</small></td>
+          <td data-label="Cakupan">{akipScopeLabel(batch.scope)}<small>{batch.period || batch.year}</small></td>
+          <td data-label="Hasil pemeriksaan">{batch.counts.new.toLocaleString("id-ID")} baru · {batch.counts.changed.toLocaleString("id-ID")} berubah<small>{batch.counts.conflict.toLocaleString("id-ID")} konflik · {batch.counts.invalid.toLocaleString("id-ID")} tidak valid</small></td>
+          <td data-label="Penerapan"><AkipStatus value={batch.status} /><small>{batch.counts.applied.toLocaleString("id-ID")} baris diterapkan</small></td>
+          <td><button type="button" disabled={busy} onClick={() => setSelectedBatch(batch.id)}>Tinjau <ArrowRight size={13} aria-hidden="true" /></button></td>
+        </tr>)}</tbody>
+      </table></div>
+      <AkipPagination page={data.page} pageSize={data.pageSize} total={data.total} busy={resource.busy} onPage={setPage} />
+    </> : <p className={styles.empty}>Belum ada unggahan pada tahun ini. Pemeriksaan workbook akan muncul di sini beserta hasil dan riwayat penerapannya.</p>)}
+    </WorkspaceRegister>
     </>}
     {showUpload && <AkipPanel title="Unggah workbook AKIP" subtitle="File diperiksa terlebih dahulu. Data yang dipilih kemudian disimpan sebagai draf." onClose={() => { if (!busy) setShowUpload(false); }}>
       {error && <p className={styles.error} role="alert">{error}</p>}

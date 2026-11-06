@@ -12,7 +12,7 @@ import { type SistuLab } from "../lib/sistu";
 import { CmcSistuEvidence } from "./SistuEvidence";
 
 type Detail = { record: CmcRecord; related: CmcRecord[]; canEdit: boolean };
-export default function CmcInsights({ scope, initial, workspaceLab }: { scope: Directorate; initial: CmcInitial; workspaceLab?: SistuLab }) {
+export default function CmcInsights({ scope, initial, workspaceLab, coverageHref }: { scope: Directorate; initial: CmcInitial; workspaceLab?: SistuLab; coverageHref?: string }) {
   const router = useRouter(), queryString = cmcQuery(initial, scope).toString();
   const [state, setState] = useState<{ query: string; data?: CmcData; detail?: Detail; error?: string }>();
   const [retry, setRetry] = useState(0), [search, setSearch] = useState(initial.q ?? "");
@@ -41,7 +41,14 @@ export default function CmcInsights({ scope, initial, workspaceLab }: { scope: D
   const canCreate = data?.laboratories.some(lab => lab.canEdit);
   const editor = (record?: CmcRecord) => data && <CmcEditor key={record ? record.id + ":" + record.revision : "new"} record={record} laboratories={data.laboratories} onCancel={() => { setCreating(false); setEditing(false); }} onSaved={id => { setCreating(false); setEditing(false); setSaved("Pembaruan tersimpan. Riwayat dan bukti telah diperbarui."); setRetry(value => value + 1); if (id !== detailId) navigate({}, id); }} onConflict={id => { setEditing(false); setCreating(false); setRetry(value => value + 1); if (id !== detailId) navigate({}, id); }} />;
   return <section className={workspaceLab ? styles.insights + " " + styles.embedded : styles.insights} aria-label={"Pengajuan CMC · " + label} data-cmc-tracking>
-    <header className={styles.heading}><div>{workspaceLab ? <h2>Pengajuan CMC</h2> : <h1>Pengajuan CMC</h1>}<p>{label} · Identitas, versi dan riwayat pengajuan</p></div>{data && <div className={styles.actions}>{canCreate && !detailId && !creating && <button type="button" onClick={() => { setCreating(true); setSaved(""); }}>Catat pengajuan / versi baru</button>}<a href={"/api/cmc/export?" + queryString} download>Ekspor pengajuan &amp; riwayat</a></div>}</header>
+    <header className={styles.heading}>
+      <div>{workspaceLab ? <h2>Pengajuan CMC</h2> : <h1>Pengajuan CMC</h1>}<p>{label} · Identitas, versi dan riwayat pengajuan</p></div>
+      {(data || coverageHref) && <div className={styles.actions}>
+        {coverageHref && <Link href={coverageHref}>Cakupan pelanggan terhadap CMC →</Link>}
+        {data && <a href={"/api/cmc/export?" + queryString} download>Ekspor pengajuan &amp; riwayat</a>}
+        {canCreate && !detailId && !creating && <button type="button" onClick={() => { setCreating(true); setSaved(""); }}>Catat pengajuan / versi baru</button>}
+      </div>}
+    </header>
     <form className={styles.filters} onSubmit={event => { event.preventDefault(); navigate({ q: search, page: "1" }); }}>
       <label>Tahun pengajuan<select aria-label="Tahun pengajuan CMC" value={initial.year || "0"} onChange={event => navigate({ year: event.target.value, page: "1" })}><option value="0">Semua tahun</option>{data?.years.map(year => <option value={year} key={year}>{year}</option>)}</select></label>
       {!workspaceLab && <label>Laboratorium<select aria-label="Laboratorium CMC" value={initial.lab} onChange={event => navigate({ lab: event.target.value, page: "1" })}><option value="">Semua lab pada cakupan ini</option>{data?.laboratories.filter(lab => !scope || lab.directorate === "SNSU_" + scope.toUpperCase()).map(lab => <option value={lab.field} key={lab.id}>{lab.name.replace("Laboratorium SNSU ", "")}</option>)}</select></label>}

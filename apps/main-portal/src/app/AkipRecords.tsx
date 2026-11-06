@@ -51,14 +51,16 @@ export default function AkipRecords({ section, access, filters, kinds, refresh, 
     {message && <p className={styles.notice} role="status">{message}</p>}{error && <p className={styles.error} role="alert">{error}</p>}
     <AkipMessage busy={resource.busy && !data} error={resource.error} />
     {data && (data.rows.length ? <>
-      <div className={styles.tableWrap}><table className={`${styles.table} ${styles.workTable} ${styles.registerTable}`} data-financial={financial}>
+      <div className={styles.tableWrap}><table className={`${styles.table} ${styles.workTable} ${styles.registerTable} ${styles.recordsTable}`} data-financial={financial}>
         <thead><tr><th scope="col">{financial ? "RO / komponen" : "Pekerjaan"}</th><th scope="col">Organisasi / periode</th>{financial ? <><th scope="col" className={styles.valueCell}>Rencana</th><th scope="col" className={styles.valueCell}>Realisasi</th></> : <th scope="col">Perkembangan &amp; bukti</th>}<th scope="col">Review AKIP</th><th scope="col" className={styles.actionColumn}>Aksi</th></tr></thead>
         <tbody>{data.rows.map(row => <tr key={row.id}>
           <td className={styles.titleCell}><strong className={styles.recordTitle}>{row.title}</strong><small>{[...new Set([row.data.roCode, row.data.componentCode, section === "evidence" && row.data.code, row.data.work?.owner || row.data.work?.person].filter(Boolean))].join(" · ")}</small></td>
           <td data-label="Organisasi / periode">{akipScopeLabel(row.scope)}<small>{row.period || row.year}{row.data.laboratory ? " · " + row.data.laboratory : ""}</small></td>
           {financial ? <>
-            <td data-label="Rencana" className={styles.valueCell}>{akipDisplayValue(row.data.planned, row.data.unit)}<small>{row.data.unit}</small></td>
-            <td data-label="Realisasi" className={styles.valueCell}>{akipDisplayValue(row.data.realized, row.data.unit)}<small>{akipWorkStatus(row.data.status)}</small></td>
+            <td data-label="Rencana" className={styles.valueCell}>{akipDisplayValue(row.data.planned, row.data.unit)}{row.data.planned != null && row.data.unit && <small>{row.data.unit}</small>}</td>
+            <td data-label="Realisasi" className={styles.valueCell}>{akipDisplayValue(row.data.realized, row.data.unit)}
+              <small>{row.data.status === "BUDGET_MONTHLY_REPORTED" ? "Persentase bulanan terlapor " + akipDisplayValue(row.data.reportedValue, row.data.unit) : akipWorkStatus(row.data.status)}</small>
+            </td>
           </> : <td data-label="Perkembangan / bukti">{akipWorkStatus(row.data.status)}<small>{row.data.evidence?.length ? `${row.data.evidence.length} bukti pendukung` : "Bukti belum ditambahkan"}</small></td>}
           <td data-label="Review AKIP"><AkipStatus value={row.state} /><small>{akipDate(row.updatedAt)} · versi {row.revision}</small></td>
           <td><div className={`${styles.actions} ${styles.recordActions}`}><button type="button" disabled={resource.busy} aria-label={"Lihat rincian " + row.title} onClick={() => setDetail(row.id)}>Rincian <ArrowRight size={13} aria-hidden="true" /></button>{access.canEdit && <button type="button" disabled={resource.busy} aria-label={"Edit " + row.title} onClick={() => { setDetail(null); setEditing(row); }}>Edit</button>}</div></td>

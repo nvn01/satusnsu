@@ -14,6 +14,7 @@ import SistuInfo from "./SistuInfo";
 import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
 import { manualObservations, type ObservationEntry } from "../lib/sistu-observation-entry";
 import { WorkspaceRegister } from "./WorkspaceLayout";
+import { SistuFilterDetails } from "./SistuRegisterFilters";
 
 export default function SistuEnvironment({ lab, documents, assets }: { lab: SistuLab; documents: LabDocument[]; assets: LabAsset[] }) {
   const params = useSearchParams(), router = useRouter();
@@ -23,6 +24,7 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
   const items = catalog.data?.items ?? [], year = params.get("year") || "2026", parameter = params.get("parameter") || "TEMPERATURE", room = params.get("room") || "", state = params.get("state") || "", month = params.get("month") || "";
   const series = items.filter(s => s.year === Number(year) && s.parameter === parameter && (!room || s.room === room) && (state ? s.state === state : s.state !== "ARCHIVED") && (!month || s.month === Number(month)));
   const selected = items.find(s => s.id === params.get("series")) ?? series[0];
+  const outsideFilters = Boolean(selected && !series.some(item => item.id === selected.id));
   const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id : null, refresh);
   function navigate(patch: Record<string, string>) { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); startFilterTransition(() => router.replace("/sistu/environment?" + next, { scroll: false })); }
   function filter(key: string, value: string) { navigate({ [key]: value, series: "" }); }
@@ -32,21 +34,33 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
     <WorkspaceRegister title="Seri pengamatan" count={catalog.data ? series.length : undefined}
       description="Filter daftar seri, lalu pilih satu seri untuk melihat grafiknya."
       actions={<><button className={styles.button} onClick={() => setForm("import")}><Upload size={15} aria-hidden="true" />Impor CSV</button><button className={styles.primary} onClick={() => setForm("entry")}><ClipboardPen size={15} aria-hidden="true" />Catat pengamatan</button></>}
-      filters={<div className={styles.registerFilters} aria-busy={filterPending}><label>Tahun<select disabled={filterPending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([2026, ...items.map(s => s.year)])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label><label>Ruang<select disabled={filterPending} value={room} onChange={e => filter("room", e.target.value)}><option value="">Semua ruang</option>{[...new Set(items.map(s => s.room))].map(r => <option key={r}>{r}</option>)}</select></label><label>Parameter<select disabled={filterPending} value={parameter} onChange={e => filter("parameter", e.target.value)}>{Object.entries(parameterLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label><label>Bulan<select disabled={filterPending} value={month} onChange={e => filter("month", e.target.value)}><option value="">Semua bulan</option>{monthLabels.slice(1).map((label, i) => <option key={i} value={i + 1}>{label}</option>)}</select></label><label>Status rekaman<select disabled={filterPending} value={state} onChange={e => filter("state", e.target.value)}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label></div>}>
+      filters={<div className={styles.registerFilters} aria-busy={filterPending}>
+        <label>Ruang<select disabled={filterPending} value={room} onChange={e => filter("room", e.target.value)}><option value="">Semua ruang</option>{[...new Set(items.map(s => s.room))].map(r => <option key={r}>{r}</option>)}</select></label>
+        <label>Parameter<select disabled={filterPending} value={parameter} onChange={e => filter("parameter", e.target.value)}>{Object.entries(parameterLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+        <label>Bulan<select disabled={filterPending} value={month} onChange={e => filter("month", e.target.value)}><option value="">Semua bulan</option>{monthLabels.slice(1).map((label, i) => <option key={i} value={i + 1}>{label}</option>)}</select></label>
+        <SistuFilterDetails open={Boolean(state || params.get("year") && year !== "2026")}>
+          <label>Tahun<select disabled={filterPending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([2026, ...items.map(s => s.year)])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label>
+          <label>Status rekaman<select disabled={filterPending} value={state} onChange={e => filter("state", e.target.value)}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+        </SistuFilterDetails>
+      </div>}>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <div className={styles.environmentContent}>
     {catalog.error || detail.error ? <p role="alert" className={styles.error}>{catalog.error || detail.error}</p> : !catalog.data ? <p role="status">Memuat pemantauan lingkungan…</p> : !selected ? <p className={styles.empty}>Belum ada pengamatan terstruktur pada filter ini. Laporan asli tersedia di Dokumen.</p> : <>
-      <label className={styles.seriesPicker}>Seri pada grafik<select value={selected.id} disabled={filterPending} onChange={event => navigate({ series: event.target.value })}>
-        {(series.some(item => item.id === selected.id) ? series : [selected, ...series]).map(item => <option key={item.id} value={item.id}>{monthLabels[item.month]} {item.year} · {item.room}{item.sensor ? " · " + item.sensor : ""}</option>)}
-      </select></label>
-      {!detail.data ? <p role="status">Memuat grafik pengamatan…</p> : <>
-      <section className={styles.environmentChart}><div className={styles.sectionHead}><div><h3>{parameterLabels[selected.parameter]} · {selected.room}</h3><p className={styles.note}>{monthLabels[selected.month]} {selected.year} · {selected.sensor || "Sensor belum dicantumkan"} · <span className={styles.tag} data-state={selected.state}>{stateLabels[selected.state]}</span></p></div><div className={styles.actions}><button className={styles.button} onClick={download}>Unduh Excel</button><button className={styles.quiet} onClick={() => setForm("state")}>Status & catatan</button></div></div>
+      <section className={styles.environmentChart} aria-label="Grafik pengamatan">
+        <div className={styles.environmentPlotHead}>
+          <label className={styles.seriesPicker}>Seri pada grafik<select value={selected.id} disabled={filterPending} onChange={event => navigate({ series: event.target.value })}>
+            {(outsideFilters ? [selected, ...series] : series).map(item => <option key={item.id} value={item.id}>{monthLabels[item.month]} {item.year} · {item.room}{item.sensor ? " · " + item.sensor : ""}</option>)}
+          </select></label>
+          <div className={styles.actions}><button className={styles.button} disabled={!detail.data} onClick={download}>Unduh Excel</button><button className={styles.quiet} onClick={() => setForm("state")}>Status &amp; catatan</button></div>
+        </div>
+        <p className={styles.seriesMeta}>{parameterLabels[selected.parameter]} ({selected.unit}) · {selected.sensor || "Sensor belum dicantumkan"} <span className={styles.tag} data-state={selected.state}>{stateLabels[selected.state]}</span>{outsideFilters && <span>Seri dari tautan · di luar filter daftar</span>}</p>
+        {!detail.data ? <p role="status">Memuat grafik pengamatan…</p> : <>
         <div className={styles.statLine}><div><strong>{selected.valid}</strong><span>nilai numerik</span></div><div><strong>{selected.count - selected.valid}</strong><span>nilai kosong</span></div><div><strong>{selected.lower !== null || selected.upper !== null ? selected.outside : "—"}</strong><span>di luar batas sumber</span></div></div>
         <EnvironmentPlot series={detail.data.item} points={detail.data.points} />
         <p className={styles.sourceNote}>{selected.lower !== null || selected.upper !== null ? `Batas sumber: ${selected.lower ?? "tidak dicantumkan"}–${selected.upper ?? "tidak dicantumkan"} ${selected.unit}. ${selected.criteria}` : "Belum ada batas yang dapat diterapkan pada seri ini."} Jumlah sampel bukan durasi; grafik tidak menyatakan kelayakan seluruh waktu pengukuran.</p>
         <SistuInfo label="Sumber, bukti dan pengamatan lengkap"><p>{selected.source}</p><p>{selected.notes}</p>{selected.documentId && <p><Link href={sistuScopeHref("documents", params, { lab: lab.id, document: selected.documentId })}>Buka bukti / workbook sumber →</Link></p>}{selected.assetId && <p><Link href={sistuScopeHref("equipment", params, { lab: lab.id, asset: selected.assetId })}>Buka identitas sensor →</Link></p>}<table className={styles.table}><thead><tr><th>Waktu / label sumber</th><th>Nilai ({selected.unit})</th><th>Asal nilai</th><th>Sel sumber</th></tr></thead><tbody>{detail.data.points.slice(0, 100).map(p => <tr key={p.sequence}><td>{p.label}</td><td data-label="Nilai">{p.value === null ? "Kosong pada sumber" : p.value.toLocaleString("id-ID", { maximumFractionDigits: 6 })}</td><td data-label="Asal">{p.derived ? "Cache rumus workbook" : "Pengamatan"}</td><td data-label="Sel">{p.cell}</td></tr>)}</tbody></table>{detail.data.points.length > 100 && <p>100 pengamatan pertama ditampilkan; semua pengamatan tersedia di Unduh Excel.</p>}</SistuInfo>
+        </>}
       </section>
-      </>}
     </>}
     {catalog.data && <details><summary className={styles.registerSummary}>Seluruh seri dan laporan <span>{series.length} seri</span></summary><table className={styles.table}><thead><tr><th>Periode & ruang</th><th>Parameter / sensor</th><th>Nilai tercatat</th><th>Rekaman</th><th>Aksi</th></tr></thead><tbody>{series.map(s => <tr key={s.id}><td><strong>{monthLabels[s.month]} {s.year}</strong><small>{s.room}</small></td><td data-label="Parameter">{parameterLabels[s.parameter]} ({s.unit})<small>{s.sensor || "Sensor belum dicantumkan"}</small></td><td data-label="Pengamatan">{s.valid} numerik<small>{s.count - s.valid} kosong</small></td><td data-label="Rekaman"><span className={styles.tag} data-state={s.state}>{stateLabels[s.state]}</span></td><td><button className={styles.quiet} onClick={() => open(s)}>Lihat grafik</button></td></tr>)}</tbody></table>{!series.length && <p className={styles.empty}>Belum ada seri pada filter ini.</p>}</details>}
     </div>

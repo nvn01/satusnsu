@@ -45,7 +45,7 @@ export default function AkipOverview({ summary, filters, kinds, onChanged }: { s
             <dl><div><dt>Rekaman indikator</dt><dd>{organization.records.toLocaleString("id-ID")}</dd></div>
               {operational && <div><dt>Versi belum terbit</dt><dd>{organization.unpublished.toLocaleString("id-ID")}</dd></div>}
             </dl>
-            {organization.periods.length > 0 && <small>{organization.periods.map(period => akipPeriodLabel(period, filters.year)).join(" · ")}</small>}
+            {organization.periods.length > 0 && <small className={styles.organizationPeriods}>{organization.periods.map(period => <span key={period}>{akipPeriodLabel(period, filters.year)}</span>)}</small>}
             <Link className={layout.link} href={akipHref("indicators", { ...filters, scope })}>Lihat indikator<span className={styles.visuallyHidden}> {akipScopeLabel(scope)}</span><ArrowRight size={14} aria-hidden="true" /></Link>
           </article>;
         })}

@@ -38,18 +38,19 @@ const sections = [
   { title: "Kegiatan ilmiah", layout: "scientific", ids: ["cmc-count", "ilc", "guidelines", "development"] },
 ];
 
-function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean }) {
+function PlotCard({ plot, onOpen, widePreview, executive = false }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean; executive?: boolean }) {
   const openData = () => onOpen(plot);
   const dashboardPreview = ["personnel", "gender", "education", "positions", "cmc-count", "ilc", "guidelines", "development"].includes(plot.id);
   const previewType = dashboardPreview && ["positions", "ilc"].includes(plot.id) ? "bar" : plot.type;
   return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id} data-visual-type={previewType}>
     <header><h3>{plot.title}</h3></header>
-    <DashboardChartPreview className={styles.preview} kind={previewType} label={plot.title} onOpen={openData}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>
+    {executive ? <div className={styles.preview}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} /></div> :
+      <DashboardChartPreview className={styles.preview} kind={previewType} label={plot.title} onOpen={openData}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>}
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }
 
-export default function MrbPerformance({ summary = false }: { summary?: boolean }) {
+export default function MrbPerformance({ summary = false, executive = false }: { summary?: boolean; executive?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const widePreview = useSyncExternalStore(subscribeWidePreview, widePreviewSnapshot, () => false);
   const [data, setData] = useState<Data | null>(null);
@@ -66,13 +67,16 @@ export default function MrbPerformance({ summary = false }: { summary?: boolean 
     document.addEventListener("keydown", handle); return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", handle); previous?.focus(); };
   }, [active]);
   function open(plot: MrbPlot, category?: string, series?: string) { if (shortcut({ view: "mrb", metric: plot.id, ...(category || series ? { year: category ?? series ?? 0 } : {}) })) return; const filters = { ...(category ? { Kategori: [category] } : {}), ...(series ? { Seri: [series] } : {}) }; setActive({ plot, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined }); }
-  return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
+  const groups = executive ? [sections[1], sections[0], sections[2]] : sections;
+  return <section className={styles.section + (executive ? " " + styles.executive : "")} aria-label="Rekap capaian SNSU MRB">
     {!summary && <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {!data && !error && <p role="status">Memuat rekap capaian…</p>}
-    {data && <>{sections.filter(group => !summary || group.layout === "finance").map(group => <DashboardSection key={group.layout} title={group.title}>
-      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
+    {data && <>{executive && <p className={styles.sourceContext}>{data.source.label} · {data.source.cutoff || "Tanggal pembaruan belum tercatat"}. Periode tiap diagram mengikuti sumbernya.</p>}
+    {groups.filter(group => !summary || group.layout === "finance").map(group => <DashboardSection key={group.layout} title={group.title}>
+      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} executive={executive} />)}</div>
     </DashboardSection>)}
+    {executive && data.unavailable.length > 0 && <p className={styles.sourceContext}>Belum tersedia pada sumber ini · {data.unavailable.join(" · ")}</p>}
     </>}
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={sourceDataNote({ view: "mrb", metric: active.plot.id })} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
   </section>;

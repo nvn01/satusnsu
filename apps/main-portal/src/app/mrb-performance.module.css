@@ -1,4 +1,17 @@
 .section { container-type: inline-size; color: #0f1f32; margin-bottom: 24px; min-width: 0; }
+.sourceContext { color:#526779; font-size:12px; line-height:1.6; margin:8px 0 18px; }
+.executive [data-dashboard-section] { background:none; border:0; padding:0; margin:22px 0; }
+.executive [data-dashboard-section]>h2 { width:auto; min-width:0; text-align:left; margin:0 0 12px; padding:0; border:0; border-radius:0; background:none; font-size:18px; color:#183448; }
+.executive .grid[data-layout] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.executive .grid[data-layout] .card { padding:16px 17px 0; border-radius:9px; }
+.executive .grid[data-layout] .card h3 { text-align:left; font-size:15px; }
+.executive .cardActions { justify-content:flex-end; background:none; }
+.executive .cardActions button { font-size:12px; min-height:40px; }
+.executive .preview { min-height:0; }
+.executive .preview svg { max-height:280px; }
+.executive .dashboardBarRow { font-size:13px; }
+.executive .dashboardBarRow>span:first-child { color:#526779; font-size:12px; }
+@media(max-width:700px) { .executive .grid[data-layout] { grid-template-columns:1fr; } }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .heading h2 { margin: 0; font-size: 22px; letter-spacing: -.025em; }
 .chartSection { padding: 12px; margin-top: 18px; background: #edf6fc; border: 1px solid #d5e6f1; border-radius: 14px; }

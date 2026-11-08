@@ -75,6 +75,21 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const currentPage = analysisRoutePage(analysisPages, routeSection, routeSlug);
   const label = profile ? profileLabel(profile) : "SNSU";
   const labContext = searchParams.get("lab") || defaultSistuLab(profile, user?.laboratories);
+  const executive = profile === "mrb" || profile === "tk" || profile === "deputy";
+  const executiveHome = executive && pathname === "/";
+  function executiveHref(href: string) {
+    if (!executive) return href;
+    const url = new URL(href,"https://portal.invalid");
+    for (const key of ["year","directorate"]) {
+      const value = searchParams.get(key);
+      if (value) url.searchParams.set(key,value);
+    }
+    return url.pathname + url.search;
+  }
+  function navigationLabel(section: string, label: string) {
+    if (profile !== "mrb") return label;
+    return ({scientific:"Kegiatan ilmiah",qms:"Mutu",services:"Layanan",cooperation:"Kerja sama",financial:"Keuangan"} as Record<string,string>)[section] || label;
+  }
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [changingContext, setChangingContext] = useState(false);
@@ -155,14 +170,14 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const labHome = pathname === "/" || pathname === "/sistu/overview";
   const labRecap = searchParams.has("recap") || searchParams.get("view") === "recap";
   const sistuOperations = profile === "lab" && (labHome || section === "sistu" && Boolean(currentPage));
-  const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
-  return <div className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+  const compactDirector = akipContext || executiveHome || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
+  return <div className={`app-shell${executiveHome ? " leadership-shell" : ""}${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <a className="skip-link" href="#page-content">Langsung ke isi halaman</a>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
-      <div className="brand-block"><Link href="/" className="brand-home" aria-label="SATU SNSU Data & Kinerja · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
+      <div className="brand-block"><Link href={executiveHref("/")} className="brand-home" aria-label="SATU SNSU Data & Kinerja · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>Data &amp; Kinerja</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}>×</button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">Menu utama · {label}</p>
         {profile === "lab" ? <Link href={sistuScopeHref("overview", searchParams, { lab: labContext, year: "", subscope: "", measurement: "" })} className={`nav-parent${labHome && !labRecap ? " active" : ""}`} aria-current={labHome && !labRecap ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>Ruang kerja lab</span></Link> :
-        profile !== "cooperation" && profile !== "admin" && profile !== "akip" && profile !== "up" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link> : null}
+        profile !== "cooperation" && profile !== "admin" && profile !== "akip" && profile !== "up" ? <Link href={executiveHref("/")} className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link> : null}
         {navigationGroups.map(group => {
           if (profile === "akip" && group.section === "akip") return <div key="akip" className="nav-group">{analysisPages.filter(item => item.section === "akip").map(item => {
             const NavIcon = item.slug === "overview" ? LayoutDashboard : item.slug === "indicators" ? ClipboardCheck : item.slug === "ro" ? ListChecks : item.slug === "evidence" ? FolderOpen : FileSpreadsheet;
@@ -178,12 +193,12 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
               return <Link key={path} href={href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><NavIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>{label}</span></Link>;
             })}
           </div>);
-          if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : profile === "up" ? pathname === group.href || pathname === "/" : group.section === "services" ? pathname === group.href : section === group.section; return <Link href={group.href} key={group.href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
+          if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : profile === "up" ? pathname === group.href || pathname === "/" : group.section === "services" ? pathname === group.href : section === group.section; return <Link href={executiveHref(group.href)} key={group.href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
           const override = groupOverrides[group.section];
           const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;
           return <div className="nav-group" key={group.section}>
-            <button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setGroupOverrides(previous => ({ ...previous, [group.section]: { open: !expanded, path: pathname } }))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown className="nav-chevron" size={16} aria-hidden="true" /></button>
-            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={currentPage === page ? "active" : undefined} aria-current={currentPage === page ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
+            <button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setGroupOverrides(previous => ({ ...previous, [group.section]: { open: !expanded, path: pathname } }))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{navigationLabel(group.section,group.label)}</span><ChevronDown className="nav-chevron" size={16} aria-hidden="true" /></button>
+            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : executiveHref(analysisPath(page))} key={page.slug} className={currentPage === page ? "active" : undefined} aria-current={currentPage === page ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
           </div>;
         })}
       </nav>

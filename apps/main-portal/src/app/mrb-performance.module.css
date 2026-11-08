@@ -19,12 +19,12 @@
 .executive .preview svg { max-height:280px; }
 .executive .dashboardBarRow { font-size:13px; }
 .executive .dashboardBarRow>span:first-child { color:#526779; font-size:12px; }
-.executive .preview .pieLayout li button { font-size:12px; padding:6px 0; }
-.executive .preview .pieLayout svg { max-width:190px; }
+.executive .grid[data-layout] .preview .pieLayout li button { font-size:12px; padding:6px 0; }
+.executive .grid[data-layout] .preview .pieLayout svg { max-width:190px; }
 .executive .preview .bulletScale { font-size:11px; color:#526779; }
 .executive .preview .bulletRow[data-missing] em { color:#526779; font-size:12px; }
 .executive .preview .dots>div>button,.executive .preview .dotValue { font-size:12px; }
-.executive .grid .preview .legend { font-size:12px; }
+.executive .grid[data-layout] .preview .legend { font-size:12px; }
 @media(max-width:700px) { .executive .grid[data-layout] { grid-template-columns:1fr; } }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .heading h2 { margin: 0; font-size: 22px; letter-spacing: -.025em; }

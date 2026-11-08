@@ -223,12 +223,25 @@ func workMatches(w Work, r *http.Request) bool {
 			return false
 		}
 	}
-	return strings.Contains(strings.ToLower(w.Code+" "+v.Title+" "+v.Source+" "+v.Notes+" "+func() string {
-		if v.Insitu != nil {
-			return v.Insitu.Destination + " " + v.Insitu.Purpose
+	search := strings.ToLower(strings.TrimSpace(q.Get("q")))
+	if search == "" {
+		return true
+	}
+	if search == "mig-id-" && group == "QUALITY" {
+		return w.Kind == "IMPROVEMENT" && strings.HasPrefix(w.Code, "MIG-ID-")
+	}
+	values := []string{w.Code, v.Title, v.Source, v.Notes}
+	if v.Insitu != nil {
+		values = append(values, v.Insitu.Destination, v.Insitu.Purpose, v.Insitu.MinutesNumber)
+		for _, order := range v.Orders {
+			number, _ := order["order"].(string)
+			registration, _ := order["registration"].(string)
+			values = append(values, number, registration)
 		}
-		return v.Quality.Problem + " " + v.Quality.Assignee
-	}()), strings.ToLower(strings.TrimSpace(q.Get("q"))))
+	} else if v.Quality != nil {
+		values = append(values, v.Quality.Problem, v.Quality.Assignee)
+	}
+	return strings.Contains(strings.ToLower(strings.Join(values, " ")), search)
 }
 func (api *API) works(w http.ResponseWriter, r *http.Request) {
 	_, ids, err := api.scope(r)

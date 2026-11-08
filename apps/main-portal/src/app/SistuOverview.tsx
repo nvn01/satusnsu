@@ -1,63 +1,185 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
-import { apiFetch } from "../lib/portal-api";
-import { defaultSistuLab, sistuDate } from "../lib/sistu";
+import { useState, useTransition, type FormEvent } from "react";
+import { ArrowRight, ClipboardPen, FileText, FolderOpen, History, ListChecks, Search, Truck, Wrench } from "lucide-react";
+import { defaultSistuLab, filterAssets, filterDocuments, parameterLabels, sistuDate, type SistuCatalog, type SistuLab } from "../lib/sistu";
 import { changeLabels, objectLabels, recentHref, type OverviewSummary, type Workbench } from "../lib/sistu-overview";
-import { useSistuRequest } from "../lib/use-sistu";
+import { changeSubscopeFilter, sistuScopeHref, scopeParameters } from "../lib/sistu-subscopes";
+import { inventoryReviewQuery, type WorkList } from "../lib/sistu-works";
+import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { usePortalAccount } from "./PortalAccount";
 import SistuRecap from "./SistuRecap";
 import SistuInfo from "./SistuInfo";
-import { History, Upload, ClipboardPen, Wrench, Users, ShieldCheck, ChevronDown } from "lucide-react";
-import { changeSubscopeFilter, preserveSubscopeHref, scopeParameters } from "../lib/sistu-subscopes";
 import { SubscopeFilters } from "./SistuSubscopes";
 import { WorkspaceHeading } from "./WorkspaceLayout";
 import styles from "./sistu.module.css";
 
 export default function SistuOverview() {
- const { user } = usePortalAccount(), params = useSearchParams(), router = useRouter();
- const lab = params.get("lab") || defaultSistuLab(user?.profile, user?.laboratories), year = params.get("year") || "2026";
- const [pending, transition] = useTransition(), [downloading, setDownloading] = useState(false), [notice, setNotice] = useState(""), [refresh, setRefresh] = useState(0);
- const [expanded,setExpanded] = useState(false);
- const [actionsOpen,setActionsOpen] = useState(false);
- const summary = useSistuRequest<OverviewSummary>("/api/sistu/summary?" + new URLSearchParams({ lab, year, ...scopeParameters(params) }), refresh);
- const bench = useSistuRequest<Workbench>("/api/sistu/workbench?" + new URLSearchParams({ lab }));
- const selected = summary.data?.laboratories.find(l => l.id === lab || l.code === lab);
- function filter(key: string, value: string) { const q = changeSubscopeFilter(params.toString(), key, value); if (key !== "lab") q.set("lab", selected?.id || lab); transition(() => router.replace("/sistu/overview?" + q, { scroll: false })); }
- async function download() {
-  setDownloading(true); setNotice("");
-  try { const res = await apiFetch("/api/sistu/report?" + new URLSearchParams({ lab }), { credentials: "same-origin", cache: "no-store" }); if (!res.ok) { const body = await res.json(); throw new Error(body.error || "Indeks belum dapat diunduh."); } const url = URL.createObjectURL(await res.blob()), a = document.createElement("a"); a.href = url; a.download = "indeks-bukti-sistu.xlsx"; document.body.append(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice("Unduhan indeks bukti seluruh tahun sumber dimulai."); }
-  catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan belum tersedia."); } finally { setDownloading(false); }
- }
- return <section className={styles.page} aria-label="Ringkasan kerja Sistu">
-  <WorkspaceHeading title="Ringkasan Sistu" context={selected ? `Sistu · ${selected.name}` : "Sistu · Ruang kerja laboratorium"}
-    description="Layanan, rekaman laboratorium, dan pekerjaan yang perlu ditinjau."
-    tools={<>
-  {summary.data && summary.data.laboratories.filter(l => l.canEdit).length > 1 && <label>Laboratorium<select value={selected?.id || lab} onChange={e => filter("lab", e.target.value)}>{summary.data.laboratories.filter(l => l.canEdit).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
-  {selected?.canEdit && <div className={styles.overviewActionBar}>
-   <Link className={styles.primary} href={preserveSubscopeHref("/sistu/environment?"+new URLSearchParams({lab,new:"1"}),params)}><ClipboardPen size={16} aria-hidden="true" />Catat pengamatan</Link>
-   <button className={`${styles.button} ${styles.mobileActionToggle}`} type="button" aria-expanded={actionsOpen} aria-controls="sistu-quick-actions" onClick={()=>setActionsOpen(open=>!open)}>Tindakan lain<ChevronDown size={15} aria-hidden="true" /></button>
-   <nav id="sistu-quick-actions" className={styles.dailyActions} data-expanded={actionsOpen} aria-label="Pekerjaan laboratorium">
-   <Link href={preserveSubscopeHref("/sistu/documents?"+new URLSearchParams({lab,new:"1"}),params)}><Upload size={16} aria-hidden="true" />Unggah dokumen</Link>
-   <Link href={preserveSubscopeHref("/sistu/equipment?"+new URLSearchParams({lab}),params)}><Wrench size={16} aria-hidden="true" />Peralatan</Link>
-   <Link href={preserveSubscopeHref("/sistu/personnel?"+new URLSearchParams({lab}),params)}><Users size={16} aria-hidden="true" />Personel</Link>
-   <Link href={preserveSubscopeHref("/sistu/quality?"+new URLSearchParams({lab}),params)}><ShieldCheck size={16} aria-hidden="true" />Tindakan mutu</Link>
-   </nav>
-  </div>}
-  </>} />
-  {notice && <p className={styles.notice} role="status">{notice}</p>}
-  {summary.error ? <p className={styles.error} role="alert">{summary.error}</p> : !summary.data ? <p role="status">Memuat rekap Sistu…</p> :
-    <SistuRecap data={summary.data} year={year} lab={selected?.id || lab} operational onMappingSaved={() => { setNotice("Pemetaan sublingkup tersimpan beserta riwayatnya."); setRefresh(n => n + 1); }}
-      filters={<SubscopeFilters options={summary.data.subscopes?.options || []} lab={selected?.id || lab} pending={pending} onChange={filter} compact><label>Tahun data sumber<select value={year} disabled={pending} onChange={e => filter("year", e.target.value)}>{[...new Set([0, Number(year), 2026, ...summary.data.years || []])].sort((a, b) => b - a).map(y => <option key={y} value={y}>{y === 0 ? "Semua tahun" : y}</option>)}</select></label></SubscopeFilters>} />}
-  <section className={styles.workQueue} aria-labelledby="sistu-work-queue">
-   <div className={styles.sectionHead}><div><h2 id="sistu-work-queue">Rekaman untuk ditinjau <span className={styles.countBadge}>{bench.data?.reviewTotal.toLocaleString("id-ID") ?? "—"}</span></h2><p className={styles.note}>Seluruh tahun dan sublingkup laboratorium · tidak mengikuti filter rekap di atas</p></div></div>
-   {bench.error ? <p className={styles.error} role="alert">{bench.error}</p> : !bench.data ? <p role="status">Memuat pekerjaan…</p> : bench.data.review.length ? <>
-    <div className={styles.registerScroll}><table className={styles.table}><thead><tr><th scope="col">Rekaman / jenis</th><th scope="col">Alasan tinjauan</th><th scope="col">Aksi</th></tr></thead><tbody>{bench.data.review.slice(0,expanded ? 8 : 4).map(r=><tr key={r.id}><td><strong>{r.title}</strong><small>{objectLabels[r.kind] || r.kind}{r.year ? " · sumber "+r.year : ""}</small></td><td data-label="Alasan tinjauan">{r.reason}</td><td><Link className={styles.button} aria-label={"Tinjau "+r.title} href={preserveSubscopeHref(r.href,params)}>Tinjau →</Link></td></tr>)}</tbody></table></div>
-    {bench.data.review.length>4 && <button type="button" className={styles.quiet} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded ? "Ringkas daftar" : "Lihat contoh pekerjaan lainnya"}</button>}
-    <p className={styles.note}>Pratinjau hingga {expanded ? 8 : 4} rekaman. Buka menu masing-masing untuk daftar lengkap.</p>
-   </> : <p className={styles.empty}>Tidak ada rekaman yang memenuhi kriteria tinjauan pencatatan ini.</p>}
-  </section>
-  <div className={styles.overviewUtilities}><SistuInfo label="Riwayat pencatatan" title="Perubahan pencatatan Sistu" icon={History}>{bench.error ? <p className={styles.error} role="alert">{bench.error}</p> : !bench.data ? <p role="status">Memuat perubahan…</p> : bench.data.recent.length ? <ul className={styles.overviewQueue}>{bench.data.recent.map(r => <li key={r.id}><div><small>{sistuDate(r.recordedAt)} · {r.actor}</small><strong>{r.title}</strong><p>{changeLabels[r.kind] || "Rekaman diperbarui"}</p></div><Link href={preserveSubscopeHref(recentHref(r), params)} aria-label={"Buka perubahan " + r.title}>Buka →</Link></li>)}</ul> : <p className={styles.empty}>Belum ada perubahan pengguna yang tercatat.</p>}</SistuInfo><button className={styles.button} onClick={download} disabled={downloading || !bench.data}>{downloading ? "Menyiapkan indeks…" : "Indeks bukti · Excel"}</button></div>
- </section>;
+  const { user } = usePortalAccount(), params = useSearchParams(), router = useRouter();
+  const [pending, transition] = useTransition();
+  const workspaces = useSistuRequest<{ laboratories: SistuLab[] }>("/api/sistu/workspaces");
+  const labs = workspaces.data?.laboratories.filter(lab => lab.canEdit) ?? [];
+  const lab = params.get("lab") || labs[0]?.id || defaultSistuLab(user?.profile, user?.laboratories);
+  const selected = labs.find(item => item.id === lab || item.code === lab);
+  const recap = params.has("recap") || params.get("view") === "recap";
+  const query = (params.get("q") || "").trim().slice(0, 200);
+
+  function changeLab(value: string) {
+    const next = changeSubscopeFilter(params.toString(), "lab", value);
+    transition(() => router.replace("/sistu/overview?" + next, { scroll: false }));
+  }
+
+  return <section className={styles.page} aria-label="Sistu">
+    <WorkspaceHeading title={recap ? "Rekap lab" : "Ruang kerja lab"}
+      context={selected ? "Sistu · " + selected.name : "Sistu · Laboratorium"}
+      description={recap ? "Lihat layanan, kondisi ruangan, jadwal alat, dan kelengkapan rekaman per lingkup." : "Cari rekaman dan bukti, atau langsung mulai pekerjaan di laboratorium."}
+      tools={labs.length > 1 ? <label>Laboratorium<select value={selected?.id ?? ""} disabled={pending} onChange={event => changeLab(event.target.value)}>
+        <option value="" disabled>Pilih laboratorium</option>
+        {labs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label> : undefined} />
+    {workspaces.error ? <p className={styles.error} role="alert">{workspaces.error}</p> :
+      !workspaces.data ? <p role="status">Memuat ruang kerja…</p> :
+      !selected ? <p className={styles.empty}>{labs.length ? "Pilih laboratorium yang tersedia untuk akun Anda." : "Belum ada ruang kerja lab yang dapat dikelola oleh akun ini."}</p> :
+      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} />}
+  </section>;
+}
+
+function LabHome({ lab, query }: { lab: string; query: string }) {
+  const params = useSearchParams(), router = useRouter();
+  const [expanded, setExpanded] = useState(false);
+  const bench = useSistuRequest<Workbench>(query ? null : "/api/sistu/workbench?" + new URLSearchParams({ lab }));
+  const quality = useSistuRequest<WorkList>(query ? null : "/api/sistu/works?" + new URLSearchParams({ lab, kind: "QUALITY", q: inventoryReviewQuery }));
+  const href = (module: string, patch: Record<string, string> = {}) => sistuScopeHref(module, params, { lab, year: "", subscope: "", measurement: "", ...patch });
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const q = String(new FormData(event.currentTarget).get("q") || "").trim();
+    router.push(href("overview", { q }), { scroll: false });
+  }
+
+  return <>
+    <form className={styles.homeSearch} role="search" aria-label="Cari rekaman lab" key={query} onSubmit={search}>
+      <label htmlFor="sistu-home-search">Apa yang Anda cari?</label>
+      <div className={styles.homeSearchRow}>
+        <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Nama berkas, nomor seri, atau nomor order" /></div>
+        <button className={styles.primary}>Cari</button>
+      </div>
+      <p>Contoh pencarian “6.4-003”, nomor seri pada label, atau nomor pada berita acara.</p>
+    </form>
+    {query ? <LabSearchResults lab={lab} query={query} /> : <>
+      <section className={styles.homeTasks} aria-labelledby="sistu-tasks">
+        <h2 id="sistu-tasks">Mulai kerja</h2>
+        <div className={styles.taskGrid}>
+          {[
+            { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", icon: ClipboardPen, url: href("environment", { new: "1" }) },
+            { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", icon: Wrench, url: href("equipment") },
+            { label: "Alat keluar & kembali", detail: "Catat kegiatan insitu, pemeriksaan alat, dan berita acara.", icon: Truck, url: href("equipment", { view: "insitu" }) },
+            { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", icon: FolderOpen, url: href("documents") },
+          ].map(({ label, detail, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
+            <span className={styles.taskIcon}><TaskIcon size={20} aria-hidden="true" /></span>
+            <strong>{label}</strong><span>{detail}</span><ArrowRight className={styles.taskArrow} size={17} aria-hidden="true" />
+          </Link>)}
+        </div>
+      </section>
+      <div className={styles.homeLower}>
+        <section className={styles.homePanel} aria-labelledby="sistu-work-queue">
+          <div className={styles.sectionHead}><div>
+            <h2 id="sistu-work-queue">Perlu ditinjau {bench.data && <span className={styles.countBadge}>{bench.data.reviewTotal.toLocaleString("id-ID")}</span>}</h2>
+            <p className={styles.note}>Pemeriksaan rekaman lab dari semua tahun.</p>
+          </div></div>
+          {bench.error ? <p className={styles.error} role="alert">{bench.error}</p> : !bench.data ? <p role="status">Memuat pekerjaan…</p> : bench.data.review.length ? <>
+            <ul className={styles.homeList}>{bench.data.review.slice(0, expanded ? 8 : 4).map(item => <li key={item.id}>
+              <div><strong>{item.kind === "ENVIRONMENT" ? item.room + " · " + (parameterLabels[item.parameter] || item.parameter) : item.title}</strong>
+                <small>{objectLabels[item.kind] || item.kind}{item.year ? " · sumber " + item.year : ""} · {item.reason}</small></div>
+              <Link aria-label={"Tinjau " + item.title} href={item.href}>Tinjau <ArrowRight size={15} aria-hidden="true" /></Link>
+            </li>)}</ul>
+            {bench.data.review.length > 4 && <button type="button" className={styles.quiet} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "Ringkas daftar" : "Tampilkan empat rekaman lagi"}</button>}
+            <p className={styles.note}>Menampilkan {Math.min(bench.data.review.length, expanded ? 8 : 4)} dari {bench.data.reviewTotal.toLocaleString("id-ID")}. Daftar lengkap ada di menu tiap jenis rekaman.</p>
+          </> : <p className={styles.empty}>Belum ada rekaman yang perlu ditinjau.</p>}
+        </section>
+        <aside className={styles.homePanel} aria-labelledby="sistu-work-tools">
+          <h2 id="sistu-work-tools">Buka juga</h2>
+          <div className={styles.homeAside}>
+            {quality.data?.total ? <Link href={href("quality", { q: inventoryReviewQuery })}>
+              <ListChecks size={19} aria-hidden="true" /><span><strong>Periksa identitas alat</strong><small>{quality.data.total} kelompok baris inventaris dari sumber migrasi</small></span><ArrowRight size={16} aria-hidden="true" />
+            </Link> : null}
+            <Link href={href("overview", { view: "recap" })}>
+              <FileText size={19} aria-hidden="true" /><span><strong>Rekap lab</strong><small>Layanan, cakupan rekaman, dan pantauan kondisi lab</small></span><ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link href={href("documents", { view: "folders" })}>
+              <FolderOpen size={19} aria-hidden="true" /><span><strong>Jelajah folder sumber</strong><small>Buka salinan menurut folder asal</small></span><ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
+      </div>
+      <div className={styles.overviewUtilities}><SistuInfo label="Riwayat pencatatan" title="Perubahan pencatatan Sistu" icon={History}>
+        {bench.error ? <p className={styles.error} role="alert">{bench.error}</p> : !bench.data ? <p role="status">Memuat perubahan…</p> : bench.data.recent.length ?
+          <ul className={styles.overviewQueue}>{bench.data.recent.map(item => <li key={item.id}><div><small>{sistuDate(item.recordedAt)} · {item.actor}</small><strong>{item.title}</strong><p>{changeLabels[item.kind] || "Rekaman diperbarui"}</p></div><Link href={recentHref(item)} aria-label={"Buka perubahan " + item.title}>Buka →</Link></li>)}</ul> :
+          <p className={styles.empty}>Belum ada perubahan pengguna yang tercatat.</p>}
+      </SistuInfo></div>
+    </>}
+  </>;
+}
+
+function LabSearchResults({ lab, query }: { lab: string; query: string }) {
+  const params = useSearchParams();
+  const href = (module: string, patch: Record<string, string> = {}) => sistuScopeHref(module, params, { lab, year: "", subscope: "", measurement: "", ...patch });
+  const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + new URLSearchParams({ lab }));
+  const insitu = useSistuRequest<WorkList>("/api/sistu/works?" + new URLSearchParams({ lab, q: query, kind: "INSITU" }));
+  const filter = { q: query, state: "", field: "", kind: "", due: "" };
+  const documents = filterDocuments(catalog.data?.documents ?? [], filter);
+  const assets = filterAssets(catalog.data?.assets ?? [], filter);
+  const groups = [
+    { title: "Dokumen & bukti", total: documents.length, error: catalog.error, ready: Boolean(catalog.data), url: href("documents", { q: query }), items: documents.slice(0, 4).map(item => ({ id: item.id, title: item.title, note: item.code || item.latest?.fileName, url: href("documents", { document: item.id, q: query }) })) },
+    { title: "Peralatan", total: assets.length, error: catalog.error, ready: Boolean(catalog.data), url: href("equipment", { q: query }), items: assets.slice(0, 4).map(item => ({ id: item.id, title: item.name, note: [item.serial && "SN " + item.serial, item.model, item.location].filter(Boolean).join(" · "), url: href("equipment", { asset: item.id, q: query }) })) },
+    { title: "Kegiatan insitu", total: insitu.data?.total ?? 0, error: insitu.error, ready: Boolean(insitu.data), url: href("equipment", { view: "insitu", q: query }), items: insitu.data?.items.slice(0, 4).map(item => ({ id: item.id, title: item.latest.title, note: item.latest.insitu?.minutesNumber || item.latest.orders.map(order => order.order).filter(Boolean).join(" · ") || item.latest.insitu?.destination, url: href("equipment", { view: "insitu", work: item.id, q: query }) })) ?? [] },
+  ];
+  return <section className={styles.homeTasks} aria-labelledby="sistu-search-results">
+    <div className={styles.sectionHead}><h2 id="sistu-search-results" aria-live="polite">Hasil pencarian “{query}”</h2><Link href={href("overview")}>Kembali ke ruang kerja</Link></div>
+    <div className={styles.searchGrid}>{groups.map(group => <section key={group.title} className={styles.homePanel} aria-label={group.title}>
+      <h3>{group.title} {group.ready && <span className={styles.countBadge}>{group.total.toLocaleString("id-ID")}</span>}</h3>
+      {group.error ? <p className={styles.error} role="alert">{group.error}</p> : !group.ready ? <p role="status">Mencari…</p> :
+        group.items.length ? <ul className={styles.searchList}>{group.items.map(item => <li key={item.id}><Link href={item.url}><strong>{item.title}</strong><ArrowRight size={16} aria-hidden="true" /></Link>{item.note && <small>{item.note}</small>}</li>)}</ul> : <p className={styles.note}>Tidak ada yang cocok.</p>}
+      {group.total > group.items.length && <Link href={group.url}>Lihat semua hasil →</Link>}
+    </section>)}</div>
+    <p className={styles.note}>Ingat nama folder Drive? <Link href={href("documents", { view: "folders", q: query })}>Cari di folder sumber →</Link></p>
+  </section>;
+}
+
+function LabRecap({ lab }: { lab: string }) {
+  const params = useSearchParams(), router = useRouter();
+  const year = params.get("year") || "2026";
+  const [pending, transition] = useTransition();
+  const [downloading, setDownloading] = useState(false), [notice, setNotice] = useState(""), [refresh, setRefresh] = useState(0);
+  const summary = useSistuRequest<OverviewSummary>("/api/sistu/summary?" + new URLSearchParams({ lab, year, ...scopeParameters(params) }), refresh);
+  function filter(key: string, value: string) {
+    const next = changeSubscopeFilter(params.toString(), key, value);
+    next.set("lab", lab);
+    transition(() => router.replace("/sistu/overview?" + next, { scroll: false }));
+  }
+  async function download() {
+    setDownloading(true);
+    setNotice("");
+    try {
+      await sistuDownload("/api/sistu/report?" + new URLSearchParams({ lab }), "indeks-bukti-sistu.xlsx");
+      setNotice("Unduhan indeks bukti seluruh tahun sumber dimulai.");
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "Unduhan belum tersedia.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  return <>
+    {notice && <p className={styles.notice} role="status">{notice}</p>}
+    {summary.error ? <p className={styles.error} role="alert">{summary.error}</p> : !summary.data ? <p role="status">Memuat rekap Sistu…</p> :
+      <SistuRecap data={summary.data} year={year} lab={lab} operational onMappingSaved={() => { setNotice("Pemetaan sublingkup tersimpan beserta riwayatnya."); setRefresh(n => n + 1); }}
+        filters={<SubscopeFilters options={summary.data.subscopes?.options || []} lab={lab} pending={pending} onChange={filter} compact>
+          <label>Tahun data sumber<select value={year} disabled={pending} onChange={event => filter("year", event.target.value)}>
+            {[...new Set([0, Number(year), 2026, ...summary.data.years || []])].sort((a, b) => b - a).map(value => <option key={value} value={value}>{value === 0 ? "Semua tahun" : value}</option>)}
+          </select></label>
+        </SubscopeFilters>} />}
+    <div className={styles.overviewUtilities}><button className={styles.button} onClick={download} disabled={downloading}>{downloading ? "Menyiapkan indeks…" : "Unduh indeks bukti · Excel"}</button></div>
+  </>;
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	neturl "net/url"
 	"os"
 	"strings"
@@ -46,6 +47,24 @@ func TestWorkSourceAndClosureBoundaries(t *testing.T) {
 	input.OriginID = testID()
 	if input.validate() == nil {
 		t.Fatal("document accepted as business origin")
+	}
+}
+
+func TestWorkSearchUsesStoredOrderAndMinutes(t *testing.T) {
+	work := Work{Kind: "INSITU", Code: "INS-001", Latest: &WorkVersion{
+		WorkContent: WorkContent{Title: "Kegiatan lab", State: "DRAFT", Insitu: &InsituContent{MinutesNumber: "BA-642"}},
+		Orders:      []map[string]any{{"order": "ORD-542", "registration": "REG-761", "customer": "Customer 11"}},
+	}}
+	for _, search := range []string{"ins-001", "ord-542", "reg-761", "ba-642"} {
+		if !workMatches(work, httptest.NewRequest(http.MethodGet, "/?kind=INSITU&q="+search, nil)) {
+			t.Errorf("missing stored identity %q", search)
+		}
+	}
+	if workMatches(work, httptest.NewRequest(http.MethodGet, "/?kind=QUALITY&q=ord-542", nil)) {
+		t.Fatal("insitu found in quality register")
+	}
+	if workMatches(work, httptest.NewRequest(http.MethodGet, "/?kind=INSITU&q=Customer+11", nil)) {
+		t.Fatal("order search included unrelated customer")
 	}
 }
 

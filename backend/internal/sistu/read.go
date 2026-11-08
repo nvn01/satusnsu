@@ -107,7 +107,11 @@ func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
 		if state == "" && v.State == "ARCHIVED" || state != "" && v.State != state || field != "" && !slices.Contains(v.Fields, field) {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(strings.Join([]string{v.Name, v.AssetCode, v.Serial, v.Manufacturer, v.Model, v.Location}, " ")), q) {
+		searchable := []string{v.Name, v.AssetCode, v.Serial, v.Manufacturer, v.Model, v.Location}
+		if v.Serial != "" {
+			searchable = append(searchable, "SN"+v.Serial, "SN "+v.Serial)
+		}
+		if q != "" && !strings.Contains(strings.ToLower(strings.Join(searchable, " ")), q) {
 			continue
 		}
 		matched := due == ""
@@ -144,7 +148,11 @@ func filteredDocuments(items []Document, r *http.Request) ([]Document, error) {
 		if state == "" && v.State == "ARCHIVED" || state != "" && v.State != state || field != "" && !slices.Contains(v.Fields, field) || kind != "" && v.Kind != kind {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(v.Title+" "+v.Code+" "+v.Notes), q) {
+		searchable := []string{v.Title, v.Code, v.Notes}
+		if v.Latest != nil {
+			searchable = append(searchable, v.Latest.FileName, v.Latest.Source)
+		}
+		if q != "" && !strings.Contains(strings.ToLower(strings.Join(searchable, " ")), q) {
 			continue
 		}
 		out = append(out, v)

@@ -2,6 +2,7 @@ import type { EvidenceOption } from "./sistu-capabilities";
 import type { SistuEvent } from "./sistu";
 
 export const workKinds: Record<string,string>={INSITU:"Insitu",IMPROVEMENT:"Peningkatan",CORRECTION:"Perbaikan"};
+export const inventoryReviewQuery = "MIG-ID-";
 export const workPhases: Record<string,string>={UNCONFIRMED:"Belum dikonfirmasi",RECORDED:"Tercatat",IN_PROGRESS:"Ditangani",WAITING:"Menunggu verifikasi",VERIFIED:"Selesai terverifikasi",CANCELLED:"Dibatalkan"};
 export const proofPurposes: Record<string,string>={SOURCE:"Sumber utama",MOVEMENT:"Alat keluar–kembali",MINUTES:"Berita acara",ACTION:"Bukti tindakan",VERIFICATION:"Bukti verifikasi"};
 export const returnLabels: Record<string,string>={NO_ITEMS:"Baris alat belum tersedia",RECORDED:"Pemeriksaan kembali tercatat",PARTIAL:"Sebagian pemeriksaan kembali",UNKNOWN:"Pemeriksaan kembali belum tercatat"};

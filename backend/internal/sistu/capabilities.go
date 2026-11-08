@@ -129,15 +129,18 @@ func (v *CapabilityInput) validate() error {
 }
 
 type capabilityFilter struct {
-	kind, q, state, field string
-	year, page            int
+	kind, q, state, field, resultKind string
+	year, page                        int
 }
 
 func parseCapabilityFilter(r *http.Request) (capabilityFilter, error) {
 	q := r.URL.Query()
-	f := capabilityFilter{kind: q.Get("kind"), q: strings.ToLower(strings.TrimSpace(q.Get("q"))), state: q.Get("state"), field: q.Get("field"), page: 1}
+	f := capabilityFilter{kind: q.Get("kind"), q: strings.ToLower(strings.TrimSpace(q.Get("q"))), state: q.Get("state"), field: q.Get("field"), resultKind: q.Get("resultKind"), page: 1}
 	if !slices.Contains([]string{"METHOD", "ASSURANCE", "SCOPE"}, f.kind) || !text(f.q, 200, false) || !text(f.field, 80, false) || f.state != "" && !slices.Contains(states, f.state) {
 		return f, fail(400, "Filter kapabilitas tidak valid")
+	}
+	if f.resultKind != "" && (f.kind != "ASSURANCE" || !slices.Contains(assuranceKinds, f.resultKind)) {
+		return f, fail(400, "Jenis hasil tidak valid")
 	}
 	var e error
 	if q.Get("year") != "" {
@@ -156,7 +159,7 @@ func parseCapabilityFilter(r *http.Request) (capabilityFilter, error) {
 }
 func (f capabilityFilter) matches(c Capability) bool {
 	v := c.Latest
-	if v == nil || c.Kind != f.kind {
+	if v == nil || c.Kind != f.kind || f.resultKind != "" && v.ResultKind != f.resultKind {
 		return false
 	}
 	if f.state == "" && v.State == "ARCHIVED" || f.state != "" && v.State != f.state || f.field != "" && !slices.Contains(v.Fields, f.field) || f.year != 0 && v.Year != f.year && !strings.HasPrefix(v.Date, strconv.Itoa(f.year)+"-") {

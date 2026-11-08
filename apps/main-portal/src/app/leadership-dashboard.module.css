@@ -41,6 +41,13 @@
 .barTrack { grid-column:1/-1; display:block; height:7px; background:#edf2f6; border-radius:2px; }
 .barTrack i { display:block; height:7px; background:#117ea8; border-radius:2px; }
 .barTrack i[data-color=orange] { background:#cf674e; }
+.kinds { border-top:1px solid #dbe4ec; margin-top:15px; padding-top:15px; }
+.kinds h3 { font-size:14px; margin:0 0 10px; }
+.kinds dl { display:flex; gap:14px 32px; flex-wrap:wrap; margin:0; }
+.kinds dt { color:#526779; font-size:12px; }
+.kinds dd { margin:4px 0 0; font-size:20px; font-weight:650; font-variant-numeric:tabular-nums; }
+.kinds a { display:inline-flex; gap:6px; align-items:center; color:#086a96; font-size:12px; min-height:40px; margin-top:5px; text-decoration:none; }
+.kinds a:hover { text-decoration:underline; }
 .directorates article { padding:12px 0; border-top:1px solid #e4eaf0; }
 .directorates article>div { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; }
 .directorates article>div>strong { display:flex; align-items:center; gap:7px; }
@@ -81,6 +88,8 @@
   .heading h1 { font-size:25px; }
   .heading p { font-size:12px; }
   .controls { width:100%; gap:8px; align-items:flex-end; }
+  .page[data-profile=deputy] .controls { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
+  .page[data-profile=deputy] .export { grid-column:1/-1; justify-self:end; }
   .controls label { flex:1; }
   .controls select { width:100%; padding-right:22px; min-height:42px; }
   .export { min-height:42px; }

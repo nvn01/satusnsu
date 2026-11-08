@@ -109,7 +109,7 @@ export default function LeadershipDashboard({ profile }: { profile: PortalProfil
     {label:"Dalam proses",value:data?.queue,icon:Workflow,note:"Status pada snapshot permohonan",href:detail(operations,"Status Analitik")},
     {label:"Pemilik eksternal unik",value:data?.customers,icon:Users,note:profile === "deputy" && !scope ? "Nama pemilik E · deduplikasi MRB–TK" : "Nama pemilik E · tahun pengesahan"},
   ];
-  return <section className={styles.page} aria-label="Ringkasan pimpinan">
+  return <section className={styles.page} data-profile={profile} aria-label="Ringkasan pimpinan">
     <header className={styles.heading}>
       <div><p className={styles.eyebrow}>Data &amp; kinerja · {profile === "deputy" ? "Deputi SNSU" : "Direktur SNSU " + profile.toUpperCase()}</p>
         <h1>{title}</h1><p>Hasil layanan, cakupan sumber, dan rincian untuk ditinjau.</p></div>
@@ -135,7 +135,7 @@ export default function LeadershipDashboard({ profile }: { profile: PortalProfil
           <p className={styles.caption}>{year === "0" ? "Bulan yang sama digabung dari seluruh tahun sumber." : year === data.cutoff.slice(0,4) ? "Tahun berjalan mencakup bulan sampai pengesahan terakhir tercatat. Bulan berikutnya belum tersedia." : "Distribusi menurut bulan pengesahan pada tahun " + period + "."}</p>
         </Panel>
         {profile === "deputy" && !scope ? <Panel title="Perbandingan direktorat" note={period + " · dua kohort layanan"} className={styles.sidePanel}>
-          <div className={styles.directorates}>{data.directorates.map(row => <article key={row.code} data-directorate={row.code}>
+          <div className={styles.directorates}>{data.directorates.filter(row => ["SNSU_MRB","SNSU_TK"].includes(row.code) || row.certificates || row.requests || row.queue || row.customers || row.amount || row.missingAmount).map(row => <article key={row.code} data-directorate={row.code}>
             <div><strong>{row.code.replace("SNSU_","SNSU ")}</strong>{["SNSU_MRB","SNSU_TK"].includes(row.code) && <button onClick={() => select("directorate",row.code === "SNSU_MRB" ? "mrb" : "tk")}>Tinjau<ArrowRight size={14} aria-hidden="true" /></button>}</div>
             <dl><div><dt>Sertifikat</dt><dd>{number(row.certificates)}</dd></div><div><dt>Permohonan</dt><dd>{number(row.requests)}</dd></div><div><dt>Dalam proses</dt><dd>{number(row.queue)}</dd></div></dl>
           </article>)}</div>
@@ -152,8 +152,9 @@ export default function LeadershipDashboard({ profile }: { profile: PortalProfil
       <div className={styles.secondaryGrid}>
         <Panel title={profile === "deputy" && !scope ? "Sertifikat per laboratorium" : "Jenis permohonan"} note={period}>
           <Ranking rows={profile === "deputy" && !scope ? data.fields : data.kinds} color={scope === "tk" ? "orange" : "blue"} unit={profile === "deputy" && !scope ? "sertifikat" : "permohonan"} />
+          {profile === "deputy" && !scope && <div className={styles.kinds}><h3>Jenis permohonan</h3><dl>{data.kinds.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{number(row.count)}</dd></div>)}</dl><Link href={detail(operations,"Jenis Layanan")}>Rincian permohonan<ArrowRight size={14} aria-hidden="true" /></Link></div>}
         </Panel>
-        <Panel title="Riwayat sertifikat" note="Seluruh tahun sumber · tahun terakhir dapat masih parsial" href={detail(certificates,"Tahun","0")}>
+        <Panel title="Riwayat sertifikat" note={"Seluruh tahun sumber · " + data.cutoff.slice(0,4) + " masih parsial"} href={detail(certificates,"Tahun","0")}>
           <div className={styles.history}>{annual && <MrbVisual plot={annual} overview />}</div>
         </Panel>
       </div>

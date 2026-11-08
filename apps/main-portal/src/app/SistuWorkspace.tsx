@@ -72,8 +72,9 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) }), refresh * 2 + Number(sourceView));
   const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
   const selectedDocument = module === "documents" ? params.get("document") || "" : "";
-  const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) : null, refresh);
-  const documentDetail = useSistuRequest<DocumentDetail>(selectedDocument ? "/api/sistu/documents/" + encodeURIComponent(selectedDocument) : null, refresh);
+  const labQuery = "?" + new URLSearchParams({ lab });
+  const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) + labQuery : null, refresh);
+  const documentDetail = useSistuRequest<DocumentDetail>(selectedDocument ? "/api/sistu/documents/" + encodeURIComponent(selectedDocument) + labQuery : null, refresh);
   const selectedLab = catalog.data?.laboratories.find(l => l.id === lab || l.code === lab);
   const canEdit = selectedLab?.canEdit ?? false;
   const filter: SistuFilter = { q: params.get("q") || "", state: params.get("state") || "", field: params.get("field") || "", kind: params.get("kind") || "", due: params.get("due") || "" };
@@ -104,7 +105,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   async function downloadDocument(document: SistuCatalog["documents"][number]) {
     if (!document.latest?.hasFile || downloading) return;
     setDownloading(true); setNotice("");
-    try { await sistuDownload(`/api/sistu/documents/${document.id}/versions/${document.latest.id}/file`,document.latest.fileName || "dokumen"); setNotice("Unduhan berkas dimulai."); }
+    try { await sistuDownload(`/api/sistu/documents/${document.id}/versions/${document.latest.id}/file` + labQuery, document.latest.fileName || "dokumen"); setNotice("Unduhan berkas dimulai."); }
     catch(cause) { setNotice(cause instanceof Error ? cause.message : "Berkas belum dapat diunduh."); }
     finally { setDownloading(false); }
   }
@@ -216,10 +217,14 @@ function DocumentDetailView({ detail, versionId, back, assetHref, onEdit, onVers
   const [fileError, setFileError] = useState("");
   const chosen = versionId ? detail.versions.find(version => version.id === versionId) : detail.versions[0];
   const other = detail.versions.filter(version => version.id !== chosen?.id);
+  function versionTitle(version: DocumentVersion) {
+    const label = documentVersionLabel(version.label);
+    return label === "Lihat riwayat versi" ? (version.hasFile ? "Salinan tersimpan" : "Versi sumber") : label;
+  }
   async function download(version: DocumentVersion) {
     setFileError("");
     try {
-      await sistuDownload("/api/sistu/documents/" + d.id + "/versions/" + version.id + "/file", version.fileName || "bukti");
+      await sistuDownload("/api/sistu/documents/" + d.id + "/versions/" + version.id + "/file?" + new URLSearchParams({ lab: d.laboratoryId }), version.fileName || "bukti");
     } catch (cause) {
       setFileError(cause instanceof Error ? cause.message : "Unduhan gagal.");
     }
@@ -234,7 +239,7 @@ function DocumentDetailView({ detail, versionId, back, assetHref, onEdit, onVers
         {!version.hasFile && !source && <p className={styles.note}>Salinan dan tautan sumber belum tersedia.</p>}
       </div>
       <details className={styles.source}><summary>Rincian sumber &amp; identitas berkas</summary>
-        <Facts entries={[["Tanggal / tahun dokumen", sistuDate(version.issuedAt, version.issuedYear)], ["Urutan penyimpanan", version.sequence], ["Sumber", version.source], ["SHA256", version.checksum]]} />
+        <Facts entries={[["Label versi pada sumber", version.label], ["Tanggal / tahun dokumen", sistuDate(version.issuedAt, version.issuedYear)], ["Urutan penyimpanan", version.sequence], ["Sumber", version.source], ["SHA256", version.checksum]]} />
       </details>
     </>;
   }
@@ -246,10 +251,10 @@ function DocumentDetailView({ detail, versionId, back, assetHref, onEdit, onVers
     </div>
     {fileError && <p className={styles.error} role="alert">{fileError}</p>}
     {chosen ? <section className={styles.versionHero} aria-label="Versi dan bukti sumber">
-      <h3>{chosen.label || "Versi tersimpan"}</h3>{versionDetails(chosen)}
+      <h3>{versionTitle(chosen)}</h3>{versionDetails(chosen)}
     </section> : <p className={styles.empty}>{versionId ? "Versi pada tautan ini tidak tersedia. Versi lain dapat dibuka di bawah." : "Belum ada versi yang tersimpan."}</p>}
     {other.length > 0 && <details className={styles.section}><summary>Versi lainnya ({other.length})</summary>
-      {other.map(version => <article className={styles.record} key={version.id}><h4>{version.label || "Versi " + version.sequence}</h4>{versionDetails(version)}</article>)}
+      {other.map(version => <article className={styles.record} key={version.id}><h4>{versionTitle(version)}</h4>{versionDetails(version)}</article>)}
     </details>}
     {(d.notes || detail.assets.length > 0) && <section className={styles.section}>
       {d.notes && <Facts entries={[["Catatan", d.notes]]} />}

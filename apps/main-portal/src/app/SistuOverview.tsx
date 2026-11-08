@@ -40,7 +40,7 @@ export default function SistuOverview() {
       </select></label> : undefined} />
     {workspaces.error ? <p className={styles.error} role="alert">{workspaces.error}</p> :
       !workspaces.data ? <p role="status">Memuat ruang kerja…</p> :
-      !selected ? <p className={styles.empty}>{labs.length ? "Pilih laboratorium yang tersedia untuk akun Anda." : "Belum ada ruang kerja lab yang dapat dikelola oleh akun ini."}</p> :
+      !selected ? <p className={styles.empty}>{labs.length ? <>Laboratorium pada tautan ini tidak tersedia. <Link href={"/sistu/overview?" + new URLSearchParams({ lab: labs[0].id })}>Buka {labs[0].name} →</Link></> : "Belum ada ruang kerja lab yang dapat dikelola oleh akun ini."}</p> :
       recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} />}
   </section>;
 }
@@ -60,7 +60,7 @@ function LabHome({ lab, query }: { lab: string; query: string }) {
 
   return <>
     <form className={styles.homeSearch} role="search" aria-label="Cari rekaman lab" key={query} onSubmit={search}>
-      <label htmlFor="sistu-home-search">Apa yang Anda cari?</label>
+      <label htmlFor="sistu-home-search">Cari dokumen, alat, atau kegiatan insitu</label>
       <div className={styles.homeSearchRow}>
         <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Nama berkas, nomor seri, atau nomor order" /></div>
         <button className={styles.primary}>Cari</button>
@@ -74,7 +74,7 @@ function LabHome({ lab, query }: { lab: string; query: string }) {
           {[
             { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", icon: ClipboardPen, url: href("environment", { new: "1" }) },
             { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", icon: Wrench, url: href("equipment") },
-            { label: "Alat keluar & kembali", detail: "Catat kegiatan insitu, pemeriksaan alat, dan berita acara.", icon: Truck, url: href("equipment", { view: "insitu" }) },
+            { label: "Alat keluar & kembali", detail: "Catat pemeriksaan alat dan tautkan berita acara di kegiatan insitu.", icon: Truck, url: href("equipment", { view: "insitu" }) },
             { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", icon: FolderOpen, url: href("documents") },
           ].map(({ label, detail, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
             <span className={styles.taskIcon}><TaskIcon size={20} aria-hidden="true" /></span>

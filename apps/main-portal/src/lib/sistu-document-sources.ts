@@ -15,7 +15,7 @@ export async function documentSourceMutation<T>(url: string, body: unknown, meth
   if (!response.ok) throw new Error(data.error || "Sumber dokumen belum dapat diproses.");
   return data as T;
 }
-export async function documentSourceRead<T>(url: string): Promise<T> { const response = await apiFetch(url, { credentials: "same-origin", cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Preview belum dapat dimuat."); return data as T; }
+export async function documentSourceRead<T>(url: string, signal?: AbortSignal): Promise<T> { const response = await apiFetch(url, { credentials: "same-origin", cache: "no-store", signal }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Sumber belum dapat dimuat."); return data as T; }
 export function documentSourceUploadForm(body: { laboratoryId: string; revision: number; requestId: string }, file: File, archiveMode: "FILES" | "ORIGINAL" = "FILES") {
   if (file.size === 0 || file.size > 16 * 1024 * 1024) throw new Error("Pilih berkas berukuran 1–16 MB.");
   const form = new FormData();

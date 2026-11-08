@@ -23,15 +23,17 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
   const [view, setView] = useState<"chart" | "values">("chart");
   const catalog = useSistuRequest<{ items: EnvironmentSeries[] }>("/api/sistu/environment?" + new URLSearchParams({ lab: lab.id, ...scopeParameters(params) }), refresh);
   const items = catalog.data?.items ?? [];
-  const years = [...new Set(items.map(item => item.year))].sort((a, b) => b - a);
-  const year = params.get("year") || String(years[0] || new Date().getFullYear());
-  const inYear = items.filter(item => item.year === Number(year) && item.state !== "ARCHIVED");
-  const parameter = params.get("parameter") || (inYear.some(item => item.parameter === "TEMPERATURE") ? "TEMPERATURE" : inYear[0]?.parameter || "TEMPERATURE");
   const room = params.get("room") || "", state = params.get("state") || "", month = params.get("month") || "";
+  const years = [...new Set(items.map(item => item.year))].sort((a, b) => b - a);
+  const available = items.filter(item => state ? item.state === state : item.state !== "ARCHIVED");
+  const newest = available.reduce((year, item) => Math.max(year, item.year), 0);
+  const year = params.get("year") || String(newest || years[0] || new Date().getFullYear());
+  const inYear = available.filter(item => item.year === Number(year));
+  const parameter = params.get("parameter") || (inYear.some(item => item.parameter === "TEMPERATURE") ? "TEMPERATURE" : inYear[0]?.parameter || "TEMPERATURE");
   const series = items.filter(s => s.year === Number(year) && s.parameter === parameter && (!room || s.room === room) && (state ? s.state === state : s.state !== "ARCHIVED") && (!month || s.month === Number(month)));
   const selected = items.find(s => s.id === params.get("series")) ?? series[0];
   const outsideFilters = Boolean(selected && !series.some(item => item.id === selected.id));
-  const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id : null, refresh);
+  const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id + "?" + new URLSearchParams({ lab: lab.id }) : null, refresh);
   function navigate(patch: Record<string, string>) { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); startFilterTransition(() => router.replace("/sistu/environment?" + next, { scroll: false })); }
   function filter(key: string, value: string) { navigate({ [key]: value, series: "" }); }
   function open(s: EnvironmentSeries) { navigate({ series: s.id }); }

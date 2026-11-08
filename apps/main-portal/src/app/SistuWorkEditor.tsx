@@ -9,7 +9,7 @@ import { WorkOrderPicker,WorkSourcePicker } from "./SistuWorkPickers";
 import styles from "./sistu.module.css";
 
 const originLabels:Record<string,string>={ASSET:"Alat",ENVIRONMENT:"Seri lingkungan",METHOD:"Versi metode",ASSURANCE:"Hasil jaminan mutu",SCOPE:"Versi klaim KAN",FEEDBACK:"Masukan layanan P04"};
-export default function SistuWorkEditor({lab,insitu,work,version:v,onClose,onSaved}:{lab:SistuLab;insitu:boolean;work?:SistuWork;version?:WorkVersion;onClose:()=>void;onSaved:(id:string)=>void}){
+export default function SistuWorkEditor({lab,insitu,inventoryReview,work,version:v,onClose,onSaved}:{lab:SistuLab;insitu:boolean;inventoryReview:boolean;work?:SistuWork;version?:WorkVersion;onClose:()=>void;onSaved:(id:string)=>void}){
  const [kind,setKind]=useState(work?.kind||(insitu?"INSITU":"IMPROVEMENT")),[phase,setPhase]=useState(v?.phase||"RECORDED"),[precision,setPrecision]=useState(v?.date?"date":v?.year?"year":"none");
  const [equipment,setEquipment]=useState<WorkEquipment[]>(v?.equipment||[]),[orders,setOrders]=useState<WorkOrder[]>(v?.orders||[]),[proofs,setProofs]=useState<WorkProof[]>(v?.proofs||[]),[origin,setOrigin]=useState<EvidenceOption|undefined>(v?.origin||undefined),[originKind,setOriginKind]=useState(v?.origin?.kind||"ASSET"),[originOpen,setOriginOpen]=useState(false);
  const [proofOpen,setProofOpen]=useState(false),[proofPurpose,setProofPurpose]=useState("SOURCE"),[proofSection,setProofSection]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -26,7 +26,7 @@ export default function SistuWorkEditor({lab,insitu,work,version:v,onClose,onSav
  }
  const field=(label:string,name:string,value="",required=false,max=4000)=><label>{label}<textarea name={name} defaultValue={value} required={required} maxLength={max} rows={2}/></label>;
  const input=(label:string,name:string,value="",type="text",required=false,max=500)=><label>{label}<input name={name} readOnly={name==="code"&&!!work} type={type} defaultValue={value} required={required} maxLength={max}/></label>;
- return <SistuModal title={work?"Catat versi / perbaikan":insitu?"Tambah kegiatan insitu":"Tambah tindakan mutu"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={submit}><fieldset className={styles.workFieldset} disabled={busy}>
+ return <SistuModal title={inventoryReview ? "Catat hasil tinjauan" : work ? "Catat versi / perbaikan" : insitu ? "Catat kegiatan insitu" : "Tambah tindakan mutu"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={submit}><fieldset className={styles.workFieldset} disabled={busy}>
  {insitu && <div className={styles.formGrid}>
    {input("Judul kegiatan","title",v?.title||"","text",true)}
    {input("Kode kegiatan","code",work?.code||"","text",true,128)}

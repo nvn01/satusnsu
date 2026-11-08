@@ -72,6 +72,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) }), refresh * 2 + Number(sourceView));
   const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
   const selectedDocument = module === "documents" ? params.get("document") || "" : "";
+  const showRecord = Boolean(selectedAsset || selectedDocument || module === "quality" && params.get("work") || module === "equipment" && params.get("work") || module === "personnel" && params.get("person") || module === "capabilities" && params.get("record"));
   const labQuery = "?" + new URLSearchParams({ lab });
   const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) + labQuery : null, refresh);
   const documentDetail = useSistuRequest<DocumentDetail>(selectedDocument ? "/api/sistu/documents/" + encodeURIComponent(selectedDocument) + labQuery : null, refresh);
@@ -120,7 +121,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
           for (const key of ["kind", "due", "state"]) next.delete(key);
           router.replace(base + "?" + next, { scroll: false });
         }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
-        {selectedLab && !sourceView && !folderView && !maintenanceView && <SubscopeContext lab={selectedLab.id} />}
+        {selectedLab && !showRecord && !sourceView && !folderView && !maintenanceView && <SubscopeContext lab={selectedLab.id} />}
       </>} />
     {notice && <p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
     {catalog.error ? <p className={styles.error} role="alert">{catalog.error} <button className={styles.quiet} onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p> : !catalog.data ? <p role="status">Memuat ruang kerja laboratorium…</p> : <>
@@ -149,7 +150,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
         {canEdit && <Link className={styles.quiet} aria-current={sourceView ? "page" : undefined} href={destination("documents", { view: "sources" })}>Kelola sumber &amp; impor</Link>}
       </div>}
       {sourceView && !selectedDocument && selectedLab?.canEdit && <SistuDocumentSources key={selectedLab.id} lab={selectedLab.id} />}
-      {folderView && !selectedDocument && selectedLab?.canEdit && <SistuDocumentFolders key={selectedLab.id} lab={selectedLab.id} />}
+      {folderView && !selectedDocument && selectedLab?.canEdit && <SistuDocumentFolders key={selectedLab.id} lab={selectedLab.id} documents={catalog.data.documents} />}
       {module === "documents" && (!sourceView && !folderView || !!selectedDocument) && (selectedDocument ? <>{documentDetail.error ? <p className={styles.error} role="alert">{documentDetail.error}</p> : !documentDetail.data ? <p role="status">Memuat dokumen dan versinya…</p> : <DocumentDetailView detail={documentDetail.data} versionId={params.get("version") || ""} back={destination("documents", Object.fromEntries([...params].filter(([key]) => !["document", "version", "lab"].includes(key))))} assetHref={id => destination("equipment", { asset: id })} onEdit={() => setForm({ type: "document", document: documentDetail.data!.item })} onVersion={() => setForm({ type: "version", document: documentDetail.data!.item })} />}</> : <>
         <WorkspaceRegister title="Katalog dokumen" count={total}
           actions={<><button className={styles.button} disabled={downloading} onClick={() => download("documents")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "document" })}><Plus size={16} aria-hidden="true" />Tambah dokumen</button>}</>}
@@ -165,7 +166,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
                 <div><Link className={styles.documentTitle} href={url}>{d.title}</Link>{(d.code || d.fields.length > 0) && <small>{[d.code, ...d.fields].filter(Boolean).join(" · ")}</small>}</div>
               </div></td>
               <td data-label="Jenis & status"><span>{documentKinds[d.kind]} <State value={d.state} /></span></td>
-              <td data-label="Bukti"><span>{d.latest?.hasFile ? "Salinan tersimpan" : sourceHref(d.latest?.sourceUrl || "") ? "Tautan sumber" : "Berkas belum tersedia"}{d.latest && <small>{documentVersionLabel(d.latest.label)}</small>}</span></td>
+              <td data-label="Bukti"><span>{d.latest?.hasFile ? "Salinan tersimpan" : sourceHref(d.latest?.sourceUrl || "") ? "Tautan sumber" : "Berkas belum tersedia"}{d.latest?.recordedAt && <small>Disimpan {sistuDate(d.latest.recordedAt)}</small>}</span></td>
               <td>{d.latest?.hasFile ?
                 <button className={styles.button} disabled={downloading} onClick={() => void downloadDocument(d)} aria-label={"Unduh " + d.title}><Download size={15} aria-hidden="true" />Unduh</button> :
                 <Link className={styles.button} href={url}>Buka</Link>}</td>
@@ -229,12 +230,12 @@ function DocumentDetailView({ detail, versionId, back, assetHref, onEdit, onVers
       setFileError(cause instanceof Error ? cause.message : "Unduhan gagal.");
     }
   }
-  function versionDetails(version: DocumentVersion) {
+  function versionDetails(version: DocumentVersion, featured = false) {
     const source = sourceHref(version.sourceUrl);
     return <>
       <p className={styles.note}>{version.fileName || "Nama berkas belum tercatat"} · Disimpan {sistuDate(version.recordedAt)}</p>
       <div className={styles.actions}>
-        {version.hasFile && <button className={styles.button} onClick={() => void download(version)}><Download size={15} aria-hidden="true" />Unduh salinan</button>}
+        {version.hasFile && <button className={featured ? styles.primary : styles.button} onClick={() => void download(version)}><Download size={15} aria-hidden="true" />Unduh salinan</button>}
         {source && <a href={source} target="_blank" rel="noopener noreferrer">Buka sumber asli ↗</a>}
         {!version.hasFile && !source && <p className={styles.note}>Salinan dan tautan sumber belum tersedia.</p>}
       </div>
@@ -247,11 +248,11 @@ function DocumentDetailView({ detail, versionId, back, assetHref, onEdit, onVers
     <Link className={styles.back} href={back}>← Kembali ke {back.includes("view=folders") ? "folder sumber" : back.includes("view=sources") ? "pengelolaan sumber" : "katalog dokumen"}</Link>
     <div className={styles.detailHeading}>
       <div><h2>{d.title}</h2><p>{[documentKinds[d.kind], d.code, ...d.fields].filter(Boolean).join(" · ")} <State value={d.state} /></p></div>
-      {detail.canEdit && <div className={styles.actions}><button className={styles.button} onClick={onEdit}>Edit identitas</button>{d.state !== "ARCHIVED" && <button className={styles.primary} onClick={onVersion}>Tambah versi</button>}</div>}
+      {detail.canEdit && <div className={styles.actions}><button className={styles.button} onClick={onEdit}>Edit identitas</button>{d.state !== "ARCHIVED" && <button className={styles.button} onClick={onVersion}>Tambah versi</button>}</div>}
     </div>
     {fileError && <p className={styles.error} role="alert">{fileError}</p>}
     {chosen ? <section className={styles.versionHero} aria-label="Versi dan bukti sumber">
-      <h3>{versionTitle(chosen)}</h3>{versionDetails(chosen)}
+      <h3>{versionTitle(chosen)}</h3>{versionDetails(chosen, true)}
     </section> : <p className={styles.empty}>{versionId ? "Versi pada tautan ini tidak tersedia. Versi lain dapat dibuka di bawah." : "Belum ada versi yang tersimpan."}</p>}
     {other.length > 0 && <details className={styles.section}><summary>Versi lainnya ({other.length})</summary>
       {other.map(version => <article className={styles.record} key={version.id}><h4>{versionTitle(version)}</h4>{versionDetails(version)}</article>)}

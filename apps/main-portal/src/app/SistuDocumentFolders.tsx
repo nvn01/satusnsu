@@ -4,17 +4,26 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { documentSourceRead, sourceStatusLabels, type SourceCatalogue, type SourceFile } from "../lib/sistu-document-sources";
-import { sistuDate } from "../lib/sistu";
+import { sistuDate, type LabDocument } from "../lib/sistu";
 import { useSistuRequest } from "../lib/use-sistu";
 import { SistuSearch } from "./SistuRegisterFilters";
 import { WorkspaceRegister } from "./WorkspaceLayout";
 import styles from "./sistu.module.css";
 
-function indexedPath(file: SourceFile) {
+function indexedPath(file: SourceFile, document: LabDocument | undefined) {
   const parts = (file.path || file.name).split("/");
-  // Migrated Drive copies use Drive/<file ID>/<original folder path>/<name>.
-  return parts[0] === "Drive" && parts[1] === file.fileId ? parts.slice(2) :
-    parts[0] === "Drive" && parts.length > 3 && /^[\w-]{20,}$/.test(parts[1]) ? parts.slice(2) : parts;
+  if (parts[0] === "Drive" && (parts[1] === file.fileId || parts.length > 3 && /^[\w-]{20,}$/.test(parts[1]))) return parts.slice(2);
+  if (!file.documentId || parts[0] !== file.documentId) return parts;
+
+  // The October archive used a document ID in place of the original folders.
+  // Recover a path only from provenance for the same file bytes and name.
+  const latest = document?.latest;
+  if (file.checksum && latest?.checksum === file.checksum) {
+    const original = latest.source.match(/; sumber: (.+?); unggahan: /i)?.[1] || latest.source.match(/^Drive\/[\w-]+\/(.+)/)?.[1];
+    const path = original?.split("/");
+    if (path && path.length > 1 && path.at(-1)?.toLocaleLowerCase() === file.name.toLocaleLowerCase()) return path;
+  }
+  return [file.name];
 }
 
 function useFolderIndex(lab: string, ids: string) {
@@ -37,7 +46,7 @@ function useFolderIndex(lab: string, ids: string) {
   return loaded.key === key ? loaded : undefined;
 }
 
-export default function SistuDocumentFolders({ lab }: { lab: string }) {
+export default function SistuDocumentFolders({ lab, documents }: { lab: string; documents: LabDocument[] }) {
   const params = useSearchParams(), router = useRouter();
   const base = new URLSearchParams({ lab, view: "folders" });
   const catalogue = useSistuRequest<SourceCatalogue>("/api/sistu/document-sources?" + new URLSearchParams({ lab }));
@@ -46,8 +55,9 @@ export default function SistuDocumentFolders({ lab }: { lab: string }) {
   const files = useFolderIndex(lab, (sourceId ? [sourceId] : sources.map(item => item.id)).sort().join(","));
   const query = (params.get("q") || "").trim();
   const folder = params.get("folder") || "";
+  const byId = new Map(documents.map(document => [document.id, document]));
   const rows = (files?.items ?? []).map(file => {
-    const parts = indexedPath(file);
+    const parts = indexedPath(file, byId.get(file.documentId));
     const folders = parts.slice(0, -1);
     return { file, folder: folders[0] || "", path: folders.join(" / ") };
   });
@@ -89,9 +99,9 @@ export default function SistuDocumentFolders({ lab }: { lab: string }) {
       !results.length ? <p className={styles.empty}>Belum ada berkas yang cocok di indeks ini.</p> : <>
         <table className={`${styles.table} ${styles.folderTable}`}><thead><tr><th scope="col">Berkas &amp; folder asal</th><th scope="col">Salinan di Sistu</th><th scope="col">Aksi</th></tr></thead>
           <tbody>{results.slice((page - 1) * 20, page * 20).map(({ file, path }) => <tr key={file.id}>
-            <td><strong>{file.name}</strong>{path && <small className={styles.folderCrumb}><FolderOpen size={14} aria-hidden="true" />{path}</small>}</td>
+            <td><strong>{file.name}</strong><small className={styles.folderCrumb}><FolderOpen size={14} aria-hidden="true" />{path || "Folder asal belum tercatat"}</small></td>
             <td data-label="Salinan">{file.capturedAt ? "Disimpan " + sistuDate(file.capturedAt) : "Belum disimpan"}{file.status !== "AVAILABLE" && <small>{sourceStatusLabels[file.status] || file.status}</small>}</td>
-            <td>{file.documentId && file.versionId ? <Link href={href({ document: file.documentId, version: file.versionId })} aria-label={"Buka salinan " + file.name}>Buka salinan →</Link> : <span className={styles.note}>Belum ada salinan</span>}</td>
+            <td>{file.documentId && file.versionId ? <Link className={styles.folderOpen} href={href({ document: file.documentId, version: file.versionId })} aria-label={"Buka salinan " + file.name}>Buka salinan →</Link> : <span className={styles.note}>Belum ada salinan</span>}</td>
           </tr>)}</tbody>
         </table>
         {last > 1 && <nav className={styles.pagination} aria-label="Halaman folder sumber">

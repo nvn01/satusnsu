@@ -36,7 +36,8 @@
 .homeTasks .sectionHead h2,.homePanel .sectionHead h2 { margin:0; }
 .taskGrid,.searchGrid { display:grid; gap:12px; }
 .taskGrid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.searchGrid { grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:12px; }
+.searchGrid { grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); margin-bottom:12px; }
+.searchGrid>section:only-child { max-width:680px; }
 .taskCard { position:relative; display:flex; flex-direction:column; gap:5px; padding:15px 16px 16px; min-width:0; border:1px solid var(--sistu-line); border-radius:var(--ui-radius); background:#fff; text-decoration:none; }
 .taskCard strong { color:var(--sistu-ink); font-size:14px; line-height:1.35; }
 .taskCard>span:not(.taskIcon) { color:var(--sistu-muted); font-size:12px; line-height:1.45; }
@@ -69,10 +70,13 @@
 .versionHero p { margin:0 0 10px; overflow-wrap:anywhere; }
 .versionHero a { display:inline-flex; align-items:center; min-height:40px; }
 .folderTable th:first-child { width:67%; }
+.folderTable th:last-child { width:138px; }
 .folderTable td:first-child strong { display:block; }
+.folderOpen { display:inline-flex; align-items:center; min-height:40px; white-space:nowrap; }
 .folderTable td small.folderCrumb { display:flex; align-items:flex-start; gap:6px; overflow-wrap:anywhere; }
 .folderCrumb svg { flex-shrink:0; margin-top:2px; }
 .entryContext { margin:12px 0 20px; }
+.page .source { overflow-wrap:anywhere; }
 .seriesViews { display:flex; gap:4px; border-bottom:1px solid var(--sistu-line); margin:12px 0; }
 .seriesViews button { min-height:42px; padding:6px 12px; color:var(--sistu-muted); background:#fff; border:0; border-bottom:2px solid transparent; font:inherit; }
 .seriesViews button[aria-pressed=true] { border-color:var(--sistu-blue); color:var(--sistu-blue); font-weight:650; }
@@ -80,7 +84,7 @@
 .observationValues th { position:sticky; top:0; }
 .identityReview { padding-bottom:16px; border-bottom:1px solid var(--sistu-line); margin-bottom:18px; }
 .identityReview .sectionHead p { margin:0; }
-@media(max-width:1020px) { .taskGrid,.searchGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:1020px) { .taskGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:700px) {
   .homeSearch,.homePanel { padding:14px; }
   .homeSearchRow { gap:6px; }
@@ -94,6 +98,10 @@
   .taskCard strong { font-size:13px; }
   .taskArrow { right:10px; top:14px; }
   .homeList a,.searchList a { min-height:44px; }
+  .entryContext { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .entryContext .entryWide { grid-column:1/-1; }
+  .environmentChart .statLine { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .environmentChart .statLine div { display:grid; align-content:start; gap:2px; }
 }
 .table td>strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .primary { background:var(--blue-deep); border-color:var(--blue-deep); }

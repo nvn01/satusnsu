@@ -29,7 +29,9 @@ export default function SistuWorkEditor({lab,insitu,inventoryReview,work,version
  return <SistuModal title={inventoryReview ? "Catat hasil tinjauan" : work ? "Catat versi / perbaikan" : insitu ? "Catat kegiatan insitu" : "Tambah tindakan mutu"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={submit}><fieldset className={styles.workFieldset} disabled={busy}>
  {insitu && <div className={styles.formGrid}>
    {input("Judul kegiatan","title",v?.title||"","text",true)}
-   {input("Kode kegiatan","code",work?.code||"","text",true,128)}
+   <label>Kode kegiatan<input name="code" readOnly={!!work} defaultValue={work?.code || ""} required maxLength={128} aria-describedby="sistu-work-code-help" />
+     <small id="sistu-work-code-help">Pakai kode internal lab. Nomor order dan berita acara diisi terpisah.</small>
+   </label>
    {input("Tempat tujuan","destination",v?.insitu?.destination||"","text",true,600)}
    {field("Keperluan","purpose",v?.insitu?.purpose,true,2000)}
  </div>}

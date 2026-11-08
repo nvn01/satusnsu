@@ -62,7 +62,7 @@ function LabHome({ lab, query }: { lab: string; query: string }) {
     <form className={styles.homeSearch} role="search" aria-label="Cari rekaman lab" key={query} onSubmit={search}>
       <label htmlFor="sistu-home-search">Cari dokumen, alat, atau kegiatan insitu</label>
       <div className={styles.homeSearchRow}>
-        <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Nama berkas, nomor seri, atau nomor order" /></div>
+        <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Berkas, nomor seri, atau order" /></div>
         <button className={styles.primary}>Cari</button>
       </div>
       <p>Contoh pencarian “6.4-003”, nomor seri pada label, atau nomor pada berita acara.</p>
@@ -135,12 +135,14 @@ function LabSearchResults({ lab, query }: { lab: string; query: string }) {
     { title: "Peralatan", total: assets.length, error: catalog.error, ready: Boolean(catalog.data), url: href("equipment", { q: query }), items: assets.slice(0, 4).map(item => ({ id: item.id, title: item.name, note: [item.serial && "SN " + item.serial, item.model, item.location].filter(Boolean).join(" · "), url: href("equipment", { asset: item.id, q: query }) })) },
     { title: "Kegiatan insitu", total: insitu.data?.total ?? 0, error: insitu.error, ready: Boolean(insitu.data), url: href("equipment", { view: "insitu", q: query }), items: insitu.data?.items.slice(0, 4).map(item => ({ id: item.id, title: item.latest.title, note: item.latest.insitu?.minutesNumber || item.latest.orders.map(order => order.order).filter(Boolean).join(" · ") || item.latest.insitu?.destination, url: href("equipment", { view: "insitu", work: item.id, q: query }) })) ?? [] },
   ];
+  const visible = groups.filter(group => group.total > 0 || !group.ready || group.error).sort((a, b) => Number(b.total > 0) - Number(a.total > 0));
   return <section className={styles.homeTasks} aria-labelledby="sistu-search-results">
     <div className={styles.sectionHead}><h2 id="sistu-search-results" aria-live="polite">Hasil pencarian “{query}”</h2><Link href={href("overview")}>Kembali ke ruang kerja</Link></div>
-    <div className={styles.searchGrid}>{groups.map(group => <section key={group.title} className={styles.homePanel} aria-label={group.title}>
+    {!visible.length && <p className={styles.empty}>Belum ada kecocokan di katalog, inventaris, atau kegiatan insitu.</p>}
+    <div className={styles.searchGrid}>{visible.map(group => <section key={group.title} className={styles.homePanel} aria-label={group.title}>
       <h3>{group.title} {group.ready && <span className={styles.countBadge}>{group.total.toLocaleString("id-ID")}</span>}</h3>
       {group.error ? <p className={styles.error} role="alert">{group.error}</p> : !group.ready ? <p role="status">Mencari…</p> :
-        group.items.length ? <ul className={styles.searchList}>{group.items.map(item => <li key={item.id}><Link href={item.url}><strong>{item.title}</strong><ArrowRight size={16} aria-hidden="true" /></Link>{item.note && <small>{item.note}</small>}</li>)}</ul> : <p className={styles.note}>Tidak ada yang cocok.</p>}
+        <ul className={styles.searchList}>{group.items.map(item => <li key={item.id}><Link href={item.url}><strong>{item.title}</strong><ArrowRight size={16} aria-hidden="true" /></Link>{item.note && <small>{item.note}</small>}</li>)}</ul>}
       {group.total > group.items.length && <Link href={group.url}>Lihat semua hasil →</Link>}
     </section>)}</div>
     <p className={styles.note}>Ingat nama folder Drive? <Link href={href("documents", { view: "folders", q: query })}>Cari di folder sumber →</Link></p>

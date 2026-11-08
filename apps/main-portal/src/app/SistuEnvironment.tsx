@@ -59,7 +59,6 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
           <label className={styles.seriesPicker}>Seri pada grafik<select value={selected.id} disabled={filterPending} onChange={event => navigate({ series: event.target.value })}>
             {(outsideFilters ? [selected, ...series] : series).map(item => <option key={item.id} value={item.id}>{monthLabels[item.month]} {item.year} · {item.room}{item.sensor ? " · " + item.sensor : ""}</option>)}
           </select></label>
-          <div className={styles.actions}><button className={styles.button} disabled={!detail.data} onClick={download}>Unduh Excel</button><button className={styles.quiet} onClick={() => setForm("state")}>Status &amp; catatan</button></div>
         </div>
         <p className={styles.seriesMeta}>{parameterLabels[selected.parameter]} ({selected.unit}) · {selected.sensor || "Sensor belum dicantumkan"} <span className={styles.tag} data-state={selected.state}>{stateLabels[selected.state]}</span>{outsideFilters && <span>Seri dari tautan · di luar filter daftar</span>}</p>
         {!detail.data ? <p role="status">Memuat grafik pengamatan…</p> : <>
@@ -82,6 +81,8 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
         <p className={styles.sourceNote}>{selected.lower !== null || selected.upper !== null ? `Batas sumber: ${selected.lower ?? "tidak dicantumkan"}–${selected.upper ?? "tidak dicantumkan"} ${selected.unit}. ${selected.criteria}` : "Belum ada batas yang dapat diterapkan pada seri ini."} Jumlah sampel bukan durasi; grafik tidak menyatakan kelayakan seluruh waktu pengukuran.</p>
         <div className={styles.actions}>
           {selected.documentId && <Link href={sistuScopeHref("documents", params, { lab: lab.id, document: selected.documentId })}>Buka workbook sumber →</Link>}
+          <button className={styles.button} onClick={download}>Unduh Excel</button>
+          <button className={styles.quiet} onClick={() => setForm("state")}>Status &amp; catatan</button>
           <SistuInfo label="Sumber & catatan seri"><p>{selected.source}</p><p>{selected.notes}</p>{selected.assetId && <p><Link href={sistuScopeHref("equipment", params, { lab: lab.id, asset: selected.assetId })}>Buka identitas sensor →</Link></p>}</SistuInfo>
         </div>
         </>}
@@ -133,11 +134,11 @@ function EnvironmentForm({ type, series, lab, documents, assets, roomOptions, on
     {creating && <>
       <p className={styles.note}>Catat satu parameter untuk satu ruang dalam satu sesi.</p>
       <div className={`${styles.formGrid} ${styles.entryContext}`}>
-        <label>Ruang / gedung<input name="room" list="sistu-room-options" maxLength={240} required placeholder="Contoh R.051" /></label>
+        <label className={styles.entryWide}>Ruang / gedung<input name="room" list="sistu-room-options" maxLength={240} required placeholder="Contoh R.051" /></label>
         <datalist id="sistu-room-options">{roomOptions.map(room => <option key={room} value={room} />)}</datalist>
         <label>Parameter<select value={parameter} onChange={e => {setParameter(e.target.value);setEntryUnit(parameterUnits[e.target.value][0]);}}>{Object.entries(parameterLabels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Satuan<select key={parameter} name="unit" value={entryUnit} onChange={e=>setEntryUnit(e.target.value)}>{parameterUnits[parameter].map(u => <option key={u}>{u}</option>)}</select></label>
-        <label>Ketelitian waktu<select value={precision} onChange={e=>{setPrecision(e.target.value);setPreview(null);}}><option value="DATETIME">Tanggal dan waktu pasti (WIB)</option><option value="ORDER">Hanya urutan, waktu belum diketahui</option></select></label>
+        <label className={styles.entryWide}>Ketelitian waktu<select value={precision} onChange={e=>{setPrecision(e.target.value);setPreview(null);}}><option value="DATETIME">Tanggal dan waktu pasti (WIB)</option><option value="ORDER">Hanya urutan, waktu belum diketahui</option></select></label>
         {(type === "import" || precision === "ORDER") && <>
           <label>Tahun pengamatan<input name="year" type="number" min="1900" max="2200" defaultValue={new Date().getFullYear()} required /></label>
           <label>Bulan<select name="month"><option value="">Beberapa bulan / tidak dicantumkan</option>{monthLabels.slice(1).map((m,i)=><option key={i} value={i+1}>{m}</option>)}</select></label>

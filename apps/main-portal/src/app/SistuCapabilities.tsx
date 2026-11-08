@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
+import { Download, Plus } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { massaFields, sistuDate, stateLabels, type SistuLab } from "../lib/sistu";
 import { assuranceLabels, capabilityViews, methodSourceLabels, outcomeLabels, stageLabels, type Capability, type CapabilityDetail, type CapabilityKind, type CapabilityVersion } from "../lib/sistu-capabilities";
@@ -11,6 +12,8 @@ import SistuModal from "./SistuModal";
 import SistuEvidence from "./SistuEvidence";
 import styles from "./sistu.module.css";
 import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
+import { WorkspaceRegister } from "./WorkspaceLayout";
+import { SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
 
 type Catalog = { items: Capability[]; fields: string[]; years: number[]; total: number; page: number; pages: number };
 export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
@@ -20,6 +23,7 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
  const view = capabilityViews.find(v => v.key === params.get("view")) ?? capabilityViews[0], id = params.get("record") || "";
  const query = new URLSearchParams({ lab: lab.id, kind: view.kind, ...scopeParameters(params) });
  for (const key of ["q", "state", "field", "year", "p"]) if (params.get(key)) query.set(key, params.get(key)!);
+ if (view.kind === "ASSURANCE" && params.get("resultKind")) query.set("resultKind", params.get("resultKind")!);
  const list = useSistuRequest<Catalog>(view.kind !== "CMC" ? "/api/sistu/capabilities?" + query : null, refresh);
  const detail = useSistuRequest<CapabilityDetail>(id && view.kind !== "CMC" ? "/api/sistu/capabilities/" + id + "?lab=" + lab.id : null, refresh);
  const item = detail.data?.item, requestedVersion = params.get("version") || "", version = requestedVersion ? detail.data?.versions.find(v => v.id === requestedVersion) : item?.latest;
@@ -28,9 +32,10 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
  const navigate = (patch: Record<string, string>) => transition(() => router.replace(href(patch), { scroll: false }));
  async function download() { try { await sistuDownload("/api/sistu/capabilities/export?" + query, "kapabilitas-sistu.xlsx"); setNotice("Unduhan seluruh versi pada filter ini dimulai."); } catch (e) { setNotice(e instanceof Error ? e.message : "Unduhan gagal."); } }
  return <>
-  <div className={styles.actions}><Link href={"/customers/cmc-coverage?" + new URLSearchParams({ lab: lab.id, year: params.get("year") || "2026" })}>Tinjau cakupan pelanggan terhadap CMC →</Link></div>
   <nav className={styles.tabs + " " + styles.moduleTabs} aria-label="Bagian Kapabilitas dan Metode">{capabilityViews.map(v => <Link key={v.key} href={sistuScopeHref("capabilities", params, { lab: lab.id, view: v.key })} aria-current={v.key === view.key ? "page" : undefined}>{v.label}</Link>)}</nav>
-  {view.kind === "CMC" ? <CmcInsights key={params.toString()} scope="" workspaceLab={lab} initial={{ lab: lab.id, cmc: params.get("cmc") || "", year: params.get("year") || "0", status: params.get("status") || "", q: params.get("q") || "", p: params.get("p") || "", ...scopeParameters(params) }} /> : <>
+  {view.kind === "CMC" ? <CmcInsights key={params.toString()} scope="" workspaceLab={lab}
+    coverageHref={"/customers/cmc-coverage?" + new URLSearchParams({ lab: lab.id, year: params.get("year") || "2026" })}
+    initial={{ lab: lab.id, cmc: params.get("cmc") || "", year: params.get("year") || "0", status: params.get("status") || "", q: params.get("q") || "", p: params.get("p") || "", ...scopeParameters(params) }} /> : <>
    {notice && <p role="status" className={styles.notice}>{notice}</p>}
    {id ? <>
     <Link className={styles.back} href={href({ record: "", version: "" })}>← Daftar {view.label.toLocaleLowerCase()}</Link>
@@ -48,19 +53,30 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
      {tab === "history" && <section className={styles.section}><h3>Riwayat pencatatan</h3><ol className={styles.history}>{detail.data!.history.map(h => <li key={h.id}><details><summary><strong>{{ SOURCE_IMPORTED: "Draf sumber diimpor", CAPABILITY_CREATED: "Rekaman dibuat", CAPABILITY_VERSIONED: "Versi baru dicatat", CAPABILITY_EVIDENCE_LINKED: "Bukti ditautkan", CAPABILITY_EVIDENCE_CANCELLED: "Tautan dibatalkan" }[h.kind] || h.kind}</strong><span>{sistuDate(h.recordedAt)} · {h.actor} · revisi {h.revision}</span></summary><p className={styles.source}>{String(h.snapshot.source || h.snapshot.reason || "Versi dan bukti sebelumnya dipertahankan.")}</p></details></li>)}</ol></section>}
     </>}
    </> : <>
-    <div className={styles.toolbar}><div><h3>{view.label}</h3><p className={styles.note}>{view.kind === "METHOD" ? "Instruksi dan revisi, dengan bukti per versi." : view.kind === "ASSURANCE" ? "Hasil yang dilaporkan beserta objek, periode dan kriterianya." : "Rentang usulan, rekomendasi dan keputusan sesuai bukti sumber."}</p></div><div className={styles.actions}><button className={styles.button} onClick={download} disabled={!list.data}>Unduh Excel</button><button className={styles.primary} onClick={() => setForm(true)}>Tambah {view.kind === "METHOD" ? "metode" : view.kind === "ASSURANCE" ? "hasil" : "lingkup"}</button></div></div>
-    <form className={styles.toolbar} key={params.toString()} onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); navigate({ q: String(f.get("q") || "").trim(), p: "" }); }}><div className={styles.filters} aria-busy={pending}>
-     <label>Cari {view.label.toLowerCase()}<input type="search" name="q" maxLength={200} defaultValue={params.get("q") || ""} placeholder="Kode, judul, objek atau sumber" disabled={pending} /></label>
-     <label>Lingkup<select disabled={pending} value={params.get("field") || ""} onChange={e => navigate({ field: e.target.value, p: "" })}><option value="">Semua lingkup</option>{list.data?.fields.map(f => <option key={f}>{f}</option>)}</select></label>
-     <label>Status rekaman<select disabled={pending} value={params.get("state") || ""} onChange={e => navigate({ state: e.target.value, p: "" })}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([k, v]) => <option value={k} key={k}>{v}</option>)}</select></label>
-     {view.kind !== "METHOD" && <label>Tahun sumber<select disabled={pending} value={params.get("year") || ""} onChange={e => navigate({ year: e.target.value, p: "" })}><option value="">Semua tahun</option>{list.data?.years.map(y => <option key={y}>{y}</option>)}</select></label>}
-     <button className={styles.button} disabled={pending}>Cari</button>{["q", "field", "state", "year"].some(k => params.get(k)) && <button type="button" className={styles.quiet} disabled={pending} onClick={() => navigate({ q: "", field: "", state: "", year: "", p: "" })}>Reset</button>}
-    </div></form>
-    {list.error ? <p className={styles.error} role="alert">{list.error}</p> : !list.data ? <p role="status">Memuat {view.label.toLowerCase()}…</p> : <section className={styles.section}><p className={styles.note}>{list.data.total} {view.kind === "METHOD" ? "identitas metode" : view.kind === "ASSURANCE" ? "rekaman hasil" : "rentang klaim"} sesuai filter</p>
-     <table className={styles.table}><thead><tr><th>{view.kind === "METHOD" ? "Metode" : view.kind === "ASSURANCE" ? "Hasil / objek" : "Objek & rentang"}</th><th>Lingkup</th><th>{view.kind === "METHOD" ? "Versi & bukti" : view.kind === "ASSURANCE" ? "Hasil dilaporkan" : "Tahap tercatat"}</th><th>Rekaman sumber</th><th>Aksi</th></tr></thead><tbody>{list.data.items.map(c => { const v = c.latest!; return <tr key={c.id}><td><strong>{v.title}</strong><small>{c.code}</small></td><td data-label="Lingkup">{v.fields.join(" · ") || "Belum dicantumkan"}</td><td data-label="Versi / hasil"><span>{c.kind === "METHOD" ? c.versionCount + " versi tersimpan" : c.kind === "ASSURANCE" ? outcomeLabels[v.outcome] : stageLabels[v.stage]}<small>{c.evidenceCount} tautan bukti · versi terakhir dicatat</small></span></td><td data-label="Rekaman"><span className={styles.tag} data-state={v.state}>{stateLabels[v.state]}</span><small>{sistuDate(v.date, v.year)}</small></td><td><Link href={href({ record: c.id, version: "" })}>Rincian</Link></td></tr>; })}</tbody></table>
+    <WorkspaceRegister title={view.label} count={list.data?.total}
+      description={view.kind === "METHOD" ? "Instruksi, versi, dan bukti metode." : view.kind === "ASSURANCE" ? "Hasil yang dilaporkan beserta periode dan kriterianya." : "Rentang usulan, rekomendasi, dan keputusan sesuai bukti sumber."}
+      actions={<><button className={styles.button} onClick={download} disabled={!list.data}><Download size={15} aria-hidden="true" />Unduh Excel</button><button className={styles.primary} onClick={() => setForm(true)}><Plus size={15} aria-hidden="true" />Tambah {view.kind === "METHOD" ? "metode" : view.kind === "ASSURANCE" ? "hasil" : "lingkup"}</button></>}
+      filters={<form className={styles.registerFilters} key={params.toString()} aria-busy={pending} onSubmit={event => {
+        event.preventDefault();
+        navigate({ q: String(new FormData(event.currentTarget).get("q") || "").trim(), p: "" });
+      }}>
+        <SistuSearch label={"Cari " + view.label.toLowerCase()} disabled={pending}><input type="search" name="q" maxLength={200} defaultValue={params.get("q") || ""} placeholder="Kode, judul, objek atau sumber" disabled={pending} /></SistuSearch>
+        {view.kind === "ASSURANCE" && <label>Jenis hasil<select value={params.get("resultKind") || ""} disabled={pending} onChange={event => navigate({ resultKind: event.target.value, p: "" })}>
+          <option value="">Semua jenis hasil</option>{Object.entries(assuranceLabels).map(([kind, label]) => <option value={kind} key={kind}>{label}</option>)}
+        </select></label>}
+        <label>Status<select disabled={pending} value={params.get("state") || ""} onChange={event => navigate({ state: event.target.value, p: "" })}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+        <SistuFilterDetails open={Boolean(params.get("field") || params.get("year"))}>
+          <label>Lingkup tercatat<select disabled={pending} value={params.get("field") || ""} onChange={event => navigate({ field: event.target.value, p: "" })}><option value="">Semua lingkup</option>{list.data?.fields.map(field => <option key={field}>{field}</option>)}</select></label>
+          {view.kind !== "METHOD" && <label>Tahun sumber<select disabled={pending} value={params.get("year") || ""} onChange={event => navigate({ year: event.target.value, p: "" })}><option value="">Semua tahun</option>{list.data?.years.map(year => <option key={year}>{year}</option>)}</select></label>}
+        </SistuFilterDetails>
+        {["q", "field", "state", "year", "resultKind"].some(key => params.get(key)) && <button type="button" className={styles.quiet} disabled={pending} onClick={() => navigate({ q: "", field: "", state: "", year: "", resultKind: "", p: "" })}>Reset filter</button>}
+      </form>}>
+      {list.error ? <p className={styles.error} role="alert">{list.error}</p> : !list.data ? <p role="status">Memuat {view.label.toLowerCase()}…</p> : <>
+     <table className={`${styles.table} ${styles.capabilityTable}`}><thead><tr><th scope="col">{view.kind === "METHOD" ? "Metode" : view.kind === "ASSURANCE" ? "Hasil / objek" : "Objek & rentang"}</th><th scope="col">Lingkup</th><th scope="col">{view.kind === "METHOD" ? "Versi & bukti" : view.kind === "ASSURANCE" ? "Hasil dilaporkan" : "Tahap tercatat"}</th><th scope="col">Rekaman sumber</th><th scope="col">Aksi</th></tr></thead><tbody>{list.data.items.map(c => { const v = c.latest!; return <tr key={c.id}><td><strong>{v.title}</strong><small>{c.code}</small></td><td data-label="Lingkup">{v.fields.join(" · ") || "Belum dicantumkan"}</td><td data-label="Versi / hasil"><span>{c.kind === "METHOD" ? c.versionCount + " versi tersimpan" : c.kind === "ASSURANCE" ? outcomeLabels[v.outcome] : stageLabels[v.stage]}<small>{c.evidenceCount} tautan bukti · versi terakhir dicatat</small></span></td><td data-label="Rekaman"><span className={styles.tag} data-state={v.state}>{stateLabels[v.state]}</span><small>{sistuDate(v.date, v.year)}</small></td><td><Link href={href({ record: c.id, version: "" })}>Rincian</Link></td></tr>; })}</tbody></table>
      {!list.data.items.length && <p className={styles.empty}>Belum ada rekaman sesuai pilihan ini.</p>}{list.data.pages > 1 && <nav className={styles.pagination} aria-label="Halaman kapabilitas"><button className={styles.button} disabled={pending || list.data.page <= 1} onClick={() => navigate({ p: String(list.data!.page - 1) })}>Sebelumnya</button><span>{list.data.page} / {list.data.pages}</span><button className={styles.button} disabled={pending || list.data.page >= list.data.pages} onClick={() => navigate({ p: String(list.data!.page + 1) })}>Berikutnya</button></nav>}
-     <p className={styles.sourceNote}>Kandidat arsip masih draf sampai ditinjau PIC. Versi terakhir dicatat belum tentu versi yang berlaku. Bukti dan riwayat lengkap tersedia pada Rincian.</p>
-    </section>}
+        <footer><p className={styles.sourceNote}>Kandidat arsip masih draf sampai ditinjau PIC. Versi terakhir dicatat belum tentu versi yang berlaku. Bukti dan riwayat lengkap tersedia pada Rincian.</p></footer>
+      </>}
+    </WorkspaceRegister>
    </>}
    {form && !detailError && <CapabilityForm key={view.kind + (item?.id || "new") + (version?.id || "")} kind={view.kind as CapabilityKind} lab={lab} item={id ? item : undefined} initial={id ? version : undefined} onClose={() => setForm(false)} onSaved={saved => { setForm(false); setRefresh(n => n + 1); setNotice("Versi tersimpan; riwayat dan bukti sebelumnya tetap tersedia."); navigate({ record: saved, version: "" }); }} />}
   </>}

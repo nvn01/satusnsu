@@ -1,0 +1,39 @@
+import type { ReactNode } from "react";
+import styles from "./workspace-layout.module.css";
+
+export function WorkspaceHeading({ title, context, description, tools }: {
+  title: string;
+  context: string;
+  description?: string;
+  tools?: ReactNode;
+}) {
+  return <header className={styles.heading}>
+    <div className={styles.identity}>
+      <p className={styles.context}>{context}</p>
+      <h1>{title}</h1>
+      {description && <p className={styles.description}>{description}</p>}
+    </div>
+    {tools && <div className={styles.headingTools}>{tools}</div>}
+  </header>;
+}
+
+export function WorkspaceRegister({ title, count, description, actions, filters, children }: {
+  title: string;
+  count?: number;
+  description?: string;
+  actions?: ReactNode;
+  filters?: ReactNode;
+  children: ReactNode;
+}) {
+  return <section className={styles.register} aria-label={title}>
+    <div className={styles.registerHeading}>
+      <div className={styles.identity}>
+        <h2>{title}{count != null && <span className={styles.count}>{count.toLocaleString("id-ID")}</span>}</h2>
+        {description && <p className={styles.description}>{description}</p>}
+      </div>
+      {actions && <div className={styles.actions}>{actions}</div>}
+    </div>
+    {filters && <div className={styles.filters}>{filters}</div>}
+    <div className={styles.results}>{children}</div>
+  </section>;
+}

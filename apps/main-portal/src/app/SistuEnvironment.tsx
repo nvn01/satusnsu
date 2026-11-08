@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
+import { ClipboardPen, Upload } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { monthLabels, parameterLabels, parameterUnits, parseObservationCSV, stateLabels, type EnvironmentDetail, type EnvironmentSeries, type LabAsset, type LabDocument, type Observation, type SistuLab } from "../lib/sistu";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
@@ -12,39 +13,90 @@ import styles from "./sistu.module.css";
 import SistuInfo from "./SistuInfo";
 import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
 import { manualObservations, type ObservationEntry } from "../lib/sistu-observation-entry";
+import { WorkspaceRegister } from "./WorkspaceLayout";
+import { SistuFilterDetails } from "./SistuRegisterFilters";
 
 export default function SistuEnvironment({ lab, documents, assets }: { lab: SistuLab; documents: LabDocument[]; assets: LabAsset[] }) {
   const params = useSearchParams(), router = useRouter();
   const [filterPending, startFilterTransition] = useTransition();
   const [refresh, setRefresh] = useState(0), [form, setForm] = useState<"entry" | "import" | "state" | null>(params.get("new") === "1" ? "entry" : null), [notice, setNotice] = useState("");
+  const [view, setView] = useState<"chart" | "values">("chart");
   const catalog = useSistuRequest<{ items: EnvironmentSeries[] }>("/api/sistu/environment?" + new URLSearchParams({ lab: lab.id, ...scopeParameters(params) }), refresh);
-  const items = catalog.data?.items ?? [], year = params.get("year") || "2026", parameter = params.get("parameter") || "TEMPERATURE", room = params.get("room") || "", state = params.get("state") || "", month = params.get("month") || "";
+  const items = catalog.data?.items ?? [];
+  const room = params.get("room") || "", state = params.get("state") || "", month = params.get("month") || "";
+  const years = [...new Set(items.map(item => item.year))].sort((a, b) => b - a);
+  const available = items.filter(item => state ? item.state === state : item.state !== "ARCHIVED");
+  const newest = available.reduce((year, item) => Math.max(year, item.year), 0);
+  const year = params.get("year") || String(newest || years[0] || new Date().getFullYear());
+  const inYear = available.filter(item => item.year === Number(year));
+  const parameter = params.get("parameter") || (inYear.some(item => item.parameter === "TEMPERATURE") ? "TEMPERATURE" : inYear[0]?.parameter || "TEMPERATURE");
   const series = items.filter(s => s.year === Number(year) && s.parameter === parameter && (!room || s.room === room) && (state ? s.state === state : s.state !== "ARCHIVED") && (!month || s.month === Number(month)));
   const selected = items.find(s => s.id === params.get("series")) ?? series[0];
-  const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id : null, refresh);
+  const outsideFilters = Boolean(selected && !series.some(item => item.id === selected.id));
+  const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id + "?" + new URLSearchParams({ lab: lab.id }) : null, refresh);
   function navigate(patch: Record<string, string>) { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); startFilterTransition(() => router.replace("/sistu/environment?" + next, { scroll: false })); }
   function filter(key: string, value: string) { navigate({ [key]: value, series: "" }); }
-  function open(s: EnvironmentSeries) { navigate({ series: s.id, year: String(s.year), parameter: s.parameter, room: s.room, month: s.month ? String(s.month) : "", state: s.state === "ARCHIVED" ? "ARCHIVED" : "" }); }
+  function open(s: EnvironmentSeries) { navigate({ series: s.id }); }
   async function download() { if (!selected) return; try { await sistuDownload("/api/sistu/environment/" + selected.id + "/export", "lingkungan-sistu.xlsx"); setNotice("Unduhan seluruh pengamatan seri telah dimulai."); } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Unduhan gagal."); } }
   return <>
-    <div className={styles.toolbar}><div><h3>Pemantauan lingkungan</h3><span className={styles.note}>Catat pengamatan per sesi, ruang, sensor dan parameter.</span></div><div className={styles.actions}><button className={styles.button} onClick={() => setForm("import")}>Impor CSV</button><button className={styles.primary} onClick={() => setForm("entry")}>Catat pengamatan</button></div></div>
-    <div className={styles.toolbar}><div className={styles.filters} aria-busy={filterPending}><label>Tahun<select disabled={filterPending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([2026, ...items.map(s => s.year)])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label><label>Ruang<select disabled={filterPending} value={room} onChange={e => filter("room", e.target.value)}><option value="">Semua ruang tersedia</option>{[...new Set(items.map(s => s.room))].map(r => <option key={r}>{r}</option>)}</select></label><label>Parameter<select disabled={filterPending} value={parameter} onChange={e => filter("parameter", e.target.value)}>{Object.entries(parameterLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label><label>Bulan<select disabled={filterPending} value={month} onChange={e => filter("month", e.target.value)}><option value="">Terbaru yang tersedia</option>{monthLabels.slice(1).map((label, i) => <option key={i} value={i + 1}>{label}</option>)}</select></label><label>Status rekaman<select disabled={filterPending} value={state} onChange={e => filter("state", e.target.value)}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label></div></div>
-    <p role="status" className={styles.notice}>{notice}</p>
-    {catalog.error || detail.error ? <p role="alert" className={styles.error}>{catalog.error || detail.error}</p> : !catalog.data ? <p role="status">Memuat pemantauan lingkungan…</p> : !selected ? <section className={styles.section}><p className={styles.empty}>Belum ada pengamatan terstruktur pada filter ini.</p><p className={styles.note}>Laporan asli tetap tersedia pada Dokumen. Isi laporan PDF tidak dianggap pengamatan numerik secara otomatis.</p></section> : !detail.data ? <p role="status">Memuat grafik pengamatan…</p> : <>
-      <section className={styles.section}><div className={styles.sectionHead}><div><h3>{selected.room}</h3><p className={styles.note}>{selected.sensor || "Identitas sensor belum dicantumkan"} · <span className={styles.tag} data-state={selected.state}>{stateLabels[selected.state]}</span></p></div><div className={styles.actions}><button className={styles.button} onClick={download}>Unduh Excel</button><button className={styles.quiet} onClick={() => setForm("state")}>Status & catatan</button></div></div>
-        <EnvironmentPlot series={detail.data.item} points={detail.data.points} />
+    <WorkspaceRegister title="Seri pengamatan" count={catalog.data ? series.length : undefined}
+      description="Pilih ruang dan parameter, lalu buka grafik atau tabel nilai dari rekaman."
+      actions={<><button className={styles.button} onClick={() => setForm("import")}><Upload size={15} aria-hidden="true" />Impor CSV</button><button className={styles.primary} onClick={() => setForm("entry")}><ClipboardPen size={15} aria-hidden="true" />Catat pengamatan</button></>}
+      filters={<div className={styles.registerFilters} aria-busy={filterPending}>
+        <label>Ruang<select disabled={filterPending} value={room} onChange={e => filter("room", e.target.value)}><option value="">Semua ruang</option>{[...new Set(items.map(s => s.room))].map(r => <option key={r}>{r}</option>)}</select></label>
+        <label>Parameter<select disabled={filterPending} value={parameter} onChange={e => filter("parameter", e.target.value)}>{Object.entries(parameterLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+        <label>Bulan<select disabled={filterPending} value={month} onChange={e => filter("month", e.target.value)}><option value="">Semua bulan</option>{monthLabels.slice(1).map((label, i) => <option key={i} value={i + 1}>{label}</option>)}</select></label>
+        <label>Tahun<select disabled={filterPending} value={year} onChange={e => filter("year", e.target.value)}>{[...new Set([Number(year), ...years])].sort((a, b) => b - a).map(y => <option key={y}>{y}</option>)}</select></label>
+        <SistuFilterDetails open={Boolean(state)}>
+          <label>Status rekaman<select disabled={filterPending} value={state} onChange={e => filter("state", e.target.value)}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+        </SistuFilterDetails>
+      </div>}>
+    {notice && <p role="status" className={styles.notice}>{notice}</p>}
+    <div className={styles.environmentContent}>
+    {catalog.error || detail.error ? <p role="alert" className={styles.error}>{catalog.error || detail.error}</p> : !catalog.data ? <p role="status">Memuat pemantauan lingkungan…</p> : !selected ? <p className={styles.empty}>Belum ada pengamatan terstruktur pada filter ini. Laporan asli tersedia di Dokumen.</p> : <>
+      <section className={styles.environmentChart} aria-label="Grafik pengamatan">
+        <div className={styles.environmentPlotHead}>
+          <label className={styles.seriesPicker}>Seri pada grafik<select value={selected.id} disabled={filterPending} onChange={event => navigate({ series: event.target.value })}>
+            {(outsideFilters ? [selected, ...series] : series).map(item => <option key={item.id} value={item.id}>{monthLabels[item.month]} {item.year} · {item.room}{item.sensor ? " · " + item.sensor : ""}</option>)}
+          </select></label>
+        </div>
+        <p className={styles.seriesMeta}>{parameterLabels[selected.parameter]} ({selected.unit}) · {selected.sensor || "Sensor belum dicantumkan"} <span className={styles.tag} data-state={selected.state}>{stateLabels[selected.state]}</span>{outsideFilters && <span>Seri dari tautan · di luar filter daftar</span>}</p>
+        {!detail.data ? <p role="status">Memuat grafik pengamatan…</p> : <>
         <div className={styles.statLine}><div><strong>{selected.valid}</strong><span>nilai numerik</span></div><div><strong>{selected.count - selected.valid}</strong><span>nilai kosong</span></div><div><strong>{selected.lower !== null || selected.upper !== null ? selected.outside : "—"}</strong><span>di luar batas sumber</span></div></div>
+        <div className={styles.seriesViews} role="group" aria-label="Tampilan pengamatan">
+          <button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")}>Grafik</button>
+          <button type="button" aria-pressed={view === "values"} onClick={() => setView("values")}>Tabel nilai</button>
+        </div>
+        {view === "chart" ? <EnvironmentPlot series={detail.data.item} points={detail.data.points} /> : <>
+          <div className={styles.observationValues} tabIndex={0} role="region" aria-label="Nilai pengamatan">
+            <table className={styles.table}><thead><tr><th scope="col">Waktu / label sumber</th><th scope="col">Nilai ({selected.unit})</th><th scope="col">Asal nilai</th><th scope="col">Sel sumber</th></tr></thead>
+              <tbody>{detail.data.points.slice(0, 100).map(point => <tr key={point.sequence}>
+                <td>{point.label}</td><td data-label="Nilai">{point.value === null ? "Kosong pada sumber" : point.value.toLocaleString("id-ID", { maximumFractionDigits: 6 })}</td>
+                <td data-label="Asal nilai">{point.derived ? "Cache rumus workbook" : "Pengamatan"}</td><td data-label="Sel sumber">{point.cell}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {detail.data.points.length > 100 && <p className={styles.note}>100 pengamatan pertama. Seluruh nilai tersedia melalui Unduh Excel.</p>}
+        </>}
         <p className={styles.sourceNote}>{selected.lower !== null || selected.upper !== null ? `Batas sumber: ${selected.lower ?? "tidak dicantumkan"}–${selected.upper ?? "tidak dicantumkan"} ${selected.unit}. ${selected.criteria}` : "Belum ada batas yang dapat diterapkan pada seri ini."} Jumlah sampel bukan durasi; grafik tidak menyatakan kelayakan seluruh waktu pengukuran.</p>
-        <SistuInfo label="Sumber, bukti dan pengamatan lengkap"><p>{selected.source}</p><p>{selected.notes}</p>{selected.documentId && <p><Link href={sistuScopeHref("documents", params, { lab: lab.id, document: selected.documentId })}>Buka bukti / workbook sumber →</Link></p>}{selected.assetId && <p><Link href={sistuScopeHref("equipment", params, { lab: lab.id, asset: selected.assetId })}>Buka identitas sensor →</Link></p>}<table className={styles.table}><thead><tr><th>Waktu / label sumber</th><th>Nilai ({selected.unit})</th><th>Asal nilai</th><th>Sel sumber</th></tr></thead><tbody>{detail.data.points.slice(0, 100).map(p => <tr key={p.sequence}><td>{p.label}</td><td data-label="Nilai">{p.value === null ? "Kosong pada sumber" : p.value.toLocaleString("id-ID", { maximumFractionDigits: 6 })}</td><td data-label="Asal">{p.derived ? "Cache rumus workbook" : "Pengamatan"}</td><td data-label="Sel">{p.cell}</td></tr>)}</tbody></table>{detail.data.points.length > 100 && <p>100 pengamatan pertama ditampilkan; semua pengamatan tersedia di Unduh Excel.</p>}</SistuInfo>
+        <div className={styles.actions}>
+          {selected.documentId && <Link href={sistuScopeHref("documents", params, { lab: lab.id, document: selected.documentId })}>Buka workbook sumber →</Link>}
+          <button className={styles.button} onClick={download}>Unduh Excel</button>
+          <button className={styles.quiet} onClick={() => setForm("state")}>Status &amp; catatan</button>
+          <SistuInfo label="Sumber & catatan seri"><p>{selected.source}</p><p>{selected.notes}</p>{selected.assetId && <p><Link href={sistuScopeHref("equipment", params, { lab: lab.id, asset: selected.assetId })}>Buka identitas sensor →</Link></p>}</SistuInfo>
+        </div>
+        </>}
       </section>
     </>}
-    {catalog.data && <section className={styles.section}><details><summary className={styles.registerSummary}>Seri dan laporan pada filter ini <span>{series.length} seri</span></summary><table className={styles.table}><thead><tr><th>Periode & ruang</th><th>Parameter / sensor</th><th>Nilai tercatat</th><th>Rekaman</th><th>Aksi</th></tr></thead><tbody>{series.map(s => <tr key={s.id}><td><strong>{monthLabels[s.month]} {s.year}</strong><small>{s.room}</small></td><td data-label="Parameter">{parameterLabels[s.parameter]} ({s.unit})<small>{s.sensor || "Sensor belum dicantumkan"}</small></td><td data-label="Pengamatan">{s.valid} numerik<small>{s.count - s.valid} kosong</small></td><td data-label="Rekaman"><span className={styles.tag} data-state={s.state}>{stateLabels[s.state]}</span></td><td><button className={styles.quiet} onClick={() => open(s)}>Lihat grafik</button></td></tr>)}</tbody></table>{!series.length && <p className={styles.empty}>Belum ada seri pada filter ini.</p>}</details></section>}
-    {form && <EnvironmentForm key={form + (form === "state" ? selected?.id : "")} type={form} series={form === "state" ? selected : undefined} lab={lab} documents={documents} assets={assets} onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={(id, selection) => { setForm(null); setRefresh(n => n + 1); const item = items.find(s => s.id === id); navigate({ series: id, new:"", ...(item ? { year: String(item.year), parameter: item.parameter, month: item.month ? String(item.month) : "", room: item.room, state: item.state === "ARCHIVED" ? "ARCHIVED" : "" } : {}), ...selection }); setNotice("Sesi pengamatan tersimpan. Pengamatan sebelumnya dipertahankan."); }} />}
+    {catalog.data && <details><summary className={styles.registerSummary}>Seluruh seri dan laporan <span>{series.length} seri</span></summary><table className={styles.table}><thead><tr><th>Periode & ruang</th><th>Parameter / sensor</th><th>Nilai tercatat</th><th>Rekaman</th><th>Aksi</th></tr></thead><tbody>{series.map(s => <tr key={s.id}><td><strong>{monthLabels[s.month]} {s.year}</strong><small>{s.room}</small></td><td data-label="Parameter">{parameterLabels[s.parameter]} ({s.unit})<small>{s.sensor || "Sensor belum dicantumkan"}</small></td><td data-label="Pengamatan">{s.valid} numerik<small>{s.count - s.valid} kosong</small></td><td data-label="Rekaman"><span className={styles.tag} data-state={s.state}>{stateLabels[s.state]}</span></td><td><button className={styles.quiet} onClick={() => open(s)}>Lihat grafik</button></td></tr>)}</tbody></table>{!series.length && <p className={styles.empty}>Belum ada seri pada filter ini.</p>}</details>}
+    </div>
+    </WorkspaceRegister>
+    {form && <EnvironmentForm key={form + (form === "state" ? selected?.id : "")} type={form} series={form === "state" ? selected : undefined} lab={lab} documents={documents} assets={assets} roomOptions={[...new Set(items.map(item => item.room))]} onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={(id, selection) => { setForm(null); setRefresh(n => n + 1); const item = items.find(s => s.id === id); navigate({ series: id, new:"", ...(item ? { year: String(item.year), parameter: item.parameter, month: item.month ? String(item.month) : "", room: item.room, state: item.state === "ARCHIVED" ? "ARCHIVED" : "" } : {}), ...selection }); setNotice("Sesi pengamatan tersimpan. Pengamatan sebelumnya dipertahankan."); }} />}
   </>;
 }
 
 type Preview = { count: number; valid: number; missing: number; outside: number; existingId: string; preview: Observation[] };
-function EnvironmentForm({ type, series, lab, documents, assets, onClose, onSaved }: { type: "entry" | "import" | "state"; series?: EnvironmentSeries; lab: SistuLab; documents: LabDocument[]; assets: LabAsset[]; onClose: () => void; onSaved: (id: string, selection?: Record<string, string>) => void }) {
+function EnvironmentForm({ type, series, lab, documents, assets, roomOptions, onClose, onSaved }: { type: "entry" | "import" | "state"; series?: EnvironmentSeries; lab: SistuLab; documents: LabDocument[]; assets: LabAsset[]; roomOptions: string[]; onClose: () => void; onSaved: (id: string, selection?: Record<string, string>) => void }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [state, setState] = useState(series?.state || "DRAFT"), [parameter, setParameter] = useState("TEMPERATURE"), [precision, setPrecision] = useState("DATETIME"), [csv, setCSV] = useState(""), [preview, setPreview] = useState<Preview | null>(null);
   const retry = useRef({ body: "", id: crypto.randomUUID() }), previewBody = useRef("");
   const [entries, setEntries] = useState<ObservationEntry[]>([{time:"",value:"",label:""}]);
@@ -57,7 +109,18 @@ function EnvironmentForm({ type, series, lab, documents, assets, onClose, onSave
     setError(""); setBusy(true);
     try {
       const input: Record<string, unknown> = { laboratoryId: lab.id, revision: series?.revision ?? 0, state, notes: get("notes") };
-      if (creating) Object.assign(input, { room: get("room"), parameter, unit: get("unit"), sensor: get("sensor"), assetId: get("assetId"), year: Number(get("year")), month: Number(get("month")) || 0, timePrecision: precision, lower: get("lower") === "" ? null : Number(get("lower")), upper: get("upper") === "" ? null : Number(get("upper")), criteria: get("criteria"), source: get("source"), documentId: get("documentId"), points: type === "entry" ? manualObservations(entries, precision as "DATETIME" | "ORDER") : parseObservationCSV(csv) });
+      if (creating) {
+        const points = type === "entry" ? manualObservations(entries, precision as "DATETIME" | "ORDER") : parseObservationCSV(csv);
+        const datedEntry = type === "entry" && precision === "DATETIME";
+        const periods = new Set(points.map(point => point.at.slice(0, 7)));
+        Object.assign(input, {
+          room: get("room"), parameter, unit: get("unit"), sensor: get("sensor"), assetId: get("assetId"),
+          year: datedEntry ? Number(points[0].at.slice(0, 4)) : Number(get("year")),
+          month: datedEntry ? (periods.size === 1 ? Number(points[0].at.slice(5, 7)) : 0) : Number(get("month")) || 0,
+          timePrecision: precision, lower: get("lower") === "" ? null : Number(get("lower")),
+          upper: get("upper") === "" ? null : Number(get("upper")), criteria: get("criteria"), source: get("source"), documentId: get("documentId"), points,
+        });
+      }
       const serialized = JSON.stringify(input);
       if (creating && saving && (previewBody.current !== serialized || !preview || preview.existingId)) throw new Error("Pratinjau ulang setelah mengubah isian sebelum menyimpan.");
       if (retry.current.body !== serialized) retry.current = { body: serialized, id: crypto.randomUUID() };
@@ -69,31 +132,44 @@ function EnvironmentForm({ type, series, lab, documents, assets, onClose, onSave
   }
   return <SistuModal title={type === "entry" ? "Catat pengamatan lingkungan" : type === "import" ? "Impor pengamatan lingkungan" : "Status dan catatan seri"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={submit} onChange={() => setPreview(null)}><fieldset disabled={busy} className={styles.fields}>
     {creating && <>
-      <p className={styles.note}>Satu sesi untuk satu ruang, sensor dan parameter. Sesi berikutnya disimpan sebagai catatan baru; pengamatan sebelumnya tetap tersedia.</p>
-      <div className={styles.formGrid}>
-        <label>Ruang / gedung<input name="room" maxLength={240} required placeholder="Gedung 1101 · R.051" /></label>
+      <p className={styles.note}>Catat satu parameter untuk satu ruang dalam satu sesi.</p>
+      <div className={`${styles.formGrid} ${styles.entryContext}`}>
+        <label className={styles.entryWide}>Ruang / gedung<input name="room" list="sistu-room-options" maxLength={240} required placeholder="Contoh R.051" /></label>
+        <datalist id="sistu-room-options">{roomOptions.map(room => <option key={room} value={room} />)}</datalist>
         <label>Parameter<select value={parameter} onChange={e => {setParameter(e.target.value);setEntryUnit(parameterUnits[e.target.value][0]);}}>{Object.entries(parameterLabels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Satuan<select key={parameter} name="unit" value={entryUnit} onChange={e=>setEntryUnit(e.target.value)}>{parameterUnits[parameter].map(u => <option key={u}>{u}</option>)}</select></label>
+        <label className={styles.entryWide}>Ketelitian waktu<select value={precision} onChange={e=>{setPrecision(e.target.value);setPreview(null);}}><option value="DATETIME">Tanggal dan waktu pasti (WIB)</option><option value="ORDER">Hanya urutan, waktu belum diketahui</option></select></label>
+        {(type === "import" || precision === "ORDER") && <>
+          <label>Tahun pengamatan<input name="year" type="number" min="1900" max="2200" defaultValue={new Date().getFullYear()} required /></label>
+          <label>Bulan<select name="month"><option value="">Beberapa bulan / tidak dicantumkan</option>{monthLabels.slice(1).map((m,i)=><option key={i} value={i+1}>{m}</option>)}</select></label>
+        </>}
+      </div>
+      {type === "import" && <>      <div className={styles.formGrid}>
         <label>Sensor / kanal<input name="sensor" maxLength={240} /></label>
         <label>Alat sensor terdaftar<select name="assetId"><option value="">Belum dipetakan</option>{assets.filter(a=>a.state!=="ARCHIVED").map(a=><option key={a.id} value={a.id}>{a.name} · {a.serial || a.assetCode}</option>)}</select></label>
-        <label>Tahun pengamatan<input name="year" type="number" min="1900" max="2200" defaultValue={new Date().getFullYear()} required /></label>
-        <label>Bulan<select name="month"><option value="">Beberapa bulan / tidak dicantumkan</option>{monthLabels.slice(1).map((m,i)=><option key={i} value={i+1}>{m}</option>)}</select></label>
-        <label>Ketelitian waktu<select value={precision} onChange={e=>{setPrecision(e.target.value);setPreview(null);}}><option value="DATETIME">Tanggal dan waktu pasti (WIB)</option><option value="ORDER">Hanya urutan, waktu belum diketahui</option></select></label>
         <SistuDocumentPicker documents={documents} />
-        <label className={styles.spanAll}>Dasar pencatatan<input name="source" maxLength={2000} required defaultValue={type==="entry" ? "Pengamatan langsung di Satu SNSU" : ""} placeholder="Nama workbook, sheet dan kolom pengamatan" /></label>
-      </div>
+        <label className={styles.spanAll}>Dasar pencatatan<input name="source" maxLength={2000} required placeholder="Nama workbook, sheet dan kolom pengamatan" /></label>
+      </div></>}
       {type==="entry" ? <div className={styles.observationEntry}>
-        <div className={styles.sectionHead}><h3>Pengamatan</h3><button type="button" className={styles.button} disabled={entries.length>=200} onClick={()=>{setEntries(rows=>[...rows,{time:"",value:"",label:""}]);setPreview(null);}}>Tambah baris</button></div>
+        <div className={styles.sectionHead}><h3>Isi waktu dan nilai ukur</h3><button type="button" className={styles.button} disabled={entries.length>=200} onClick={()=>{setEntries(rows=>[...rows,{time:"",value:"",label:""}]);setPreview(null);}}>Tambah baris</button></div>
         <p className={styles.note}>Nilai yang kosong tetap kosong. Isi angka 0 untuk nilai nol. Waktu mengikuti WIB.</p>
         <div className={styles.entryScroll}><table className={styles.entryTable}><thead><tr><th scope="col">Waktu WIB / urutan</th><th scope="col">Nilai ({entryUnit})</th><th scope="col">Label / catatan</th><th scope="col">Aksi</th></tr></thead><tbody>{entries.map((row,index)=><tr key={index}><td data-label="Waktu WIB / urutan">{precision==="DATETIME" ? <input type="datetime-local" aria-label={"Waktu WIB baris "+(index+1)} value={row.time} onChange={e=>updateEntry(index,"time",e.target.value)} /> : <span>{index+1}</span>}</td><td data-label={"Nilai ("+entryUnit+")"}><input type="number" step="any" aria-label={"Nilai baris "+(index+1)} value={row.value} onChange={e=>updateEntry(index,"value",e.target.value)} placeholder="Kosong jika tidak tercatat" /></td><td data-label="Label / catatan"><input aria-label={"Label baris "+(index+1)} maxLength={240} value={row.label} onChange={e=>updateEntry(index,"label",e.target.value)} /></td><td><button type="button" className={styles.quiet} disabled={entries.length===1} aria-label={"Hapus baris "+(index+1)} onClick={()=>{setEntries(rows=>rows.filter((_,i)=>i!==index));setPreview(null);}}>Hapus</button></td></tr>)}</tbody></table></div>
       </div> : <div className={styles.formGrid}>
         <label className={styles.spanAll}>Berkas CSV pengamatan<input type="file" accept=".csv,text/csv" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>8*1024*1024){setError("CSV maksimal 8 MB.");return;}setCSV(await file.text());setPreview(null);}} /></label>
         <label className={styles.spanAll}>CSV: waktu,nilai,label,sel_sumber<textarea name="csv" value={csv} onChange={e=>setCSV(e.target.value)} required rows={6} /><span className={styles.note}>{precision==="DATETIME" ? "Waktu wajib ISO 8601 dengan zona waktu +07:00 atau Z." : "Kosongkan waktu dan isi label; urutan sumber dipertahankan."} Pemisah koma atau titik koma; jangan sertakan baris rata-rata atau rumus.</span></label>
       </div>}
+      {type === "entry" && <details className={styles.source}><summary>Sensor, sumber, dan bukti pendukung</summary>      <div className={styles.formGrid}>
+        <label>Sensor / kanal<input name="sensor" maxLength={240} /></label>
+        <label>Alat sensor terdaftar<select name="assetId"><option value="">Belum dipetakan</option>{assets.filter(a=>a.state!=="ARCHIVED").map(a=><option key={a.id} value={a.id}>{a.name} · {a.serial || a.assetCode}</option>)}</select></label>
+        <SistuDocumentPicker documents={documents} />
+        <label className={styles.spanAll}>Dasar pencatatan<input name="source" maxLength={2000} required defaultValue="Pengamatan langsung di Satu SNSU" placeholder="Nama workbook, sheet dan kolom pengamatan" /></label>
+      </div></details>}
       <details className={styles.source}><summary>Batas yang berlaku pada seri ini, jika tersedia</summary><div className={styles.formGrid}><label>Batas bawah<input name="lower" type="number" step="any" /></label><label>Batas atas<input name="upper" type="number" step="any" /></label><label className={styles.spanAll}>Rujukan batas: dokumen, versi, ruang dan periode<input name="criteria" maxLength={2000} /></label></div></details></>}
+    {type === "entry" ? <details className={styles.source} open={state === "ARCHIVED" ? true : undefined}><summary>Status dan catatan · {stateLabels[state]}</summary>
     <div className={styles.formGrid}><label>Status rekaman<select value={state} onChange={e => setState(e.target.value as typeof state)}>{Object.entries(stateLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className={styles.spanAll}>Catatan / alasan pengarsipan<textarea name="notes" defaultValue={series?.notes} required={state === "ARCHIVED"} maxLength={4000} /></label></div>
+    </details> : <><div className={styles.formGrid}><label>Status rekaman<select value={state} onChange={e => setState(e.target.value as typeof state)}>{Object.entries(stateLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className={styles.spanAll}>Catatan / alasan pengarsipan<textarea name="notes" defaultValue={series?.notes} required={state === "ARCHIVED"} maxLength={4000} /></label></div></>}
     {type === "state" && <p className={styles.sourceNote}>Status hanya mengatur rekaman. Nilai, waktu, sumber dan batas seri dipertahankan. Untuk koreksi pengamatan, arsipkan seri lama dan catat atau impor sesi koreksi dengan sumber yang jelas.</p>}
     {preview && <div className={styles.preview} role="status"><strong>Pratinjau: {preview.count} pengamatan</strong><p>{preview.valid} numerik · {preview.missing} kosong · {preview.outside} di luar batas yang diisi</p>{preview.existingId ? <p>Pengamatan yang sama sudah tersimpan. <button className={styles.quiet} type="button" onClick={() => onSaved(preview.existingId)}>Buka seri yang ada →</button></p> : <p>Sumber dan pemetaan siap disimpan. Pratinjau belum mengubah database.</p>}<ol>{preview.preview.slice(0, 3).map(p => <li key={p.sequence}>{p.label}: {p.value ?? "kosong"}</li>)}</ol></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
-    </fieldset><div className={styles.formFooter}><button className={styles.button} type="button" disabled={busy} onClick={onClose}>Batal</button>{creating && <button className={styles.button} disabled={busy} value="preview">{busy ? "Memeriksa…" : "Periksa pratinjau"}</button>}<button className={styles.primary} disabled={busy || creating && (!preview || !!preview.existingId)} value="save">{busy ? "Memproses…" : "Simpan rekaman"}</button></div></form></SistuModal>;
+    </fieldset><div className={styles.formFooter}><button className={styles.button} type="button" disabled={busy} onClick={onClose}>Batal</button>{creating && <button className={styles.button} disabled={busy} value="preview">{busy ? "Memeriksa…" : "Periksa sebelum simpan"}</button>}<button className={styles.primary} disabled={busy || creating && (!preview || !!preview.existingId)} value="save">{busy ? "Memproses…" : "Simpan rekaman"}</button></div></form></SistuModal>;
 }

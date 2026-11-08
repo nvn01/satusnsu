@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -38,6 +39,24 @@ func TestCapabilityPrecisionAndMeaning(t *testing.T) {
 		t.Fatal("quality result accepted in KAN payload")
 	}
 }
+func TestAssuranceKindFilterUsesRecordedCategory(t *testing.T) {
+	filter, err := parseCapabilityFilter(httptest.NewRequest(http.MethodGet, "/?kind=ASSURANCE&resultKind=VERIFICATION", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate := Capability{Kind: "ASSURANCE", Latest: &CapabilityVersion{Title: "Verifikasi lama", State: "DRAFT", ResultKind: "VALIDATION"}}
+	if filter.matches(candidate) {
+		t.Fatal("title overrode recorded assurance category")
+	}
+	candidate.Latest.ResultKind = "VERIFICATION"
+	if !filter.matches(candidate) {
+		t.Fatal("recorded assurance category was ignored")
+	}
+	if _, err := parseCapabilityFilter(httptest.NewRequest(http.MethodGet, "/?kind=METHOD&resultKind=VERIFICATION", nil)); err == nil {
+		t.Fatal("assurance category applied to method")
+	}
+}
+
 func TestIsolatedM3CapabilitiesEvidence(t *testing.T) {
 	url := os.Getenv("SISTU_TEST_DATABASE_URL")
 	if url == "" {

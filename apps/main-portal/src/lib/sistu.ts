@@ -27,7 +27,7 @@ export const competenceLabels: Record<string, string> = { EVALUATION: "Evaluasi"
 export const parameterLabels: Record<string, string> = { TEMPERATURE: "Suhu", HUMIDITY: "Kelembapan relatif", PRESSURE: "Tekanan udara", DENSITY: "Densitas udara" };
 export const parameterUnits: Record<string, string[]> = { TEMPERATURE: ["°C"], HUMIDITY: ["%"], PRESSURE: ["Pa", "hPa"], DENSITY: ["kg/m³"] };
 export const monthLabels = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-export const sistuModules = [{ slug: "overview", label: "Ringkasan" }, { slug: "personnel", label: "Personel" }, { slug: "equipment", label: "Peralatan" }, { slug: "environment", label: "Lingkungan" }, { slug: "capabilities", label: "Kapabilitas & Metode" }, { slug: "quality", label: "Tindakan Mutu" }, { slug: "documents", label: "Dokumen" }];
+export const sistuModules = [{ slug: "personnel", label: "Personel" }, { slug: "equipment", label: "Peralatan" }, { slug: "environment", label: "Pengamatan ruangan" }, { slug: "capabilities", label: "Metode & kapabilitas" }, { slug: "quality", label: "Tindakan mutu" }, { slug: "documents", label: "Dokumen & bukti" }];
 export function filterPersonnel(items: Personnel[], q: string, state: string, field: string) {
   return items.filter(p => (state ? p.state === state : p.state !== "ARCHIVED") && (!field || p.fields.includes(field)) && (!q.trim() || [p.name, p.role].join(" ").toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())));
 }
@@ -78,11 +78,14 @@ export function assetSchedules(asset: LabAsset): Calibration[] { return asset.sc
 export function assetDuePrecisions(asset: LabAsset) { const list = assetSchedules(asset); return list.length ? [...new Set(list.map(duePrecision))] : ["unknown"]; }
 export function filterAssets(items: LabAsset[], filter: SistuFilter) {
   const q = filter.q.trim().toLocaleLowerCase();
-  return items.filter(v => (filter.state ? v.state === filter.state : v.state !== "ARCHIVED") && (!filter.field || v.fields.includes(filter.field)) && (!filter.due || assetDuePrecisions(v).includes(filter.due)) && (!q || [v.name, v.assetCode, v.serial, v.manufacturer, v.model, v.location].join(" ").toLocaleLowerCase().includes(q)));
+  const matches = items.filter(v => (filter.state ? v.state === filter.state : v.state !== "ARCHIVED") && (!filter.field || v.fields.includes(filter.field)) && (!filter.due || assetDuePrecisions(v).includes(filter.due)) && (!q || [v.name, v.assetCode, v.serial, v.manufacturer, v.model, v.location, v.serial && "SN" + v.serial, v.serial && "SN " + v.serial].join(" ").toLocaleLowerCase().includes(q)));
+  if (!q) return matches;
+  const exact = (asset: LabAsset) => [asset.assetCode, asset.serial, "SN" + asset.serial, "SN " + asset.serial].some(value => value.toLocaleLowerCase() === q);
+  return matches.sort((a, b) => Number(exact(b)) - Number(exact(a)));
 }
 export function filterDocuments(items: LabDocument[], filter: SistuFilter) {
   const q = filter.q.trim().toLocaleLowerCase();
-  return items.filter(v => (filter.state ? v.state === filter.state : v.state !== "ARCHIVED") && (!filter.field || v.fields.includes(filter.field)) && (!filter.kind || v.kind === filter.kind) && (!q || [v.title, v.code, v.notes].join(" ").toLocaleLowerCase().includes(q)));
+  return items.filter(v => (filter.state ? v.state === filter.state : v.state !== "ARCHIVED") && (!filter.field || v.fields.includes(filter.field)) && (!filter.kind || v.kind === filter.kind) && (!q || [v.title, v.code, v.notes, v.latest?.fileName, v.latest?.source].join(" ").toLocaleLowerCase().includes(q)));
 }
 export function scheduleYears(items: LabAsset[]): { label: string; count: number; exact: number; yearOnly: number }[] {
   const groups = new Map<string, { label: string; count: number; exact: number; yearOnly: number }>();

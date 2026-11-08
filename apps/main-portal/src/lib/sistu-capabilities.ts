@@ -24,8 +24,8 @@ export function cmcWorkspaceHref(initial: CmcInitial, laboratories: { id: string
 }
 export function evidenceDestination(target: EvidenceOption, lab: string): string {
  const q = new URLSearchParams({ lab });
- if (target.kind === "DOCUMENT") { q.set("document", target.parentId); return "/sistu/documents?" + q; }
- if (target.kind === "ASSET" || target.kind === "CALIBRATION") { q.set("asset", target.parentId); return "/sistu/equipment?" + q; }
+ if (target.kind === "DOCUMENT") { q.set("document", target.parentId); q.set("version", target.id); return "/sistu/documents?" + q; }
+ if (target.kind === "ASSET" || target.kind === "CALIBRATION") { q.set("asset", target.parentId); if (target.kind === "CALIBRATION") q.set("tab", "calibration"); return "/sistu/equipment?" + q; }
  if (target.kind === "COMPETENCE") { q.set("person", target.parentId); return "/sistu/personnel?" + q; }
  if (target.kind === "ENVIRONMENT") { q.set("series", target.parentId); if (target.year) q.set("year", String(target.year)); if (target.month) q.set("month", String(target.month)); if (target.parameter) q.set("parameter", target.parameter); if (target.room) q.set("room", target.room); if (target.state === "ARCHIVED") q.set("state", "ARCHIVED"); return "/sistu/environment?" + q; }
  q.set("view", target.kind === "ASSURANCE" ? "assurance" : target.kind === "SCOPE" ? "scopes" : "methods"); q.set("record", target.parentId); q.set("version", target.id); return "/sistu/capabilities?" + q;

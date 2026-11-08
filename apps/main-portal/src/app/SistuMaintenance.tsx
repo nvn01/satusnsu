@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Download, Plus, Upload } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { emptyMaintenance, maintenanceAmount, maintenanceCostKinds, maintenanceStates, type MaintenanceCandidate, type MaintenanceData, type MaintenanceRecord } from "../lib/sistu-maintenance";
@@ -8,7 +9,8 @@ import type { LabAsset } from "../lib/sistu";
 import SistuModal from "./SistuModal";
 import SistuInfo from "./SistuInfo";
 import styles from "./sistu.module.css";
-import maintenance from "./sistu-maintenance.module.css";
+import { WorkspaceRegister } from "./WorkspaceLayout";
+import layout from "./workspace-layout.module.css";
 
 type List = { items: MaintenanceRecord[]; assets: LabAsset[]; notes: string[] };
 type Preview = { items: MaintenanceCandidate[]; checksum: string; counts: Record<string, number>; excludedRows: number; notes: string[] };
@@ -26,11 +28,32 @@ export default function SistuMaintenance({ lab }: { lab: string }) {
   function changed(message: string) { setNotice(message); setEditor(null); setImporting(false); setRefresh(n => n + 1); }
   async function download() { setExporting(true); setExportError(""); try { await sistuDownload("/api/sistu/maintenance/export?" + new URLSearchParams({ lab, kind, year, q }), "pemeliharaan-rekalibrasi-sistu.xlsx"); } catch (e) { setExportError(e instanceof Error ? e.message : "Ekspor gagal."); } finally { setExporting(false); } }
   return <section className={styles.page} aria-label="Pemeliharaan dan rencana rekalibrasi">
-    <div className={styles.toolbar}><div><h3>{kind === "MAINTENANCE" ? "Pemeliharaan" : "Rencana rekalibrasi"}</h3><p className={styles.note}>Rekaman rencana, realisasi dan sumber biaya laboratorium.</p></div><div className={styles.actions}><button className={styles.button} disabled={exporting} onClick={download}>{exporting ? "Menyiapkan…" : "Unduh Excel"}</button><button className={styles.button} onClick={() => setImporting(true)}>Impor dan review</button><button className={styles.primary} onClick={() => setEditor("new")}>Tambah rekaman</button></div></div>
-    <div className={styles.filters}><label>Jenis<select value={kind} onChange={e => { setKind(e.target.value); setYear("0"); }}><option value="MAINTENANCE">Pemeliharaan</option><option value="RECALIBRATION_PLAN">Rencana rekalibrasi</option></select></label><label>Tahun sumber<select value={year} onChange={e => setYear(e.target.value)}><option value="0">Semua tahun</option>{[...new Set([...years, ...(year === "0" ? [] : [Number(year)])])].map(y => <option key={y} value={y}>{y}</option>)}</select></label><label>Cari<input type="search" value={q} onChange={e => setQ(e.target.value)} maxLength={200} placeholder="Nama, sumber, atau catatan" /></label></div>
+    <div className={`${layout.segmented} ${styles.registerModes}`} role="group" aria-label="Jenis rekaman peralatan">
+      {[["MAINTENANCE", "Pemeliharaan"], ["RECALIBRATION_PLAN", "Rencana rekalibrasi"]].map(([value, label]) => <button type="button" className={styles.button} key={value} aria-pressed={kind === value} onClick={() => { setKind(value); setYear("0"); }}>{label}</button>)}
+    </div>
+    <WorkspaceRegister title={kind === "MAINTENANCE" ? "Rekaman pemeliharaan" : "Rencana rekalibrasi"} count={data?.items.length}
+      description="Jadwal, status, dan biaya sebagaimana tercantum pada sumber laboratorium."
+      actions={<><button className={styles.button} disabled={exporting} onClick={download}><Download size={15} aria-hidden="true" />{exporting ? "Menyiapkan…" : "Unduh Excel"}</button><button className={styles.button} onClick={() => setImporting(true)}><Upload size={15} aria-hidden="true" />Impor dan review</button><button className={styles.primary} onClick={() => setEditor("new")}><Plus size={15} aria-hidden="true" />Tambah rekaman</button></>}
+      filters={<div className={styles.registerFilters}>
+        <label className={styles.liveSearch}>Cari rekaman<input type="search" value={q} onChange={event => setQ(event.target.value)} maxLength={200} placeholder="Nama, sumber, atau catatan" /></label>
+        <label>Tahun sumber<select value={year} onChange={event => setYear(event.target.value)}><option value="0">Semua tahun</option>{[...new Set([...years, ...(year === "0" ? [] : [Number(year)])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      </div>}>
     {notice && <p className={styles.notice} role="status">{notice}</p>}{(error || exportError) && <p className={styles.error} role="alert">{error || exportError}</p>}
     {!data && !error && <p role="status">Memuat register…</p>}
-    {data && <><div className={styles.subscopeTableWrap}><table className={styles.subscopeTable + " " + maintenance.table}><thead><tr><th scope="col">No</th><th scope="col">Lab</th><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">Biaya</th></tr></thead><tbody>{data.items.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td>{r.labName}</td><th scope="row"><button className={styles.subscopeLink} onClick={() => setEditor(r)}>{r.data.name}</button><small>{maintenanceStates[r.data.state]} · {r.data.period || r.data.year || "Periode belum tersedia"}</small></th><td>{maintenanceAmount(r.data.costRupiah)}<small>{maintenanceCostKinds[r.data.costKind]}</small></td></tr>)}</tbody></table></div>{!data.items.length && <p className={styles.empty}>Belum ada rekaman pada pilihan ini. Sumber yang sudah tersimpan dapat diperiksa melalui Impor dan review.</p>}{data.notes.map(n => <p className={styles.note} key={n}>{n}</p>)}</>}
+    {data && <>
+      {data.items.length ? <table className={`${styles.table} ${styles.maintenanceRegister}`}>
+        <thead><tr><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">Periode sumber</th><th scope="col">Status</th><th scope="col">Biaya tercatat</th><th scope="col">Aksi</th></tr></thead>
+        <tbody>{data.items.map(item => <tr key={item.id}>
+          <td><strong>{item.data.name}</strong>{item.data.manufacturer && <small>{item.data.manufacturer}</small>}</td>
+          <td data-label="Periode sumber">{item.data.period || item.data.year || "Belum tercatat"}</td>
+          <td data-label="Status">{maintenanceStates[item.data.state]}</td>
+          <td data-label="Biaya tercatat">{maintenanceAmount(item.data.costRupiah)}<small>{maintenanceCostKinds[item.data.costKind]}</small></td>
+          <td><button type="button" className={styles.button} onClick={() => setEditor(item)}>Rincian</button></td>
+        </tr>)}</tbody>
+      </table> : <p className={styles.empty}>Belum ada rekaman pada pilihan ini. Sumber tersimpan dapat diperiksa lewat Impor dan review.</p>}
+      {data.notes.length > 0 && <footer>{data.notes.map(note => <p className={styles.note} key={note}>{note}</p>)}</footer>}
+    </>}
+    </WorkspaceRegister>
     {editor && <MaintenanceEditor item={editor === "new" ? null : editor} lab={lab} kind={kind} assets={data?.assets || []} onClose={() => setEditor(null)} onSaved={() => changed("Versi rekaman tersimpan; sumber dan riwayat sebelumnya tetap tersedia.")} />}
     {importing && <MaintenanceImport lab={lab} kind={kind} onClose={() => setImporting(false)} onSaved={changed} />}
   </section>;

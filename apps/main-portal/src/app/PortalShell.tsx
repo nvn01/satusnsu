@@ -80,10 +80,11 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   function executiveHref(href: string) {
     if (!executive) return href;
     const url = new URL(href,"https://portal.invalid");
-    for (const key of ["year","directorate"]) {
-      const value = searchParams.get(key);
-      if (value) url.searchParams.set(key,value);
-    }
+    const year = searchParams.get("year");
+    if (year) url.searchParams.set("year",year);
+    const directorate = profile === "mrb" || profile === "tk" ? profile : searchParams.get("directorate");
+    if (directorate) url.searchParams.set("directorate",directorate);
+    else url.searchParams.delete("directorate");
     return url.pathname + url.search;
   }
   function navigationLabel(section: string, label: string) {

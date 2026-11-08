@@ -130,7 +130,7 @@ export default function LeadershipDashboard({ profile }: { profile: PortalProfil
         {href && <Link href={href} aria-label={"Lihat data " + label}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link>}
       </article>)}</div>
       <div className={styles.mainGrid}>
-        <Panel title={year === "0" ? "Sebaran bulan pengesahan" : "Perkembangan sertifikat"} note={period + " · menurut bulan pengesahan"} href={detail(certificates,"Tahun")}>
+        <Panel title={year === "0" ? "Sebaran bulan pengesahan" : "Perkembangan sertifikat"} note={period + " · menurut bulan pengesahan"} href={detail(certificates,"Tahun")} action="Rincian sertifikat">
           <div className={styles.trend}>{monthly && <MrbVisual plot={monthly} overview />}</div>
           <p className={styles.caption}>{year === "0" ? "Bulan yang sama digabung dari seluruh tahun sumber." : year === data.cutoff.slice(0,4) ? "Tahun berjalan mencakup bulan sampai pengesahan terakhir tercatat. Bulan berikutnya belum tersedia." : "Distribusi menurut bulan pengesahan pada tahun " + period + "."}</p>
         </Panel>

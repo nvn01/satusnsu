@@ -110,17 +110,26 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     const previousOverflow = document.body.style.overflow;
     const menuButton = menuButtonRef.current;
     document.body.style.overflow = "hidden";
-    const activeLink = sidebarRef.current?.querySelector<HTMLElement>("a[aria-current='page']");
-    (activeLink ?? sidebarRef.current?.querySelector<HTMLButtonElement>("button"))?.focus({ preventScroll: true });
+    function navigationControls() {
+      return Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? [])
+        .filter(node => !node.closest("[inert]") && node.getClientRects().length > 0 && window.getComputedStyle(node).visibility !== "hidden");
+    }
+    const focusFrame = window.requestAnimationFrame(() => {
+      const controls = navigationControls();
+      (controls.find(node => node.getAttribute("aria-current") === "page") ?? controls[0])?.focus({ preventScroll: true });
+    });
     function handleNavigationKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
         setMobileSidebarOpen(false);
       } else if (event.key === "Tab") {
-        const controls = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? []).filter(node => !node.closest("[inert]") && node.getClientRects().length > 0);
+        const controls = navigationControls();
         const first = controls?.[0];
         const last = controls?.[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (!sidebarRef.current?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        } else if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last?.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -132,6 +141,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     document.addEventListener("keydown", handleNavigationKey);
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", handleNavigationKey);
       menuButton?.focus();
     };

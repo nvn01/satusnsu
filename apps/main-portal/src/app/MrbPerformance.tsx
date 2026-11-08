@@ -46,6 +46,7 @@ function PlotCard({ plot, onOpen, widePreview, executive = false }: { plot: MrbP
     <header><h3>{plot.title}</h3></header>
     {executive ? <div className={styles.preview}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} /></div> :
       <DashboardChartPreview className={styles.preview} kind={previewType} label={plot.title} onOpen={openData}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>}
+    {executive && plot.id === "pnbp" && plot.categories.length > 1 && <p className={styles.scrollHint}>Geser diagram untuk melihat tahun lainnya. Angka memakai rupiah penuh.</p>}
     <div className={styles.cardActions}><button type="button" aria-label={`Lihat data ${plot.title}`} onClick={openData}><Table2 size={13} aria-hidden="true" />Lihat data</button></div>
   </article>;
 }

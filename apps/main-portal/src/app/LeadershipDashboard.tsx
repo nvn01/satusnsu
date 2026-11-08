@@ -93,8 +93,12 @@ export default function LeadershipDashboard({ profile }: { profile: PortalProfil
     finally {setExporting(false);}
   }
   const title = profile === "deputy" ? "Dashboard Deputi SNSU" : "Dashboard SNSU " + profile.toUpperCase();
+  const lastMonthPartial = data && Number(data.cutoff.slice(8,10)) < new Date(Date.UTC(Number(data.cutoff.slice(0,4)),Number(data.cutoff.slice(5,7)),0)).getUTCDate();
+  const monthlyNote = year === "0" ? "Bulan yang sama digabung dari seluruh tahun sumber." : year === data?.cutoff.slice(0,4)
+    ? (lastMonthPartial ? "Bulan terakhir teramati belum mewakili bulan penuh. " : "") + "Data sampai pengesahan terakhir tercatat; bulan berikutnya belum tersedia."
+    : "Distribusi menurut bulan pengesahan pada tahun " + period + ".";
   const monthly: MrbPlot | undefined = data && {id:"leadership-monthly",title:"Sertifikat menurut bulan",type:"line",unit:"sertifikat",
-    note:"Bulan setelah pengesahan terakhir tercatat belum tersedia. Tahun berjalan belum mencakup satu tahun penuh.",
+    note:monthlyNote,
     categories:months,series:deputyMonthlySeries(data.monthly,data.cutoff,year,scope)};
   const annual: MrbPlot | undefined = data && {id:"leadership-history",title:"Riwayat pengesahan sertifikat",type:"line",unit:"sertifikat",
     note:"Riwayat seluruh tahun sumber. Tahun terakhir dapat masih parsial.",
@@ -132,7 +136,7 @@ export default function LeadershipDashboard({ profile }: { profile: PortalProfil
       <div className={styles.mainGrid}>
         <Panel title={year === "0" ? "Sebaran bulan pengesahan" : "Perkembangan sertifikat"} note={period + " · menurut bulan pengesahan"} href={detail(certificates,"Tahun")} action="Rincian sertifikat">
           <div className={styles.trend}>{monthly && <MrbVisual plot={monthly} overview />}</div>
-          <p className={styles.caption}>{year === "0" ? "Bulan yang sama digabung dari seluruh tahun sumber." : year === data.cutoff.slice(0,4) ? "Bulan terakhir teramati belum mewakili bulan penuh. Data sampai pengesahan terakhir tercatat; bulan berikutnya belum tersedia." : "Distribusi menurut bulan pengesahan pada tahun " + period + "."}</p>
+          <p className={styles.caption}>{monthlyNote}</p>
         </Panel>
         {profile === "deputy" && !scope ? <Panel title="Perbandingan direktorat" note={period + " · dua kohort layanan"} className={styles.sidePanel}>
           <div className={styles.directorates}>{data.directorates.filter(row => ["SNSU_MRB","SNSU_TK"].includes(row.code) || row.certificates || row.requests || row.queue || row.customers || row.amount || row.missingAmount).map(row => <article key={row.code} data-directorate={row.code}>

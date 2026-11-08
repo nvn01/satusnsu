@@ -44,6 +44,10 @@ function PlotCard({ plot, onOpen, widePreview, executive = false }: { plot: MrbP
   const previewType = dashboardPreview && ["positions", "ilc"].includes(plot.id) ? "bar" : plot.type;
   return <article className={`${styles.card} ${plot.type === "bullet" || plot.id === "pnbp" ? styles.wide : ""}`} aria-label={plot.title} data-chart={plot.id} data-visual-type={previewType}>
     <header><h3>{plot.title}</h3></header>
+    {executive && plot.id === "pnbp" && <div className={styles.financeSummary} aria-label={"PNBP " + plot.categories[plot.categories.length - 1]}><strong>PNBP {plot.categories[plot.categories.length - 1]}</strong><dl>{plot.series.map(series => {
+      const value = series.values[plot.categories.length - 1];
+      return <div key={series.label}><dt>{series.label}</dt><dd>{value === null || value === undefined ? "Belum tercatat" : "Rp " + value.toLocaleString("id-ID",{maximumFractionDigits:0})}</dd></div>;
+    })}</dl><p>{plot.note}</p></div>}
     {executive ? <div className={styles.preview}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} /></div> :
       <DashboardChartPreview className={styles.preview} kind={previewType} label={plot.title} onOpen={openData}><MrbVisual compact dashboardPreview={dashboardPreview} widePreview={plot.id === "pnbp" && widePreview} plot={plot} onPoint={openData} /></DashboardChartPreview>}
     {executive && plot.id === "pnbp" && plot.categories.length > 1 && <p className={styles.scrollHint}>Geser diagram untuk melihat tahun lainnya. Angka memakai rupiah penuh.</p>}
@@ -77,7 +81,7 @@ export default function MrbPerformance({ summary = false, executive = false }: {
     {groups.filter(group => !summary || group.layout === "finance").map(group => <DashboardSection key={group.layout} title={group.title}>
       <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} executive={executive} />)}</div>
     </DashboardSection>)}
-    {executive && data.unavailable.length > 0 && <p className={styles.sourceContext}>Belum tersedia pada sumber ini · {data.unavailable.join(" · ")}</p>}
+    {executive && data.unavailable.length > 0 && <p className={styles.sourceContext}>Belum tersedia pada sumber ini · {data.unavailable.map(note => note.replace("analisis alur SPARTA tersedia di bawah","analisis alur SPARTA tersedia di menu Layanan")).join(" · ")}</p>}
     </>}
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={sourceDataNote({ view: "mrb", metric: active.plot.id })} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
   </section>;

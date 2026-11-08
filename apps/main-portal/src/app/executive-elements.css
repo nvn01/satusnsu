@@ -1,0 +1,73 @@
+/* Small element adjustments on the three existing executive home dashboards. */
+[data-executive-elements] .dashboard-canvas {
+  --executive-card-line: #cfdee8;
+  --executive-control-line: #c7d8e4;
+}
+
+[data-executive-elements] .dashboard-canvas :is(article, [data-chart="history-year"], a:has(> svg + div)) {
+  border-color: var(--executive-card-line);
+  border-radius: 10px;
+}
+
+[data-executive-elements] .dashboard-canvas [data-dashboard-section] {
+  border-color: #d1e2ed;
+  border-radius: 12px;
+}
+[data-executive-elements] .dashboard-canvas [data-dashboard-section] > h2 {
+  border-color: #bdd4e3;
+}
+[data-executive-elements] .dashboard-canvas a:has(> svg + div) > svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+
+[data-executive-elements] .dashboard-canvas :is(article > a:last-child, article > div:last-child > button[aria-label^="Lihat data"]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  color: #17618b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+[data-executive-elements] .dashboard-canvas article > a:last-child,
+[data-executive-elements] .dashboard-canvas article > div:last-child:has(> button[aria-label^="Lihat data"]) {
+  border-top-color: #dbe6ee;
+  background-color: #f6fafd;
+}
+[data-executive-elements] .dashboard-canvas :is(article > a:last-child, button[aria-label^="Lihat data"]) svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+
+[data-executive-elements] .dashboard-canvas article > header > button[aria-label^="Lihat data"] {
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--executive-control-line);
+  border-radius: 7px;
+  background: #fff;
+}
+[data-executive-elements] .dashboard-canvas :is(select, button:has(> svg):not([aria-label]), details > summary:has(> svg)) {
+  min-height: 40px;
+  border-radius: 8px;
+  gap: 8px;
+}
+[data-executive-elements] .dashboard-canvas :is(select, button:has(> svg):not([aria-label])) {
+  border-color: var(--executive-control-line);
+}
+[data-executive-elements] .dashboard-canvas :is(button:has(> svg), summary:has(> svg)) svg {
+  flex-shrink: 0;
+}
+[data-executive-elements] .dashboard-canvas :is(article > a:last-child, button[aria-label^="Lihat data"]):hover {
+  background-color: #eaf4fa;
+}
+[data-executive-elements] .dashboard-canvas :is(a, button, select, summary):focus-visible {
+  outline: 2px solid #0879ad;
+  outline-offset: 2px;
+}

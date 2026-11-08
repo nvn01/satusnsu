@@ -73,7 +73,7 @@ export default function MrbVisual({ plot, onPoint, compact = false, overview = f
     const color = (i: number) => `#${plot.pointColors?.[i] ?? colors[i % colors.length]}`;
     const textColor = (i: number) => {
       const hex = color(i).slice(1), rgb = [0, 2, 4].map(n => parseInt(hex.slice(n, n + 2), 16) / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4);
-      return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 < .179 ? "#fff" : "#173d52";
+      return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 < .179 ? "#fff" : dashboardPreview ? "#000" : "#173d52";
     };
     return <div className={styles.pieLayout}><svg viewBox="0 0 280 270" role="img" aria-label={`${plot.title}, ${format(total)} ${plot.unit}`}><title>{plot.title}</title>{total <= 0 && <circle cx="140" cy="132" r="108" fill="#edf3f7" />}{values.map((v, i) => {
       if (v === null || v <= 0 || total <= 0) return null;

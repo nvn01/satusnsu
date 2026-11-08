@@ -114,10 +114,14 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       return Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? [])
         .filter(node => !node.closest("[inert]") && node.getClientRects().length > 0 && window.getComputedStyle(node).visibility !== "hidden");
     }
-    const focusFrame = window.requestAnimationFrame(() => {
+    let focusFrame = 0;
+    function focusNavigation() {
       const controls = navigationControls();
       (controls.find(node => node.getAttribute("aria-current") === "page") ?? controls[0])?.focus({ preventScroll: true });
-    });
+      // The opening transition can keep the drawer hidden for its first frame.
+      if (!sidebarRef.current?.contains(document.activeElement)) focusFrame = window.requestAnimationFrame(focusNavigation);
+    }
+    focusFrame = window.requestAnimationFrame(focusNavigation);
     function handleNavigationKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();

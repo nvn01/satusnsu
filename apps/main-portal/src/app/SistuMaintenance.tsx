@@ -128,7 +128,7 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assets, onClose, onSa
     {canSchedule && !item?.data.recalibration && !!item && <label className={styles.orderOption}><input type="checkbox" checked={!!calendar} onChange={e => field("recalibration", e.target.checked ? {} : undefined)} /><span>Tampilkan di Jadwal Rekalibrasi MRB</span></label>}
     {calendar ? <>
       <label>Ketelitian rencana jadwal<select value={precision} onChange={e => choosePrecision(e.target.value as Precision)}>
-        <option value="none">Belum dijadwalkan</option><option value="year">Tahun</option><option value="month">Bulan dan tahun</option><option value="date">Tanggal lengkap</option>
+        <option value="none">Periode belum tercatat</option><option value="year">Tahun</option><option value="month">Bulan dan tahun</option><option value="date">Tanggal lengkap</option>
       </select></label>
       {precision === "date" && <label>Tanggal rencana<input required type="date" min="1900-01-01" max="2200-12-31" value={data.dueAt} onChange={e => field("dueAt", e.target.value)} /></label>}
       {(precision === "year" || precision === "month") && <label>Tahun rencana<input required type="number" min={1900} max={2200} value={data.dueYear || ""} onChange={e => field("dueYear", Number(e.target.value))} /></label>}

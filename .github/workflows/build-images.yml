@@ -153,7 +153,25 @@ jobs:
 
       - name: Build frontend
         working-directory: apps/${{ matrix.application }}
+        env:
+          API_INTERNAL_URL: ${{ inputs.verify_only && 'http://127.0.0.1:8080' || 'http://localhost:8080' }}
         run: npm run build
+
+      - name: Verify recalibration calendar in the compiled portal
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps chromium
+          node tests/recalibration-calendar.browser.mjs
+
+      - name: Save recalibration browser screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recalibration-calendar-screenshots
+          path: apps/main-portal/calendar-browser-evidence/
+          if-no-files-found: error
 
       - name: Check production deployment script
         run: bash -n scripts/deploy-oracle.sh

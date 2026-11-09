@@ -3,10 +3,10 @@ import test from "node:test";
 import { jakartaCalendarDate, monthWeeks, scheduleCost, schedulePeriod, scheduledYear, shiftCalendarMonth, upcomingRecalibrations, visibleSchedules } from "../src/lib/recalibration-calendar.ts";
 
 test("calendar keeps source precision, including a known zero cost", () => {
-  assert.equal(schedulePeriod({ dueAt: "", dueYear: 2026 }), "2026 · Bulan belum ditentukan");
+  assert.equal(schedulePeriod({ dueAt: "", dueYear: 2026 }), "2026 · Bulan belum tercatat");
   assert.equal(schedulePeriod({ dueAt: "", dueYear: 2026, month: 8 }), "Agustus 2026");
   assert.equal(scheduledYear({ dueAt: "2027-04-17", dueYear: 0 }), 2027);
-  assert.equal(schedulePeriod({ dueAt: "", dueYear: 0 }), "Belum dijadwalkan");
+  assert.equal(schedulePeriod({ dueAt: "", dueYear: 0 }), "Periode belum tercatat");
   assert.equal(scheduleCost(0), "Rp0");
   assert.equal(scheduleCost(null), "Belum tercatat");
 });

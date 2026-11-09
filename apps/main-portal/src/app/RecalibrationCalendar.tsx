@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowDown, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useSistuRequest } from "../lib/use-sistu";
 import { sistuDate } from "../lib/sistu";
 import { maintenanceCostKinds } from "../lib/sistu-maintenance";
@@ -31,14 +31,13 @@ function ScheduleBadge({ state }: { state: string }) {
   return <span className={styles.badge} data-state={state}>{recalibrationStatuses[state] ?? "Status belum tercatat"}</span>;
 }
 
-function ScheduleRows({ items, onOpen }: { items: RecalibrationSchedule[]; onOpen: OpenSchedule }) {
+function ScheduleRows({ items, onOpen, hidePeriod = false }: { items: RecalibrationSchedule[]; onOpen: OpenSchedule; hidePeriod?: boolean }) {
   return <ul className={styles.rows}>{items.map(item =>
     <li key={item.id}>
       <button type="button" className={styles.row} aria-haspopup="dialog" onClick={event => onOpen(item, event.currentTarget)}>
         <span className={styles.rowInfo}>
           <strong>{item.name}</strong>
-          <span className={styles.meta}>{item.labName}{item.members.length > 1 && " · " + item.members.length + " baris alat"}</span>
-          <span className={styles.rowPeriod}>{schedulePeriod(item)}</span>
+          <span className={styles.meta}>{!hidePeriod && schedulePeriod(item) + " · "}{item.labName}{item.members.length > 1 && " · " + item.members.length + " baris alat"}</span>
         </span>
         <span className={styles.rowEnd}><ScheduleBadge state={item.state} /><ChevronRight size={14} aria-hidden="true" /></span>
       </button>
@@ -77,6 +76,7 @@ export default function RecalibrationCalendar() {
   const [refresh, setRefresh] = useState(0);
   const [dialog, setDialog] = useState<ScheduleDialog | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const agendaHeading = useRef<HTMLHeadingElement>(null);
   const dayButtons = useRef(new Map<string, HTMLButtonElement>());
   const request = useSistuRequest<CalendarResponse>("/api/analytics/recalibration-calendar", refresh);
   const allItems = request.data?.items ?? [];
@@ -91,14 +91,19 @@ export default function RecalibrationCalendar() {
   const pendingMonth = items.filter(item => !item.dueAt && item.dueYear === period.year && item.month === period.month);
   const pendingYear = items.filter(item => !item.dueAt && item.dueYear === period.year && !item.month);
   const unscheduled = items.filter(item => !item.dueAt && !item.dueYear);
-  const precisionLists = [
-    { title: "Tanggal belum ditentukan", period: month, items: pendingMonth },
-    { title: "Bulan belum ditentukan", period: String(period.year), items: pendingYear },
-    { title: "Belum dijadwalkan", period: "Periode belum tercatat", items: unscheduled },
-  ].filter(list => list.items.length > 0);
   const isUpcoming = agenda.kind === "upcoming";
-  const agendaTitle = isUpcoming ? "Jadwal terdekat" : agenda.kind === "day" ? "Agenda " + sistuDate(agenda.date) : "Agenda " + month;
-  const agendaItems = isUpcoming ? upcomingRecalibrations(items, today) : agenda.kind === "day" ? dated.filter(item => item.dueAt === agenda.date) : dated;
+  const upcoming = upcomingRecalibrations(items, today);
+  const yearPreview = isUpcoming && upcoming.length === 0 && pendingYear.length > 0;
+  const agendaTitle = yearPreview ? "Bulan belum tercatat" : isUpcoming ? "Jadwal terdekat" : agenda.kind === "day" ? "Agenda " + sistuDate(agenda.date) : "Agenda " + month;
+  const agendaItems = yearPreview ? pendingYear : isUpcoming ? upcoming : agenda.kind === "day" ? dated.filter(item => item.dueAt === agenda.date) : dated;
+  const previewLimit = yearPreview ? 2 : 3;
+  const precisionLists = [
+    { title: "Tanggal belum tercatat", period: month, items: pendingMonth },
+    { title: "Bulan belum tercatat", period: String(period.year), items: yearPreview ? [] : pendingYear },
+    { title: "Periode belum tercatat", period: "", items: unscheduled },
+  ].filter(list => list.items.length > 0);
+  const agendaShortcut = yearPreview ? pendingYear.length + " jadwal " + period.year + " · bulan belum tercatat" :
+    isUpcoming && upcoming.length > 0 ? upcoming.length + " jadwal terdekat" : isUpcoming ? "" : agendaTitle;
   const agendaEmpty = filtered && items.length === 0 ? "Tidak ada jadwal yang cocok dengan filter." :
     isUpcoming ? "Belum ada rencana atau proses dengan tanggal mendatang." :
     agenda.kind === "day" ? "Belum ada jadwal pada tanggal ini." : "Belum ada jadwal bertanggal pada bulan ini.";
@@ -160,7 +165,12 @@ export default function RecalibrationCalendar() {
     <div className={styles.body} aria-busy={!request.data && !request.error}>
       {request.error && <div className={styles.notice} role="alert"><span>{request.error}</span><button type="button" className={styles.textButton} onClick={() => setRefresh(value => value + 1)}>Muat ulang</button></div>}
       {!request.data && !request.error && <p className={styles.empty} role="status">Memuat jadwal rekalibrasi…</p>}
-      {request.data && <div className={styles.content}>
+      {request.data && <>
+      {agendaShortcut && <button type="button" className={styles.agendaShortcut} data-desktop={yearPreview || undefined}
+        onClick={() => { agendaHeading.current?.focus({ preventScroll: true }); agendaHeading.current?.scrollIntoView({ block: "start" }); }}>
+        {agendaShortcut} <ArrowDown size={14} aria-hidden="true" />
+      </button>}
+      <div className={styles.content}>
         <section className={styles.calendar} aria-label="Kalender bulanan">
           <div className={styles.monthControls}>
             <div className={styles.monthPicker}>
@@ -183,6 +193,7 @@ export default function RecalibrationCalendar() {
               const selected = agenda.kind === "day" && agenda.date === date;
               return <td key={day} aria-selected={selected}>
                 <button type="button" className={styles.day} data-current={date === today || undefined} data-selected={selected || undefined}
+                  data-has-schedule={count > 0 || undefined}
                   aria-current={date === today ? "date" : undefined}
                   aria-label={sistuDate(date) + (count ? ", " + count + " jadwal" : ", belum ada jadwal")}
                   tabIndex={date === focusDate ? 0 : -1}
@@ -196,31 +207,33 @@ export default function RecalibrationCalendar() {
             })}</tr>)}</tbody>
           </table>
           <footer className={styles.calendarFooter}>
-            <span aria-live="polite">{dated.length ? dated.length + " jadwal bertanggal · " + month : "Belum ada jadwal bertanggal di " + month}</span>
+            <span aria-live="polite">{dated.length ? dated.length + " jadwal bertanggal" : "Belum ada tanggal tercatat"}</span>
             <button type="button" className={styles.textButton} onClick={() => setAgenda({ kind: "month" })}>Agenda bulan <ArrowRight size={14} aria-hidden="true" /></button>
           </footer>
         </section>
         <section className={styles.agenda} aria-labelledby={title + "-agenda"}>
           <div className={styles.agendaHeading}>
             <div>
-              <h3 id={title + "-agenda"} aria-live="polite">{agendaTitle}</h3>
-              <p>{isUpcoming ? "Rencana dan proses mulai " + sistuDate(today) : "Status sesuai register lab"}</p>
+              <h3 id={title + "-agenda"} ref={agendaHeading} tabIndex={-1} aria-live="polite">{agendaTitle}</h3>
+              <p>{yearPreview ? pendingYear.length + " jadwal tahun " + period.year :
+                isUpcoming ? "Rencana dan proses mulai " + sistuDate(today) + " · lintas bulan" : "Status sesuai register lab"}</p>
             </div>
             {!isUpcoming && <button type="button" className={styles.textButton} onClick={() => setAgenda({ kind: "upcoming" })}>Terdekat</button>}
           </div>
-          {agendaItems.length > 0 ? <ScheduleRows items={agendaItems.slice(0, 3)} onOpen={openItem} /> : <p className={styles.empty}>{agendaEmpty}</p>}
-          {agendaItems.length > 3 && <button type="button" className={styles.textButton} onClick={event => openList({ title: agendaTitle, items: agendaItems }, event.currentTarget)}>Lihat semua {agendaItems.length} jadwal <ArrowRight size={14} aria-hidden="true" /></button>}
-          {precisionLists.length > 0 && <section className={styles.precision} aria-label="Periode perlu dilengkapi">
-            <h4>Periode perlu dilengkapi</h4>
+          {agendaItems.length > 0 ? <ScheduleRows items={agendaItems.slice(0, previewLimit)} onOpen={openItem} hidePeriod={yearPreview} /> : <p className={styles.empty}>{agendaEmpty}</p>}
+          {agendaItems.length > previewLimit && <button type="button" className={styles.textButton} onClick={event => openList({ title: yearPreview ? agendaTitle + " · " + period.year : agendaTitle, items: agendaItems }, event.currentTarget)}>Lihat semua {agendaItems.length} jadwal <ArrowRight size={14} aria-hidden="true" /></button>}
+          {yearPreview && <p className={styles.precisionNote}>Jadwal terdekat diurutkan saat tanggal lengkap tersedia.</p>}
+          {precisionLists.length > 0 && <section className={styles.precision} aria-label="Periode belum lengkap">
+            <h4>Periode belum lengkap</h4>
             {precisionLists.map(list => <button type="button" key={list.title} className={styles.precisionRow}
-              aria-haspopup="dialog" aria-label={list.title + " · " + list.period + " · " + list.items.length + " jadwal"}
-              onClick={event => openList({ title: list.title + " · " + list.period, items: list.items }, event.currentTarget)}>
-              <span><strong>{list.title}</strong><small>{list.period}</small></span>
+              aria-haspopup="dialog" aria-label={[list.title, list.period, list.items.length + " jadwal"].filter(Boolean).join(" · ")}
+              onClick={event => openList({ title: list.period ? list.title + " · " + list.period : list.title, items: list.items }, event.currentTarget)}>
+              <span><strong>{list.title}</strong>{list.period && <small>{list.period}</small>}</span>
               <span className={styles.precisionCount}>{list.items.length}<ChevronRight size={14} aria-hidden="true" /></span>
             </button>)}
           </section>}
         </section>
-      </div>}
+      </div></>}
     </div>
     {dialog?.kind === "item" && <ScheduleDetail item={dialog.item} onClose={closeDialog} />}
     {dialog?.kind === "list" && <SistuModal title={dialog.list.title} busy={false} onClose={closeDialog} closeLabel="Tutup daftar jadwal">

@@ -37,8 +37,8 @@ export function scheduledYear(schedule: SchedulePeriod) {
 
 export function schedulePeriod(schedule: SchedulePeriod) {
   if (schedule.dueAt) return sistuDate(schedule.dueAt);
-  if (!schedule.dueYear) return "Belum dijadwalkan";
-  return schedule.month ? `${scheduleMonths[schedule.month - 1]} ${schedule.dueYear}` : `${schedule.dueYear} · Bulan belum ditentukan`;
+  if (!schedule.dueYear) return "Periode belum tercatat";
+  return schedule.month ? `${scheduleMonths[schedule.month - 1]} ${schedule.dueYear}` : `${schedule.dueYear} · Bulan belum tercatat`;
 }
 
 export function scheduleCost(amount: number | null) {

@@ -14,26 +14,55 @@ import (
 // The record can concern a facility or several devices. Linking an individual
 // asset is optional; an import never manufactures an asset to satisfy a FK.
 type maintenanceData struct {
-	Name           string `json:"name"`
-	AssetID        string `json:"assetId"`
-	Year           int    `json:"year"`
-	At             string `json:"at"`
-	Period         string `json:"period"`
-	DueAt          string `json:"dueAt"`
-	DueYear        int    `json:"dueYear"`
-	Manufacturer   string `json:"manufacturer"`
-	Specification  string `json:"specification"`
-	Provider       string `json:"provider"`
-	State          string `json:"state"`
-	CostKind       string `json:"costKind"`
-	CostRupiah     *int64 `json:"costRupiah"`
-	CurrencyText   string `json:"currencyText"`
-	ForeignFeeText string `json:"foreignFeeText"`
-	Source         string `json:"source"`
-	SourceChecksum string `json:"sourceChecksum"`
-	SourceSheet    string `json:"sourceSheet"`
-	SourceRow      int    `json:"sourceRow"`
-	Notes          string `json:"notes"`
+	Name           string                `json:"name"`
+	AssetID        string                `json:"assetId"`
+	Year           int                   `json:"year"`
+	At             string                `json:"at"`
+	Period         string                `json:"period"`
+	DueAt          string                `json:"dueAt"`
+	DueYear        int                   `json:"dueYear"`
+	Manufacturer   string                `json:"manufacturer"`
+	Specification  string                `json:"specification"`
+	Provider       string                `json:"provider"`
+	State          string                `json:"state"`
+	CostKind       string                `json:"costKind"`
+	CostRupiah     *int64                `json:"costRupiah"`
+	CurrencyText   string                `json:"currencyText"`
+	ForeignFeeText string                `json:"foreignFeeText"`
+	Source         string                `json:"source"`
+	SourceChecksum string                `json:"sourceChecksum"`
+	SourceSheet    string                `json:"sourceSheet"`
+	SourceRow      int                   `json:"sourceRow"`
+	Notes          string                `json:"notes"`
+	Recalibration  *recalibrationDetails `json:"recalibration,omitempty"`
+}
+
+type recalibrationDetails struct {
+	Month         int                   `json:"month,omitempty"`
+	Serial        string                `json:"serial,omitempty"`
+	IntervalYears int                   `json:"intervalYears,omitempty"`
+	Members       []recalibrationMember `json:"members,omitempty"`
+	Source        *recalibrationSource  `json:"source,omitempty"`
+}
+
+type recalibrationMember struct {
+	Name          string `json:"name"`
+	Specification string `json:"specification,omitempty"`
+	Manufacturer  string `json:"manufacturer,omitempty"`
+	Serial        string `json:"serial,omitempty"`
+	IntervalYears int    `json:"intervalYears,omitempty"`
+	Provider      string `json:"provider,omitempty"`
+}
+
+type recalibrationSource struct {
+	Workbook string `json:"workbook"`
+	Cell     string `json:"cell"`
+	Range    string `json:"range,omitempty"`
+	Status   string `json:"status,omitempty"`
+	Fill     string `json:"fill,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Formula  string `json:"formula,omitempty"`
+	Note     string `json:"note,omitempty"`
 }
 type maintenanceInput struct {
 	Common
@@ -70,6 +99,24 @@ func (v maintenanceData) validate(kind string) error {
 	for _, s := range []string{v.Period, v.Manufacturer, v.Specification, v.Provider, v.CurrencyText, v.ForeignFeeText} {
 		if !text(s, 2000, false) {
 			return fail(400, "Rincian sumber terlalu panjang")
+		}
+	}
+	if d := v.Recalibration; d != nil {
+		if kind != "RECALIBRATION_PLAN" || d.Month < 0 || d.Month > 12 || d.Month != 0 && v.DueYear == 0 {
+			return fail(400, "Bulan jadwal memerlukan tahun dan hanya berlaku untuk rencana rekalibrasi")
+		}
+		if d.IntervalYears < 0 || d.IntervalYears > 100 || !text(d.Serial, 2000, false) || len(d.Members) > 100 || len(d.Members) == 1 || len(d.Members) > 0 && v.AssetID != "" {
+			return fail(400, "Nomor seri, interval, atau kelompok alat tidak valid")
+		}
+		for _, member := range d.Members {
+			if !text(member.Name, 500, true) || !text(member.Serial, 2000, false) || !text(member.Specification, 2000, false) || !text(member.Manufacturer, 2000, false) || !text(member.Provider, 2000, false) || member.IntervalYears < 0 || member.IntervalYears > 100 {
+				return fail(400, "Rincian anggota kelompok alat tidak valid")
+			}
+		}
+		if s := d.Source; s != nil {
+			if v.SourceChecksum == "" || v.SourceSheet == "" || v.SourceRow == 0 || !text(s.Workbook, 240, true) || !text(s.Cell, 16, true) || !text(s.Range, 33, false) || !text(s.Status, 80, false) || !text(s.Fill, 8, false) || !text(s.Value, 2000, false) || !text(s.Formula, 2000, false) || !text(s.Note, 6000, false) {
+				return fail(400, "Provenans sel jadwal tidak lengkap")
+			}
 		}
 	}
 	return nil

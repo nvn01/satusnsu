@@ -44,6 +44,11 @@ func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, detail := [][]string{}, [][]string{}
+	detailHeaders := []string{"ID", "Jenis", "Revisi", "Nama", "Tahun sumber", "Periode sumber", "Jatuh tempo tanggal", "Jatuh tempo tahun", "Status", "Jenis biaya", "Biaya Rp", "Penyedia", "ID alat", "Sumber", "Catatan"}
+	recalibration := r.URL.Query().Get("kind") == "RECALIBRATION_PLAN"
+	if recalibration {
+		detailHeaders = append(detailHeaders, "Bulan jadwal", "Tanggal realisasi", "Spesifikasi", "Merek", "Nomor seri", "Interval (tahun)", "Jumlah baris alat", "Sel sumber")
+	}
 	yearText := func(y int) string {
 		if y == 0 {
 			return ""
@@ -57,9 +62,24 @@ func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 			amount = strconv.FormatInt(*v.CostRupiah, 10)
 		}
 		rows = append(rows, []string{strconv.Itoa(i + 1), item.LabName, v.Name, amount})
-		detail = append(detail, []string{item.ID, item.Kind, strconv.Itoa(item.Revision), v.Name, yearText(v.Year), v.Period, v.DueAt, yearText(v.DueYear), v.State, v.CostKind, amount, v.Provider, v.AssetID, v.Source, v.Notes})
+		line := []string{item.ID, item.Kind, strconv.Itoa(item.Revision), v.Name, yearText(v.Year), v.Period, v.DueAt, yearText(v.DueYear), v.State, v.CostKind, amount, v.Provider, v.AssetID, v.Source, v.Notes}
+		if recalibration {
+			month, serial, interval, members, cell := "", "", "", "", ""
+			if d := v.Recalibration; d != nil {
+				month, serial, interval = yearText(d.Month), d.Serial, yearText(d.IntervalYears)
+				members = yearText(max(1, len(d.Members)))
+				if d.Source != nil {
+					cell = d.Source.Cell
+					if d.Source.Range != "" {
+						cell = d.Source.Range
+					}
+				}
+			}
+			line = append(line, month, v.At, v.Specification, v.Manufacturer, serial, interval, members, cell)
+		}
+		detail = append(detail, line)
 	}
-	if err = exportBook(w, "Pemeliharaan dan rencana rekalibrasi; biaya kosong, nol, estimasi dan realisasi dipertahankan sesuai sumber.", "pemeliharaan-rekalibrasi-sistu.xlsx", []string{"No", "Lab", "Pemeliharaan / standar", "Biaya (Rp)"}, rows, exportSheet{"Rincian", []string{"ID", "Jenis", "Revisi", "Nama", "Tahun sumber", "Periode sumber", "Jatuh tempo tanggal", "Jatuh tempo tahun", "Status", "Jenis biaya", "Biaya Rp", "Penyedia", "ID alat", "Sumber", "Catatan"}, detail}); err != nil {
+	if err = exportBook(w, "Pemeliharaan dan rencana rekalibrasi; biaya kosong, nol, estimasi dan realisasi dipertahankan sesuai sumber.", "pemeliharaan-rekalibrasi-sistu.xlsx", []string{"No", "Lab", "Pemeliharaan / standar", "Biaya (Rp)"}, rows, exportSheet{"Rincian", detailHeaders, detail}); err != nil {
 		respondError(w, err)
 	}
 }
@@ -84,8 +104,17 @@ func maintenanceFilter(r *http.Request, items []maintenanceRecord) ([]maintenanc
 		if kind != "" && kind != item.Kind || !reportingperiod.Contains(years, item.Data.Year) || item.Data.State == "ARCHIVED" && r.URL.Query().Get("archived") != "1" {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(item.Data.Name+" "+item.Data.Source+" "+item.Data.Notes), q) {
-			continue
+		if q != "" {
+			search := item.Data.Name + " " + item.Data.Source + " " + item.Data.Notes
+			if d := item.Data.Recalibration; d != nil {
+				search += " " + d.Serial + " " + item.Data.Provider
+				for _, member := range d.Members {
+					search += " " + member.Name + " " + member.Serial
+				}
+			}
+			if !strings.Contains(strings.ToLower(search), q) {
+				continue
+			}
 		}
 		result = append(result, item)
 	}
@@ -210,12 +239,22 @@ func (api *API) maintenanceSave(w http.ResponseWriter, r *http.Request) {
 		respondError(w, fail(400, "Identitas tidak valid"))
 		return
 	}
+	if id == "" && (strings.HasPrefix(input.SourceKey, "calendar:") || input.Data.Recalibration != nil && input.Data.Recalibration.Source != nil) {
+		respondError(w, fail(400, "Sel sumber Excel hanya dapat ditetapkan melalui impor"))
+		return
+	}
 	tx, a, err := api.writeTransaction(r, input.LaboratoryID)
 	if err != nil {
 		respondError(w, err)
 		return
 	}
 	defer tx.Rollback(r.Context())
+	if input.Kind == "RECALIBRATION_PLAN" {
+		if _, err = tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1,75))`, input.LaboratoryID); err != nil {
+			respondError(w, err)
+			return
+		}
+	}
 	id, revision, replayed, err := maintenanceStore(r, tx, a, input, id)
 	if err != nil {
 		respondError(w, err)
@@ -274,6 +313,31 @@ func maintenanceStore(r *http.Request, tx pgx.Tx, a access, input maintenanceInp
 	}
 	if current != input.Revision {
 		return "", 0, false, fail(409, "Rekaman telah berubah. Muat ulang preview sebelum menyimpan.")
+	}
+	if input.Kind == "RECALIBRATION_PLAN" && current > 0 {
+		var prior maintenanceData
+		err = tx.QueryRow(r.Context(), `SELECT data FROM versi_rencana_pemeliharaan_lab WHERE rekaman_id=$1::uuid AND urutan=$2`, id, current).Scan(&prior)
+		if err != nil {
+			return "", 0, false, err
+		}
+		previous, edited := prior.Recalibration, input.Data.Recalibration
+		if previous != nil && edited == nil {
+			return "", 0, false, fail(409, "Muat ulang formulir untuk mempertahankan rincian jadwal")
+		}
+		if previous != nil && previous.Source != nil {
+			if edited.Source == nil || *previous.Source != *edited.Source ||
+				prior.SourceChecksum != input.Data.SourceChecksum || prior.SourceSheet != input.Data.SourceSheet || prior.SourceRow != input.Data.SourceRow {
+				return "", 0, false, fail(409, "Identitas sel sumber Excel tidak dapat diubah")
+			}
+		} else if edited != nil && edited.Source != nil {
+			return "", 0, false, fail(400, "Sel sumber Excel hanya dapat ditetapkan melalui impor")
+		}
+	}
+	if input.Data.Recalibration != nil {
+		lab, _ := a.lab(input.LaboratoryID)
+		if lab.Directorate != "SNSU_MRB" {
+			return "", 0, false, fail(403, "Kalender rekalibrasi tersedia untuk lab MRB")
+		}
 	}
 	if input.Data.AssetID != "" {
 		var ok bool

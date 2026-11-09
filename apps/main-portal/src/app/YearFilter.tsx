@@ -6,11 +6,11 @@ import { directorPeriodLabel, directorYear, directorYearOptions } from "../lib/d
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import styles from "./director-period.module.css";
 
-export default function YearFilter({ value, years, onChange, disabled = false, multiple = false }: { value: string; years: (string | number)[]; onChange: (year: string) => void; disabled?: boolean; multiple?: boolean }) {
+export default function YearFilter({ value, years, onChange, disabled = false, multiple = false, label }: { value: string; years: (string | number)[]; onChange: (year: string) => void; disabled?: boolean; multiple?: boolean; label?: string }) {
   const ref = useDismissibleDetails();
   const [draft, setDraft] = useState<string[]>([]);
   const options = directorYearOptions([...years, ...value.split(",")]);
-  if (!multiple) return <label>Tahun<select aria-label="Tahun ringkasan" value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="0">Semua tahun</option>{options.map(year => <option key={year} value={year}>{year}</option>)}</select></label>;
+  if (!multiple) return <label>{label ?? "Tahun"}<select aria-label={label ?? "Tahun ringkasan"} value={value} disabled={disabled} onChange={event => onChange(event.target.value)}><option value="0">Semua tahun</option>{options.map(year => <option key={year} value={year}>{year}</option>)}</select></label>;
   function apply(year: string) {
     if (ref.current) { ref.current.open = false; ref.current.querySelector("summary")?.focus(); }
     onChange(year);

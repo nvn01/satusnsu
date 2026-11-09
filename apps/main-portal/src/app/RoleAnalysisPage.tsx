@@ -25,6 +25,7 @@ import { analysisRoutePage } from "../lib/analysis-pages";
 import { serviceAnalysisContext } from "../lib/service-subscopes";
 import { customerTypeContext } from "../lib/customer-type";
 import QuickCustomerFilter from "./QuickCustomerFilter";
+import RecalibrationCalendar from "./RecalibrationCalendar";
 import { useSearchParams } from "next/navigation";
 import styles from "./analysis-detail.module.css";
 
@@ -40,7 +41,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (section === "services" && slug === "manual-up") return <ManualUpWorkspace />;
   const unifiedYear = user.profile === "mrb" || user.profile === "deputy" || user.profile === "tk" && section === "financial" && page.slug === "pnbp";
   const effective = unifiedYear ? { ...initial, year: !initial.year && initial.cmc ? "0" : directorYear(initial.year) } : initial;
-  const frame = (content: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year} deputy={user.profile === "deputy"} scope={scope}>{content}</DirectorAnalysisFrame> : content;
+  const frame = (content: ReactNode, beforeHistory?: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year} deputy={user.profile === "deputy"} scope={scope} beforeHistory={beforeHistory}>{content}</DirectorAnalysisFrame> : content;
   if (section === "customers" && slug === "cmc-coverage") return frame(<CustomerCmcCoverage key={JSON.stringify([effective.lab, effective.year, scope])} laboratoryId={effective.lab} year={effective.year || "2026"} directorate={scope} operational={user.profile === "lab"} />);
   if (section === "cooperation") return frame(user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights key={JSON.stringify([slug,effective.year,effective.directorate])} slug={slug} unifiedYear={unifiedYear} />);
   if (section === "sistu") return frame(user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights key={JSON.stringify([effective.year,effective.lab])} unifiedYear={unifiedYear} />);
@@ -53,7 +54,8 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (section === "services" && page.slug === "laboratories" && ["mrb", "tk", "deputy"].includes(user.profile)) return frame(<ServiceSubscopes key={key} filters={<QuickCustomerFilter />}>{field => page.charts.some(chart => chart.id === effective.chart)
     ? <AnalysisDetail key={key + field} page={page} initial={{ ...effective, lab: field }} unifiedYear={unifiedYear} />
     : <AnalysisOverview key={key + field} page={page} initialLab={field} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={serviceAnalysisContext(params)} />}</ServiceSubscopes>);
+  const recalibrationOverview = user.profile === "mrb" && section === "scientific" && page.slug === "recalibration" && !page.charts.some(chart => chart.id === effective.chart);
   return frame(<>
     {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} quickCustomerFilter={quickCustomerFilter} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={quickCustomerFilter ? customerTypeContext(params) : undefined} quickCustomerFilter={quickCustomerFilter} />}
-  </>);
+  </>, recalibrationOverview ? <RecalibrationCalendar /> : undefined);
 }

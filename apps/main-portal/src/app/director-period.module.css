@@ -2,6 +2,8 @@
 .title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; min-width:0; }
 .title h1 { margin:0; color:var(--navy); font-size:24px; font-weight:650; line-height:1.25; letter-spacing:-.02em; }
 .title span { color:var(--muted); font-size:12px; white-space:nowrap; }
+.historyHeader { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; margin:0 0 12px; }
+.historyHeader h2 { margin:0; color:var(--navy); font-size:17px; line-height:1.4; }
 .period { display:flex; align-items:flex-end; gap:8px; flex-shrink:0; }
 .period label { display:grid; gap:4px; color:#526a78; font-size:12px; }
 .period select { box-sizing:border-box; height:36px; width:148px; min-width:0; margin:0; padding:6px 10px; border:1px solid #c9d8e2; border-radius:6px; background:#fff; color:var(--ink); font:inherit; font-size:14px; }

@@ -219,7 +219,7 @@ func maintenanceParseSheets(sheets []maintenanceSourceSheet, kind, filename stri
 	}
 	return output, excluded
 }
-func maintenanceWorkbook(content []byte) ([]maintenanceSourceSheet, error) {
+func openMaintenanceWorkbook(content []byte) (*excelize.File, error) {
 	if len(content) == 0 || len(content) > 8*1024*1024 {
 		return nil, fail(400, "Unggah XLSX paling besar 8 MiB")
 	}
@@ -241,7 +241,10 @@ func maintenanceWorkbook(content []byte) ([]maintenanceSourceSheet, error) {
 	if err != nil {
 		return nil, fail(400, "Workbook belum dapat dibaca")
 	}
-	defer w.Close()
+	return w, nil
+}
+
+func maintenanceSheets(w *excelize.File) ([]maintenanceSourceSheet, error) {
 	output := []maintenanceSourceSheet{}
 	for _, name := range []string{"Pemeliharaan SARPRAS", "Rekal", "Rekal_MRB", "Rekal_TK"} {
 		index, e := w.GetSheetIndex(name)
@@ -271,18 +274,19 @@ func maintenanceWorkbook(content []byte) ([]maintenanceSourceSheet, error) {
 	}
 	return output, nil
 }
-func (api *API) maintenanceSource(r *http.Request, input maintenanceImportInput, a access) ([]maintenanceCandidate, string, int, error) {
+func maintenanceSource(r *http.Request, db querier, input maintenanceImportInput, a access) ([]maintenanceCandidate, string, int, error) {
 	if input.Kind != "MAINTENANCE" && input.Kind != "RECALIBRATION_PLAN" {
 		return nil, "", 0, fail(400, "Jenis impor tidak valid")
 	}
 	var sheets []maintenanceSourceSheet
-	var err error
+	var candidates []maintenanceCandidate
+	excluded := 0
 	checksum := ""
 	if input.UseStored {
 		if len(input.Content) > 0 {
 			return nil, "", 0, fail(400, "Pilih satu sumber impor")
 		}
-		rows, e := api.db.Query(r.Context(), `SELECT r.lembar_sumber,r.nomor_baris_sumber,r.data_mentah,b.checksum_berkas FROM baris_impor r JOIN batch_impor b ON b.id=r.batch_impor_id WHERE b.nama_berkas_asli='REKAP CAPAIAN SNSU MRB_awal.xlsx' AND b.status='APPLIED' AND r.lembar_sumber IN ('Pemeliharaan SARPRAS','Rekal') ORDER BY r.lembar_sumber,r.nomor_baris_sumber`)
+		rows, e := db.Query(r.Context(), `SELECT r.lembar_sumber,r.nomor_baris_sumber,r.data_mentah,b.checksum_berkas FROM baris_impor r JOIN batch_impor b ON b.id=r.batch_impor_id WHERE b.nama_berkas_asli='REKAP CAPAIAN SNSU MRB_awal.xlsx' AND b.status='APPLIED' AND r.lembar_sumber IN ('Pemeliharaan SARPRAS','Rekal') ORDER BY r.lembar_sumber,r.nomor_baris_sumber`)
 		if e != nil {
 			return nil, "", 0, e
 		}
@@ -326,14 +330,29 @@ func (api *API) maintenanceSource(r *http.Request, input maintenanceImportInput,
 		if !strings.HasSuffix(strings.ToLower(input.FileName), ".xlsx") || !text(input.FileName, 240, true) {
 			return nil, "", 0, fail(400, "Nama berkas harus berakhiran .xlsx")
 		}
-		sheets, err = maintenanceWorkbook(input.Content)
+		book, err := openMaintenanceWorkbook(input.Content)
 		if err != nil {
 			return nil, "", 0, err
 		}
+		defer book.Close()
 		sum := sha256.Sum256(input.Content)
 		checksum = hex.EncodeToString(sum[:])
+		calendarIndex, err := book.GetSheetIndex(recalibrationCalendarSheet)
+		if err != nil {
+			return nil, "", 0, err
+		}
+		if input.Kind == "RECALIBRATION_PLAN" && calendarIndex >= 0 {
+			candidates, excluded, err = parseRecalibrationCalendar(book, input.FileName, checksum, a.labs)
+		} else {
+			sheets, err = maintenanceSheets(book)
+		}
+		if err != nil {
+			return nil, "", 0, err
+		}
 	}
-	candidates, excluded := maintenanceParseSheets(sheets, input.Kind, input.FileName, a.labs)
+	if candidates == nil {
+		candidates, excluded = maintenanceParseSheets(sheets, input.Kind, input.FileName, a.labs)
+	}
 	if input.LaboratoryID != "" {
 		filtered := []maintenanceCandidate{}
 		for _, c := range candidates {
@@ -348,9 +367,12 @@ func (api *API) maintenanceSource(r *http.Request, input maintenanceImportInput,
 	if len(candidates) == 0 {
 		return nil, "", excluded, fail(400, "Belum ada baris yang dapat dipetakan ke lab dan template ini")
 	}
-	existing, err := loadRows[maintenanceRecord](r.Context(), api.db, maintenanceRowsSQL, a.ids())
+	existing, err := loadRows[maintenanceRecord](r.Context(), db, maintenanceRowsSQL, []string{input.LaboratoryID})
 	if err != nil {
 		return nil, "", 0, err
+	}
+	if len(existing) > 5000 {
+		return nil, "", 0, fail(400, "Register lab terlalu besar untuk direkonsiliasi sekaligus")
 	}
 	byKey := map[string]maintenanceRecord{}
 	for _, item := range existing {
@@ -359,10 +381,18 @@ func (api *API) maintenanceSource(r *http.Request, input maintenanceImportInput,
 	for i := range candidates {
 		c := &candidates[i]
 		c.Data.SourceChecksum = checksum
+		isCalendar := c.Data.Recalibration != nil
 		if before, ok := byKey[c.LaboratoryID+":"+c.Kind+":"+c.SourceKey]; ok {
 			c.ID, c.Revision = before.ID, before.Revision
 			b := before.Data
 			c.Before = &b
+			if isCalendar || before.Data.Recalibration != nil {
+				if c.Status == "NEW" {
+					c.Status = "SAME"
+					c.Issues = append(c.Issues, "Jadwal sudah tercatat. Koreksi melalui register tetap dipakai.")
+				}
+				continue
+			}
 			c.Data.AssetID = before.Data.AssetID
 			c.Data.State = before.Data.State
 			if c.Status == "NEW" {
@@ -370,6 +400,15 @@ func (api *API) maintenanceSource(r *http.Request, input maintenanceImportInput,
 					c.Status = "SAME"
 				} else {
 					c.Status = "CHANGED"
+				}
+			}
+		}
+		if isCalendar && c.Status == "NEW" {
+			for _, prior := range existing {
+				if prior.Kind == c.Kind && calendarOverlap(c.Data, prior.Data) {
+					c.Status = "CONFLICT"
+					c.Issues = append(c.Issues, fmt.Sprintf("Perlu rekonsiliasi dengan rekaman %q (revisi %d).", prior.Data.Name, prior.Revision))
+					break
 				}
 			}
 		}
@@ -394,7 +433,7 @@ func (api *API) maintenanceImportPreview(w http.ResponseWriter, r *http.Request)
 		respondError(w, err)
 		return
 	}
-	items, hash, excluded, err := api.maintenanceSource(r, input, a)
+	items, hash, excluded, err := maintenanceSource(r, api.db, input, a)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -403,7 +442,11 @@ func (api *API) maintenanceImportPreview(w http.ResponseWriter, r *http.Request)
 	for _, c := range items {
 		counts[c.Status]++
 	}
-	respond(w, 200, map[string]any{"items": items, "checksum": hash, "counts": counts, "excludedRows": excluded, "notes": []string{"Preview belum mengubah register atau riwayat kalibrasi alat.", "Status sumber dilaporkan pada catatan; hasil impor dimulai sebagai REPORTED untuk ditinjau PIC.", "Baris tanpa biaya tetap kosong, nilai nol eksplisit tetap nol. Biaya sumber bertajuk estimasi tidak menjadi realisasi."}})
+	statusNote := "Status sumber dilaporkan pada catatan; hasil impor dimulai sebagai REPORTED untuk ditinjau PIC."
+	if items[0].Sheet == recalibrationCalendarSheet {
+		statusNote = "Rencana, proses, dan realisasi tercatat mengikuti legenda Excel. Nominal berasal dari estimasi sumber."
+	}
+	respond(w, 200, map[string]any{"items": items, "checksum": hash, "counts": counts, "excludedRows": excluded, "notes": []string{"Preview belum mengubah register atau riwayat kalibrasi alat.", statusNote, "Biaya kosong dan nol eksplisit dibedakan."}})
 }
 func (api *API) maintenanceImportApply(w http.ResponseWriter, r *http.Request) {
 	if !api.guard(w, r) {
@@ -424,7 +467,13 @@ func (api *API) maintenanceImportApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	candidates, checksum, _, err := api.maintenanceSource(r, input, a)
+	if input.Kind == "RECALIBRATION_PLAN" {
+		if _, err = tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1,75))`, input.LaboratoryID); err != nil {
+			respondError(w, err)
+			return
+		}
+	}
+	candidates, checksum, _, err := maintenanceSource(r, tx, input, a)
 	if err != nil {
 		respondError(w, err)
 		return

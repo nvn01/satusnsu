@@ -32,7 +32,12 @@ func TestRecalibrationMonitoringWorkbookFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sheets, err := maintenanceWorkbook(content)
+	book, err := openMaintenanceWorkbook(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer book.Close()
+	sheets, err := maintenanceSheets(book)
 	if err != nil {
 		t.Fatal(err)
 	}

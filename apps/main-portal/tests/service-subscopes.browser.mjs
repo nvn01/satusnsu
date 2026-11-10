@@ -111,7 +111,7 @@ try {
   await control(desktop, "Sublingkup layanan").focus();
   await desktop.keyboard.press("Tab");
   assert.equal(await desktop.evaluate(() => document.activeElement.getAttribute("aria-label")), "Detail pengukuran layanan");
-  await desktop.screenshot({ path: evidence + "/tat-desktop.png", fullPage: true });
+  await desktop.screenshot({ path: evidence + "/tat-desktop.png", fullPage: true, animations: "disabled" });
   await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => control(desktop, "Pelaksana individu").selectOption("8"));
   await desktop.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === "8");
   assert.equal(new URL(desktop.url()).searchParams.get("subscope"), "gaya-torsi");
@@ -138,7 +138,7 @@ try {
   await expectEvents(mobile, 1);
   await settled(mobile);
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
-  await mobile.screenshot({ path: evidence + "/tat-mobile.png", fullPage: true });
+  await mobile.screenshot({ path: evidence + "/tat-mobile.png", fullPage: true, animations: "disabled" });
   await apiResponse(mobile, { view: "deadlines", subscope: "unmapped" }, () => control(mobile, "Sublingkup layanan").selectOption("unmapped"));
   await mobile.waitForURL(url => url.searchParams.get("subscope") === "unmapped");
   await expectEvents(mobile, 1);
@@ -155,7 +155,7 @@ try {
     await page.waitForFunction(() => !!document.querySelector('[data-chart][data-visual-type="metric"]'));
     assert.equal(await control(page, "Detail pengukuran layanan").inputValue(), "torsi");
     await settled(page);
-    await page.screenshot({ path: evidence + "/" + slug + "-desktop.png", fullPage: true });
+    await page.screenshot({ path: evidence + "/" + slug + "-desktop.png", fullPage: true, animations: "disabled" });
     await apiResponse(page, { field: "massa", subscope: "gaya-torsi", measurement: "torsi", ...(slug === "certificate-issued" ? { view: "history" } : { view: "services" }) }, () => page.getByRole("link", { name: /Lihat data/ }).first().click());
     await page.waitForURL(url => !!url.searchParams.get("chart"));
     assert.equal(new URL(page.url()).searchParams.get("measurement"), "torsi");
@@ -171,7 +171,7 @@ try {
   await failure.goto(appURL + "/services/turnaround-time?lab=massa&year=2026&subscope=gaya-torsi");
   await failure.getByRole("alert").filter({ hasText: "Pilihan sublingkup belum dapat dimuat" }).waitFor();
   assert.equal(await control(failure, "Sublingkup layanan").isDisabled(), true);
-  await failure.screenshot({ path: evidence + "/metadata-error-mobile.png", fullPage: true });
+  await failure.screenshot({ path: evidence + "/metadata-error-mobile.png", fullPage: true, animations: "disabled" });
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/requests.json", JSON.stringify(calls, null, 2));
   console.log("Compiled portal: scope/detail/person/year navigation, drilldowns, lab reset, unmapped/empty/error states, MRB/TK, keyboard and mobile checks passed.");

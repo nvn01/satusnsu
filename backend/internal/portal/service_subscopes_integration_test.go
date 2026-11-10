@@ -48,15 +48,23 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 	mass, tkLab := labID("SNSU-MASSA"), labID("SNSU-KELISTRIKAN")
 	batch, parent, foreign := feedbackTestID(), feedbackTestID(), feedbackTestID()
 	force, torque := feedbackTestID(), feedbackTestID()
-	exec(`INSERT INTO batch_impor(id,sistem_sumber,status) VALUES($1::uuid,'CI_FILTER','APPLIED')`, batch)
+	exec(`INSERT INTO batch_impor(id,sistem_sumber,status,nama_berkas_asli,checksum_berkas)
+	 VALUES($1::uuid,'SPARTA','APPLIED','scope-fixture.sql',repeat('c',64))`, batch)
+	publication := feedbackTestID()
+	exec(`INSERT INTO sparta_publikasi(id,batch_id,action,revision,request_id,reason,adapter_version,manifest)
+	 VALUES($1::uuid,$2::uuid,'BASELINE',1,$3::uuid,'Disposable CI fixture','ci','{}')`, publication, batch, feedbackTestID())
+	exec(`INSERT INTO sparta_aktif(publication_id,revision) VALUES($1::uuid,1)`, publication)
 	for _, group := range []struct{ id, lab, code string }{{parent, mass, "ci-filter"}, {foreign, tkLab, "ci-foreign"}} {
 		exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama,referensi_sumber) VALUES($1::uuid,$2::uuid,$3::text,$3::text,'Disposable CI fixture')`, group.id, group.lab, group.code)
 	}
 	for _, detail := range []struct{ id, code string }{{force, "ci-force"}, {torque, "ci-torque"}} {
 		exec(`INSERT INTO jenis_pengukuran_sublingkup(id,sub_lingkup_id,kode,nama) VALUES($1::uuid,$2::uuid,$3::text,$3::text)`, detail.id, parent, detail.code)
 	}
-	for i, item := range []struct{ lab, field, group, detail string }{
-		{mass, "massa", parent, force}, {mass, "massa", parent, torque}, {mass, "massa", "", ""}, {tkLab, "kelistrikan", foreign, ""},
+	for i, item := range []struct{ lab, field, group, detail, status string }{
+		{mass, "massa", parent, force, "Pendaftaran ditolak"},
+		{mass, "massa", parent, torque, "Pendaftaran diterima"},
+		{mass, "massa", "", "", "Order dibatalkan Lab"},
+		{tkLab, "kelistrikan", foreign, "", "Pendaftaran ditolak"},
 	} {
 		request, catalogue := feedbackTestID(), ""
 		if item.group != "" {
@@ -68,9 +76,9 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 		}
 		sourceID := fmt.Sprint(810001 + i)
 		exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,jenis_layanan,tabel_sumber,laboratorium_id,bidang_sumber,katalog_layanan_id,
-		 nomor_pesanan,nama_alat,status_analitik,tanggal_daftar,target_selesai,batch_impor_id)
-		 VALUES($1::uuid,'CI_FILTER',$2,'kalibrasi','tb_pendaftarankalibrasi',$3::uuid,$4,NULLIF($5,'')::uuid,
-		 'CI-SUBSCOPE-ORDER','CI instrument','diproses','2026-01-02','2026-01-20',$6::uuid)`, request, sourceID, item.lab, item.field, catalogue, batch)
+		 nomor_pesanan,nama_alat,status_sumber,status_analitik,tanggal_daftar,target_selesai,batch_impor_id)
+		 VALUES($1::uuid,'SPARTA',$2,'kalibrasi','tb_pendaftarankalibrasi',$3::uuid,$4,NULLIF($5,'')::uuid,
+		 'CI-SUBSCOPE-ORDER','CI instrument',$6,'diproses','2026-01-02','2026-01-20',$7::uuid)`, request, sourceID, item.lab, item.field, catalogue, item.status, batch)
 		var rawID int64
 		if err := db.QueryRow(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,data_mentah,status_validasi)
 		 VALUES($1::uuid,'tb_pendaftarankalibrasi',$2,jsonb_build_object('id_pendaftarankalibrasi',$3::text,'attr_diterima_lab','2026-01-03','attr_pengesahan','2026-01-30'),'VALID') RETURNING id`, batch, 810001+i, sourceID).Scan(&rawID); err != nil {
@@ -81,12 +89,14 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 			directorate = "SNSU_TK"
 		}
 		exec(`INSERT INTO fakta_sertifikat(nomor_sertifikat,batch_impor_id,baris_impor_id,nomor_pesanan,bidang_pengukuran,kode_direktorat,
-		 tanggal_pengesahan,tanggal_data_sumber,permohonan_id) VALUES($1,$2::uuid,$3,'CI-SUBSCOPE-ORDER',$4,$5::"DirectorateCode",'2026-01-30',now(),$6::uuid)`,
+		 tanggal_pengesahan,tanggal_data_sumber,permohonan_id) VALUES($1,$2::uuid,$3,'CI-SUBSCOPE-ORDER',$4,$5::"DirectorateCode",'2026-01-30','2026-09-23T00:00:00Z',$6::uuid)`,
 			fmt.Sprintf("CI-SUBSCOPE-%d", i), batch, rawID, item.field, directorate, request)
 		for j, day := range []string{"2025-12-10", "2026-01-10"} {
 			exec(`INSERT INTO aktivitas_layanan(sumber,tabel_sumber,id_sumber,permohonan_id,jenis,tanggal_kejadian,tanggal_target_lama,tanggal_target_baru,status_kaitan,batch_impor_id)
 			 VALUES('CI_FILTER','tb_target_ci',$1,$2::uuid,'target_selesai',$3::date,'2026-01-15','2026-01-20','linked',$4::uuid)`, fmt.Sprintf("%d-%d", i, j), request, day, batch)
 		}
+		exec(`INSERT INTO aktivitas_layanan(sumber,tabel_sumber,id_sumber,permohonan_id,jenis,tanggal_kejadian,status_kaitan,batch_impor_id)
+		 VALUES('CI_FILTER','tb_revisi_ci',$1,$2::uuid,'revisi_sertifikat','2026-02-20','linked',$3::uuid)`, sourceID, request, batch)
 	}
 	handler := New("main-portal", db)
 	mrb := feedbackTestUser(t, db, "snsu_mrb_director", "", false)
@@ -99,7 +109,38 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 		"view=services&metric=requests&group=Bidang",
 		"view=services&metric=queue&group=Bidang",
 		"view=history&group=Tahun",
+		"view=validated&kind=revisi&quarter=0&group=Bidang",
 	}
+	t.Run("request outcomes and scoped population", func(t *testing.T) {
+		base := "view=services&metric=request-outcomes&group=Status+sumber&year=2026&field=massa&q=CI-SUBSCOPE-ORDER"
+		for _, selection := range []struct {
+			query             string
+			cases, population int
+		}{
+			{"&subscope=ci-filter", 1, 2},
+			{"&subscope=ci-filter&measurement=ci-force", 1, 1},
+			{"&subscope=ci-filter&measurement=ci-torque", 0, 1},
+			{"&subscope=unmapped", 1, 1},
+		} {
+			response := feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+base+selection.query, nil)
+			feedbackExpect(t, response, 200)
+			var data tableData
+			if err := json.Unmarshal(response.Body.Bytes(), &data); err != nil {
+				t.Fatal(err)
+			}
+			if data.Total != selection.cases || data.OutcomeContext == nil || data.OutcomeContext.Population != selection.population {
+				t.Fatalf("%s: got %d cases and context %+v", selection.query, data.Total, data.OutcomeContext)
+			}
+		}
+		feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+base+"&subscope=ci-foreign", nil), 400)
+		feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+base+"&subscope=ci-filter", nil), 403)
+		exported := feedbackTestCall(handler, mrb, "GET", "/api/table-view/export?"+base+"&subscope=ci-filter&format=csv&exportScope=all", nil)
+		feedbackExpect(t, exported, 200)
+		rows, err := csv.NewReader(strings.NewReader(exported.Body.String())).ReadAll()
+		if err != nil || len(rows) != 2 || rows[1][0] != "810001" {
+			t.Fatal("request-outcome export and filtered case disagree", rows, err)
+		}
+	})
 	for _, query := range queries {
 		t.Run(query, func(t *testing.T) {
 			base := query + "&year=2026&field=massa&q=CI-SUBSCOPE-ORDER&pageSize=25"

@@ -9,7 +9,16 @@ import { useSistuRequest } from "../lib/use-sistu";
 import styles from "./service-laboratories.module.css";
 import ServiceSubscopeComparison from "./ServiceSubscopeComparison";
 
-export default function ServiceSubscopes({ children, filters, path = "/services/laboratories", allowComparison = true }: { children?: (field: string) => ReactNode; filters?: ReactNode; path?: string; allowComparison?: boolean } = {}) {
+export type RenderScopeFilters = (additional: ReactNode) => ReactNode;
+
+export default function ServiceSubscopes({ children, filters, path = "/services/laboratories", allowComparison = true, inline = false, overviewOnScope }: {
+  children?: (field: string, renderFilters?: RenderScopeFilters) => ReactNode;
+  filters?: ReactNode;
+  path?: string;
+  allowComparison?: boolean;
+  inline?: boolean;
+  overviewOnScope?: "lab" | "subscope";
+} = {}) {
   const params = useSearchParams(), router = useRouter(), [pending, transition] = useTransition();
   const filterID = useId(), errorID = filterID + "-error";
   // This request supplies authorized laboratory and subscope choices only.
@@ -28,12 +37,13 @@ export default function ServiceSubscopes({ children, filters, path = "/services/
   const comparing = !!selected && compareRequested;
   function filter(key: string, value: string) {
     const next = serviceFilterQuery(params.toString(), key, value);
+    if (overviewOnScope && (next.has("subscope") || overviewOnScope === "lab" && next.has("lab"))) next.delete("chart");
     transition(() => router.replace(path + (next.size ? "?" + next : ""), { scroll: false }));
   }
-  return <>
+  const renderFilters = (additional?: ReactNode) => (
     <section className={styles.controls} aria-label="Pilihan layanan laboratorium" aria-busy={pending}>
       {!query ? <div className={styles.error} role="alert">Pilihan laboratorium tidak dikenali. <button type="button" onClick={() => filter("lab", "")}>Seluruh laboratorium</button></div> : <>
-        <div className={styles.row}>
+        <div className={styles.row + (inline ? " " + styles.inlineRow : "")} inert={inline && pending}>
           <label htmlFor={filterID + "-lab"}>Laboratorium<select id={filterID + "-lab"} aria-label="Laboratorium layanan" aria-describedby={error ? errorID : undefined} value={selected?.code || params.get("lab") || ""} disabled={pending || !data} onChange={event => filter("lab", event.target.value)}>
             <option value="">Seluruh laboratorium</option>
             {!data && params.get("lab") && <option value={params.get("lab")!}>Memuat laboratorium…</option>}
@@ -46,10 +56,15 @@ export default function ServiceSubscopes({ children, filters, path = "/services/
               <option value="">Seluruh detail</option>{unavailableMeasurement && <option value={measurement}>Pilihan tidak tersedia ({measurement})</option>}{measurements.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
             </select></label>}
           {filters}
+          {additional}
         </div>
         {error && <p id={errorID} className={styles.error} role="alert">{error}</p>}
       </>}
     </section>
-    {compareRequested && query ? selected ? <ServiceSubscopeComparison laboratory={selected} options={options} /> : <p role="status">Memuat perbandingan sublingkup…</p> : query && source ? children?.(source.field || "") : query && !error ? <p role="status">Memuat laboratorium…</p> : null}
+  );
+  const embedded = inline && !!query && !!source && !compareRequested;
+  return <>
+    {!embedded && renderFilters()}
+    {compareRequested && query ? selected ? <ServiceSubscopeComparison laboratory={selected} options={options} /> : <p role="status">Memuat perbandingan sublingkup…</p> : query && source ? children?.(source.field || "", embedded ? renderFilters : undefined) : query && !error ? <p role="status">Memuat laboratorium…</p> : null}
   </>;
 }

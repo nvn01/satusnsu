@@ -2,34 +2,49 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
+import type { Directorate } from "../lib/executive-pages";
 import { REQUEST_OUTCOME_CHART, type RequestOutcomeContext } from "../lib/request-outcomes";
+import { withServiceContext } from "../lib/service-subscopes";
 import RecordTable from "./RecordTable";
+import type { RenderScopeFilters } from "./ServiceSubscopes";
 import styles from "./request-outcomes.module.css";
 import { directorYear, directorPeriodSource } from "../lib/director-period";
 
-export default function RequestOutcomes({ scope, initialYear = "2026", initialLab = "", initialForm = "", detail = false, unifiedYear = false }: { scope: Directorate; initialYear?: string; initialLab?: string; initialForm?: string; detail?: boolean; unifiedYear?: boolean }) {
-  const laboratories = laboratoriesFor(scope);
-  const [lab, setLab] = useState(laboratories.some(item => item.field === initialLab) ? initialLab : "");
-  const [year, setYear] = useState(directorYear(initialYear));
-  const [group, setGroup] = useState(initialForm === "reasons" ? "Alasan sumber" : "Status sumber");
+export default function RequestOutcomes({ scope, lab, initialYear, initialForm, detail, unifiedYear, serviceContext, renderScopeFilters }: {
+  scope: Directorate;
+  lab: string;
+  initialYear: string;
+  initialForm?: string;
+  detail: boolean;
+  unifiedYear: boolean;
+  serviceContext: Record<string, string>;
+  renderScopeFilters?: RenderScopeFilters;
+}) {
+  const router = useRouter(), params = useSearchParams();
+  const year = directorYear(initialYear);
+  const group = initialForm === "reasons" ? "Alasan sumber" : "Status sumber";
   const [context, setContext] = useState<RequestOutcomeContext>();
-  const years = context?.years.map(String) ?? (year === "0" ? [] : [year]);
-  const source = { view: "services", metric: "request-outcomes", kind: "kalibrasi", chartType: "bar", directorate: scope, ...directorPeriodSource(year), ...(lab ? { field: lab } : {}) };
+  const years = [...new Set([...(context?.years.map(String) ?? []), year])].filter(value => value !== "0").sort().reverse();
+  const source = { view: "services", metric: "request-outcomes", kind: "kalibrasi", chartType: "bar", directorate: scope, ...directorPeriodSource(year), ...(lab ? { field: lab } : {}), ...serviceContext };
   const query = new URLSearchParams({ chart: REQUEST_OUTCOME_CHART, year, ...(scope ? { directorate: scope } : {}), ...(lab ? { lab } : {}), ...(group === "Alasan sumber" ? { form: "reasons" } : {}) });
   const overviewQuery = new URLSearchParams(query);
   overviewQuery.delete("chart");
-  const availableLabs = context ? laboratories.filter(item => context.labs.includes(item.field)) : laboratories;
+  function changeFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    router.replace("/services/rejections?" + next, { scroll: false });
+  }
+  const filters = <>
+    {!unifiedYear && <label>Tahun pendaftaran<select aria-label="Tahun pendaftaran" value={year} onChange={event => changeFilter("year", event.target.value)}><option value="0">Semua tahun tersedia</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+    <label>Ringkas menurut<select aria-label="Ringkas penolakan dan pembatalan menurut" value={group} onChange={event => changeFilter("form", event.target.value === "Alasan sumber" ? "reasons" : "")}><option value="Status sumber">Status sumber</option><option value="Alasan sumber">Alasan sumber</option></select></label>
+  </>;
   return <section className={styles.explorer} aria-label="Penolakan dan pembatalan kalibrasi">
-    {detail && <Link className={styles.detailLink} href={`/services/rejections?${overviewQuery}`}><ArrowLeft size={16} aria-hidden="true" />Ringkasan penolakan & pembatalan</Link>}
-    <div className={styles.heading}><h2>Penolakan dan pembatalan kalibrasi</h2>{!detail && <Link className={styles.detailLink} href={`/services/rejections?${query}`}>Lihat data <ArrowRight size={16} aria-hidden="true" /></Link>}</div>
+    {detail && <Link className={styles.detailLink} href={withServiceContext("/services/rejections?" + overviewQuery, serviceContext)}><ArrowLeft size={16} aria-hidden="true" />Ringkasan penolakan & pembatalan</Link>}
+    <div className={styles.heading}><h2>Penolakan dan pembatalan kalibrasi</h2>{!detail && <Link className={styles.detailLink} href={withServiceContext("/services/rejections?" + query, serviceContext)}>Lihat data <ArrowRight size={16} aria-hidden="true" /></Link>}</div>
     <p className={styles.intro}>Status dan alasan sesuai catatan pada setiap pendaftaran.</p>
-    <div className={styles.controls}>
-      {!unifiedYear && <label>Tahun pendaftaran<select aria-label="Tahun pendaftaran" value={year} onChange={event => setYear(event.target.value)}><option value="0">Semua tahun tersedia</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
-      <label>Laboratorium<select aria-label="Laboratorium penolakan dan pembatalan" value={lab} onChange={event => setLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{availableLabs.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
-      <label>Ringkas menurut<select aria-label="Ringkas penolakan dan pembatalan menurut" value={group} onChange={event => setGroup(event.target.value)}><option value="Status sumber">Status sumber</option><option value="Alasan sumber">Alasan sumber</option></select></label>
-    </div>
+    {renderScopeFilters ? renderScopeFilters(filters) : <div className={styles.controls}>{filters}</div>}
     <RecordTable key={JSON.stringify(source) + group} source={source} initialGroup={group} description="Penolakan dan pembatalan kalibrasi" onOutcomeContextChange={setContext} explorable />
   </section>;
 }

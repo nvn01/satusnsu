@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 // Source rows remain the event identity. Revisions are scoped by event date
@@ -24,6 +26,7 @@ type linkedActivity struct {
 	Kind        string
 	Sheet       string
 	SourceRow   string
+	RequestID   string
 	Actor       string
 	Reason      string
 	Certificate *activityCertificate
@@ -95,7 +98,7 @@ func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySna
 	if err != nil {
 		return result, err
 	}
-	rows, err = api.db.Query(r.Context(), `SELECT a.jenis,a.tabel_sumber,a.id_sumber,
+	rows, err = api.db.Query(r.Context(), `SELECT a.jenis,a.tabel_sumber,a.id_sumber,COALESCE(p.id::text,''),
 		a.nama_aktor,a.alasan,a.tanggal_kejadian,
 		CASE WHEN p.id IS NULL THEN 'unmatched'
 		     WHEN a.jenis='revisi_sertifikat' THEN 'linked'
@@ -124,7 +127,7 @@ func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySna
 		var sourceKind string
 		var actor, reason, number, order, field sql.NullString
 		var eventOn, authorized sql.NullTime
-		if err := rows.Scan(&sourceKind, &event.Sheet, &event.SourceRow,
+		if err := rows.Scan(&sourceKind, &event.Sheet, &event.SourceRow, &event.RequestID,
 			&actor, &reason, &eventOn, &event.JoinStatus,
 			&number, &order, &field, &authorized); err != nil {
 			rows.Close()
@@ -388,6 +391,18 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun pengesahan asal tidak valid"})
 		return
 	}
+	var resolver *subscope.Resolver
+	if kind == "revisi" {
+		resolver, err = api.serviceSubscopeResolver(r, field)
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup belum dapat dimuat"})
+			return
+		}
+	}
 	search := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	if len(search) > 100 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pencarian terlalu panjang"})
@@ -410,6 +425,7 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 	result := []record{}
 	for _, event := range snapshot.Events {
 		if event.Kind != kind || !activityInPeriod(event, through, field) || !activityMatchesAuthorizationYear(event, authorizationYear) ||
+			!resolver.Match("REQUEST", event.RequestID) ||
 			(quarter != 0 && (int(event.EventDate.Month())-1)/3+1 != quarter) {
 			continue
 		}

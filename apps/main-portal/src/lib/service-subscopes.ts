@@ -4,14 +4,17 @@ export type SubscopePresentation = "combined" | "management" | "services";
 export const SERVICE_COMPARE_VALUE = "__compare";
 
 export function serviceSubscopePage(section: string, slug: string): boolean {
-  return section === "services" && ["laboratories", "turnaround-time", "certificate-issued", "certificates", "backlog-rate", "operations"].includes(slug);
+  return section === "scientific" && slug === "cmc"
+    || section === "services" && ["laboratories", "turnaround-time", "certificate-issued", "certificates", "certificate-accuracy", "backlog-rate", "operations", "rejections"].includes(slug);
 }
 
-// Only sources with canonical request/certificate attribution may receive this
+// Only sources with canonical request, certificate or CMC attribution receive this
 // filter. Workbook totals, survey answers and unrelated activities stay separate.
 export function serviceSubscopeSupported(source: Record<string, string | number>): boolean {
   return ["history", "deadlines", "delays"].includes(String(source.view))
-    || source.view === "services" && !["materials", "request-outcomes"].includes(String(source.metric));
+    || source.view === "services" && source.metric !== "materials"
+    || source.view === "validated" && source.kind === "revisi"
+    || source.view === "cmc" && ["inventory", "submissions"].includes(String(source.metric));
 }
 
 export function withServiceContext(href: string, context?: Record<string, string>): string {
@@ -26,6 +29,7 @@ export function serviceFilterQuery(params: URLSearchParams | string, key: string
   if (comparing) next.set("compare", "subscopes");
   else if (key === "lab" || key === "subscope" || key === "measurement") next.delete("compare");
   if (comparing) next.delete("chart");
+  next.delete("cmc");
   next.delete("explore");
   next.delete("scopeview");
   next.delete("page");

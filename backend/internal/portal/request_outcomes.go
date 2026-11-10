@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 const outcomeReasonGroup = "Alasan sumber"
@@ -216,9 +217,25 @@ func (api *spartaAPI) requestOutcomeTable(r *http.Request) (*tableData, int, err
 			return nil, 400, err
 		}
 	}
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if errors.Is(err, subscope.ErrInvalidSelection) {
+		return nil, 400, err
+	}
+	if err != nil {
+		return nil, 503, errors.New("Pemetaan sublingkup belum dapat dimuat")
+	}
 	items, err := api.fetchRequestOutcomes(r.Context())
 	if err != nil {
 		return nil, 503, errors.New("Sumber penolakan dan pembatalan belum dapat dimuat")
+	}
+	if resolver != nil {
+		filtered := []requestOutcome{}
+		for _, item := range items {
+			if resolver.Match("REQUEST", item.ID) {
+				filtered = append(filtered, item)
+			}
+		}
+		items = filtered
 	}
 	return buildRequestOutcomesForYears(selectOutcomeCustomerType(items, r.URL.Query()), directorateScope(r.Context()), selectedYears, field), 200, nil
 }

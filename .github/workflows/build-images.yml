@@ -173,6 +173,19 @@ jobs:
           path: apps/main-portal/calendar-browser-evidence/
           if-no-files-found: error
 
+      - name: Verify service subscope filters in the compiled portal
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: node tests/service-subscopes.browser.mjs
+
+      - name: Save service subscope browser screenshots
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-subscope-screenshots
+          path: apps/main-portal/service-subscope-browser-evidence/
+          if-no-files-found: warn
+
       - name: Check production deployment script
         run: bash -n scripts/deploy-oracle.sh
 

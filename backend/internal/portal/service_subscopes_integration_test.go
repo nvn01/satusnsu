@@ -50,10 +50,10 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 	force, torque := feedbackTestID(), feedbackTestID()
 	exec(`INSERT INTO batch_impor(id,sistem_sumber,status) VALUES($1::uuid,'CI_FILTER','APPLIED')`, batch)
 	for _, group := range []struct{ id, lab, code string }{{parent, mass, "ci-filter"}, {foreign, tkLab, "ci-foreign"}} {
-		exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama,referensi_sumber) VALUES($1::uuid,$2::uuid,$3,$3,'Disposable CI fixture')`, group.id, group.lab, group.code)
+		exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama,referensi_sumber) VALUES($1::uuid,$2::uuid,$3::text,$3::text,'Disposable CI fixture')`, group.id, group.lab, group.code)
 	}
 	for _, detail := range []struct{ id, code string }{{force, "ci-force"}, {torque, "ci-torque"}} {
-		exec(`INSERT INTO jenis_pengukuran_sublingkup(id,sub_lingkup_id,kode,nama) VALUES($1::uuid,$2::uuid,$3,$3)`, detail.id, parent, detail.code)
+		exec(`INSERT INTO jenis_pengukuran_sublingkup(id,sub_lingkup_id,kode,nama) VALUES($1::uuid,$2::uuid,$3::text,$3::text)`, detail.id, parent, detail.code)
 	}
 	for i, item := range []struct{ lab, field, group, detail string }{
 		{mass, "massa", parent, force}, {mass, "massa", parent, torque}, {mass, "massa", "", ""}, {tkLab, "kelistrikan", foreign, ""},

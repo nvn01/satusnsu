@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
@@ -10,6 +10,8 @@ if (process.env.GITHUB_ACTIONS !== "true") throw new Error("This check uses the 
 const appURL = "http://127.0.0.1:3400";
 const apiURL = "http://127.0.0.1:8080";
 const screenshotDir = "calendar-browser-evidence";
+// Public fields from the 70-slot calendar snapshot; account and IDs are fixtures.
+const productionFixture = JSON.parse(readFileSync(new URL("./fixtures/recalibration-calendar.json", import.meta.url), "utf8"));
 const labs = [
   { id: "mass", name: "Massa" }, { id: "length", name: "Panjang" },
   { id: "av", name: "Akustik dan Vibrasi" }, { id: "radiation", name: "Radiasi Pengion" },
@@ -29,8 +31,7 @@ const items = [
   schedule("h", "Kalibrator mikrofon", "av", { dueAt: "2027-01-14" }),
   schedule("j", "Referensi tanpa periode", "mass"),
 ];
-const yearOnly = Array.from({ length: 11 }, (_, index) => schedule("year-" + index, "Standar contoh " + (index + 1),
-  labs[index % labs.length].id, { dueYear: 2026, state: index % 4 === 0 ? "REALIZATION_REPORTED" : "PLANNED" }));
+let errorAttempts = 0;
 
 const mock = createServer((request, response) => {
   const url = new URL(request.url, apiURL);
@@ -42,7 +43,13 @@ const mock = createServer((request, response) => {
   if (pathname === "/api/auth/me") {
     send({ username: "review-mrb", displayName: "Akun uji MRB", jobTitle: "Direktur MRB", role: "snsu_mrb_director", profile: "mrb", sessionExpiresAt: "2026-12-31T00:00:00Z" });
   } else if (pathname === "/api/analytics/recalibration-calendar") {
-    send({ labs, items: request.headers.cookie?.includes("calendar_year_only=1") ? yearOnly : items });
+    const cookie = request.headers.cookie || "";
+    if (cookie.includes("calendar_case=error") && errorAttempts++ === 0) {
+      response.writeHead(503, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ error: "Jadwal rekalibrasi belum dapat dimuat" }));
+    } else if (cookie.includes("calendar_case=precision")) send({ labs, items });
+    else if (cookie.includes("calendar_case=empty")) send({ labs, items: [] });
+    else send(productionFixture);
   } else if (pathname === "/api/table-view") {
     const group = url.searchParams.get("group") ?? "Kategori";
     const year = url.searchParams.get("year") || "2026";
@@ -62,7 +69,7 @@ const mock = createServer((request, response) => {
 });
 
 async function expectReady(page) {
-  await page.getByRole("grid", { name: "Kalender November 2026" }).waitFor();
+  await page.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
   for (const id of ["mrb-recalibration", "mrb-recalibration-lab"]) {
     const chart = page.locator('[data-chart="' + id + '"]');
     await chart.scrollIntoViewIfNeeded();
@@ -91,26 +98,46 @@ try {
   }
   browser = await chromium.launch({ headless: true });
   const errors = [];
-  async function open(width, height, onlyYears = false) {
+  async function open(width, height, fixture = "production") {
     const context = await browser.newContext({ viewport: { width, height }, locale: "id-ID", timezoneId: "Asia/Jakarta", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-mrb-fixture", url: appURL },
-      ...(onlyYears ? [{ name: "calendar_year_only", value: "1", url: appURL }] : [])]);
+      { name: "calendar_case", value: fixture, url: appURL }]);
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
-    await page.clock.setFixedTime(new Date("2026-11-09T03:00:00Z"));
+    await page.clock.setFixedTime(new Date("2026-11-10T03:00:00Z"));
     await page.goto(appURL + "/scientific/recalibration?year=2026");
-    await expectReady(page);
+    if (fixture !== "error") await expectReady(page);
     return page;
   }
   const desktop = await open(1440, 1080);
   await desktop.screenshot({ path: screenshotDir + "/desktop.png", fullPage: true });
-  const calendar = desktop.getByRole("grid", { name: "Kalender November 2026" });
-  assert.equal(await calendar.getByRole("columnheader").count(), 7);
-  await calendar.getByRole("button", { name: "18 Nov 2026, 2 jadwal" }).click();
-  await desktop.getByRole("region", { name: "Agenda 18 Nov 2026" }).getByRole("button", { name: /Interferometer laser.*Proses/ }).waitFor();
+  const calendar = desktop.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true });
+  const records = page => page.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true }).locator('ul[aria-label^="Jadwal "] > li');
+  assert.equal(await calendar.getByRole("grid").count(), 0);
+  assert.equal(await records(desktop).count(), 11);
+  assert.equal(await calendar.getByRole("group", { name: "Tahun jadwal", exact: true }).getByRole("button").count(), 8);
+  await calendar.getByRole("button", { name: /Vacuum Gauge.*100 Torr/ }).click();
+  await desktop.getByRole("dialog").getByText("100 Torr", { exact: true }).waitFor();
+  await desktop.keyboard.press("Escape");
+  assert.match(await desktop.evaluate(() => document.activeElement.textContent), /100 Torr/);
+  await calendar.getByRole("button", { name: /Molbloc-L.*4 baris alat/ }).click();
+  assert.equal(await desktop.getByRole("dialog").getByRole("listitem").count(), 4);
+  await desktop.keyboard.press("Escape");
+  const nextYear = calendar.getByRole("button", { name: "2027, 5 jadwal", exact: true });
+  await nextYear.focus();
+  await desktop.keyboard.press("Enter");
+  await desktop.getByRole("heading", { name: "Jadwal 2027", exact: true }).waitFor();
+  assert.equal(await nextYear.getAttribute("aria-pressed"), "true");
+  assert.equal(await records(desktop).count(), 5);
+  await calendar.getByRole("button", { name: "2026, 11 jadwal", exact: true }).click();
+  await calendar.getByLabel("Cari alat", { exact: true }).fill("100 Torr");
+  await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 1);
+  await calendar.getByRole("button", { name: "Hapus filter", exact: true }).click();
+  await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 11);
   await desktop.getByRole("combobox", { name: "Tahun riwayat" }).selectOption("2025");
   await desktop.waitForURL(url => url.pathname === "/scientific/recalibration" && url.searchParams.get("year") === "2025");
   await calendar.waitFor();
+  await calendar.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
   for (const chart of ["mrb-recalibration", "mrb-recalibration-lab"]) {
     await desktop.locator('[data-chart="' + chart + '"]').getByRole("link", { name: /Lihat data/ }).click();
     await desktop.waitForURL(new RegExp("[?&]chart=" + chart + "(&|$)"));
@@ -121,15 +148,31 @@ try {
   const mobile = await open(390, 900);
   await mobile.screenshot({ path: screenshotDir + "/mobile.png", fullPage: true });
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await mobile.getByRole("button", { name: "5 jadwal terdekat" }).click();
-  assert.equal(await mobile.evaluate(() => document.activeElement.textContent), "Jadwal terdekat");
-  const sparse = await open(1440, 1080, true);
-  await sparse.screenshot({ path: screenshotDir + "/year-only.png", fullPage: true });
-  await sparse.getByRole("button", { name: "Lihat semua 11 jadwal" }).click();
-  await sparse.getByRole("dialog").waitFor();
-  assert.equal(await sparse.getByRole("dialog").getByRole("listitem").count(), 11);
+  assert.equal(await records(mobile).count(), 11);
+  await mobile.getByRole("button", { name: "2025, 14 jadwal", exact: true }).click();
+  await mobile.getByRole("heading", { name: "Jadwal 2025", exact: true }).waitFor();
+  assert.equal(await records(mobile).count(), 14);
+  const tablet = await open(768, 1080);
+  await tablet.screenshot({ path: screenshotDir + "/tablet.png", fullPage: true });
+  assert.ok(await tablet.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const fine = await open(1440, 1080, "precision");
+  await fine.getByRole("button", { name: /Standar massa E0.*18 Nov 2026/ }).waitFor();
+  await fine.getByRole("button", { name: /Set sensor gaya.*November 2026/ }).waitFor();
+  await fine.getByRole("button", { name: /^Belum dijadwalkan/ }).click();
+  await fine.getByRole("heading", { name: "Belum dijadwalkan", exact: true }).waitFor();
+  assert.equal(await records(fine).count(), 1);
+  await fine.getByRole("button", { name: /Referensi tanpa periode/ }).waitFor();
+  await fine.screenshot({ path: screenshotDir + "/unscheduled.png", fullPage: true });
+  const empty = await open(390, 900, "empty");
+  await empty.getByText("Belum ada jadwal tercatat untuk 2026.", { exact: true }).waitFor();
+  await empty.screenshot({ path: screenshotDir + "/empty.png", fullPage: true });
+  const failure = await open(390, 900, "error");
+  await failure.getByRole("alert").waitFor();
+  await failure.getByRole("button", { name: "Muat ulang", exact: true }).click();
+  await failure.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
+  assert.equal(await records(failure).count(), 11);
   assert.deepEqual(errors, []);
-  console.log("Calendar and history navigation passed in the compiled Next.js application.");
+  console.log("Annual register, 70-slot fixture, source precision, keyboard, empty/error states and unchanged history links passed in the compiled Next.js application.");
 } finally {
   await browser?.close();
   server?.kill();

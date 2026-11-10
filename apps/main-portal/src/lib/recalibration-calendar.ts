@@ -41,6 +41,25 @@ export function schedulePeriod(schedule: SchedulePeriod) {
   return schedule.month ? `${scheduleMonths[schedule.month - 1]} ${schedule.dueYear}` : `${schedule.dueYear} · Bulan belum tercatat`;
 }
 
+export function annualSchedulePeriod(schedule: SchedulePeriod) {
+  return schedule.dueYear && !schedule.dueAt && !schedule.month ? String(schedule.dueYear) : schedulePeriod(schedule);
+}
+
+export function annualYears(items: RecalibrationSchedule[], currentYear: number) {
+  return [...new Set([currentYear, ...items.map(scheduledYear).filter(Boolean)])].sort((a, b) => a - b);
+}
+
+export function annualLabGroups(items: RecalibrationSchedule[], year: number) {
+  const groups = new Map<string, { laboratoryId: string; labName: string; items: RecalibrationSchedule[] }>();
+  for (const item of items) {
+    if (scheduledYear(item) !== year) continue;
+    const group = groups.get(item.laboratoryId) ?? { laboratoryId: item.laboratoryId, labName: item.labName, items: [] };
+    group.items.push(item);
+    groups.set(item.laboratoryId, group);
+  }
+  return [...groups.values()].sort((a, b) => a.labName.localeCompare(b.labName, "id-ID"));
+}
+
 export function scheduleCost(amount: number | null) {
   if (amount === null) return "Belum tercatat";
   if (amount === 0) return "Rp0";
@@ -56,7 +75,7 @@ function scheduleOrder(schedule: SchedulePeriod) {
 export function visibleSchedules(items: RecalibrationSchedule[], state: string, query: string) {
   const search = query.trim().toLocaleLowerCase("id-ID");
   return items.filter(item => (!state || item.state === state) &&
-    (!search || [item.name, item.specification, ...item.members.map(member => member.name)].some(value => value.toLocaleLowerCase("id-ID").includes(search))))
+    (!search || [item.name, item.specification, ...item.members.flatMap(member => [member.name, member.specification || ""])].some(value => value.toLocaleLowerCase("id-ID").includes(search))))
     .sort((a, b) => scheduleOrder(a).localeCompare(scheduleOrder(b)) ||
       a.labName.localeCompare(b.labName, "id-ID") || a.name.localeCompare(b.name, "id-ID") || a.id.localeCompare(b.id));
 }

@@ -127,7 +127,10 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 				t.Fatal("export and filtered table disagree", len(rows), err)
 			}
 			// A foreign directorate cannot acquire this group's identities.
-			feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+base+"&subscope=ci-filter", nil), 400)
+			feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+base+"&subscope=ci-filter", nil), 403)
+			tkBase := strings.Replace(base, "field=massa", "field=kelistrikan", 1)
+			feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+tkBase+"&subscope=ci-filter", nil), 400)
+			feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+tkBase+"&subscope=ci-foreign", nil), 200)
 			feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+base+"&directorate=tk&subscope=ci-foreign", nil), 403)
 			feedbackExpect(t, feedbackTestCall(handler, deputy, "GET", "/api/table-view?"+base+"&directorate=mrb&subscope=ci-foreign", nil), 400)
 			feedbackExpect(t, feedbackTestCall(handler, feedbackTestSession{}, "GET", "/api/table-view?"+base, nil), 401)

@@ -114,16 +114,20 @@ test("subscope request drilldown preserves selected source period and canonical 
   assert.equal(serviceOrderSource(params).cohort, "registered");
 });
 
-test("shared scope controls cover request and certificate pages while sources without attribution stay unfiltered", () => {
-  for (const slug of ["laboratories", "turnaround-time", "certificate-issued", "certificates", "backlog-rate", "operations"]) assert.equal(serviceSubscopePage("services", slug), true, slug);
-  for (const [section, slug] of [["financial", "budget"], ["scientific", "recalibration"], ["services", "satisfaction-score"], ["services", "certificate-accuracy"], ["services", "rejections"]]) assert.equal(serviceSubscopePage(section, slug), false, slug);
+test("shared scope controls follow source attribution for service and CMC pages", () => {
+  for (const slug of ["laboratories", "turnaround-time", "certificate-issued", "certificates", "backlog-rate", "operations", "certificate-accuracy", "rejections"]) assert.equal(serviceSubscopePage("services", slug), true, slug);
+  assert.equal(serviceSubscopePage("scientific", "cmc"), true);
+  for (const [section, slug] of [["financial", "budget"], ["scientific", "recalibration"], ["services", "satisfaction-score"], ["customers", "cmc-coverage"]]) assert.equal(serviceSubscopePage(section, slug), false, slug);
   const context = { subscope: "gaya-torsi", measurement: "torsi", customerType: "internal" };
   for (const view of ["deadlines", "delays"]) {
     assert.equal(serviceSubscopeSupported({ view }), true);
     assert.deepEqual(analysisCohortContext({ view }, context), { subscope: "gaya-torsi", measurement: "torsi" });
   }
   assert.deepEqual(analysisCohortContext({ view: "services", metric: "service-stages" }, context), context);
-  for (const source of [{ view: "mrb" }, { view: "survey" }, { view: "validated" }, { view: "services", metric: "materials" }, { view: "services", metric: "request-outcomes" }]) assert.equal(serviceSubscopeSupported(source), false);
+  assert.deepEqual(analysisCohortContext({ view: "services", metric: "request-outcomes" }, context), context);
+  assert.deepEqual(analysisCohortContext({ view: "validated", kind: "revisi" }, context), context);
+  for (const metric of ["submissions", "inventory"]) assert.deepEqual(analysisCohortContext({ view: "cmc", metric }, context), { subscope: "gaya-torsi", measurement: "torsi" });
+  for (const source of [{ view: "mrb", metric: "cmc-count" }, { view: "survey" }, { view: "validated", kind: "billing" }, { view: "activities", kind: "revisi" }, { view: "services", metric: "materials" }]) assert.equal(serviceSubscopeSupported(source), false);
 });
 
 test("TAT source, drilldown and return retain scope and selected years for all executive profiles", () => {
@@ -144,14 +148,14 @@ test("TAT source, drilldown and return retain scope and selected years for all e
   }
 });
 
-test("scope changes clear person drilldowns and both page keys but retain year and customer cohort", () => {
-  const before = new URLSearchParams({ year: "2025,2026", lab: "massa", subscope: "gaya-torsi", measurement: "torsi", customerType: "internal", chart: "postponed-Bulan", explore: "person-selection", p: "9", page: "9" });
+test("scope changes clear individual selections and paging while retaining cohort and form", () => {
+  const before = new URLSearchParams({ year: "2025,2026", lab: "massa", subscope: "gaya-torsi", measurement: "torsi", customerType: "internal", chart: "postponed-Bulan", explore: "person-selection", p: "9", page: "9", cmc: "submission-id", form: "reasons" });
   const parent = serviceFilterQuery(before, "subscope", "tekanan");
   assert.equal(parent.get("subscope"), "tekanan");
-  for (const key of ["measurement", "explore", "p", "page"]) assert.equal(parent.has(key), false);
+  for (const key of ["measurement", "explore", "p", "page", "cmc"]) assert.equal(parent.has(key), false);
   assert.equal(parent.get("chart"), "postponed-Bulan");
   const other = serviceFilterQuery(before, "lab", "panjang");
   for (const key of ["subscope", "measurement", "explore", "p", "page"]) assert.equal(other.has(key), false);
-  for (const key of ["year", "customerType"]) assert.equal(other.get(key), before.get(key));
+  for (const key of ["year", "customerType", "form"]) assert.equal(other.get(key), before.get(key));
   assert.equal(serviceFilterQuery(before, "measurement", "gaya").get("subscope"), "gaya-torsi");
 });

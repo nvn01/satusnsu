@@ -45,8 +45,17 @@ const mock = createServer((request, response) => {
     const laboratories = labs.filter(lab => profile === "tk" ? lab.field === "kelistrikan" : lab.field !== "kelistrikan");
     return send({ laboratories, years: [2025, 2026], subscopes: { options: options.filter(option => laboratories.some(lab => lab.id === option.laboratoryId)) } });
   }
-  if (path !== "/api/table-view") return send({});
   const q = url.searchParams;
+  if (path === "/api/cmc/insights") {
+    const cmcLab = { ...labs[0], directorate: "SNSU_MRB" };
+    const scoped = fixtures.filter(row => ["force", "torque", "pressure"].includes(row.id) && (!q.get("subscope") || q.get("subscope") === row.subscope) && (!q.get("measurement") || q.get("measurement") === row.measurement));
+    return send({
+      laboratories: [cmcLab], years: [2026], stock: q.has("subscope") ? [] : [{ laboratoryId: cmcLab.id, year: 2026, value: 3 }],
+      records: scoped.map(row => ({ id: row.id, laboratoryId: cmcLab.id, submissionYear: 2026, events: [{ setsCurrent: true, status: "PUBLISHED" }] })),
+      inventory: scoped.map(row => ({ identifier: "CI-" + row.id })), inventoryAsOf: "2026-09-23",
+    });
+  }
+  if (path !== "/api/table-view") return send({});
   calls.push(Object.fromEntries(q));
   const base = fixtures.filter(row => (!q.get("field") || row.field === q.get("field")) && (!q.get("subscope") || row.subscope === q.get("subscope")) && (!q.get("measurement") || row.measurement === q.get("measurement")) && (q.get("year") === "0" || !q.get("year") || row.year === q.get("year")));
   const rows = base.filter(row => !q.get("executorId") || row.person === q.get("executorId"));
@@ -59,6 +68,7 @@ const mock = createServer((request, response) => {
     period: { label: q.get("year") === "0" ? "Semua tahun" : q.get("year") || "2026", years: ["2025", "2026"], basis: "Data uji" },
     chart: { title: "Data uji filter", group, groupLabel: group, valueLabel: "catatan", type: "bar", currency: false, points: count ? [{ label: "Fixture terpilih", value: count }] : [] },
     ...(q.get("view") === "deadlines" ? { postponementReview: review, postponementExecutors: people(base) } : {}),
+    ...(q.get("metric") === "request-outcomes" ? { outcomeContext: { population: base.length, years: [2025, 2026], labs: ["massa"] } } : {}),
   });
 });
 
@@ -84,14 +94,18 @@ try {
     await page.waitForFunction(() => document.querySelector('[aria-label="Sublingkup layanan"]')?.disabled === false);
     return page;
   }
-  const apiResponse = (page, expected, action) => {
+  const apiResponse = (page, expected, action, path = "/api/table-view") => {
     const waiting = page.waitForResponse(response => {
       const url = new URL(response.url());
-      return url.pathname === "/api/table-view" && Object.entries(expected).every(([key, value]) => url.searchParams.get(key) === value);
+      return url.pathname === path && Object.entries(expected).every(([key, value]) => url.searchParams.get(key) === value);
     });
     return Promise.all([waiting, action()]).then(([response]) => { assert.equal(response.status(), 200); return response.json(); });
   };
   const control = (page, name) => page.getByRole("combobox", { name, exact: true });
+  async function assertOneRow(page, names) {
+    const boxes = await Promise.all(names.map(name => control(page, name).boundingBox()));
+    assert.ok(boxes.every((box, i) => box && Math.abs(box.y - boxes[0].y) <= 1 && (i === 0 || box.x > boxes[i - 1].x)), JSON.stringify(boxes));
+  }
   async function expectEvents(page, count) {
     await page.waitForFunction(expected => document.querySelector('[data-tat-executive] dl dd')?.textContent === String(expected), count);
   }
@@ -102,15 +116,19 @@ try {
   const desktop = await open(1440);
   await expectEvents(desktop, 4);
   assert.equal(await desktop.getByRole("combobox", { name: /Laboratorium/ }).count(), 1);
+  await assertOneRow(desktop, ["Laboratorium layanan", "Sublingkup layanan", "Pelaksana individu"]);
   await apiResponse(desktop, { view: "deadlines", field: "massa", subscope: "gaya-torsi" }, () => control(desktop, "Sublingkup layanan").selectOption("gaya-torsi"));
   await expectEvents(desktop, 2);
   await apiResponse(desktop, { view: "deadlines", subscope: "gaya-torsi", measurement: "torsi" }, () => control(desktop, "Detail pengukuran layanan").selectOption("torsi"));
   await desktop.waitForURL(url => url.searchParams.get("measurement") === "torsi");
   await expectEvents(desktop, 1);
   await settled(desktop);
+  await assertOneRow(desktop, ["Laboratorium layanan", "Sublingkup layanan", "Detail pengukuran layanan", "Pelaksana individu"]);
   await control(desktop, "Sublingkup layanan").focus();
   await desktop.keyboard.press("Tab");
   assert.equal(await desktop.evaluate(() => document.activeElement.getAttribute("aria-label")), "Detail pengukuran layanan");
+  await desktop.keyboard.press("Tab");
+  assert.equal(await desktop.evaluate(() => document.activeElement.getAttribute("aria-label")), "Pelaksana individu");
   await desktop.screenshot({ path: evidence + "/tat-desktop.png", fullPage: true, animations: "disabled" });
   await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => control(desktop, "Pelaksana individu").selectOption("8"));
   await desktop.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === "8");
@@ -150,19 +168,43 @@ try {
   await tk.waitForURL(url => url.searchParams.get("subscope") === "kelistrikan");
   await expectEvents(tk, 1);
 
-  for (const slug of ["certificate-issued", "backlog-rate", "operations"]) {
+  for (const slug of ["certificate-issued", "backlog-rate", "operations", "certificate-accuracy"]) {
     const page = await open(1440, "mrb", "/services/" + slug + "?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     await page.waitForFunction(() => !!document.querySelector('[data-chart][data-visual-type="metric"]'));
     assert.equal(await control(page, "Detail pengukuran layanan").inputValue(), "torsi");
     await settled(page);
     await page.screenshot({ path: evidence + "/" + slug + "-desktop.png", fullPage: true, animations: "disabled" });
-    await apiResponse(page, { field: "massa", subscope: "gaya-torsi", measurement: "torsi", ...(slug === "certificate-issued" ? { view: "history" } : { view: "services" }) }, () => page.getByRole("link", { name: /Lihat data/ }).first().click());
+    const view = slug === "certificate-issued" ? "history" : slug === "certificate-accuracy" ? "validated" : "services";
+    await apiResponse(page, { field: "massa", subscope: "gaya-torsi", measurement: "torsi", view }, () => page.getByRole("link", { name: /Lihat data/ }).first().click());
     await page.waitForURL(url => !!url.searchParams.get("chart"));
     assert.equal(new URL(page.url()).searchParams.get("measurement"), "torsi");
     await page.getByRole("link", { name: /Ringkasan / }).first().click();
     await page.waitForURL(url => !url.searchParams.has("chart"));
     assert.equal(new URL(page.url()).searchParams.get("subscope"), "gaya-torsi");
   }
+  const cmc = await open(1440, "mrb", "/scientific/cmc?year=2026&lab=massa");
+  await cmc.getByRole("heading", { name: "Jumlah CMC per tahun", exact: true }).waitFor();
+  await apiResponse(cmc, { lab: "massa", subscope: "gaya-torsi" }, () => control(cmc, "Sublingkup layanan").selectOption("gaya-torsi"), "/api/cmc/insights");
+  await apiResponse(cmc, { lab: "massa", measurement: "torsi" }, () => control(cmc, "Detail pengukuran layanan").selectOption("torsi"), "/api/cmc/insights");
+  await cmc.getByText("2026 · 1 pengajuan", { exact: true }).waitFor();
+  assert.equal(await cmc.getByRole("heading", { name: "Jumlah CMC per tahun", exact: true }).count(), 0);
+  await settled(cmc);
+  await cmc.screenshot({ path: evidence + "/cmc-desktop.png", fullPage: true, animations: "disabled" });
+  await apiResponse(cmc, { view: "cmc", metric: "inventory", measurement: "torsi" }, () => cmc.getByRole("link", { name: /1 ID terbit/ }).click());
+  const cmcNav = cmc.getByRole("navigation", { name: "Jenis data CMC" });
+  assert.equal(await cmcNav.getByRole("link", { name: "Jumlah CMC", exact: true }).count(), 0);
+  await apiResponse(cmc, { view: "cmc", metric: "submissions", measurement: "torsi" }, () => cmcNav.getByRole("link", { name: "Pengajuan", exact: true }).click());
+  await cmc.getByRole("link", { name: "Ringkasan CMC", exact: true }).click();
+  await cmc.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("measurement") === "torsi");
+
+  const rejections = await open(1440, "mrb", "/services/rejections?year=2026&lab=massa");
+  await apiResponse(rejections, { metric: "request-outcomes", group: "Alasan sumber" }, () => control(rejections, "Ringkas penolakan dan pembatalan menurut").selectOption("Alasan sumber"));
+  await apiResponse(rejections, { metric: "request-outcomes", group: "Alasan sumber", subscope: "gaya-torsi" }, () => control(rejections, "Sublingkup layanan").selectOption("gaya-torsi"));
+  await settled(rejections);
+  await rejections.screenshot({ path: evidence + "/rejections-desktop.png", fullPage: true, animations: "disabled" });
+  await apiResponse(rejections, { metric: "request-outcomes", subscope: "gaya-torsi", group: "Alasan sumber" }, () => rejections.getByRole("link", { name: "Lihat data", exact: true }).click());
+  await rejections.getByRole("link", { name: "Ringkasan penolakan & pembatalan", exact: true }).click();
+  await rejections.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("subscope") === "gaya-torsi" && url.searchParams.get("form") === "reasons");
   // Metadata failures remain visible and never masquerade as an empty scope.
   failOptions = true;
   const failed = await browser.newContext({ viewport: { width: 390, height: 900 } });

@@ -13,15 +13,16 @@ import { insightNumber as count, medianInsight, monthlyInsight, personInsight } 
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import { ExtensionPlot, MonthlyPlot, PeoplePlot } from "./PostponementCharts";
 import InsightWidget from "./InsightWidget";
+import type { RenderScopeFilters } from "./ServiceSubscopes";
 import styles from "./postponement-explorer.module.css";
 
 type Result = { sourceTotal: number; postponementReview?: PostponementReview; postponementExecutors?: PostponementPersonCount[] };
 type ResponseState = { key: string; data?: Result; error?: string };
 
-export default function PostponementExplorer({ page, lab, year, initialSelection, laboratories, years, onScopeChange, unifiedYear = false, serviceContext, subscopeFilter = false }: {
+export default function PostponementExplorer({ page, lab, year, initialSelection, laboratories, years, onScopeChange, unifiedYear = false, serviceContext, subscopeFilter = false, renderScopeFilters }: {
   page: AnalysisPage; lab: string; year: string; initialSelection?: string;
   laboratories: readonly { field: string; label: string }[]; years: string[]; unifiedYear?: boolean;
-  serviceContext?: Record<string, string>; subscopeFilter?: boolean;
+  serviceContext?: Record<string, string>; subscopeFilter?: boolean; renderScopeFilters?: RenderScopeFilters;
   onScopeChange: (lab: string, year: string) => void;
 }) {
   const router = useRouter();
@@ -65,13 +66,15 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const people = review?.executors ?? [], visiblePeople = showPeople ? people : people.slice(0, 8);
   const empty = <p className={styles.empty}>{current?.error ? "Grafik belum dapat dimuat." : review ? "Tidak ada kejadian sesuai filter." : "Memuat insight…"}</p>;
   const repeatedPercent = review?.instruments ? review.repeatedInstruments / review.instruments * 100 : null;
+  const yearFilter = !unifiedYear && <label className={styles.yearFilter}>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>;
+  const personFilter = <label className={styles.personFilter}>Pelaksana<select aria-label="Pelaksana individu" value={applied.person} disabled={!review} onChange={event => choose({ ...applied, person: event.target.value, executor: "", name: "" })}><option value="">Semua pelaksana</option>{peopleOptions.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}{applied.person && applied.person !== unrecordedExecutor && !selectedPerson && <option value={applied.person}>ID {applied.person}</option>}<option value={unrecordedExecutor}>Identitas belum tersedia</option></select></label>;
   return <section className={styles.explorer} data-tat-executive="widgets" aria-label="Insight pengunduran target layanan">
     {!unifiedYear && <header className={styles.heading}><h1>Pengunduran target layanan</h1></header>}
-    <div className={styles.controls} aria-label="Filter insight">
-      {!unifiedYear && <label className={styles.yearFilter}>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+    {renderScopeFilters ? renderScopeFilters(<>{personFilter}{yearFilter}</>) : <div className={styles.controls} aria-label="Filter insight">
+      {yearFilter}
       {!subscopeFilter && <label className={styles.labFilter}>Laboratorium<select aria-label="Laboratorium SNSU" value={lab} onChange={event => choose(applied, event.target.value)}><option value="">Semua laboratorium</option>{laboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
-      <label className={styles.personFilter}>Pelaksana<select aria-label="Pelaksana individu" value={applied.person} disabled={!review} onChange={event => choose({ ...applied, person: event.target.value, executor: "", name: "" })}><option value="">Semua pelaksana</option>{peopleOptions.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}{applied.person && applied.person !== unrecordedExecutor && !selectedPerson && <option value={applied.person}>ID {applied.person}</option>}<option value={unrecordedExecutor}>Identitas belum tersedia</option></select></label>
-    </div>
+      {personFilter}
+    </div>}
     {chips.length > 0 && <div className={styles.chips} aria-label="Pilihan aktif">{chips.map(chip => <button type="button" key={chip.key} aria-label={"Hapus " + chip.label} onClick={() => choose({ ...applied, [chip.key]: emptyPostponementSelection[chip.key] })}>{chip.label}<X size={14} aria-hidden="true" /></button>)}<button type="button" className={styles.reset} onClick={() => choose({ ...emptyPostponementSelection })}><RotateCcw size={14} aria-hidden="true" />Reset semua</button></div>}
     {current?.error && <p role="alert" className={styles.notice}>{current.error} <button type="button" onClick={() => setRevision(revision + 1)}>Coba lagi</button></p>}
     <dl className={styles.metrics} aria-live="polite" aria-atomic="true">

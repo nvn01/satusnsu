@@ -11,7 +11,7 @@ import { hasPostponementSelection, postponementTableSelection, readPostponementS
 import { readMaintenanceFilters } from "../lib/maintenance-insights";
 import { readBudgetFilters } from "../lib/budget-insights";
 import { directorAnalysisSource, directorDetailPath, directorYear } from "../lib/director-period";
-import { serviceAnalysisContext, serviceSubscopeSupported } from "../lib/service-subscopes";
+import { serviceAnalysisContext, serviceSubscopeSupported, withServiceContext } from "../lib/service-subscopes";
 import { analysisCohortContext, customerTypeContext, customerTypeSupported } from "../lib/customer-type";
 import QuickCustomerFilter from "./QuickCustomerFilter";
 import RecordTable from "./RecordTable";
@@ -28,7 +28,9 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const year = unifiedYear ? directorYear(initial.year) : years.includes(initial.year) ? initial.year : "0";
   const [period, setPeriod] = useState<AnalysisPeriodData>();
   const context = page.labEntry || subscopeFilter ? serviceAnalysisContext(params) : quickCustomerFilter ? customerTypeContext(params) : {};
-  const unsupportedContext = (context.subscope || context.measurement) && !serviceSubscopeSupported(chart.source) || context.customerType && !customerTypeSupported(chart.source);
+  const unsupportedContext = (context.subscope || context.measurement) && !serviceSubscopeSupported(chart.source)
+    || context.customerType && !customerTypeSupported(chart.source)
+    || page.slug === "certificate-accuracy" && chart.combinedOnly && lab;
   const source = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context) };
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
@@ -53,7 +55,9 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   if (unsupportedContext) return <section className={styles.page}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><p role="alert">Rincian ini belum mendukung pilihan cakupan. Pilih diagram lain pada ringkasan.</p></section>;
   return <section className={styles.page} aria-label={title + " · " + scopeLabel(scope)}>
     <div className={styles.detailHeading}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><h2>{title}</h2></div>
-    {page.slug === "cmc" && <nav className={styles.controls} aria-label="Jenis data CMC">{page.charts.map(option => <Link key={option.id} aria-current={option.id === chart.id ? "page" : undefined} href={unifiedYear ? directorDetailPath(page,option,lab,year) : analysisDetailPath(page,option,lab,year)}>{option.id === "mrb-cmc-count" ? "Jumlah CMC" : option.id === "cmc-published" ? "ID terbit KCDB" : "Pengajuan"}</Link>)}</nav>}
+    {page.slug === "cmc" && <nav className={styles.controls} aria-label="Jenis data CMC">
+      {page.charts.filter(option => !(context.subscope || context.measurement) || serviceSubscopeSupported(option.source)).map(option => <Link key={option.id} aria-current={option.id === chart.id ? "page" : undefined} href={withServiceContext(unifiedYear ? directorDetailPath(page,option,lab,year) : analysisDetailPath(page,option,lab,year), context)}>{option.id === "mrb-cmc-count" ? "Jumlah CMC" : option.id === "cmc-published" ? "ID terbit KCDB" : "Pengajuan"}</Link>)}
+    </nav>}
     {controls && <div className={styles.controls}>
       {!!phaseCharts.length && <label>Interval tanggal<select aria-label="Interval tanggal layanan" value={chart.id} onChange={event => { setPeriod(undefined); const next = new URLSearchParams(params); next.set("chart", event.target.value); next.delete("explore"); next.delete("p"); next.delete("page"); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}>{phaseCharts.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>}
       {chart.labs && !chart.fixedLab && !page.labEntry && !subscopeFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}

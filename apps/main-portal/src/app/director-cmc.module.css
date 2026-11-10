@@ -53,6 +53,7 @@
 .panel>.meta { margin-top:10px; max-width:36em; }
 .snapshot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-top:16px; padding-top:12px; border-top:1px solid var(--border); color:#607783; font-size:12px; }
 .snapshot strong { color:var(--ink); font-weight:600; }
+.grid.scopedGrid { grid-template-columns:minmax(0,640px); }
 .empty { padding:24px 0; color:#607783; }
 .empty button { margin-left:12px; }
 .dialog { position:fixed; width:min(1000px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:20px; border:1px solid #c9d8e2; border-radius:10px; background:#fff; color:var(--ink); font-family:inherit; font-size:14px; overflow:auto; box-shadow:0 16px 60px #17364d35; }

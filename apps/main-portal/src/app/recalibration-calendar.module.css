@@ -73,6 +73,10 @@
 .members ul { margin: 0; padding-left: 20px; font-size: 13px; }
 .members li { margin-bottom: 6px; }
 @container (max-width: 850px) {
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters .search { grid-column: 1 / -1; }
+  .filters select { max-width: none; }
+  .filters .clear { justify-self: start; }
   .years { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .years button { min-height: 65px; }
   .columns, .row { grid-template-columns: minmax(0, 1fr) 100px 130px 14px; gap: 12px; }

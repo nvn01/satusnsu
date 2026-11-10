@@ -68,6 +68,7 @@ export default function RecalibrationCalendar() {
   for (const item of items) counts.set(scheduledYear(item), (counts.get(scheduledYear(item)) ?? 0) + 1);
   const filtered = !!(lab || state || query.trim());
   const hasUnscheduled = allItems.some(item => !scheduledYear(item));
+  const otherYearsAvailable = years.some(value => value !== year && (counts.get(value) ?? 0) > 0);
   function clearFilters() { setLab(""); setState(""); setQuery(""); }
   function open(item: RecalibrationSchedule, button: HTMLButtonElement) { trigger.current = button; setDetail(item); }
   function close() { setDetail(null); requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true })); }
@@ -98,10 +99,10 @@ export default function RecalibrationCalendar() {
             <strong>{value}</strong><span>{counts.get(value) ?? 0} jadwal</span>{value === currentYear && <small>Tahun ini</small>}
           </button>)}
         </div>
-        {hasUnscheduled && <button type="button" className={styles.unassigned} aria-pressed={year === 0} onClick={() => setYear(0)}>Belum dijadwalkan <strong>{counts.get(0) ?? 0}</strong><ChevronRight size={14} aria-hidden="true" /></button>}
+        {hasUnscheduled && <button type="button" className={styles.unassigned} aria-pressed={year === 0} onClick={() => setYear(0)}>Periode belum tercatat <strong>{counts.get(0) ?? 0}</strong><ChevronRight size={14} aria-hidden="true" /></button>}
         <section className={styles.register} aria-labelledby={title + "-year"}>
           <header className={styles.yearHeading}>
-            <div className={styles.yearTitle} aria-live="polite"><h3 id={title + "-year"}>{year ? "Jadwal " + year : "Belum dijadwalkan"}</h3><span>{selectedItems.length} jadwal{groups.length ? " · " + groups.length + " lab" : ""}</span></div>
+            <div className={styles.yearTitle} aria-live="polite"><h3 id={title + "-year"}>{year ? "Jadwal " + year : "Periode belum tercatat"}</h3><span>{selectedItems.length} jadwal{groups.length ? " · " + groups.length + " lab" : ""}</span></div>
             {selectedItems.length > 0 && <div className={styles.statusSummary} aria-label="Ringkasan status">{statusOrder.map(value => {
               const count = selectedItems.filter(item => item.state === value).length;
               return count ? <ScheduleBadge key={value} state={value} count={count} /> : null;
@@ -120,7 +121,7 @@ export default function RecalibrationCalendar() {
                 </button>
               </li>)}</ul>
             </section>)}
-          </> : <div className={styles.empty}><strong>{filtered ? "Tidak ada jadwal yang cocok dengan filter." : year ? "Belum ada jadwal tercatat untuk " + year + "." : "Belum ada jadwal tanpa tahun."}</strong><p>{filtered ? "Ubah pilihan lab, status, atau pencarian untuk melihat jadwal lainnya." : "Pilih tahun lain untuk melihat rencana yang sudah tercatat."}</p></div>}
+          </> : <div className={styles.empty}><strong>{filtered ? "Tidak ada jadwal yang cocok dengan filter." : year ? "Belum ada jadwal tercatat untuk " + year + "." : "Belum ada jadwal dengan periode kosong."}</strong><p>{filtered ? "Ubah pilihan lab, status, atau pencarian untuk melihat jadwal lainnya." : otherYearsAvailable ? "Pilih tahun lain untuk melihat rencana yang sudah tercatat." : "Jadwal akan tampil setelah rencana dicatat melalui register lab."}</p></div>}
           <footer className={styles.footer}>Periode ditampilkan sesuai catatan lab: tahun, bulan, atau tanggal jika tersedia.</footer>
         </section>
       </>}

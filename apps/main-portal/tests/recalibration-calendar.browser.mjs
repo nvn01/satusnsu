@@ -158,13 +158,16 @@ try {
   const fine = await open(1440, 1080, "precision");
   await fine.getByRole("button", { name: /Standar massa E0.*18 Nov 2026/ }).waitFor();
   await fine.getByRole("button", { name: /Set sensor gaya.*November 2026/ }).waitFor();
-  await fine.getByRole("button", { name: /^Belum dijadwalkan/ }).click();
-  await fine.getByRole("heading", { name: "Belum dijadwalkan", exact: true }).waitFor();
+  await fine.getByRole("button", { name: /^Periode belum tercatat/ }).click();
+  await fine.getByRole("heading", { name: "Periode belum tercatat", exact: true }).waitFor();
+  assert.equal(await fine.getByText("Belum dijadwalkan", { exact: true }).count(), 0);
   assert.equal(await records(fine).count(), 1);
   await fine.getByRole("button", { name: /Referensi tanpa periode/ }).waitFor();
   await fine.screenshot({ path: screenshotDir + "/unscheduled.png", fullPage: true });
   const empty = await open(390, 900, "empty");
   await empty.getByText("Belum ada jadwal tercatat untuk 2026.", { exact: true }).waitFor();
+  await empty.getByText("Jadwal akan tampil setelah rencana dicatat melalui register lab.", { exact: true }).waitFor();
+  assert.equal(await empty.getByText("Pilih tahun lain untuk melihat rencana yang sudah tercatat.", { exact: true }).count(), 0);
   await empty.screenshot({ path: screenshotDir + "/empty.png", fullPage: true });
   const failure = await open(390, 900, "error");
   await failure.getByRole("alert").waitFor();

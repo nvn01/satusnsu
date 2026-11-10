@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type servicePhaseDefinition struct{ Code, Label, From, To string }
@@ -98,6 +100,13 @@ func (api *spartaAPI) serviceStageTable(r *http.Request) (*tableData, int, error
 	if !ok {
 		return nil, 400, errors.New("Interval tanggal layanan tidak valid")
 	}
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if err != nil {
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			return nil, 400, err
+		}
+		return nil, 503, errors.New("Pemetaan sublingkup layanan belum dapat dimuat")
+	}
 	rows, err := api.db.Query(r.Context(), `SELECT p.id::text,p.id_sumber,COALESCE(p.nomor_pesanan,''),COALESCE(p.bidang_sumber,''),
 	 COALESCE(p.tanggal_daftar::text,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),COALESCE(p.status_sumber,''),
 	 jsonb_object_agg(k,COALESCE(raw.data_mentah->>k,''))
@@ -127,7 +136,7 @@ func (api *spartaAPI) serviceStageTable(r *http.Request) (*tableData, int, error
 			return nil, 503, errors.New("Parameter tanggal SPARTA belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
-		if field == "" || field == item.Field {
+		if (field == "" || field == item.Field) && resolver.Match("REQUEST", item.ID) {
 			items = append(items, item)
 		}
 	}

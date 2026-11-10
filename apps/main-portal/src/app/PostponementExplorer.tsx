@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RotateCcw, X } from "lucide-react";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
+import { directorAnalysisSource } from "../lib/director-period";
+import { analysisCohortContext } from "../lib/customer-type";
+import { withServiceContext } from "../lib/service-subscopes";
 import { apiFetch } from "../lib/portal-api";
 import { emptyPostponementSelection, hasPostponementSelection, postponementFilterChips, postponementQuery, readPostponementSelection, unrecordedExecutor, type PostponementSelection } from "../lib/postponement-selection";
 import { insightNumber as count, medianInsight, monthlyInsight, personInsight } from "../lib/postponement-insights";
@@ -15,9 +18,10 @@ import styles from "./postponement-explorer.module.css";
 type Result = { sourceTotal: number; postponementReview?: PostponementReview; postponementExecutors?: PostponementPersonCount[] };
 type ResponseState = { key: string; data?: Result; error?: string };
 
-export default function PostponementExplorer({ page, lab, year, initialSelection, laboratories, years, onScopeChange, unifiedYear = false }: {
+export default function PostponementExplorer({ page, lab, year, initialSelection, laboratories, years, onScopeChange, unifiedYear = false, serviceContext, subscopeFilter = false }: {
   page: AnalysisPage; lab: string; year: string; initialSelection?: string;
   laboratories: readonly { field: string; label: string }[]; years: string[]; unifiedYear?: boolean;
+  serviceContext?: Record<string, string>; subscopeFilter?: boolean;
   onScopeChange: (lab: string, year: string) => void;
 }) {
   const router = useRouter();
@@ -25,7 +29,9 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const [applied, setApplied] = useState(() => readPostponementSelection(initialSelection));
   const [showPeople, setShowPeople] = useState(false), [revision, setRevision] = useState(0);
   const [result, setResult] = useState<ResponseState>({ key: "" });
-  const query = new URLSearchParams(Object.entries(analysisSource(registerOption, lab, year)).map(([key, value]) => [key, String(value)]));
+  const source = unifiedYear ? directorAnalysisSource(registerOption, lab, year) : analysisSource(registerOption, lab, year);
+  const context = analysisCohortContext(registerOption.source, serviceContext);
+  const query = new URLSearchParams(Object.entries({ ...source, ...context }).map(([key, value]) => [key, String(value)]));
   postponementQuery(applied).forEach((value, key) => query.set(key, value));
   query.set("group", "Pelaksana individu"); query.set("pageSize", "5");
   const queryString = query.toString();
@@ -45,15 +51,16 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     if (nextLab) next.set("lab", nextLab);
     if (registerOption.source.directorate !== undefined) next.set("directorate", String(registerOption.source.directorate));
     if (hasPostponementSelection(selection)) next.set("explore", JSON.stringify(selection));
-    router.replace(analysisPath(page) + "?" + next, { scroll: false });
+    router.replace(withServiceContext(analysisPath(page) + "?" + next, nextLab === lab ? context : undefined), { scroll: false });
   };
   const selectedPerson = peopleOptions.find(person => person.id === applied.person);
   const chips = postponementFilterChips(applied, selectedPerson?.name ?? "", "");
   const detail = (group: string) => {
     const option = page.charts.find(chart => chart.source.direction === "postponed" && chart.group === group)!;
     const query = new URLSearchParams({ chart: option.id,year,...(lab ? { lab } : {}) });
+    if (option.source.directorate !== undefined) query.set("directorate", String(option.source.directorate));
     if (hasPostponementSelection(applied)) query.set("explore",JSON.stringify(applied));
-    return analysisPath(page) + "?" + query;
+    return withServiceContext(analysisPath(page) + "?" + query, context);
   };
   const people = review?.executors ?? [], visiblePeople = showPeople ? people : people.slice(0, 8);
   const empty = <p className={styles.empty}>{current?.error ? "Grafik belum dapat dimuat." : review ? "Tidak ada kejadian sesuai filter." : "Memuat insight…"}</p>;
@@ -62,7 +69,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     {!unifiedYear && <header className={styles.heading}><h1>Pengunduran target layanan</h1></header>}
     <div className={styles.controls} aria-label="Filter insight">
       {!unifiedYear && <label className={styles.yearFilter}>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
-      <label className={styles.labFilter}>Laboratorium<select aria-label="Laboratorium SNSU" value={lab} onChange={event => choose(applied, event.target.value)}><option value="">Semua laboratorium</option>{laboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>
+      {!subscopeFilter && <label className={styles.labFilter}>Laboratorium<select aria-label="Laboratorium SNSU" value={lab} onChange={event => choose(applied, event.target.value)}><option value="">Semua laboratorium</option>{laboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       <label className={styles.personFilter}>Pelaksana<select aria-label="Pelaksana individu" value={applied.person} disabled={!review} onChange={event => choose({ ...applied, person: event.target.value, executor: "", name: "" })}><option value="">Semua pelaksana</option>{peopleOptions.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}{applied.person && applied.person !== unrecordedExecutor && !selectedPerson && <option value={applied.person}>ID {applied.person}</option>}<option value={unrecordedExecutor}>Identitas belum tersedia</option></select></label>
     </div>
     {chips.length > 0 && <div className={styles.chips} aria-label="Pilihan aktif">{chips.map(chip => <button type="button" key={chip.key} aria-label={"Hapus " + chip.label} onClick={() => choose({ ...applied, [chip.key]: emptyPostponementSelection[chip.key] })}>{chip.label}<X size={14} aria-hidden="true" /></button>)}<button type="button" className={styles.reset} onClick={() => choose({ ...emptyPostponementSelection })}><RotateCcw size={14} aria-hidden="true" />Reset semua</button></div>}

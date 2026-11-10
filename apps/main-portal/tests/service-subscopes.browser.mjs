@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { setTimeout as pause } from "node:timers/promises";
+import { chromium } from "playwright";
+
+if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
+const appURL = "http://127.0.0.1:3401", apiURL = "http://127.0.0.1:8080";
+const evidence = "service-subscope-browser-evidence";
+const labs = [
+  { id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", name: "Laboratorium SNSU Massa", field: "massa" },
+  { id: "10000000-0000-4000-8000-000000000003", code: "SNSU-PANJANG", name: "Laboratorium SNSU Panjang", field: "panjang" },
+  { id: "10000000-0000-4000-8000-000000000004", code: "SNSU-KELISTRIKAN", name: "Laboratorium SNSU Kelistrikan", field: "kelistrikan" },
+];
+const options = [
+  { laboratoryId: labs[0].id, code: "gaya-torsi", name: "Gaya dan Torsi", measurements: [{ code: "gaya", name: "Gaya" }, { code: "torsi", name: "Torsi" }] },
+  { laboratoryId: labs[0].id, code: "tekanan", name: "Tekanan", measurements: [] },
+  { laboratoryId: labs[1].id, code: "dimensi", name: "Dimensi", measurements: [] },
+  { laboratoryId: labs[2].id, code: "kelistrikan", name: "Kelistrikan", measurements: [] },
+];
+const fixtures = [
+  { id: "force", field: "massa", subscope: "gaya-torsi", measurement: "gaya", person: "7", year: "2026" },
+  { id: "torque", field: "massa", subscope: "gaya-torsi", measurement: "torsi", person: "8", year: "2026" },
+  { id: "pressure", field: "massa", subscope: "tekanan", measurement: "", person: "7", year: "2026" },
+  { id: "unknown", field: "massa", subscope: "unmapped", measurement: "", person: "7", year: "2026" },
+  { id: "length", field: "panjang", subscope: "dimensi", measurement: "", person: "9", year: "2026" },
+  { id: "electric", field: "kelistrikan", subscope: "kelistrikan", measurement: "", person: "10", year: "2026" },
+];
+const calls = [], errors = [];
+let failOptions = false;
+function people(rows) {
+  return [...new Set(rows.map(row => row.person))].map(id => ({ id, name: "Pelaksana uji " + id, events: rows.filter(row => row.person === id).length, instruments: rows.filter(row => row.person === id).length }));
+}
+const mock = createServer((request, response) => {
+  const url = new URL(request.url, apiURL), path = url.pathname.replace(/^\/main-portal/, "");
+  const profile = request.headers.cookie?.includes("filter_profile=tk") ? "tk" : "mrb";
+  function send(body, status = 200) {
+    response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    response.end(JSON.stringify(body));
+  }
+  if (path === "/api/auth/me") return send({ username: "ci-filter", displayName: "Akun uji filter", role: profile === "tk" ? "snsu_tk_director" : "snsu_mrb_director", profile, sessionExpiresAt: "2099-12-31T00:00:00Z" });
+  if (path === "/api/sistu/summary") {
+    if (failOptions) return send({ error: "Pilihan sublingkup belum dapat dimuat" }, 503);
+    const laboratories = labs.filter(lab => profile === "tk" ? lab.field === "kelistrikan" : lab.field !== "kelistrikan");
+    return send({ laboratories, years: [2025, 2026], subscopes: { options: options.filter(option => laboratories.some(lab => lab.id === option.laboratoryId)) } });
+  }
+  if (path !== "/api/table-view") return send({});
+  const q = url.searchParams;
+  calls.push(Object.fromEntries(q));
+  const base = fixtures.filter(row => (!q.get("field") || row.field === q.get("field")) && (!q.get("subscope") || row.subscope === q.get("subscope")) && (!q.get("measurement") || row.measurement === q.get("measurement")) && (q.get("year") === "0" || !q.get("year") || row.year === q.get("year")));
+  const rows = base.filter(row => !q.get("executorId") || row.person === q.get("executorId"));
+  const group = q.get("group") || "Bidang", count = rows.length;
+  const review = { events: count, instruments: count, repeatedInstruments: 0, frequency: count ? [{ events: 1, instruments: count }] : [], executors: people(rows), stages: [], personEventPairs: count, sharedEvents: 0, unidentifiedEvents: 0, boundedStageEvents: 0,
+    monthly: count ? [{ month: "2026-04", events: count }] : [], extensionBins: [{ label: "8–14", events: count }], medianExtensionDays: count ? 13 : null, extensionEvents: count, undatedEvents: 0, firstDate: count ? "2026-04-01" : "", lastDate: count ? "2026-04-01" : "", lastMonthPartial: false };
+  return send({ title: "Data uji filter", sourceLabel: "Fixture CI", dateLabel: "Tanggal kejadian", columns: [{ label: "No. Order", type: "text" }, { label: "Bidang", type: "text" }],
+    records: rows.map(row => ({ id: row.id, cells: ["CI-" + row.id, row.field], details: [{ label: "ID Permohonan", value: row.id }], sourceTable: "ci_fixture", sourceId: row.id })),
+    total: count, sourceTotal: count, page: 1, pageSize: 25, undated: 0, metrics: [], groups: [group], facets: [], numericFilters: [],
+    period: { label: q.get("year") === "0" ? "Semua tahun" : q.get("year") || "2026", years: ["2025", "2026"], basis: "Data uji" },
+    chart: { title: "Data uji filter", group, groupLabel: group, valueLabel: "catatan", type: "bar", currency: false, points: count ? [{ label: "Fixture terpilih", value: count }] : [] },
+    ...(q.get("view") === "deadlines" ? { postponementReview: review, postponementExecutors: people(base) } : {}),
+  });
+});
+
+let server, browser;
+try {
+  mkdirSync(evidence, { recursive: true });
+  cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
+  if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
+  await new Promise((resolve, reject) => { mock.once("error", reject); mock.listen(8080, "127.0.0.1", resolve); });
+  server = spawn(process.execPath, [".next/standalone/server.js"], { env: { ...process.env, PORT: "3401", HOSTNAME: "127.0.0.1", API_INTERNAL_URL: apiURL }, stdio: "inherit" });
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(appURL + "/login").then(response => response.ok).catch(() => false)) break;
+    if (i === 99 || server.exitCode !== null) throw new Error("Compiled portal did not start.");
+    await pause(200);
+  }
+  browser = await chromium.launch({ headless: true });
+  async function open(width, profile = "mrb", path = "/services/turnaround-time?year=2026&lab=massa") {
+    const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
+    await context.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }, { name: "filter_profile", value: profile, url: appURL }]);
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(appURL + path);
+    await page.waitForFunction(() => document.querySelector('[aria-label="Sublingkup layanan"]')?.disabled === false);
+    return page;
+  }
+  const apiResponse = (page, expected, action) => {
+    const waiting = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/table-view" && Object.entries(expected).every(([key, value]) => url.searchParams.get(key) === value);
+    });
+    return Promise.all([waiting, action()]).then(([response]) => { assert.equal(response.status(), 200); return response.json(); });
+  };
+  const control = (page, name) => page.getByRole("combobox", { name, exact: true });
+  async function expectEvents(page, count) {
+    await page.waitForFunction(expected => document.querySelector('[data-tat-executive] dl dd')?.textContent === String(expected), count);
+  }
+  async function settled(page) {
+    await page.waitForFunction(() => !document.querySelector('[aria-label="Pilihan layanan laboratorium"][aria-busy="true"]') && !document.querySelector('[data-director-analysis] [inert]'));
+    await page.evaluate(() => document.fonts.ready);
+  }
+  const desktop = await open(1440);
+  await expectEvents(desktop, 4);
+  assert.equal(await desktop.getByRole("combobox", { name: /Laboratorium/ }).count(), 1);
+  await apiResponse(desktop, { view: "deadlines", field: "massa", subscope: "gaya-torsi" }, () => control(desktop, "Sublingkup layanan").selectOption("gaya-torsi"));
+  await expectEvents(desktop, 2);
+  await apiResponse(desktop, { view: "deadlines", subscope: "gaya-torsi", measurement: "torsi" }, () => control(desktop, "Detail pengukuran layanan").selectOption("torsi"));
+  await desktop.waitForURL(url => url.searchParams.get("measurement") === "torsi");
+  await expectEvents(desktop, 1);
+  await settled(desktop);
+  await control(desktop, "Sublingkup layanan").focus();
+  await desktop.keyboard.press("Tab");
+  assert.equal(await desktop.evaluate(() => document.activeElement.getAttribute("aria-label")), "Detail pengukuran layanan");
+  await desktop.screenshot({ path: evidence + "/tat-desktop.png", fullPage: true, animations: "disabled" });
+  await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => control(desktop, "Pelaksana individu").selectOption("8"));
+  await desktop.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === "8");
+  assert.equal(new URL(desktop.url()).searchParams.get("subscope"), "gaya-torsi");
+  await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => desktop.getByRole("link", { name: /Lihat data/ }).first().click());
+  await desktop.waitForURL(url => /^postponed-/.test(url.searchParams.get("chart") || ""));
+  await desktop.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
+  await desktop.waitForURL(url => !url.searchParams.has("chart"));
+  await expectEvents(desktop, 1);
+  assert.equal(await control(desktop, "Detail pengukuran layanan").inputValue(), "torsi");
+  await apiResponse(desktop, { view: "deadlines", measurement: "torsi", year: "2025" }, () => control(desktop, "Tahun ringkasan").selectOption("2025"));
+  await desktop.waitForURL(url => url.searchParams.get("year") === "2025");
+  await expectEvents(desktop, 0);
+  await desktop.getByText("Tidak ada kejadian sesuai filter.").first().waitFor();
+  await apiResponse(desktop, { view: "deadlines", measurement: "torsi", year: "2026" }, () => control(desktop, "Tahun ringkasan").selectOption("2026"));
+  await desktop.waitForURL(url => url.searchParams.get("year") === "2026");
+  await expectEvents(desktop, 1);
+  await apiResponse(desktop, { view: "deadlines", field: "panjang" }, () => control(desktop, "Laboratorium layanan").selectOption("SNSU-PANJANG"));
+  await desktop.waitForURL(url => url.searchParams.get("lab") === "SNSU-PANJANG");
+  await expectEvents(desktop, 1);
+  for (const key of ["subscope", "measurement", "explore"]) assert.equal(new URL(desktop.url()).searchParams.has(key), false);
+  assert.equal(await control(desktop, "Detail pengukuran layanan").count(), 0);
+
+  const mobile = await open(390, "mrb", "/services/turnaround-time?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
+  await expectEvents(mobile, 1);
+  await settled(mobile);
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+  await mobile.screenshot({ path: evidence + "/tat-mobile.png", fullPage: true, animations: "disabled" });
+  await apiResponse(mobile, { view: "deadlines", subscope: "unmapped" }, () => control(mobile, "Sublingkup layanan").selectOption("unmapped"));
+  await mobile.waitForURL(url => url.searchParams.get("subscope") === "unmapped");
+  await expectEvents(mobile, 1);
+  assert.equal(new URL(mobile.url()).searchParams.has("measurement"), false);
+  const tk = await open(1280, "tk", "/services/turnaround-time?year=2026&lab=kelistrikan");
+  await expectEvents(tk, 1);
+  assert.equal(await control(tk, "Laboratorium layanan").locator("option").count(), 2);
+  await apiResponse(tk, { view: "deadlines", field: "kelistrikan", subscope: "kelistrikan" }, () => control(tk, "Sublingkup layanan").selectOption("kelistrikan"));
+  await tk.waitForURL(url => url.searchParams.get("subscope") === "kelistrikan");
+  await expectEvents(tk, 1);
+
+  for (const slug of ["certificate-issued", "backlog-rate", "operations"]) {
+    const page = await open(1440, "mrb", "/services/" + slug + "?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
+    await page.waitForFunction(() => !!document.querySelector('[data-chart][data-visual-type="metric"]'));
+    assert.equal(await control(page, "Detail pengukuran layanan").inputValue(), "torsi");
+    await settled(page);
+    await page.screenshot({ path: evidence + "/" + slug + "-desktop.png", fullPage: true, animations: "disabled" });
+    await apiResponse(page, { field: "massa", subscope: "gaya-torsi", measurement: "torsi", ...(slug === "certificate-issued" ? { view: "history" } : { view: "services" }) }, () => page.getByRole("link", { name: /Lihat data/ }).first().click());
+    await page.waitForURL(url => !!url.searchParams.get("chart"));
+    assert.equal(new URL(page.url()).searchParams.get("measurement"), "torsi");
+    await page.getByRole("link", { name: /Ringkasan / }).first().click();
+    await page.waitForURL(url => !url.searchParams.has("chart"));
+    assert.equal(new URL(page.url()).searchParams.get("subscope"), "gaya-torsi");
+  }
+  // Metadata failures remain visible and never masquerade as an empty scope.
+  failOptions = true;
+  const failed = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  await failed.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }]);
+  const failure = await failed.newPage();
+  await failure.goto(appURL + "/services/turnaround-time?lab=massa&year=2026&subscope=gaya-torsi");
+  await failure.getByRole("alert").filter({ hasText: "Pilihan sublingkup belum dapat dimuat" }).waitFor();
+  assert.equal(await control(failure, "Sublingkup layanan").isDisabled(), true);
+  await failure.screenshot({ path: evidence + "/metadata-error-mobile.png", fullPage: true, animations: "disabled" });
+  assert.deepEqual(errors, []);
+  writeFileSync(evidence + "/requests.json", JSON.stringify(calls, null, 2));
+  console.log("Compiled portal: scope/detail/person/year navigation, drilldowns, lab reset, unmapped/empty/error states, MRB/TK, keyboard and mobile checks passed.");
+} finally {
+  await browser?.close();
+  server?.kill();
+  mock.close();
+}

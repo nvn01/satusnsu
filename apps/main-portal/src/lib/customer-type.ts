@@ -1,3 +1,5 @@
+import { serviceSubscopeSupported } from "./service-subscopes.ts";
+
 export type CustomerType = "" | "external" | "internal" | "unknown";
 
 export function readCustomerType(params: Pick<URLSearchParams, "get">): CustomerType {
@@ -19,7 +21,7 @@ export function customerTypeSupported(source: Record<string, string | number>) {
 
 export function analysisCohortContext(source: Record<string, string | number>, context?: Record<string, string>) {
   const result: Record<string, string> = {};
-  if (["history", "services"].includes(String(source.view))) {
+  if (serviceSubscopeSupported(source)) {
     for (const key of ["subscope", "measurement"]) if (context?.[key]) result[key] = context[key];
   }
   if (customerTypeSupported(source) && context?.customerType) result.customerType = context.customerType;

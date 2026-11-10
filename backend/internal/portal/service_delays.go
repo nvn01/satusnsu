@@ -3,6 +3,8 @@ package portal
 import (
 	"errors"
 	"net/http"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type lateServiceRequest struct {
@@ -17,6 +19,13 @@ func (api *spartaAPI) delayedServiceTable(r *http.Request) (*tableData, int, err
 	year, field, err := explorationFilter(r.URL.Query(), 2017, true)
 	if err != nil {
 		return nil, 400, err
+	}
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if err != nil {
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			return nil, 400, err
+		}
+		return nil, 503, errors.New("Pemetaan sublingkup layanan belum dapat dimuat")
 	}
 	rows, err := api.db.Query(r.Context(), `WITH certificates AS (
 		SELECT permohonan_id,max(tanggal_pengesahan) authorized,
@@ -44,7 +53,7 @@ func (api *spartaAPI) delayedServiceTable(r *http.Request) (*tableData, int, err
 			return nil, 503, errors.New("Data layanan terlambat belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
-		if field == "" || item.Field == field {
+		if (field == "" || item.Field == field) && resolver.Match("REQUEST", item.ID) {
 			items = append(items, item)
 		}
 	}
@@ -63,7 +72,7 @@ func buildDelayedServiceTable(items []lateServiceRequest) *tableData {
 	}, []string{"Bidang", "Lama Keterlambatan", "Bulan", "Pola tanggal snapshot"})
 	data.DateCol = 5
 	data.SourceLabel = "SPARTA · permohonan kalibrasi dan sertifikat terhubung"
-	data.GrainNote = "Satu baris adalah satu alat yang sertifikat terakhirnya disahkan setelah target selesai terakhir yang tersimpan di SPARTA. Satu order bisa berisi beberapa alat. Pengelompokan memakai laboratorium; sublingkup belum tersedia sebagai data yang terhubung ke permohonan. Perubahan target sebelumnya dapat dilihat pada Tracking perubahan tenggat order."
+	data.GrainNote = "Satu baris adalah satu alat yang sertifikat terakhirnya disahkan setelah target selesai terakhir yang tersimpan di SPARTA. Satu order bisa berisi beberapa alat. Filter sublingkup dan detail pengukuran mengikuti pemetaan katalog kanonis pada permohonan yang sama. Perubahan target sebelumnya dapat dilihat pada Tracking perubahan tenggat order."
 	data.GrainNote += " Alat berarti entri alat pada satu permohonan, bukan alat fisik unik lintas pendaftaran. Tahun mengikuti pengesahan terakhir, berbeda dari tahun kejadian perubahan target. Selisih adalah hari kalender, bukan hari kerja/SLA resmi. Pola tanggal pengukuran memakai snapshot, bukan riwayat tahap atau bukti sebab/PIC keterlambatan. Selisih selesai ukur ke pengesahan hanya tersedia bila urutan tanggal valid, bukan durasi tahap pengesahan resmi. Permohonan tanpa sertifikat tidak otomatis sedang terbuka/terlambat dan tidak masuk kohort ini. Cutoff resmi snapshot belum tersedia; bukan pembaruan langsung atau cakupan tahun penuh."
 	data.GrainNote += " Target selesai SPARTA adalah batas pengesahan sertifikat."
 	for _, item := range items {

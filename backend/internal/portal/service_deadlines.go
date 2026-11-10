@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type deadlineEvent struct {
@@ -38,6 +40,13 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 	direction := r.URL.Query().Get("direction")
 	if direction != "" && direction != "postponed" {
 		return nil, 400, errors.New("Arah perubahan tidak valid")
+	}
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if err != nil {
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			return nil, 400, err
+		}
+		return nil, 503, errors.New("Pemetaan sublingkup layanan belum dapat dimuat")
 	}
 	rows, err := api.db.Query(r.Context(), `SELECT a.id::text,a.tabel_sumber,a.id_sumber,p.id::text,
 		COALESCE(p.nomor_pesanan,''),COALESCE(p.bidang_sumber,''),COALESCE(p.nama_alat,''),
@@ -85,7 +94,7 @@ func (api *spartaAPI) deadlineTable(r *http.Request) (*tableData, int, error) {
 			return nil, 503, errors.New("Penugasan sumber belum dapat dibaca")
 		}
 		item.Field = sourceField(item.Field)
-		if field == "" || item.Field == field {
+		if (field == "" || item.Field == field) && resolver.Match("REQUEST", item.RequestID) {
 			items = append(items, item)
 		}
 	}

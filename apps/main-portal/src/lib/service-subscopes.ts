@@ -3,6 +3,23 @@ import { changeSubscopeFilter } from "./sistu-subscopes.ts";
 export type SubscopePresentation = "combined" | "management" | "services";
 export const SERVICE_COMPARE_VALUE = "__compare";
 
+export function serviceSubscopePage(section: string, slug: string): boolean {
+  return section === "services" && ["laboratories", "turnaround-time", "certificate-issued", "certificates", "backlog-rate", "operations"].includes(slug);
+}
+
+// Only sources with canonical request/certificate attribution may receive this
+// filter. Workbook totals, survey answers and unrelated activities stay separate.
+export function serviceSubscopeSupported(source: Record<string, string | number>): boolean {
+  return ["history", "deadlines", "delays"].includes(String(source.view))
+    || source.view === "services" && !["materials", "request-outcomes"].includes(String(source.metric));
+}
+
+export function withServiceContext(href: string, context?: Record<string, string>): string {
+  const url = new URL(href, "https://portal.invalid");
+  for (const key of ["subscope", "measurement", "customerType"]) if (context?.[key]) url.searchParams.set(key, context[key]);
+  return url.pathname + url.search;
+}
+
 export function serviceFilterQuery(params: URLSearchParams | string, key: string, value: string): URLSearchParams {
   const comparing = key === "subscope" && value === SERVICE_COMPARE_VALUE;
   const next = changeSubscopeFilter(params, key, comparing ? "" : value);
@@ -11,6 +28,7 @@ export function serviceFilterQuery(params: URLSearchParams | string, key: string
   if (comparing) next.delete("chart");
   next.delete("explore");
   next.delete("scopeview");
+  next.delete("page");
   return next;
 }
 

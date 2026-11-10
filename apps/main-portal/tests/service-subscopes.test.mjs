@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext, serviceFilterQuery, SERVICE_COMPARE_VALUE, serviceComparisonSource, serviceComparisonHref } from "../src/lib/service-subscopes.ts";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext, serviceFilterQuery, SERVICE_COMPARE_VALUE, serviceComparisonSource, serviceComparisonHref, serviceSubscopePage, serviceSubscopeSupported, withServiceContext } from "../src/lib/service-subscopes.ts";
+import { analysisCohortContext } from "../src/lib/customer-type.ts";
+import { directorAnalysisSource } from "../src/lib/director-period.ts";
+const pagesSource = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
+const { pagesForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(pagesSource)).toString("base64"));
 
 test("director Sistu recap excludes service views while operational recap remains combined", () => {
   assert.deepEqual(subscopePresentationViews("management").map(([key]) => key), ["capabilities", "support"]);
@@ -106,4 +112,46 @@ test("subscope request drilldown preserves selected source period and canonical 
   params.delete("lab"); params.set("year", "0");
   assert.equal(serviceOrderSource(params).year, "0");
   assert.equal(serviceOrderSource(params).cohort, "registered");
+});
+
+test("shared scope controls cover request and certificate pages while sources without attribution stay unfiltered", () => {
+  for (const slug of ["laboratories", "turnaround-time", "certificate-issued", "certificates", "backlog-rate", "operations"]) assert.equal(serviceSubscopePage("services", slug), true, slug);
+  for (const [section, slug] of [["financial", "budget"], ["scientific", "recalibration"], ["services", "satisfaction-score"], ["services", "certificate-accuracy"], ["services", "rejections"]]) assert.equal(serviceSubscopePage(section, slug), false, slug);
+  const context = { subscope: "gaya-torsi", measurement: "torsi", customerType: "internal" };
+  for (const view of ["deadlines", "delays"]) {
+    assert.equal(serviceSubscopeSupported({ view }), true);
+    assert.deepEqual(analysisCohortContext({ view }, context), { subscope: "gaya-torsi", measurement: "torsi" });
+  }
+  assert.deepEqual(analysisCohortContext({ view: "services", metric: "service-stages" }, context), context);
+  for (const source of [{ view: "mrb" }, { view: "survey" }, { view: "validated" }, { view: "services", metric: "materials" }, { view: "services", metric: "request-outcomes" }]) assert.equal(serviceSubscopeSupported(source), false);
+});
+
+test("TAT source, drilldown and return retain scope and selected years for all executive profiles", () => {
+  const context = { subscope: "gaya-torsi", measurement: "torsi", document: "private" };
+  for (const [profile, scope] of [["mrb", "mrb"], ["tk", "tk"], ["deputy", "mrb"]]) {
+    const page = pagesForProfile(profile, scope).find(page => page.slug === "turnaround-time");
+    const option = page.charts.find(chart => chart.preview === "postponement-register");
+    const source = { ...directorAnalysisSource(option, "massa", "2025,2026"), ...analysisCohortContext(option.source, context) };
+    assert.equal(source.year, "0");
+    assert.equal(source.years, "2025,2026");
+    assert.equal(source.subscope, "gaya-torsi");
+    assert.equal(source.measurement, "torsi");
+    assert.equal(source.document, undefined);
+    const href = withServiceContext("/services/turnaround-time?year=2025%2C2026&lab=massa&chart=postponed-Bulan&explore=person-selection", context);
+    const query = new URL(href, "https://portal.invalid").searchParams;
+    for (const [key, value] of [["year", "2025,2026"], ["lab", "massa"], ["subscope", "gaya-torsi"], ["measurement", "torsi"], ["explore", "person-selection"]]) assert.equal(query.get(key), value);
+    assert.equal(query.has("document"), false);
+  }
+});
+
+test("scope changes clear person drilldowns and both page keys but retain year and customer cohort", () => {
+  const before = new URLSearchParams({ year: "2025,2026", lab: "massa", subscope: "gaya-torsi", measurement: "torsi", customerType: "internal", chart: "postponed-Bulan", explore: "person-selection", p: "9", page: "9" });
+  const parent = serviceFilterQuery(before, "subscope", "tekanan");
+  assert.equal(parent.get("subscope"), "tekanan");
+  for (const key of ["measurement", "explore", "p", "page"]) assert.equal(parent.has(key), false);
+  assert.equal(parent.get("chart"), "postponed-Bulan");
+  const other = serviceFilterQuery(before, "lab", "panjang");
+  for (const key of ["subscope", "measurement", "explore", "p", "page"]) assert.equal(other.has(key), false);
+  for (const key of ["year", "customerType"]) assert.equal(other.get(key), before.get(key));
+  assert.equal(serviceFilterQuery(before, "measurement", "gaya").get("subscope"), "gaya-torsi");
 });

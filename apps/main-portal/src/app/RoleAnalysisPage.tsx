@@ -21,8 +21,8 @@ import ServiceSubscopes from "./ServiceSubscopes";
 import CustomerCmcCoverage from "./CustomerCmcCoverage";
 import DirectorAnalysisFrame from "./DirectorAnalysisFrame";
 import { directorYear } from "../lib/director-period";
-import { analysisRoutePage } from "../lib/analysis-pages";
-import { serviceAnalysisContext } from "../lib/service-subscopes";
+import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
+import { serviceAnalysisContext, serviceSubscopePage } from "../lib/service-subscopes";
 import { customerTypeContext } from "../lib/customer-type";
 import QuickCustomerFilter from "./QuickCustomerFilter";
 import RecalibrationCalendar from "./RecalibrationCalendar";
@@ -51,9 +51,9 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (page.slug === "feedback-followup") return frame(<FeedbackFollowup key={JSON.stringify([scope, effective])} scope={scope} initial={effective} unifiedYear={unifiedYear} />);
   if (page.slug === "coverage" && user.profile !== "mrb") return <ExecutiveDashboard profile={user.profile} initialScope={scope} coverage />;
   const key = JSON.stringify([section, slug, effective, user.profile, params.get("customerType")]);
-  if (section === "services" && page.slug === "laboratories" && ["mrb", "tk", "deputy"].includes(user.profile)) return frame(<ServiceSubscopes key={key} filters={<QuickCustomerFilter />}>{field => page.charts.some(chart => chart.id === effective.chart)
-    ? <AnalysisDetail key={key + field} page={page} initial={{ ...effective, lab: field }} unifiedYear={unifiedYear} />
-    : <AnalysisOverview key={key + field} page={page} initialLab={field} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={serviceAnalysisContext(params)} />}</ServiceSubscopes>);
+  if (serviceSubscopePage(section, page.slug) && ["mrb", "tk", "deputy"].includes(user.profile)) return frame(<ServiceSubscopes key={key} path={analysisPath(page)} allowComparison={!!page.labEntry} filters={quickCustomerFilter ? <QuickCustomerFilter /> : undefined}>{field => page.charts.some(chart => chart.id === effective.chart)
+    ? <AnalysisDetail key={key + field + JSON.stringify(serviceAnalysisContext(params))} page={page} initial={{ ...effective, lab: field }} unifiedYear={unifiedYear} subscopeFilter />
+    : <AnalysisOverview key={key + field + JSON.stringify(serviceAnalysisContext(params))} page={page} initialLab={field} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={serviceAnalysisContext(params)} subscopeFilter />}</ServiceSubscopes>);
   const recalibrationOverview = user.profile === "mrb" && section === "scientific" && page.slug === "recalibration" && !page.charts.some(chart => chart.id === effective.chart);
   return frame(<>
     {page.slug === "cmc" && (user.profile === "lab" || !effective.chart) ? <section className={styles.page}><CmcInsights key={key} scope={scope} initial={effective} /></section> : page.slug === "rejections" ? <RequestOutcomes key={key} scope={scope} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} detail={effective.chart === REQUEST_OUTCOME_CHART} unifiedYear={unifiedYear} /> : page.charts.some(chart => chart.id === effective.chart) ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} quickCustomerFilter={quickCustomerFilter} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={quickCustomerFilter ? customerTypeContext(params) : undefined} quickCustomerFilter={quickCustomerFilter} />}

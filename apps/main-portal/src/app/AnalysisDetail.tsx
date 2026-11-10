@@ -11,13 +11,13 @@ import { hasPostponementSelection, postponementTableSelection, readPostponementS
 import { readMaintenanceFilters } from "../lib/maintenance-insights";
 import { readBudgetFilters } from "../lib/budget-insights";
 import { directorAnalysisSource, directorDetailPath, directorYear } from "../lib/director-period";
-import { serviceAnalysisContext } from "../lib/service-subscopes";
+import { serviceAnalysisContext, serviceSubscopeSupported } from "../lib/service-subscopes";
 import { analysisCohortContext, customerTypeContext, customerTypeSupported } from "../lib/customer-type";
 import QuickCustomerFilter from "./QuickCustomerFilter";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
 
-export default function AnalysisDetail({ page, initial, unifiedYear = false, quickCustomerFilter = false }: { page: AnalysisPage; initial: { chart: string; lab: string; year: string; snapshot: string; explore?: string; cmc?: string }; unifiedYear?: boolean; quickCustomerFilter?: boolean }) {
+export default function AnalysisDetail({ page, initial, unifiedYear = false, quickCustomerFilter = false, subscopeFilter = false }: { page: AnalysisPage; initial: { chart: string; lab: string; year: string; snapshot: string; explore?: string; cmc?: string }; unifiedYear?: boolean; quickCustomerFilter?: boolean; subscopeFilter?: boolean }) {
   const router = useRouter(), params = useSearchParams();
   const chart = page.charts.find(item => item.id === initial.chart)!;
   const scope = (chart.source.directorate ?? "mrb") as Directorate;
@@ -27,15 +27,15 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const years = analysisYears(chart);
   const year = unifiedYear ? directorYear(initial.year) : years.includes(initial.year) ? initial.year : "0";
   const [period, setPeriod] = useState<AnalysisPeriodData>();
-  const context = page.labEntry ? serviceAnalysisContext(params) : quickCustomerFilter ? customerTypeContext(params) : {};
-  const unsupportedContext = (context.subscope || context.measurement) && !["history", "services"].includes(String(chart.source.view)) || context.customerType && !customerTypeSupported(chart.source);
+  const context = page.labEntry || subscopeFilter ? serviceAnalysisContext(params) : quickCustomerFilter ? customerTypeContext(params) : {};
+  const unsupportedContext = (context.subscope || context.measurement) && !serviceSubscopeSupported(chart.source) || context.customerType && !customerTypeSupported(chart.source);
   const source = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context) };
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
   if (unifiedYear || page.slug === "turnaround-time" || page.periodYears) overviewQuery.set("year", year);
   if (hasPostponementSelection(selection)) overviewQuery.set("explore", JSON.stringify(selection));
-  if ((unifiedYear || page.labEntry || page.labFilter) && lab) overviewQuery.set("lab", lab);
+  if ((unifiedYear || page.labEntry || page.labFilter || subscopeFilter) && lab) overviewQuery.set("lab", lab);
   if (unifiedYear && params.get("form")) overviewQuery.set("form", params.get("form")!);
   if (unifiedYear && params.get("snapshot")) overviewQuery.set("snapshot", snapshot);
   if (chart.source.directorate !== undefined) overviewQuery.set("directorate", scope);
@@ -56,7 +56,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
     {page.slug === "cmc" && <nav className={styles.controls} aria-label="Jenis data CMC">{page.charts.map(option => <Link key={option.id} aria-current={option.id === chart.id ? "page" : undefined} href={unifiedYear ? directorDetailPath(page,option,lab,year) : analysisDetailPath(page,option,lab,year)}>{option.id === "mrb-cmc-count" ? "Jumlah CMC" : option.id === "cmc-published" ? "ID terbit KCDB" : "Pengajuan"}</Link>)}</nav>}
     {controls && <div className={styles.controls}>
       {!!phaseCharts.length && <label>Interval tanggal<select aria-label="Interval tanggal layanan" value={chart.id} onChange={event => { setPeriod(undefined); const next = new URLSearchParams(params); next.set("chart", event.target.value); next.delete("explore"); next.delete("p"); next.delete("page"); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}>{phaseCharts.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>}
-      {chart.labs && !chart.fixedLab && !page.labEntry && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
+      {chart.labs && !chart.fixedLab && !page.labEntry && !subscopeFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
       {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => updateScope("snapshot",event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
       {quickCustomerFilter && <QuickCustomerFilter />}

@@ -22,7 +22,8 @@ import { surveyFeedbackPreview } from "../lib/survey-feedback-preview";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorYear } from "../lib/director-period";
 import { type QuarterCoverage } from "../lib/quarter-insights";
-import { analysisCohortContext, customerTypeSupported, withCustomerType } from "../lib/customer-type";
+import { analysisCohortContext, customerTypeSupported } from "../lib/customer-type";
+import { serviceSubscopeSupported, withServiceContext } from "../lib/service-subscopes";
 import QuickCustomerFilter from "./QuickCustomerFilter";
 import styles from "./analysis-detail.module.css";
 
@@ -152,19 +153,21 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
   </article>;
 }
 
-export default function AnalysisOverview({ page, initialLab, initialYear = "2026", initialForm = "p19", initialSelection, unifiedYear = false, serviceContext, quickCustomerFilter = false }: { page: AnalysisPage; initialLab: string; initialYear?: string; initialForm?: string; initialSelection?: string; unifiedYear?: boolean; serviceContext?: Record<string, string>; quickCustomerFilter?: boolean }) {
+export default function AnalysisOverview({ page, initialLab, initialYear = "2026", initialForm = "p19", initialSelection, unifiedYear = false, serviceContext, quickCustomerFilter = false, subscopeFilter = false }: { page: AnalysisPage; initialLab: string; initialYear?: string; initialForm?: string; initialSelection?: string; unifiedYear?: boolean; serviceContext?: Record<string, string>; quickCustomerFilter?: boolean; subscopeFilter?: boolean }) {
   const router = useRouter(), params = useSearchParams();
   const scope = (page.charts[0]?.source.directorate ?? "mrb") as Directorate;
   const mrbLaboratories = laboratoriesFor(scope);
   const [lab, setLab] = useState(mrbLaboratories.some(item => item.field === initialLab) ? initialLab : "");
-  const scoped = page.labEntry || page.labFilter;
+  const scoped = page.labEntry || page.labFilter || subscopeFilter;
   const focused = unifiedYear || ["satisfaction-score", "turnaround-time"].includes(page.slug) || !!page.periodYears;
   const years = page.periodYears ?? (page.charts[0] ? analysisYears(page.charts[0]) : []);
   const [year, setYear] = useState(unifiedYear ? directorYear(initialYear) : initialYear === "0" || years.includes(initialYear) ? initialYear : "2026");
   const [form, setForm] = useState(["p19", "p10", "p9"].includes(initialForm) ? initialForm : "p19");
   const allGroups = unifiedYear ? directorOverviewGroups(page, scoped ? lab : "", year, form) : analysisOverviewGroups(page, scoped ? lab : "", year, form);
   const hasSubscope = !!(serviceContext?.subscope || serviceContext?.measurement);
-  const groups = allGroups.map(group => ({ ...group, charts: group.charts.filter(chart => (!hasSubscope || ["history", "services"].includes(String(chart.source.view))) && (!serviceContext?.customerType || customerTypeSupported(chart.source))) })).filter(group => group.charts.length);
+  const groups = allGroups.map(group => ({ ...group, charts: group.charts.filter(chart => (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source))) })).filter(group => group.charts.length);
+  const scopedSources = page.charts.filter(chart => chart.overview === false && (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source)));
+  const partialScope = hasSubscope && page.charts.some(chart => !serviceSubscopeSupported(chart.source));
   const pairedGroups = groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
   const chooseLab = (field: string) => {
     setLab(field);
@@ -185,15 +188,15 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     for (const key of ["p", "page", "explore"]) query.delete(key);
     router.replace(analysisPath(page) + "?" + query, { scroll: false });
   }
-  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}><PostponementExplorer page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
+  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}><PostponementExplorer page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && serviceContext === undefined && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>
-        {(page.labFilter || page.periodYears && !unifiedYear) && <div className={styles.controls}>
-          {page.labFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
+        {(page.labFilter && !subscopeFilter || page.periodYears && !unifiedYear) && <div className={styles.controls}>
+          {page.labFilter && !subscopeFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
           {quickCustomerFilter && <QuickCustomerFilter />}
           {focused && !unifiedYear && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => chooseYear(event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
           {page.slug === "satisfaction-score" && <label>Pola isian<select aria-label="Pola isian survei" value={form} onChange={event => { setForm(event.target.value); const query = new URLSearchParams({ year, form: event.target.value }); if (lab) query.set("lab", lab); router.replace(analysisPath(page) + "?" + query, { scroll: false }); }}><option value="p19">P1–P19</option><option value="p10">P1–P10</option><option value="p9">P1–P9</option></select></label>}
@@ -201,9 +204,10 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         {page.slug === "satisfaction-score" && <Link className={styles.back} href={`/services/feedback-followup?${new URLSearchParams({ year, ...(lab ? { lab } : {}) })}`}>Lihat tindak lanjut masukan layanan<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
+        {partialScope && <p className={styles.cohortLabel}>Sublingkup mengikuti pemetaan layanan. Rekap dan aktivitas yang belum mendukung pemetaan ini tidak ditampilkan selama filter aktif.</p>}
         <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(groups.length > 1 || group.label !== page.label) && <h2>{group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>)}</div>
         {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei dan masukan pelanggan</summary><div>{page.charts.filter(chart => chart.overview === false && chart.source.metric !== "scores").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
-        {page.slug === "certificate-issued" && <details className={styles.sourceDetails}><summary>Data pelaporan dan ekspor 2026</summary><div>{page.charts.filter(chart => chart.overview === false && (!serviceContext?.customerType || customerTypeSupported(chart.source))).map(chart => <Link key={chart.id} href={withCustomerType(analysisDetailPath(page, chart, lab, chart.source.view === "mrb" ? "0" : "2026"), serviceContext)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
+        {page.slug === "certificate-issued" && scopedSources.length > 0 && <details className={styles.sourceDetails}><summary>Data pelaporan dan ekspor 2026</summary><div>{scopedSources.map(chart => <Link key={chart.id} href={withServiceContext(analysisDetailPath(page, chart, lab, chart.source.view === "mrb" ? "0" : "2026"), serviceContext)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.slug === "turnaround-time" && <details className={styles.sourceDetails}><summary>Rincian alasan dan indikator layanan lainnya</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>
     </>}

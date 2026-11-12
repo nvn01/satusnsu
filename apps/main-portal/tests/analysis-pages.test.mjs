@@ -94,7 +94,14 @@ test("MRB CRM remains empty and Massa-only details belong exclusively to its lab
   assert.equal(crm.charts.length, 0);
   assert.match(crm.pending, /Certified Reference Material/);
   for (const page of analysisPages.filter(page => !page.labEntry)) {
-    assert.ok(page.charts.every(chart => chart.source.view !== "mrq" && !chart.fixedLab), page.slug);
+    for (const chart of page.charts) {
+      if (chart.source.metric === "service-standards") {
+        assert.equal(page.slug, "turnaround-time");
+        assert.equal(chart.fixedLab, "massa");
+        assert.equal(chart.source.field, "massa");
+        assert.equal(chart.overview, false);
+      } else assert.ok(chart.source.view !== "mrq" && !chart.fixedLab, page.slug);
+    }
   }
   for (const id of ["mrq-certificates", "mrq-executor", "mrq-order-customers"]) {
     assert.match(dashboardDestination({ view: "mrq", chartId: id }), /^\/services\/laboratories\?/);

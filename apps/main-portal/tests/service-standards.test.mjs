@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { serviceStandardCohort, serviceStandardHref, serviceStandardMode, serviceStandardOptions } from "../src/lib/service-standards.ts";
 import { analysisPages } from "../src/lib/analysis-pages.ts";
-import { pagesForProfile } from "../src/lib/executive-pages.ts";
 import { serviceSubscopeSupported } from "../src/lib/service-subscopes.ts";
 import { customerTypeSupported } from "../src/lib/customer-type.ts";
 import { recordTableColumns } from "../src/lib/record-table-layout.ts";
@@ -32,13 +31,9 @@ test("all standard drilldowns keep the Massa cohort and the selected reporting y
   }
 });
 
-test("pilot monitoring remains in TAT Massa without entering certificate population charts", () => {
+test("pilot monitoring remains in the Massa source scope of TAT", () => {
   assert.equal(analysisPages.find(page => page.slug === "turnaround-time").charts.filter(chart => chart.source.metric === "service-standards").length, 6);
-  for (const profile of ["mrb", "tk", "deputy"]) {
-    for (const page of pagesForProfile(profile).filter(page => page.slug.includes("certificate"))) {
-      assert.equal(page.charts.some(chart => chart.source.metric === "service-standards"), false);
-    }
-  }
+  assert.ok(serviceStandardOptions.every(chart => chart.fixedLab === "massa" && chart.source.field === "massa"));
 });
 
 test("the compact monitoring table keeps all three review stages visible", () => {

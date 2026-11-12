@@ -1,0 +1,299 @@
+package adminops
+
+import (
+	"bytes"
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+func reportHasOrders(report *Report, table string) bool {
+	if report == nil || report.SchemaOnly {
+		return false
+	}
+	for _, item := range report.Findings {
+		if item.Name == table && item.HasData {
+			return true
+		}
+	}
+	return false
+}
+
+func isV1Backup(report *Report) bool {
+	return reportHasOrders(report, v1RequestTable) && (report.Tables == 95 || report.Tables == 96)
+}
+
+func isV2Backup(report *Report) bool {
+	return reportHasOrders(report, "kalibrasi") && report.Tables == 128
+}
+
+func (h *Handler) availableBackupFile(key string) bool {
+	path, err := h.privatePath(key)
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func (h *Handler) availableV1Backup(ctx context.Context, tx pgx.Tx, id string) bool {
+	var state, key string
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT state,storage_key,inspection FROM operasi_data_pekerjaan WHERE id=$1::uuid FOR SHARE`, id).Scan(&state, &key, &raw)
+	var report Report
+	return err == nil && state == "INSPECTED" && json.Unmarshal(raw, &report) == nil && isV1Backup(&report) && h.availableBackupFile(key)
+}
+
+func (h *Handler) reconciliationBaselines(w http.ResponseWriter, r *http.Request, _ Actor) {
+	rows, err := h.db.Query(r.Context(), `SELECT id::text,filename,source_sha256,(inspection->>'tables')::integer,storage_key
+ FROM operasi_data_pekerjaan WHERE state='INSPECTED' AND inspection->>'tables' IN ('95','96')
+ AND inspection->'findings' @> '[{"name":"tb_pendaftarankalibrasi","hasData":true}]'::jsonb
+ ORDER BY created_at DESC,id DESC`)
+	if err != nil {
+		fail(w, 503, "BACKUP_LIST_UNAVAILABLE", "Daftar backup V1 belum tersedia")
+		return
+	}
+	defer rows.Close()
+	items := []previewBackup{}
+	for rows.Next() {
+		var backup previewBackup
+		if err := rows.Scan(&backup.ID, &backup.Name, &backup.Checksum, &backup.Tables, &backup.storageKey); err != nil {
+			fail(w, 503, "BACKUP_LIST_UNAVAILABLE", "Daftar backup V1 belum tersedia")
+			return
+		}
+		if h.availableBackupFile(backup.storageKey) {
+			items = append(items, backup)
+		}
+	}
+	if rows.Err() != nil {
+		fail(w, 503, "BACKUP_LIST_UNAVAILABLE", "Daftar backup V1 belum tersedia")
+		return
+	}
+	respond(w, 200, map[string]any{"items": items})
+}
+
+type reconciliationComparison struct {
+	Summary reconciliationSummary `json:"reconciliation"`
+}
+
+func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
+	var result reconciliationComparison
+	v1Contracts, err := reconciliationV1Catalog(v1.Tables)
+	if err != nil {
+		return extractionReport{}, result, err
+	}
+	v2Contracts, err := reconciliationV2Catalog()
+	if err != nil {
+		return extractionReport{}, result, err
+	}
+	v1Rows, _, err := h.readReconciliationBackup(ctx, v1, v1Contracts, v1PreviewTables)
+	if err != nil {
+		return extractionReport{}, result, fmt.Errorf("V1: %w", err)
+	}
+	v2Rows, report, err := h.readReconciliationBackup(ctx, v2, v2Contracts, v2PreviewTables)
+	if err != nil {
+		return report, result, fmt.Errorf("V2: %w", err)
+	}
+	for _, table := range []string{"kalibrasi_sertifikat", "kalibrasi_pelaksanaan"} {
+		for key := range v2Rows[table] {
+			if v2Rows["kalibrasi"][key] == nil {
+				return report, result, fmt.Errorf("%w: missing parent in %s", errSourceContract, table)
+			}
+		}
+	}
+	applicationIDs, err := reconciliationApplicationIDs(ctx, tx)
+	if err != nil {
+		return report, result, err
+	}
+	stages, observations, err := previewV2Monitoring(v2Rows)
+	if err != nil {
+		return report, result, err
+	}
+	result.Summary = reconciliationSummary{V1: v1, V2: v2, MonitoringRows: len(v2Rows["kalibrasi_monitoring"]), Counts: map[string]int{}}
+	orders := comparePreviewOrders(previewV1Orders(v1Rows), previewV2Orders(v2Rows, observations), applicationIDs, &result.Summary)
+	result.Summary.Pilot = summarizePreviewPilot(orders, stages)
+	for i, order := range orders {
+		if err := ctx.Err(); err != nil {
+			return report, result, err
+		}
+		result.Summary.Counts[order.Kind]++
+		payload, err := json.Marshal(order)
+		if err != nil {
+			return report, result, err
+		}
+		// The existing preview row key is a storage ordinal. V1/V2 keys and the
+		// existing application UUID remain explicit in the reconciliation payload.
+		ordinal := i + 1
+		if err := emit(extractedRow{Table: reconciliationTable, Key: int32(ordinal), Ordinal: ordinal, Data: payload}); err != nil {
+			return report, result, err
+		}
+	}
+	return report, result, nil
+}
+
+func reconciliationApplicationIDs(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+	rows, err := tx.Query(ctx, `SELECT id_sumber,id::text FROM permohonan_layanan WHERE sumber='SPARTA' AND tabel_sumber=$1`, v1RequestTable)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := map[string]string{}
+	for rows.Next() {
+		var key, id string
+		if err := rows.Scan(&key, &id); err != nil {
+			return nil, err
+		}
+		ids[key] = id
+	}
+	return ids, rows.Err()
+}
+
+func reconciliationError(err error) string {
+	if errors.Is(err, ErrInspectionLimit) {
+		return "Pasangan backup melampaui batas ekstraksi pratinjau."
+	}
+	return "Rekonsiliasi belum selesai. Periksa ketersediaan, checksum, struktur dan data kedua backup."
+}
+
+const reconciliationRowFilter = `candidate_id=$1::uuid AND source_table=$2
+ AND (NOT $3::boolean OR payload @> '{"pilot":true}'::jsonb)
+ AND ($4='' OR payload->>'kind'=$4)
+ AND ($5='' OR strpos(lower(concat_ws(' ', payload#>>'{v1,sourceId}',payload#>>'{v2,sourceId}',payload#>>'{v1,order}',payload#>>'{v2,order}',payload#>>'{v1,registration}',payload#>>'{v1,certificate}',payload#>>'{v2,certificate}')),lower($5))>0)`
+
+func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ Actor) {
+	id := r.PathValue("candidate")
+	if !validID(id) {
+		fail(w, 404, "PREVIEW_NOT_FOUND", "Pratinjau tidak ditemukan")
+		return
+	}
+	query := r.URL.Query()
+	kind, search := strings.ToLower(query.Get("kind")), strings.TrimSpace(query.Get("q"))
+	view, format := query.Get("view"), query.Get("format")
+	pilot := view == "monitoring"
+	if (view != "" && !pilot) || (format != "" && (format != "csv" || !pilot || kind != "" || search != "")) || len(search) > 128 || !containsWord(kind, []string{"", matchIdentical, matchConflict, matchV1Only, matchV2Only, matchUnclear}) {
+		fail(w, 400, "INVALID_RECONCILIATION_FILTER", "Filter pratinjau belum valid")
+		return
+	}
+	ctx := r.Context()
+	tx, err := h.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rekonsiliasi belum tersedia")
+		return
+	}
+	defer tx.Rollback(ctx)
+	var ready bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_calon WHERE id=$1::uuid AND adapter_version=$2 AND state='READY'
+ AND artifacts_expired_at IS NULL AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch()
+ AND baseline_revision=COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0) AND mapping_revision=admin_sparta_mapping_revision())`, id, reconciliationVersion).Scan(&ready)
+	if err != nil {
+		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rekonsiliasi belum tersedia")
+		return
+	}
+	if !ready {
+		fail(w, 409, "RECONCILIATION_NOT_READY", "Pratinjau belum siap atau perlu dibandingkan ulang")
+		return
+	}
+	args := []any{id, reconciliationTable, pilot, kind, search}
+	base := `SELECT payload FROM sparta_baris_calon WHERE ` + reconciliationRowFilter
+	if format == "csv" {
+		writePilotCSV(w, r, tx, base+` ORDER BY payload#>>'{v2,registered}',source_key`, args)
+		return
+	}
+	page, pageSize := pagination(r)
+	var total int
+	err = tx.QueryRow(ctx, `SELECT count(*) FROM sparta_baris_calon WHERE `+reconciliationRowFilter, args...).Scan(&total)
+	if err != nil {
+		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Jumlah order belum dapat dibaca")
+		return
+	}
+	orderBy := ` ORDER BY source_key`
+	if pilot {
+		orderBy = ` ORDER BY payload#>>'{v2,registered}',source_key`
+	}
+	rows, err := tx.Query(ctx, base+orderBy+` LIMIT $6 OFFSET $7`, append(args, pageSize, (page-1)*pageSize)...)
+	if err != nil {
+		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rincian order belum dapat dibaca")
+		return
+	}
+	defer rows.Close()
+	items := []json.RawMessage{}
+	for rows.Next() {
+		var row json.RawMessage
+		if rows.Scan(&row) != nil {
+			fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rincian order belum dapat dibaca")
+			return
+		}
+		items = append(items, row)
+	}
+	if rows.Err() != nil {
+		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rincian order belum dapat dibaca")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	respond(w, 200, map[string]any{"items": items, "total": total, "page": page, "pageSize": pageSize})
+}
+
+func writePilotCSV(w http.ResponseWriter, r *http.Request, tx pgx.Tx, query string, args []any) {
+	rows, err := tx.Query(r.Context(), query, args...)
+	if err != nil {
+		fail(w, 503, "MONITORING_EXPORT_UNAVAILABLE", "Ekspor pratinjau belum tersedia")
+		return
+	}
+	defer rows.Close()
+	var buffer bytes.Buffer
+	buffer.WriteString("\ufeff")
+	writer := csv.NewWriter(&buffer)
+	milestones := v2PreviewTables["kalibrasi_pelaksanaan"].columns[1:]
+	columns := append([]string{"ID kalibrasi V2", "Nomor order", "Tanggal daftar", "ID status SPARTA", "Status SPARTA"}, milestones...)
+	stageNames := []string{"Respons", "Pelaksanaan", "Penyeliaan", "Kalab", "Direktur"}
+	for _, name := range stageNames {
+		columns = append(columns, name+" · target", name+" · realisasi", name+" · status", name+" · ID monitoring V2")
+	}
+	_ = writer.Write(columns)
+	for rows.Next() {
+		var row reconciliationRow
+		if err := rows.Scan(&row); err != nil || row.V2 == nil {
+			fail(w, 503, "MONITORING_EXPORT_UNAVAILABLE", "Ekspor pratinjau belum tersedia")
+			return
+		}
+		order := row.V2
+		values := []string{order.SourceID, csvPreviewText(order.Order), order.Registered, order.StatusCode, csvPreviewText(order.SourceStatus)}
+		for _, field := range milestones {
+			values = append(values, order.Milestones[field])
+		}
+		observations := make([]string, 4*len(stageNames))
+		for _, item := range order.Monitoring {
+			if item.Stage < 1 || item.Stage > len(stageNames) {
+				fail(w, 503, "MONITORING_EXPORT_UNAVAILABLE", "Ekspor pratinjau belum tersedia")
+				return
+			}
+			index := (item.Stage - 1) * 4
+			copy(observations[index:], []string{strconv.Itoa(item.Target), strconv.Itoa(item.Realization), item.Status, item.SourceID})
+		}
+		_ = writer.Write(append(values, observations...))
+	}
+	writer.Flush()
+	if rows.Err() != nil || writer.Error() != nil {
+		fail(w, 503, "MONITORING_EXPORT_UNAVAILABLE", "Ekspor pratinjau belum tersedia")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="sparta-v2-monitoring-massa.csv"`)
+	_, _ = w.Write(buffer.Bytes())
+}
+
+func csvPreviewText(value string) string {
+	if value != "" && strings.ContainsRune("=+-@", rune(value[0])) {
+		return "'" + value
+	}
+	return value
+}

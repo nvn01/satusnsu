@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { adminBytes, adminDate, adminErrorMessage, adminFileError, adminHasCompleteReport, adminJobActive, adminJobRetryable, adminProgress } from "../src/lib/admin-data.ts";
+import { adminBytes, adminDate, adminErrorMessage, adminFileError, adminHasCompleteReport, adminJobActive, adminJobRetryable, adminProgress, adminSpartaLayout } from "../src/lib/admin-data.ts";
 
 test("SQL selection accepts the real backup size, rejects empty or unsupported files and waits for a server limit", () => {
   const sample = { name: "db_sparta_230926.sql", size: 49_650_370 };
@@ -40,6 +40,14 @@ test("source times remain unknown when absent and byte zero is retained", () => 
   assert.equal(adminBytes(0), "0 byte");
   assert.equal(adminBytes(null), "Belum diketahui");
   assert.match(adminBytes(49_650_370), /47,35 MiB/);
+});
+test("reconciliation layout follows inspected table shape and order data", () => {
+  const v2 = { tables: 128, findings: [{ name: "kalibrasi", hasData: true }] };
+  const v1 = { tables: 96, findings: [{ name: "tb_pendaftarankalibrasi", hasData: true }] };
+  assert.equal(adminSpartaLayout(v2), "v2");
+  assert.equal(adminSpartaLayout(v1), "v1-expanded");
+  assert.equal(adminSpartaLayout({ ...v1, tables: 95 }), "legacy");
+  assert.equal(adminSpartaLayout({ ...v2, findings: [] }), "legacy");
 });
 test("diagnostics use only valid UUID references from the response header or safe body fallback", () => {
   const header = "01234567-89ab-4cde-8123-456789abcdef";

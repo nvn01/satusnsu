@@ -403,7 +403,8 @@ model AdminDataJob {
   creator        User?            @relation("AdminDataCreator", fields: [creatorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   executionActor User?            @relation("AdminDataExecutor", fields: [executionActorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   events         AdminDataEvent[]
-  candidates     SpartaCandidate[]
+  candidates     SpartaCandidate[] @relation("SpartaCandidateUpload")
+  comparisons    SpartaCandidate[] @relation("SpartaCandidateV1Upload")
 
   @@unique([operationType, adapterVersion, sourceSha256], map: "operasi_data_pekerjaan_identity_key")
   @@index([state, leaseUntil, createdAt], map: "operasi_data_pekerjaan_claim_idx")
@@ -952,6 +953,7 @@ model ImportBatch {
 model SpartaCandidate {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   uploadId String @map("upload_id") @db.Uuid
+  v1UploadId String? @map("v1_upload_id") @db.Uuid
   adapterVersion String @map("adapter_version") @db.VarChar(64)
   requestId String @unique @map("request_id") @db.Uuid
   baselineBatchId String? @map("baseline_batch_id") @db.Uuid
@@ -974,7 +976,8 @@ model SpartaCandidate {
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
   finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
   artifactsExpiredAt DateTime? @map("artifacts_expired_at") @db.Timestamptz(6)
-  upload AdminDataJob @relation(fields:[uploadId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  upload AdminDataJob @relation("SpartaCandidateUpload",fields:[uploadId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  v1Upload AdminDataJob? @relation("SpartaCandidateV1Upload",fields:[v1UploadId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   baseline ImportBatch? @relation(fields:[baselineBatchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   creator User? @relation(fields:[creatorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
   rows SpartaCandidateRow[]
@@ -984,6 +987,7 @@ model SpartaCandidate {
   // SQL-only partial unique index enforces one active candidate per upload.
   @@index([state,leaseUntil,createdAt],map:"sparta_calon_claim_idx")
   @@index([uploadId,createdAt(sort:Desc)],map:"sparta_calon_upload_idx")
+  @@index([v1UploadId],map:"sparta_calon_v1_upload_idx")
   @@map("sparta_calon")
 }
 

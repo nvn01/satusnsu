@@ -17,6 +17,7 @@ import (
 type Candidate struct {
 	ID               string          `json:"id"`
 	UploadID         string          `json:"uploadId"`
+	V1UploadID       *string         `json:"v1UploadId"`
 	Adapter          string          `json:"adapter"`
 	State            string          `json:"state"`
 	Phase            string          `json:"phase"`
@@ -54,11 +55,11 @@ type DatasetDiff struct {
 	IdentityKind string `json:"identityKind"`
 }
 
-const candidateColumns = `id::text,upload_id::text,adapter_version,state,phase,attempt,processed_rows,baseline_batch_id::text,baseline_revision,mapping_revision,extraction,comparison,error_code,error_message,created_at,updated_at,finished_at`
+const candidateColumns = `id::text,upload_id::text,v1_upload_id::text,adapter_version,state,phase,attempt,processed_rows,baseline_batch_id::text,baseline_revision,mapping_revision,extraction,comparison,error_code,error_message,created_at,updated_at,finished_at`
 
 func scanCandidate(row interface{ Scan(...any) error }) (Candidate, error) {
 	var c Candidate
-	err := row.Scan(&c.ID, &c.UploadID, &c.Adapter, &c.State, &c.Phase, &c.Attempt, &c.Processed, &c.BaselineBatchID, &c.BaselineRevision, &c.MappingRevision, &c.Extraction, &c.Comparison, &c.ErrorCode, &c.ErrorMessage, &c.CreatedAt, &c.UpdatedAt, &c.FinishedAt)
+	err := row.Scan(&c.ID, &c.UploadID, &c.V1UploadID, &c.Adapter, &c.State, &c.Phase, &c.Attempt, &c.Processed, &c.BaselineBatchID, &c.BaselineRevision, &c.MappingRevision, &c.Extraction, &c.Comparison, &c.ErrorCode, &c.ErrorMessage, &c.CreatedAt, &c.UpdatedAt, &c.FinishedAt)
 	return c, err
 }
 func decodeAction(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -85,12 +86,17 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 	var in struct {
 		RequestID  string `json:"requestId"`
 		Revalidate bool   `json:"revalidate"`
+		V1UploadID string `json:"v1UploadId"`
 	}
 	if !decodeAction(w, r, &in) {
 		return
 	}
 	if !validID(in.RequestID) {
 		fail(w, 400, "INVALID_REQUEST_ID", "Referensi tindakan tidak valid")
+		return
+	}
+	if in.V1UploadID != "" && (!validID(in.V1UploadID) || in.V1UploadID == id) {
+		fail(w, 400, "INVALID_BACKUP_PAIR", "Pilih backup V1 yang berbeda dari backup V2")
 		return
 	}
 	tx, e := h.db.Begin(r.Context())
@@ -109,7 +115,7 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 	}
 	c, e := scanCandidate(tx.QueryRow(r.Context(), `SELECT `+candidateColumns+` FROM sparta_calon WHERE request_id=$1::uuid`, in.RequestID))
 	if e == nil {
-		if c.UploadID != id {
+		if c.UploadID != id || stringOrEmpty(c.V1UploadID) != in.V1UploadID {
 			fail(w, 409, "IDEMPOTENCY_CONFLICT", "Referensi tindakan sudah dipakai untuk pekerjaan lain")
 			return
 		}
@@ -128,21 +134,29 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 		return
 	}
 	var state, key string
-	var schemaOnly bool
-	e = tx.QueryRow(r.Context(), `SELECT state,storage_key,COALESCE((inspection->>'schemaOnly')::boolean,false) FROM operasi_data_pekerjaan WHERE id=$1::uuid FOR SHARE`, id).Scan(&state, &key, &schemaOnly)
-	if e != nil || state != "INSPECTED" || schemaOnly {
+	var rawReport []byte
+	e = tx.QueryRow(r.Context(), `SELECT state,storage_key,inspection FROM operasi_data_pekerjaan WHERE id=$1::uuid FOR SHARE`, id).Scan(&state, &key, &rawReport)
+	var report Report
+	if e != nil || state != "INSPECTED" || json.Unmarshal(rawReport, &report) != nil || report.SchemaOnly {
 		fail(w, 409, "INSPECTION_REQUIRED", "Selesaikan pemeriksaan backup yang berisi struktur dan data terlebih dahulu")
 		return
 	}
-	path, e := h.privatePath(key)
-	if e == nil {
-		_, e = os.Stat(path)
+	adapter := extractionVersion
+	if in.V1UploadID != "" {
+		if !isV2Backup(&report) || !h.availableV1Backup(r.Context(), tx, in.V1UploadID) {
+			fail(w, 409, "INVALID_BACKUP_PAIR", "Pilih backup V2 dan backup V1 yang telah diperiksa dan masih tersedia")
+			return
+		}
+		adapter = reconciliationVersion
+	} else if isV2Backup(&report) || isV1Backup(&report) && report.Tables == 96 {
+		fail(w, 409, "BACKUP_PAIR_REQUIRED", "Buka pratinjau pada backup V2 dan pilih backup V1 sebagai pembanding")
+		return
 	}
-	if e != nil {
+	if !h.availableBackupFile(key) {
 		fail(w, 409, "FILE_UNAVAILABLE", "File sumber sudah tidak tersedia. Unggah ulang file yang sama.")
 		return
 	}
-	c, e = scanCandidate(tx.QueryRow(r.Context(), `SELECT `+candidateColumns+` FROM sparta_calon WHERE upload_id=$1::uuid AND artifacts_expired_at IS NULL AND adapter_version=$2 AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch() AND baseline_revision=COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0) AND mapping_revision=admin_sparta_mapping_revision() AND (state IN('QUEUED','RUNNING') OR (NOT $3 AND state IN('READY','BLOCKED'))) ORDER BY created_at DESC LIMIT 1`, id, extractionVersion, in.Revalidate))
+	c, e = scanCandidate(tx.QueryRow(r.Context(), `SELECT `+candidateColumns+` FROM sparta_calon WHERE upload_id=$1::uuid AND artifacts_expired_at IS NULL AND adapter_version=$2 AND v1_upload_id IS NOT DISTINCT FROM NULLIF($4,'')::uuid AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch() AND baseline_revision=COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0) AND mapping_revision=admin_sparta_mapping_revision() AND (state IN('QUEUED','RUNNING') OR (NOT $3 AND state IN('READY','BLOCKED'))) ORDER BY created_at DESC LIMIT 1`, id, adapter, in.Revalidate, in.V1UploadID))
 	if e == nil {
 		respond(w, 200, map[string]any{"candidate": c})
 		return
@@ -152,9 +166,9 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 		return
 	}
 	cid := newID()
-	_, e = tx.Exec(r.Context(), `INSERT INTO sparta_calon(id,upload_id,adapter_version,request_id,baseline_batch_id,baseline_revision,mapping_revision,state,phase,creator_id) VALUES($1::uuid,$2::uuid,$3,$4::uuid,admin_sparta_active_batch(),COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0),admin_sparta_mapping_revision(),'QUEUED','extracting',$5::uuid)`, cid, id, extractionVersion, in.RequestID, a.ID)
+	_, e = tx.Exec(r.Context(), `INSERT INTO sparta_calon(id,upload_id,adapter_version,request_id,baseline_batch_id,baseline_revision,mapping_revision,state,phase,creator_id,v1_upload_id) VALUES($1::uuid,$2::uuid,$3,$4::uuid,admin_sparta_active_batch(),COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0),admin_sparta_mapping_revision(),'QUEUED','extracting',$5::uuid,NULLIF($6,'')::uuid)`, cid, id, adapter, in.RequestID, a.ID, in.V1UploadID)
 	if e == nil {
-		e = audit(r.Context(), tx, a.ID, "admin_data.preview", id, map[string]string{"candidateId": cid, "adapter": extractionVersion})
+		e = audit(r.Context(), tx, a.ID, "admin_data.preview", id, map[string]string{"candidateId": cid, "adapter": adapter, "v1UploadId": in.V1UploadID})
 	}
 	if e == nil {
 		e = addEvent(r.Context(), tx, id, a.ID, "admin_data.preview", "QUEUED", "extracting", "Pratinjau data dijadwalkan; sumber aktif tetap dipakai", map[string]string{"candidateId": cid})
@@ -256,11 +270,18 @@ func (h *Handler) claimCandidate(ctx context.Context, owner string) (string, err
 func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	ctx, cancel := context.WithTimeout(parent, 10*time.Minute)
 	defer cancel()
-	var upload, key, want string
+	var source, v1 previewBackup
+	var adapter string
 	var sourceBytes int64
-	if h.db.QueryRow(ctx, `SELECT j.id::text,j.storage_key,j.source_sha256,j.size_bytes FROM sparta_calon c JOIN operasi_data_pekerjaan j ON j.id=c.upload_id WHERE c.id=$1::uuid AND c.state='RUNNING' AND c.lease_owner=$2`, id, owner).Scan(&upload, &key, &want, &sourceBytes) != nil {
+	if h.db.QueryRow(ctx, `SELECT j.id::text,j.storage_key,j.source_sha256,j.filename,COALESCE((j.inspection->>'tables')::integer,0),c.adapter_version,
+ COALESCE(v.id::text,''),COALESCE(v.storage_key,''),COALESCE(v.source_sha256,''),COALESCE(v.filename,''),COALESCE((v.inspection->>'tables')::integer,0),j.size_bytes+COALESCE(v.size_bytes,0)
+ FROM sparta_calon c JOIN operasi_data_pekerjaan j ON j.id=c.upload_id LEFT JOIN operasi_data_pekerjaan v ON v.id=c.v1_upload_id
+ WHERE c.id=$1::uuid AND c.state='RUNNING' AND c.lease_owner=$2`, id, owner).Scan(
+		&source.ID, &source.storageKey, &source.Checksum, &source.Name, &source.Tables, &adapter,
+		&v1.ID, &v1.storageKey, &v1.Checksum, &v1.Name, &v1.Tables, &sourceBytes) != nil {
 		return
 	}
+	upload := source.ID
 	heartbeatDone := make(chan struct{})
 	defer close(heartbeatDone)
 	go func() {
@@ -315,38 +336,44 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 		chunkBytes = 0
 		return err
 	}
+	last := time.Time{}
+	emit := func(row extractedRow) error {
+		chunk = append(chunk, []any{id, row.Table, row.Key, row.Ordinal, row.Data})
+		chunkBytes += len(row.Data)
+		total++
+		if len(chunk) >= 500 || chunkBytes >= 2<<20 {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+		if time.Since(last) > time.Second {
+			last = time.Now()
+			_, err := h.db.Exec(ctx, `UPDATE sparta_calon SET processed_rows=$2,updated_at=now() WHERE id=$1::uuid AND state='RUNNING' AND lease_owner=$3`, id, total, owner)
+			return err
+		}
+		return nil
+	}
 	var report extractionReport
-	if e == nil {
-		path, pathErr := h.privatePath(key)
+	var comparison any
+	if e == nil && adapter == reconciliationVersion {
+		report, comparison, e = h.buildReconciliation(ctx, tx, v1, source, emit)
+	} else if e == nil && adapter == extractionVersion {
+		path, pathErr := h.privatePath(source.storageKey)
 		e = pathErr
 		if e == nil {
 			var f *os.File
 			f, e = os.Open(path)
 			if e == nil {
 				digest := sha256.New()
-				last := time.Time{}
-				report, e = extractSparta(ctx, io.TeeReader(f, digest), func(row extractedRow) error {
-					chunk = append(chunk, []any{id, row.Table, row.Key, row.Ordinal, row.Data})
-					chunkBytes += len(row.Data)
-					total++
-					if len(chunk) >= 500 || chunkBytes >= 2<<20 {
-						if err := flush(); err != nil {
-							return err
-						}
-					}
-					if time.Since(last) > time.Second {
-						last = time.Now()
-						_, err := h.db.Exec(ctx, `UPDATE sparta_calon SET processed_rows=$2,updated_at=now() WHERE id=$1::uuid AND state='RUNNING' AND lease_owner=$3`, id, total, owner)
-						return err
-					}
-					return nil
-				}, nil)
+				report, e = extractSparta(ctx, io.TeeReader(f, digest), emit, nil)
 				_ = f.Close()
-				if e == nil && hex.EncodeToString(digest.Sum(nil)) != want {
+				if e == nil && hex.EncodeToString(digest.Sum(nil)) != source.Checksum {
 					e = errSourceContract
 				}
 			}
 		}
+	} else if e == nil {
+		e = errSourceContract
 	}
 	if e == nil {
 		e = flush()
@@ -354,13 +381,16 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	if parent.Err() != nil {
 		return
 	}
-	var comparison any
-	if e == nil {
+	if e == nil && adapter == extractionVersion {
 		comparison, e = h.compareCandidate(ctx, tx, id, report)
 	}
 	if e != nil {
 		_ = tx.Rollback(context.Background())
-		h.finishCandidateFailure(id, upload, owner, extractionError(e))
+		message := extractionError(e)
+		if adapter == reconciliationVersion {
+			message = reconciliationError(e)
+		}
+		h.finishCandidateFailure(id, upload, owner, message)
 		return
 	}
 	raw, _ := json.Marshal(report)

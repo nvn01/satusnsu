@@ -502,7 +502,7 @@ func (h *Handler) cleanupFile(ctx context.Context, entry os.DirEntry) {
 		return
 	}
 	var protected bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_calon WHERE upload_id=$1::uuid AND state IN('QUEUED','RUNNING')) OR EXISTS(SELECT 1 FROM batch_impor b JOIN operasi_data_pekerjaan j ON lower(b.checksum_berkas)=j.source_sha256 WHERE j.id=$1::uuid AND b.id=admin_sparta_active_batch())`, id).Scan(&protected); err != nil || protected {
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_calon WHERE $1::uuid IN(upload_id,v1_upload_id) AND state IN('QUEUED','RUNNING')) OR EXISTS(SELECT 1 FROM batch_impor b JOIN operasi_data_pekerjaan j ON lower(b.checksum_berkas)=j.source_sha256 WHERE j.id=$1::uuid AND b.id=admin_sparta_active_batch())`, id).Scan(&protected); err != nil || protected {
 		return
 	}
 	settings, settingsErr := h.settings(ctx, tx)

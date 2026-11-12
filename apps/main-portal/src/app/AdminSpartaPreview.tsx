@@ -2,23 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { adminDate, adminErrorMessage, adminStatus, adminTone, type AdminCandidate, type AdminDatasetDiff, type AdminValidation } from "../lib/admin-data";
+import { adminDate, adminSpartaLayout, adminStatus, adminTone, readAdminPreview as read, type AdminCandidate, type AdminDatasetDiff, type AdminImport, type AdminValidation, type SpartaPreviewBackup } from "../lib/admin-data";
 import styles from "./admin-data.module.css";
 import { CandidateActions } from "./AdminSpartaActions";
+import AdminSpartaReconciliation from "./AdminSpartaReconciliation";
 
 const endpoint = "/api/admin-data";
 const number = (value: number) => value.toLocaleString("id-ID");
 type Preview = { candidate: AdminCandidate; validations: AdminValidation[] };
 type RowChange = { key: number; kind: string; fields: { field: string; before: unknown; after: unknown; redacted: boolean }[] };
 
-async function read<T>(response: Response): Promise<T> {
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(adminErrorMessage(data?.error || "Tindakan belum dapat diselesaikan.", response.headers.get("X-Request-ID"), data));
-  if (!data) throw new Error("Hasil belum dapat dibaca.");
-  return data as T;
-}
-
-export default function AdminSpartaPreview({ uploadId, candidateId, onChange }: { uploadId: string; candidateId?: string; onChange: () => void }) {
+export default function AdminSpartaPreview({ uploadId, candidateId, report, onChange }: { uploadId: string; candidateId?: string; report: NonNullable<AdminImport["report"]>; onChange: () => void }) {
+  const layout = adminSpartaLayout(report);
+  const isV2 = layout === "v2";
   const [created, setCreated] = useState<string | null>(null);
   const id = created || candidateId;
   const [resource, setResource] = useState<{ id: string; data: Preview | null; error: string }>({ id: "", data: null, error: "" });
@@ -29,9 +25,21 @@ export default function AdminSpartaPreview({ uploadId, candidateId, onChange }: 
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState("");
   const [diff, setDiff] = useState<{ table: string; items: RowChange[]; error: string }>({ table: "", items: [], error: "" });
-  const request = useRef<string | null>(null);
+  const [baselines, setBaselines] = useState<SpartaPreviewBackup[] | null>(null);
+  const [baselineError, setBaselineError] = useState("");
+  const [choice, setChoice] = useState<string | null>(null);
+  const request = useRef<{ signature: string; id: string } | null>(null);
   const mutation = useRef<AbortController | null>(null);
   useEffect(() => () => mutation.current?.abort(), []);
+  useEffect(() => {
+    if (!isV2) return;
+    const controller = new AbortController();
+    void apiFetch(`${endpoint}/reconciliation/baselines`, { cache: "no-store", signal: controller.signal })
+      .then(read<{ items: SpartaPreviewBackup[] }>)
+      .then(data => { if (!controller.signal.aborted) { setBaselines(data.items); setBaselineError(""); } })
+      .catch(cause => { if (!controller.signal.aborted) setBaselineError(cause instanceof Error ? cause.message : "Daftar backup V1 belum tersedia."); });
+    return () => controller.abort();
+  }, [isV2, refresh]);
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
@@ -65,10 +73,13 @@ export default function AdminSpartaPreview({ uploadId, candidateId, onChange }: 
   async function prepare(revalidate: boolean) {
     if (mutation.current) return;
     const controller = new AbortController(); mutation.current = controller;
-    if (!request.current) request.current = crypto.randomUUID();
+    const signature = `${uploadId}:${selectedV1}:${revalidate}`;
+    const pending = request.current;
+    const requestId = pending?.signature === signature ? pending.id : crypto.randomUUID();
+    request.current = { signature, id: requestId };
     setBusy(true); setError("");
     try {
-      const data = await read<{ candidate: AdminCandidate }>(await apiFetch(`${endpoint}/imports/${uploadId}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: request.current, revalidate }), signal: controller.signal }));
+      const data = await read<{ candidate: AdminCandidate }>(await apiFetch(`${endpoint}/imports/${uploadId}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, revalidate, ...(isV2 ? { v1UploadId: selectedV1 } : {}) }), signal: controller.signal }));
       if (!controller.signal.aborted) { setCreated(data.candidate.id); setSelected(""); setResource({ id: data.candidate.id, data: { candidate: data.candidate, validations: [] }, error: "" }); request.current = null; setRefresh(value => value + 1); onChange(); }
     } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Pratinjau belum dapat dimulai."); }
     finally { if (!controller.signal.aborted) { setBusy(false); mutation.current = null; } }
@@ -82,21 +93,33 @@ export default function AdminSpartaPreview({ uploadId, candidateId, onChange }: 
   }
   const data = resource.id === id ? resource.data : null;
   const candidate = data?.candidate;
+  const selectedV1 = choice ?? candidate?.v1UploadId ?? "";
+  const canCompare = !isV2 || !!baselines?.some(item => item.uploadId === selectedV1);
   const active = candidate?.state === "QUEUED" || candidate?.state === "RUNNING";
   const datasets = (candidate?.comparison.datasets || []).filter(row => row.table.toLowerCase().includes(query.toLowerCase()));
   const pageCount = Math.max(1, Math.ceil(datasets.length / 12));
   const currentPage = Math.min(page, pageCount);
   const completed = candidate && ["READY", "BLOCKED"].includes(candidate.state);
+  if (layout === "v1-expanded") return <p className={styles.notice}>Backup V1 dengan 96 tabel tersedia sebagai pembanding. Buka Pratinjau pada backup V2 untuk memilih pasangan.</p>;
   return <section aria-label="Pratinjau pembaruan SPARTA">
-    <div className={styles.previewToolbar}><div>{candidate ? <><span className={styles.status} data-tone={adminTone(candidate.state)}>{adminStatus(candidate.state)}</span><small className={styles.subtle}>Diperiksa {adminDate(candidate.updatedAt)}</small></> : <p className={styles.subtle}>Bandingkan backup dengan sumber aktif sebelum memperbarui data.</p>}</div>
-      <button type="button" className={!id ? styles.primary : undefined} disabled={busy || !!active} onClick={() => void prepare(!!id)}>{busy ? "Menyimpan…" : id ? "Bandingkan ulang" : "Bandingkan data"}</button>
+    {isV2 ? <>
+      <label className={styles.search}>Backup pembanding V1<select value={selectedV1} disabled={busy || !!active || !baselines?.length} onChange={event => setChoice(event.target.value)}>
+        <option value="">{baselines ? "Pilih backup V1" : "Memuat backup V1…"}</option>
+        {selectedV1 && !baselines?.some(item => item.uploadId === selectedV1) ? <option value={selectedV1}>Backup sebelumnya perlu diunggah ulang</option> : null}
+        {baselines?.map(item => <option key={item.uploadId} value={item.uploadId}>{item.name} · {item.tables} tabel · {item.checksum.slice(0, 8)}</option>)}
+      </select></label>
+      {baselineError ? <p role="alert" className={styles.error}>{baselineError}</p> : baselines && !baselines.length ? <p className={styles.notice}>Unggah dan periksa backup V1 melalui Pembaruan Data.</p> : null}
+    </> : null}
+    <div className={styles.previewToolbar}><div>{candidate ? <><span className={styles.status} data-tone={adminTone(candidate.state)}>{adminStatus(candidate.state)}</span><small className={styles.subtle}>Diperiksa {adminDate(candidate.updatedAt)}</small></> : <p className={styles.subtle}>{isV2 ? "Cocokkan identitas dan tanggal order dari kedua backup." : "Bandingkan backup dengan sumber aktif sebelum memperbarui data."}</p>}</div>
+      <button type="button" className={!id ? styles.primary : undefined} disabled={busy || !!active || !canCompare} onClick={() => void prepare(!!id)}>{busy ? "Menyimpan…" : id ? "Bandingkan ulang" : "Bandingkan data"}</button>
     </div>
     {error || resource.id === id && resource.error ? <p role="alert" className={styles.error}>{error || resource.error}</p> : null}
     {id && !data ? <p role="status" className={styles.loading}>Memuat pratinjau…</p> : null}
-    {candidate?.stale ? <p className={styles.warnings}>Sumber aktif atau mapping sudah berubah. Bandingkan ulang sebelum menerapkan.</p> : null}
+    {candidate?.stale ? <p className={styles.warnings}>Pratinjau perlu dibandingkan ulang untuk membaca hasil terkini.</p> : null}
     {active ? <div role="status" className={styles.notice}><div>{adminStatus(candidate.phase)} · {number(candidate.processed)} baris disiapkan. Pekerjaan berlanjut walaupun halaman ditutup.<div className={styles.actions}><button disabled={busy} type="button" onClick={() => void cancel()}>Batalkan pratinjau</button></div></div></div> : null}
     {candidate?.errorMessage ? <p className={styles.error} role="alert">{candidate.errorMessage}</p> : null}
-    {completed ? <>
+    {isV2 && completed && !candidate.stale && candidate.comparison.reconciliation ? <AdminSpartaReconciliation key={candidate.id} candidateId={candidate.id} summary={candidate.comparison.reconciliation} /> : null}
+    {!isV2 && completed ? <>
       <dl className={styles.details}><div><dt>Baris sumber</dt><dd>{number(candidate.comparison.sourceRows || 0)}</dd></div><div><dt>Baris diperbolehkan</dt><dd>{number(candidate.comparison.includedRows || 0)}</dd></div></dl>
       <div className={styles.toolbar}><label className={styles.search}>Dataset<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Cari tabel sumber" maxLength={96} /></label></div>
       <div className={styles.tableWrap}><table className={`${styles.table} ${styles.diffTable}`}><thead><tr><th>Dataset</th><th>Lama → Calon</th><th>Baru</th><th>Berubah</th><th>Perlu diperiksa</th><th>Aksi</th></tr></thead><tbody>{datasets.slice((currentPage - 1) * 12, currentPage * 12).map(row => <DatasetRow key={row.table} row={row} onSelect={() => setSelected(row.table)} />)}</tbody></table></div>

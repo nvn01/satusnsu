@@ -28,8 +28,29 @@ type previewOrder struct {
 	SourceStatus string               `json:"sourceStatus"`
 	StatusCode   string               `json:"statusCode,omitempty"`
 	Lab          string               `json:"lab,omitempty"`
+	ResolvedLab  *previewLab          `json:"resolvedLab,omitempty"`
 	Milestones   map[string]string    `json:"milestones,omitempty"`
 	Monitoring   []previewObservation `json:"monitoring,omitempty"`
+	pilotMassa   bool
+}
+
+type previewLab struct {
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	directorate string
+}
+
+var v2LabSlugs = map[string]string{
+	"metrologi-akustik-vibrasi":      "lab-akustik-vibrasi",
+	"metrologi-biologi":              "lab-biologi",
+	"metrologi-kelistrikan":          "lab-kelistrikan",
+	"metrologi-kimia":                "lab-kimia",
+	"metrologi-massa":                "lab-massa",
+	"metrologi-panjang":              "lab-panjang",
+	"metrologi-radiasi-pengion":      "lab-radiasi-pengion",
+	"metrologi-radiometri-fotometri": "lab-fotometri-radiometri",
+	"metrologi-suhu":                 "lab-suhu",
+	"metrologi-waktu-frekuensi":      "lab-waktu-frekuensi",
 }
 
 type previewObservation struct {
@@ -72,6 +93,7 @@ type reconciliationSummary struct {
 	V2                    previewBackup  `json:"v2"`
 	V1Orders              int            `json:"v1Orders"`
 	V2Orders              int            `json:"v2Orders"`
+	UnmappedV2Lab         int            `json:"unmappedV2Lab"`
 	MonitoringRows        int            `json:"monitoringRows"`
 	Counts                map[string]int `json:"counts"`
 	CertificatePairs      int            `json:"certificatePairs"`
@@ -91,15 +113,16 @@ func sortedKeys[T any](rows map[string]T) []string {
 	return keys
 }
 
-func previewV1Orders(data previewSourceRows) []previewOrder {
+func previewV1Orders(data previewSourceRows, labs map[string]*previewLab) []previewOrder {
 	rows := data[v1RequestTable]
 	orders := make([]previewOrder, 0, len(rows))
 	for _, key := range sortedKeys(rows) {
 		row := rows[key]
+		lab := previewText(row.text("attr_tipe_lab"), 96)
 		orders = append(orders, previewOrder{
 			SourceID: key, Order: previewText(row.text("attr_noorder"), 128), Registration: previewText(row.text("attr_urut"), 128),
 			Certificate: previewText(row.text("attr_nosertifikat"), 128), Registered: row.day("attr_tanggal_daftar"), Authorized: row.day("attr_pengesahan"),
-			SourceStatus: previewText(row.text("attr_status_detail"), 160), Lab: previewText(row.text("attr_tipe_lab"), 96),
+			SourceStatus: previewText(row.text("attr_status_detail"), 160), Lab: lab, ResolvedLab: labs[strings.ToLower(lab)],
 		})
 	}
 	return orders
@@ -156,7 +179,7 @@ func monitoringStatus(target, actual int) string {
 	return "Terlambat"
 }
 
-func previewV2Orders(data previewSourceRows, monitoring map[string][]previewObservation) []previewOrder {
+func previewV2Orders(data previewSourceRows, monitoring map[string][]previewObservation, labs map[string]*previewLab) []previewOrder {
 	rows := data["kalibrasi"]
 	orders := make([]previewOrder, 0, len(rows))
 	for _, key := range sortedKeys(rows) {
@@ -165,8 +188,10 @@ func previewV2Orders(data previewSourceRows, monitoring map[string][]previewObse
 		service := data["jenis_layanan"][catalogue.key("jenis_layanan_id")]
 		directorate := data["direktorat"][service.key("direktorat_id")]
 		lab := previewText(service.text("slug"), 96)
-		if lab == "metrologi-massa" && strings.EqualFold(directorate.text("alias"), "MRB") {
-			lab = "massa"
+		alias := strings.ToUpper(directorate.text("alias"))
+		scope := labs[v2LabSlugs[lab]]
+		if scope != nil && scope.directorate != "SNSU_"+alias {
+			scope = nil
 		}
 		code := row.key("status_tracking_id")
 		state := data["status_tracking"][code]
@@ -184,7 +209,8 @@ func previewV2Orders(data previewSourceRows, monitoring map[string][]previewObse
 		orders = append(orders, previewOrder{
 			SourceID: key, Order: previewText(row.text("no_order"), 128), Certificate: previewText(data["kalibrasi_sertifikat"][key].text("no_sertifikat"), 128),
 			Registered: row.day("tgl_pendaftaran"), Authorized: milestones["tgl_pengesahan"], SourceStatus: status, StatusCode: code,
-			Lab: lab, Milestones: milestones, Monitoring: monitoring[key],
+			Lab: lab, ResolvedLab: scope, Milestones: milestones, Monitoring: monitoring[key],
+			pilotMassa: lab == "metrologi-massa" && alias == "MRB",
 		})
 	}
 	return orders
@@ -223,6 +249,9 @@ func reconcilePair(left, right *previewOrder, method, applicationID string) reco
 			row.Changes = append(row.Changes, field.code)
 		}
 	}
+	if left.ResolvedLab != nil && right.ResolvedLab != nil && left.ResolvedLab.Slug != right.ResolvedLab.Slug {
+		row.Changes = append(row.Changes, "lab")
+	}
 	if len(row.Changes) > 0 {
 		row.Kind = matchConflict
 	}
@@ -232,6 +261,11 @@ func reconcilePair(left, right *previewOrder, method, applicationID string) reco
 func comparePreviewOrders(v1, v2 []previewOrder, applicationIDs map[string]string, summary *reconciliationSummary) []reconciliationRow {
 	left, right := indexPreviewOrders(v1), indexPreviewOrders(v2)
 	summary.V1Orders, summary.V2Orders = len(v1), len(v2)
+	for _, order := range v2 {
+		if order.ResolvedLab == nil {
+			summary.UnmappedV2Lab++
+		}
+	}
 	for key := range left.certificate {
 		if len(right.certificate[key]) == 0 {
 			summary.CertificatesV1Only++
@@ -308,7 +342,7 @@ func summarizePreviewPilot(rows []reconciliationRow, stages []previewStage) prev
 	pilot.From = time.Date(latest.Year(), latest.Month()-1, 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 	for i := range rows {
 		order := rows[i].V2
-		if order == nil || order.Lab != "massa" || order.Registered < pilot.From {
+		if order == nil || !order.pilotMassa || order.Registered < pilot.From {
 			continue
 		}
 		rows[i].Pilot = true

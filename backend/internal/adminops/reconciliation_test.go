@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -52,13 +53,14 @@ func previewFixturePair(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	before := map[string][]map[string]string{v1RequestTable: {
-		{"id_pendaftarankalibrasi": "23", "attr_noorder": "'E-OLD'", "attr_urut": "'REG-OLD'", "attr_nosertifikat": "'TEST-CERT-OLD'", "attr_pengesahan": "'2026-10-10'"},
-		{"id_pendaftarankalibrasi": "34", "attr_noorder": "'E-MATCH'", "attr_nosertifikat": "'TEST-CERT-PAIR'", "attr_tanggal_daftar": "'2026-10-04'"},
+		{"id_pendaftarankalibrasi": "23", "attr_noorder": "'E-OLD'", "attr_urut": "'REG-OLD'", "attr_nosertifikat": "'TEST-CERT-OLD'", "attr_pengesahan": "'2026-10-10'", "attr_tipe_lab": "'massa'"},
+		{"id_pendaftarankalibrasi": "34", "attr_noorder": "'E-MATCH'", "attr_nosertifikat": "'TEST-CERT-PAIR'", "attr_tanggal_daftar": "'2026-10-04'", "attr_tipe_lab": "'panjang'"},
 	}}
 	after := map[string][]map[string]string{
 		"kalibrasi": {
 			{"id": "34", "no_order": "'E-MATCH'", "tgl_pendaftaran": "'2026-10-05'", "alat_id": "1", "status_tracking_id": "13"},
 			{"id": previewWideKey, "no_order": "'E-NEW'", "tgl_pendaftaran": "'2026-11-06'", "alat_id": "1", "status_tracking_id": "3"},
+			{"id": "99", "no_order": "'E-LAB'", "tgl_pendaftaran": "'2026-11-02'", "status_tracking_id": "3"},
 		},
 		"kalibrasi_sertifikat":  {{"kalibrasi_id": "34", "no_sertifikat": "'TEST-CERT-PAIR'"}},
 		"kalibrasi_pelaksanaan": {{"kalibrasi_id": "34", "tgl_penyeliaan": "'2026-10-06'", "tgl_persetujuan": "'2026-10-06'", "tgl_pengesahan": "'2026-10-06'"}},
@@ -99,7 +101,7 @@ func TestReconciliationV2ContractPreservesUnsignedSourceKeys(t *testing.T) {
 		}
 		return nil
 	}, nil)
-	if err != nil || len(report.Tables) != 128 || strings.Join(sourceIDs, ",") != "34,"+previewWideKey {
+	if err != nil || len(report.Tables) != 128 || !slices.Equal(sourceIDs, []string{"34", previewWideKey, "99"}) {
 		t.Fatalf("V2 extraction: %v, keys=%v", err, sourceIDs)
 	}
 }
@@ -116,6 +118,19 @@ func TestReconciliationKeepsAmbiguousCertificatesVisible(t *testing.T) {
 		if row.Kind != matchUnclear || (row.V1 == nil) == (row.V2 == nil) {
 			t.Fatalf("ambiguous source row was not preserved: %+v", row)
 		}
+	}
+}
+
+func TestReconciliationLabDifferenceUsesResolvedScope(t *testing.T) {
+	lab := &previewLab{Slug: "lab-massa"}
+	old := previewOrder{SourceID: "1", Lab: "massa", ResolvedLab: lab}
+	new := previewOrder{SourceID: "1", Lab: "metrologi-massa", ResolvedLab: lab}
+	if result := reconcilePair(&old, &new, "certificate", ""); result.Kind != matchIdentical {
+		t.Fatalf("same lab resolved from different source labels: %+v", result.Changes)
+	}
+	new.ResolvedLab = nil
+	if result := reconcilePair(&old, &new, "certificate", ""); result.Kind != matchIdentical {
+		t.Fatalf("missing lab reference reported as a known conflict: %+v", result.Changes)
 	}
 }
 
@@ -173,7 +188,7 @@ func TestCISpartaReconciliationPreview(t *testing.T) {
 		t.Fatalf("candidate state=%s err=%v", candidate.State, err)
 	}
 	summary := comparison.Summary
-	if summary.CertificatePairs != 1 || summary.RegistrationDateDiffs != 1 || summary.Counts[matchV1Only] != 1 || summary.Pilot.Orders != 2 || summary.Pilot.CompleteReview != 1 || len(summary.Pilot.Stages) != 5 || summary.Pilot.Stages[2].Late != 1 {
+	if summary.CertificatePairs != 1 || summary.RegistrationDateDiffs != 1 || summary.Counts[matchV1Only] != 1 || summary.UnmappedV2Lab != 1 || summary.Pilot.Orders != 2 || summary.Pilot.CompleteReview != 1 || len(summary.Pilot.Stages) != 5 || summary.Pilot.Stages[2].Late != 1 {
 		t.Fatalf("unexpected reconciliation summary: %+v", summary)
 	}
 	mux := http.NewServeMux()
@@ -187,6 +202,18 @@ func TestCISpartaReconciliationPreview(t *testing.T) {
 	var matched struct{ Items []reconciliationRow }
 	if left.Code != 200 || json.Unmarshal(left.Body.Bytes(), &matched) != nil || len(matched.Items) != 1 || matched.Items[0].V2 != nil || matched.Items[0].ApplicationID != canonical {
 		t.Fatalf("retained V1 order: %d %s", left.Code, left.Body.String())
+	}
+	conflict := get("q=E-MATCH&kind=conflict")
+	if conflict.Code != 200 || json.Unmarshal(conflict.Body.Bytes(), &matched) != nil || len(matched.Items) != 1 {
+		t.Fatalf("lab conflict: %d %s", conflict.Code, conflict.Body.String())
+	}
+	pair := matched.Items[0]
+	if pair.V1 == nil || pair.V2 == nil || pair.V1.ResolvedLab == nil || pair.V2.ResolvedLab == nil || pair.V1.ResolvedLab.Slug != "lab-panjang" || pair.V2.ResolvedLab.Slug != "lab-massa" || !slices.Contains(pair.Changes, "lab") {
+		t.Fatalf("lab scope comparison: %s", conflict.Body.String())
+	}
+	unmapped := get("kind=v2-lab-unmapped")
+	if unmapped.Code != 200 || json.Unmarshal(unmapped.Body.Bytes(), &matched) != nil || len(matched.Items) != 1 || matched.Items[0].V2 == nil || matched.Items[0].V2.SourceID != "99" || matched.Items[0].V2.ResolvedLab != nil {
+		t.Fatalf("unmapped lab filter: %d %s", unmapped.Code, unmapped.Body.String())
 	}
 	export := get("view=monitoring&format=csv")
 	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(export.Body.String(), "\ufeff"))).ReadAll()

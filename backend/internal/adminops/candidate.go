@@ -272,12 +272,13 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	defer cancel()
 	var source, v1 previewBackup
 	var adapter string
+	var mappingRevision int
 	var sourceBytes int64
-	if h.db.QueryRow(ctx, `SELECT j.id::text,j.storage_key,j.source_sha256,j.filename,COALESCE((j.inspection->>'tables')::integer,0),c.adapter_version,
+	if h.db.QueryRow(ctx, `SELECT j.id::text,j.storage_key,j.source_sha256,j.filename,COALESCE((j.inspection->>'tables')::integer,0),c.adapter_version,c.mapping_revision,
  COALESCE(v.id::text,''),COALESCE(v.storage_key,''),COALESCE(v.source_sha256,''),COALESCE(v.filename,''),COALESCE((v.inspection->>'tables')::integer,0),j.size_bytes+COALESCE(v.size_bytes,0)
  FROM sparta_calon c JOIN operasi_data_pekerjaan j ON j.id=c.upload_id LEFT JOIN operasi_data_pekerjaan v ON v.id=c.v1_upload_id
  WHERE c.id=$1::uuid AND c.state='RUNNING' AND c.lease_owner=$2`, id, owner).Scan(
-		&source.ID, &source.storageKey, &source.Checksum, &source.Name, &source.Tables, &adapter,
+		&source.ID, &source.storageKey, &source.Checksum, &source.Name, &source.Tables, &adapter, &mappingRevision,
 		&v1.ID, &v1.storageKey, &v1.Checksum, &v1.Name, &v1.Tables, &sourceBytes) != nil {
 		return
 	}
@@ -356,7 +357,7 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	var report extractionReport
 	var comparison any
 	if e == nil && adapter == reconciliationVersion {
-		report, comparison, e = h.buildReconciliation(ctx, tx, v1, source, emit)
+		report, comparison, e = h.buildReconciliation(ctx, tx, v1, source, mappingRevision, emit)
 	} else if e == nil && adapter == extractionVersion {
 		path, pathErr := h.privatePath(source.storageKey)
 		e = pathErr

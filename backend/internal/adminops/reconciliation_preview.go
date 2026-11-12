@@ -84,7 +84,7 @@ type reconciliationComparison struct {
 	Summary reconciliationSummary `json:"reconciliation"`
 }
 
-func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
+func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, mappingRevision int, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
 	var result reconciliationComparison
 	v1Contracts, err := reconciliationV1Catalog(v1.Tables)
 	if err != nil {
@@ -117,8 +117,12 @@ func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 pre
 	if err != nil {
 		return report, result, err
 	}
+	v1Labs, v2Labs, err := reconciliationLabs(ctx, tx, v1Rows[v1RequestTable], mappingRevision)
+	if err != nil {
+		return report, result, err
+	}
 	result.Summary = reconciliationSummary{V1: v1, V2: v2, MonitoringRows: len(v2Rows["kalibrasi_monitoring"]), Counts: map[string]int{}}
-	orders := comparePreviewOrders(previewV1Orders(v1Rows), previewV2Orders(v2Rows, observations), applicationIDs, &result.Summary)
+	orders := comparePreviewOrders(previewV1Orders(v1Rows, v1Labs), previewV2Orders(v2Rows, observations, v2Labs), applicationIDs, &result.Summary)
 	result.Summary.Pilot = summarizePreviewPilot(orders, stages)
 	for i, order := range orders {
 		if err := ctx.Err(); err != nil {
@@ -137,6 +141,37 @@ func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 pre
 		}
 	}
 	return report, result, nil
+}
+
+func reconciliationLabs(ctx context.Context, tx pgx.Tx, v1 map[string]sourceValues, mappingRevision int) (map[string]*previewLab, map[string]*previewLab, error) {
+	aliases := map[string]bool{}
+	for _, row := range v1 {
+		if alias := previewText(row.text("attr_tipe_lab"), 96); alias != "" {
+			aliases[strings.ToLower(alias)] = true
+		}
+	}
+	rows, err := tx.Query(ctx, `WITH source AS MATERIALIZED (
+ SELECT alias,admin_sparta_lab(alias,$2) AS lab_id FROM unnest($1::text[]) AS names(alias)
+)
+SELECT l.slug,l.nama,l.kode_direktorat::text,COALESCE(array_agg(s.alias) FILTER (WHERE s.alias IS NOT NULL),'{}'::text[])
+FROM laboratorium l LEFT JOIN source s ON s.lab_id=l.id WHERE l.aktif GROUP BY l.id`, sortedKeys(aliases), mappingRevision)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	byAlias, bySlug := map[string]*previewLab{}, map[string]*previewLab{}
+	for rows.Next() {
+		lab := &previewLab{}
+		var matches []string
+		if err := rows.Scan(&lab.Slug, &lab.Name, &lab.directorate, &matches); err != nil {
+			return nil, nil, err
+		}
+		bySlug[lab.Slug] = lab
+		for _, alias := range matches {
+			byAlias[alias] = lab
+		}
+	}
+	return byAlias, bySlug, rows.Err()
 }
 
 func reconciliationApplicationIDs(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
@@ -165,7 +200,7 @@ func reconciliationError(err error) string {
 
 const reconciliationRowFilter = `candidate_id=$1::uuid AND source_table=$2
  AND (NOT $3::boolean OR payload @> '{"pilot":true}'::jsonb)
- AND ($4='' OR payload->>'kind'=$4)
+ AND ($4='' OR payload->>'kind'=$4 OR ($4='v2-lab-unmapped' AND payload#>>'{v2,sourceId}' IS NOT NULL AND payload#>>'{v2,resolvedLab,slug}' IS NULL))
  AND ($5='' OR strpos(lower(concat_ws(' ', payload#>>'{v1,sourceId}',payload#>>'{v2,sourceId}',payload#>>'{v1,order}',payload#>>'{v2,order}',payload#>>'{v1,registration}',payload#>>'{v1,certificate}',payload#>>'{v2,certificate}')),lower($5))>0)`
 
 func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ Actor) {
@@ -178,7 +213,7 @@ func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ A
 	kind, search := strings.ToLower(query.Get("kind")), strings.TrimSpace(query.Get("q"))
 	view, format := query.Get("view"), query.Get("format")
 	pilot := view == "monitoring"
-	if (view != "" && !pilot) || (format != "" && (format != "csv" || !pilot || kind != "" || search != "")) || len(search) > 128 || !containsWord(kind, []string{"", matchIdentical, matchConflict, matchV1Only, matchV2Only, matchUnclear}) {
+	if (view != "" && !pilot) || (format != "" && (format != "csv" || !pilot || kind != "" || search != "")) || len(search) > 128 || !containsWord(kind, []string{"", matchIdentical, matchConflict, matchV1Only, matchV2Only, matchUnclear, "v2-lab-unmapped"}) {
 		fail(w, 400, "INVALID_RECONCILIATION_FILTER", "Filter pratinjau belum valid")
 		return
 	}

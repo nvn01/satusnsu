@@ -82,6 +82,11 @@ ditinjau. Cari memakai nomor registrasi, order, ID sumber, atau sertifikat.
 UUID aplikasi ditampilkan dari identitas V1 bila tersedia. Dua nomor sama
 yang ambigu tetap menjadi hasil review.
 
+Rincian menampilkan label lab dari backup dan hasil pemetaan ke lab aktif.
+Pemetaan V1 mengikuti revisi alias pada kandidat. V2 menggunakan layanan
+katalog dan direktorat. Gunakan filter **Lab V2 belum terpetakan**
+untuk meninjau referensi yang kosong atau belum dikenali.
+
 **Standar Layanan Massa** menampilkan pilot TAT dari tanggal 1 bulan sebelum
 pendaftaran terbaru sampai tanggal pendaftaran terbaru pada backup V2.
 Rincian dan CSV memakai tahap, target, realisasi, status, dan tanggal literal

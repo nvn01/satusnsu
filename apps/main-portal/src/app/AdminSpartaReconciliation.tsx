@@ -9,7 +9,7 @@ const format = (count: number) => count.toLocaleString("id-ID");
 const matchLabels: Record<SpartaMatchKind, string> = {
   matched: "Pasangan cocok", conflict: "Nilai berbeda", "v1-only": "Hanya V1", "v2-only": "Hanya V2", unclear: "Identitas perlu ditinjau",
 };
-const changeLabels: Record<string, string> = { sourceId: "ID sumber", order: "Nomor order", certificate: "Sertifikat", registered: "Tanggal daftar", authorized: "Tanggal pengesahan", status: "Status sumber" };
+const changeLabels: Record<string, string> = { sourceId: "ID sumber", order: "Nomor order", certificate: "Sertifikat", registered: "Tanggal daftar", authorized: "Tanggal pengesahan", status: "Status sumber", lab: "Laboratorium" };
 const milestoneLabels: Record<string, string> = {
   tgl_terima_lab: "Diterima lab", tgl_ukur_mulai: "Mulai pengukuran", tgl_ukur_selesai: "Selesai pengukuran", tgl_laporan_selesai: "Selesai laporan",
   tgl_penyeliaan: "Penyeliaan", tgl_draft_sertifikat: "Draf sertifikat", tgl_verifikasi: "Verifikasi", tgl_persetujuan: "Persetujuan", tgl_pengesahan: "Pengesahan",
@@ -93,6 +93,7 @@ export default function AdminSpartaReconciliation({ candidateId, summary }: { ca
       <form className={styles.toolbar} role="search" onSubmit={event => { event.preventDefault(); setAppliedSearch(search.trim()); setPage(1); }}>
         <label className={styles.search}>Status rekonsiliasi<select value={kind} onChange={event => { setKind(event.target.value); setPage(1); }}>
           <option value="">Semua hasil</option>{Object.entries(matchLabels).map(([key, label]) => <option key={key} value={key}>{label} ({format(summary.counts[key as SpartaMatchKind] ?? 0)})</option>)}
+          <option value="v2-lab-unmapped">Lab V2 belum terpetakan ({format(summary.unmappedV2Lab)})</option>
         </select></label>
         <label className={styles.search}>Cari order atau sertifikat<input type="search" value={search} maxLength={128} onChange={event => setSearch(event.target.value)} /></label>
         <button type="submit">Cari</button>
@@ -122,6 +123,7 @@ function OrderIdentity({ order }: { order: SpartaPreviewOrder | null }) {
   return <>
     <strong>{order.order || "Nomor order belum tercatat"}</strong>
     <small>ID {order.sourceId}{order.registration ? ` · Registrasi ${order.registration}` : ""}</small>
+    <small>{order.resolvedLab?.name || "Lab belum terpetakan"}{order.lab ? ` · ${order.lab}` : ""}</small>
     <small>{order.sourceStatus || (order.statusCode ? `Status ${order.statusCode}` : "Status belum tercatat")}</small>
     <small>Sertifikat {order.certificate || "—"}</small>
     <small>Daftar {order.registered || "—"} · Sah {order.authorized || "—"}</small>

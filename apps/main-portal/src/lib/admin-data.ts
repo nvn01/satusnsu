@@ -30,14 +30,15 @@ export type SpartaMatchKind = "matched" | "conflict" | "v1-only" | "v2-only" | "
 export type SpartaMonitoring = { sourceId: string; stage: number; target: number; realization: number; status: string };
 export type SpartaPreviewOrder = {
   sourceId: string; order: string; registration?: string; certificate: string; registered: string; authorized: string;
-  sourceStatus: string; statusCode?: string; lab?: string; milestones?: Record<string, string>; monitoring?: SpartaMonitoring[];
+  sourceStatus: string; statusCode?: string; lab?: string; resolvedLab?: { slug: string; name: string };
+  milestones?: Record<string, string>; monitoring?: SpartaMonitoring[];
 };
 export type SpartaReconciliationRow = {
   kind: SpartaMatchKind; match?: "certificate" | "source-id-and-order"; v1: SpartaPreviewOrder | null; v2: SpartaPreviewOrder | null;
   applicationId?: string; changes?: string[];
 };
 export type SpartaReconciliation = {
-  v1: SpartaPreviewBackup; v2: SpartaPreviewBackup; v1Orders: number; v2Orders: number; monitoringRows: number;
+  v1: SpartaPreviewBackup; v2: SpartaPreviewBackup; v1Orders: number; v2Orders: number; monitoringRows: number; unmappedV2Lab: number;
   counts: Partial<Record<SpartaMatchKind, number>>; certificatePairs: number; certificatesV1Only: number; certificatesV2Only: number;
   registrationDateDiffs: number; authorizationDiffs: number;
   pilot: { from: string; through: string; orders: number; completeReview: number; stages: { id: number; label: string; days: number | null; covered: number; within: number; late: number }[] };

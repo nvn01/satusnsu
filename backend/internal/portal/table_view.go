@@ -40,15 +40,16 @@ type tableColumn struct {
 }
 
 type tableRow struct {
-	ID           string                    `json:"id"`
-	Cells        []any                     `json:"cells"`
-	Details      []mrqField                `json:"details"`
-	SourceTable  string                    `json:"sourceTable"`
-	SourceID     string                    `json:"sourceId"`
-	Date         string                    `json:"-"`
-	Groups       map[string]string         `json:"-"`
-	MultiGroups  map[string][]string       `json:"-"`
-	Postponement *postponementEventContext `json:"postponement,omitempty"`
+	ID               string                    `json:"id"`
+	Cells            []any                     `json:"cells"`
+	Details          []mrqField                `json:"details"`
+	SourceTable      string                    `json:"sourceTable"`
+	SourceID         string                    `json:"sourceId"`
+	Date             string                    `json:"-"`
+	Groups           map[string]string         `json:"-"`
+	MultiGroups      map[string][]string       `json:"-"`
+	Postponement     *postponementEventContext `json:"postponement,omitempty"`
+	ServiceStandards *serviceStandardOrder     `json:"serviceStandards,omitempty"`
 }
 
 type tableMetric struct {
@@ -122,6 +123,7 @@ type tableData struct {
 	OutcomeContext        *requestOutcomeContext    `json:"outcomeContext,omitempty"`
 	PostponementReview    *postponementReview       `json:"postponementReview,omitempty"`
 	ServiceStageReview    *serviceStageReview       `json:"serviceStageReview,omitempty"`
+	ServiceStandardReview *serviceStandardReview    `json:"serviceStandardReview,omitempty"`
 	PostponementExecutors []postponementPersonCount `json:"postponementExecutors,omitempty"`
 	MaintenanceReview     *maintenanceReview        `json:"maintenanceReview,omitempty"`
 	BudgetReview          *budgetReview             `json:"budgetReview,omitempty"`

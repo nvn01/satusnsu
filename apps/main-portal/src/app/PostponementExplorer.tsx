@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { RotateCcw, X } from "lucide-react";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { directorAnalysisSource } from "../lib/director-period";
@@ -26,6 +26,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   onScopeChange: (lab: string, year: string) => void;
 }) {
   const router = useRouter();
+  const params = useSearchParams();
   const registerOption = page.charts.find(option => option.preview === "postponement-register")!;
   const [applied, setApplied] = useState(() => readPostponementSelection(initialSelection));
   const [showPeople, setShowPeople] = useState(false), [revision, setRevision] = useState(0);
@@ -49,6 +50,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const choose = (selection: PostponementSelection, nextLab = lab, nextYear = year) => {
     setApplied(selection); onScopeChange(nextLab, nextYear);
     const next = new URLSearchParams({ year: nextYear });
+    if (params.get("tat")) next.set("tat", "targets");
     if (nextLab) next.set("lab", nextLab);
     if (registerOption.source.directorate !== undefined) next.set("directorate", String(registerOption.source.directorate));
     if (hasPostponementSelection(selection)) next.set("explore", JSON.stringify(selection));

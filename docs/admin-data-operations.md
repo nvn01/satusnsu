@@ -95,6 +95,26 @@ Rincian dan CSV memakai tahap, target, realisasi, status, dan tanggal literal
 yang tersedia pada sumber. Hasil monitoring merujuk order dan tahap. Bukti
 serah-terima dan putaran pengembalian diperlukan untuk evaluasi per individu.
 
+Setelah pasangan dipublikasikan, **TAT → Massa → Standar Layanan** membaca
+monitoring V2 pada versi sumber aktif. Cakupan awal memakai rentang pilot,
+dan **Tahun terpilih** membaca pendaftaran V2 pada tahun laporan pilihan.
+Ringkasan, rincian, serta CSV/Excel menggunakan kumpulan order dan filter yang
+sama sebelum pagination. Sepuluh order dengan tiga tahap lengkap pada pilot
+November adalah cakupan kelengkapan, bukan seluruh 27 order pilot.
+
+`GET /api/table-view?view=services&metric=service-standards&field=massa`
+mendukung `cohort=pilot|year`, tahun, pencarian, tanggal, facet dan pagination.
+Ekspor memakai `/api/table-view/export` dengan `format=csv|xlsx`. Pembaca
+memakai identitas V2 aktif, termasuk order khusus V2. Filter sublingkup,
+pengukuran dan jenis pelanggan ditolak sampai pemetaannya tersedia. Akses
+mengikuti analisis direktorat, dengan cakupan Massa untuk pilot ini.
+
+Status memenuhi target menggabungkan `Lebih Cepat` dan `Tepat Waktu` sesuai
+sumber. Monitoring kosong tetap kosong dan realisasi nol tetap nol. Pembaca
+tidak menghitung ulang hari kerja atau menyimpulkan petugas yang terlambat.
+Ketika versi tanpa bukti V2 dipulihkan, tampilan menyatakan monitoring belum
+dipublikasikan. Bukti yang tidak aktif dan kandidat impor tidak dibaca.
+
 ### Penerapan gabungan
 
 Buka pratinjau perbandingan yang siap, lalu pilih **Siapkan pratinjau penerapan**.

@@ -85,7 +85,7 @@ try {
     await pause(200);
   }
   browser = await chromium.launch({ headless: true });
-  async function open(width, profile = "mrb", path = "/services/turnaround-time?year=2026&lab=massa") {
+  async function open(width, profile = "mrb", path = "/services/turnaround-time?year=2026&lab=massa&tat=targets") {
     const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }, { name: "filter_profile", value: profile, url: appURL }]);
     const page = await context.newPage();

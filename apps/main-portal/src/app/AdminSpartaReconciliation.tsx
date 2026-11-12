@@ -20,6 +20,7 @@ export default function AdminSpartaReconciliation({ candidateId, summary }: { ca
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [kind, setKind] = useState("");
+  const [field, setField] = useState("");
   const [page, setPage] = useState(1);
   const [resource, setResource] = useState<{ path: string; data?: AdminPage<SpartaReconciliationRow>; error?: string }>();
   const [exporting, setExporting] = useState(false);
@@ -31,6 +32,7 @@ export default function AdminSpartaReconciliation({ candidateId, summary }: { ca
   else {
     if (kind) query.set("kind", kind);
     if (appliedSearch) query.set("q", appliedSearch);
+    if (field) query.set("field", field);
   }
   const path = `${base}?${query}`;
 
@@ -94,6 +96,9 @@ export default function AdminSpartaReconciliation({ candidateId, summary }: { ca
         <label className={styles.search}>Status rekonsiliasi<select value={kind} onChange={event => { setKind(event.target.value); setPage(1); }}>
           <option value="">Semua hasil</option>{Object.entries(matchLabels).map(([key, label]) => <option key={key} value={key}>{label} ({format(summary.counts[key as SpartaMatchKind] ?? 0)})</option>)}
           <option value="v2-lab-unmapped">Lab V2 belum terpetakan ({format(summary.unmappedV2Lab)})</option>
+        </select></label>
+        <label className={styles.search}>Kolom yang berbeda<select value={field} onChange={event => { setField(event.target.value); setPage(1); }}>
+          <option value="">Semua kolom</option>{Object.entries(changeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
         <label className={styles.search}>Cari order atau sertifikat<input type="search" value={search} maxLength={128} onChange={event => setSearch(event.target.value)} /></label>
         <button type="submit">Cari</button>

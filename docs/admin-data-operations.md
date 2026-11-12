@@ -86,6 +86,8 @@ Rincian menampilkan label lab dari backup dan hasil pemetaan ke lab aktif.
 Pemetaan V1 mengikuti revisi alias pada kandidat. V2 menggunakan layanan
 katalog dan direktorat. Gunakan filter **Lab V2 belum terpetakan**
 untuk meninjau referensi yang kosong atau belum dikenali.
+Filter **Kolom yang berbeda** membuka selisih tertentu, seperti tanggal daftar
+atau nomor order. Status ditampilkan sesuai label sumber tiap versi.
 
 **Standar Layanan Massa** menampilkan pilot TAT dari tanggal 1 bulan sebelum
 pendaftaran terbaru sampai tanggal pendaftaran terbaru pada backup V2.

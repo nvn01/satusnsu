@@ -198,22 +198,35 @@ func TestCISpartaReconciliationPreview(t *testing.T) {
 		mux.ServeHTTP(response, httptest.NewRequest("GET", "/api/admin-data/candidates/"+cid+"/reconciliation?"+query, nil))
 		return response
 	}
+	readItems := func(response *httptest.ResponseRecorder) []reconciliationRow {
+		t.Helper()
+		var result struct{ Items []reconciliationRow }
+		if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil {
+			t.Fatalf("preview response: %d %s", response.Code, response.Body.String())
+		}
+		return result.Items
+	}
 	left := get("q=REG-OLD&kind=v1-only")
-	var matched struct{ Items []reconciliationRow }
-	if left.Code != 200 || json.Unmarshal(left.Body.Bytes(), &matched) != nil || len(matched.Items) != 1 || matched.Items[0].V2 != nil || matched.Items[0].ApplicationID != canonical {
+	items := readItems(left)
+	if len(items) != 1 || items[0].V2 != nil || items[0].ApplicationID != canonical {
 		t.Fatalf("retained V1 order: %d %s", left.Code, left.Body.String())
 	}
-	conflict := get("q=E-MATCH&kind=conflict")
-	if conflict.Code != 200 || json.Unmarshal(conflict.Body.Bytes(), &matched) != nil || len(matched.Items) != 1 {
+	conflict := get("field=lab&kind=conflict")
+	items = readItems(conflict)
+	if len(items) != 1 {
 		t.Fatalf("lab conflict: %d %s", conflict.Code, conflict.Body.String())
 	}
-	pair := matched.Items[0]
+	pair := items[0]
 	if pair.V1 == nil || pair.V2 == nil || pair.V1.ResolvedLab == nil || pair.V2.ResolvedLab == nil || pair.V1.ResolvedLab.Slug != "lab-panjang" || pair.V2.ResolvedLab.Slug != "lab-massa" || !slices.Contains(pair.Changes, "lab") {
 		t.Fatalf("lab scope comparison: %s", conflict.Body.String())
 	}
 	unmapped := get("kind=v2-lab-unmapped")
-	if unmapped.Code != 200 || json.Unmarshal(unmapped.Body.Bytes(), &matched) != nil || len(matched.Items) != 1 || matched.Items[0].V2 == nil || matched.Items[0].V2.SourceID != "99" || matched.Items[0].V2.ResolvedLab != nil {
+	items = readItems(unmapped)
+	if len(items) != 1 || items[0].V2 == nil || items[0].V2.SourceID != "99" || items[0].V2.ResolvedLab != nil {
 		t.Fatalf("unmapped lab filter: %d %s", unmapped.Code, unmapped.Body.String())
+	}
+	if items = readItems(get("field=order")); len(items) != 0 {
+		t.Fatalf("order-number filter included a different field: %+v", items)
 	}
 	export := get("view=monitoring&format=csv")
 	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(export.Body.String(), "\ufeff"))).ReadAll()

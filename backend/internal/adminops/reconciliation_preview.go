@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -201,7 +202,8 @@ func reconciliationError(err error) string {
 const reconciliationRowFilter = `candidate_id=$1::uuid AND source_table=$2
  AND (NOT $3::boolean OR payload @> '{"pilot":true}'::jsonb)
  AND ($4='' OR payload->>'kind'=$4 OR ($4='v2-lab-unmapped' AND payload#>>'{v2,sourceId}' IS NOT NULL AND payload#>>'{v2,resolvedLab,slug}' IS NULL))
- AND ($5='' OR strpos(lower(concat_ws(' ', payload#>>'{v1,sourceId}',payload#>>'{v2,sourceId}',payload#>>'{v1,order}',payload#>>'{v2,order}',payload#>>'{v1,registration}',payload#>>'{v1,certificate}',payload#>>'{v2,certificate}')),lower($5))>0)`
+ AND ($5='' OR strpos(lower(concat_ws(' ', payload#>>'{v1,sourceId}',payload#>>'{v2,sourceId}',payload#>>'{v1,order}',payload#>>'{v2,order}',payload#>>'{v1,registration}',payload#>>'{v1,certificate}',payload#>>'{v2,certificate}')),lower($5))>0)
+ AND ($6='' OR payload->'changes' ? $6::text)`
 
 func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ Actor) {
 	id := r.PathValue("candidate")
@@ -211,9 +213,13 @@ func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ A
 	}
 	query := r.URL.Query()
 	kind, search := strings.ToLower(query.Get("kind")), strings.TrimSpace(query.Get("q"))
+	field := query.Get("field")
 	view, format := query.Get("view"), query.Get("format")
 	pilot := view == "monitoring"
-	if (view != "" && !pilot) || (format != "" && (format != "csv" || !pilot || kind != "" || search != "")) || len(search) > 128 || !containsWord(kind, []string{"", matchIdentical, matchConflict, matchV1Only, matchV2Only, matchUnclear, "v2-lab-unmapped"}) {
+	validKind := slices.Contains([]string{"", matchIdentical, matchConflict, matchV1Only, matchV2Only, matchUnclear, "v2-lab-unmapped"}, kind)
+	validField := slices.Contains([]string{"", "sourceId", "order", "certificate", "registered", "authorized", "status", "lab"}, field)
+	validExport := format == "" || format == "csv" && pilot && kind == "" && search == "" && field == ""
+	if (view != "" && !pilot) || !validExport || len(search) > 128 || !validKind || !validField {
 		fail(w, 400, "INVALID_RECONCILIATION_FILTER", "Filter pratinjau belum valid")
 		return
 	}
@@ -236,7 +242,7 @@ func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ A
 		fail(w, 409, "RECONCILIATION_NOT_READY", "Pratinjau belum siap atau perlu dibandingkan ulang")
 		return
 	}
-	args := []any{id, reconciliationTable, pilot, kind, search}
+	args := []any{id, reconciliationTable, pilot, kind, search, field}
 	base := `SELECT payload FROM sparta_baris_calon WHERE ` + reconciliationRowFilter
 	if format == "csv" {
 		writePilotCSV(w, r, tx, base+` ORDER BY payload#>>'{v2,registered}',source_key`, args)
@@ -253,7 +259,7 @@ func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ A
 	if pilot {
 		orderBy = ` ORDER BY payload#>>'{v2,registered}',source_key`
 	}
-	rows, err := tx.Query(ctx, base+orderBy+` LIMIT $6 OFFSET $7`, append(args, pageSize, (page-1)*pageSize)...)
+	rows, err := tx.Query(ctx, base+orderBy+` LIMIT $7 OFFSET $8`, append(args, pageSize, (page-1)*pageSize)...)
 	if err != nil {
 		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rincian order belum dapat dibaca")
 		return

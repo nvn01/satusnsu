@@ -19,6 +19,10 @@ import (
 
 func TestCISpartaCombinedPublication(t *testing.T) {
 	ctx, db, actor := integrationDB(t)
+	var cleanBaseline bool
+	if err := db.QueryRow(ctx, `SELECT admin_sparta_active_batch() IS NULL AND NOT EXISTS(SELECT 1 FROM sparta_publikasi)`).Scan(&cleanBaseline); err != nil || !cleanBaseline {
+		t.Fatal("combined publication fixture requires a newly migrated database", err)
+	}
 	if _, err := db.Exec(ctx, `INSERT INTO hak_akses(pengguna_id,aplikasi_id,peran_id) SELECT $1::uuid,a.id,p.id FROM aplikasi a CROSS JOIN peran p WHERE a.kode='main-portal' AND p.kode IN('admin_sparta_publish','admin_sparta_rollback')`, actor.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +142,9 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 		h.buildCandidate(ctx, id, owner)
 		candidate, err := h.readCandidate(ctx, id)
 		if err != nil || candidate.State != "READY" {
-			t.Fatalf("combined preview state=%s error=%s read=%v", candidate.State, stringOrEmpty(candidate.ErrorMessage), err)
+			var blocks string
+			_ = db.QueryRow(ctx, `SELECT COALESCE(string_agg(rule||' ('||affected||')',', ' ORDER BY rule),'') FROM sparta_hasil_validasi WHERE candidate_id=$1::uuid AND severity='BLOCK'`, id).Scan(&blocks)
+			t.Fatalf("combined preview state=%s error=%s blocks=%s read=%v", candidate.State, stringOrEmpty(candidate.ErrorMessage), blocks, err)
 		}
 		return candidate
 	}

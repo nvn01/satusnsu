@@ -1,0 +1,1203 @@
+{
+  "source": {
+    "file": "Spartav2Prod061126.sql",
+    "sha256": "4d6fc447df1a2ea7e28d194f10d8dd00aeda32aef5de74bd3214bcd33bcda9c3",
+    "pilotFrom": "2026-10-01",
+    "pilotThrough": "2026-11-06"
+  },
+  "standards": [
+    {
+      "id": "1",
+      "label": "Respon Pendaftaran",
+      "days": 2
+    },
+    {
+      "id": "2",
+      "label": "Pelaksanaan Kalibrasi",
+      "days": null
+    },
+    {
+      "id": "3",
+      "label": "Verifikasi Hasil Kalibrasi",
+      "days": 2
+    },
+    {
+      "id": "4",
+      "label": "Validasi Laporan Kalibrasi",
+      "days": 1
+    },
+    {
+      "id": "5",
+      "label": "Pengesahan Sertifikat Kalibrasi",
+      "days": 1
+    }
+  ],
+  "orders": [
+    {
+      "sourceId": "24194",
+      "registered": "2026-10-02",
+      "statusCode": "16",
+      "sourceStatus": "Alat diserahkan ke pelanggan",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-05",
+        "tgl_terima_upk": "2026-10-12",
+        "tgl_terima_lab": "2026-10-13",
+        "tgl_ukur_mulai": "2026-10-20",
+        "tgl_ukur_selesai": "2026-10-20",
+        "tgl_laporan_selesai": "2026-10-20",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-20",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-28",
+        "tgl_pengesahan": "2026-10-28",
+        "tgl_target_selesai": "2026-11-16",
+        "tgl_keluar_lab": "2026-11-02",
+        "tgl_serah_alat": "2026-11-02"
+      },
+      "monitoring": [
+        {
+          "sourceId": "66493",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66695",
+          "stage": "2",
+          "target": 20,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66771",
+          "stage": "3",
+          "target": 2,
+          "realization": 6,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66772",
+          "stage": "4",
+          "target": 1,
+          "realization": 2,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66792",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24195",
+      "registered": "2026-10-02",
+      "statusCode": "16",
+      "sourceStatus": "Alat diserahkan ke pelanggan",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-05",
+        "tgl_terima_upk": "2026-10-12",
+        "tgl_terima_lab": "2026-10-13",
+        "tgl_ukur_mulai": "2026-10-15",
+        "tgl_ukur_selesai": "2026-10-15",
+        "tgl_laporan_selesai": "2026-10-15",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-15",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-28",
+        "tgl_pengesahan": "2026-10-29",
+        "tgl_target_selesai": "2026-11-16",
+        "tgl_keluar_lab": "2026-11-02",
+        "tgl_serah_alat": "2026-11-02"
+      },
+      "monitoring": [
+        {
+          "sourceId": "66494",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66652",
+          "stage": "2",
+          "target": 20,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66763",
+          "stage": "3",
+          "target": 2,
+          "realization": 9,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66764",
+          "stage": "4",
+          "target": 1,
+          "realization": 2,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66805",
+          "stage": "5",
+          "target": 1,
+          "realization": 2,
+          "status": "Terlambat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24196",
+      "registered": "2026-10-02",
+      "statusCode": "16",
+      "sourceStatus": "Alat diserahkan ke pelanggan",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-05",
+        "tgl_terima_upk": "2026-10-12",
+        "tgl_terima_lab": "2026-10-13",
+        "tgl_ukur_mulai": "2026-10-21",
+        "tgl_ukur_selesai": "2026-10-21",
+        "tgl_laporan_selesai": "2026-10-21",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-21",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-27",
+        "tgl_pengesahan": "2026-10-27",
+        "tgl_target_selesai": "2026-11-16",
+        "tgl_keluar_lab": "2026-11-02",
+        "tgl_serah_alat": "2026-11-02"
+      },
+      "monitoring": [
+        {
+          "sourceId": "66496",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66708",
+          "stage": "2",
+          "target": 20,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66775",
+          "stage": "3",
+          "target": 2,
+          "realization": 5,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66776",
+          "stage": "4",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66783",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24197",
+      "registered": "2026-10-02",
+      "statusCode": "4",
+      "sourceStatus": "Pendaftaran ditolak",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-05",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66497",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24202",
+      "registered": "2026-10-05",
+      "statusCode": "13",
+      "sourceStatus": "Laporan disahkan direktur",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-06",
+        "tgl_terima_upk": "2026-10-21",
+        "tgl_terima_lab": "2026-10-21",
+        "tgl_ukur_mulai": "2026-10-22",
+        "tgl_ukur_selesai": "2026-10-22",
+        "tgl_laporan_selesai": "2026-10-26",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-26",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-27",
+        "tgl_pengesahan": "2026-10-27",
+        "tgl_target_selesai": "2026-11-10",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66504",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66734",
+          "stage": "2",
+          "target": 10,
+          "realization": 3,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66779",
+          "stage": "3",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66780",
+          "stage": "4",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66786",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24203",
+      "registered": "2026-10-05",
+      "statusCode": "13",
+      "sourceStatus": "Laporan disahkan direktur",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-06",
+        "tgl_terima_upk": "2026-10-21",
+        "tgl_terima_lab": "2026-10-21",
+        "tgl_ukur_mulai": "2026-10-22",
+        "tgl_ukur_selesai": "2026-10-22",
+        "tgl_laporan_selesai": "2026-10-26",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-26",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-27",
+        "tgl_pengesahan": "2026-10-27",
+        "tgl_target_selesai": "2026-11-10",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66505",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66733",
+          "stage": "2",
+          "target": 10,
+          "realization": 3,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66773",
+          "stage": "3",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66774",
+          "stage": "4",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66785",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24220",
+      "registered": "2026-10-05",
+      "statusCode": "13",
+      "sourceStatus": "Laporan disahkan direktur",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-06",
+        "tgl_terima_upk": "2026-10-21",
+        "tgl_terima_lab": "2026-10-21",
+        "tgl_ukur_mulai": "2026-10-22",
+        "tgl_ukur_selesai": "2026-10-22",
+        "tgl_laporan_selesai": "2026-10-26",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-26",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-27",
+        "tgl_pengesahan": "2026-10-27",
+        "tgl_target_selesai": "2026-11-10",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66506",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66732",
+          "stage": "2",
+          "target": 10,
+          "realization": 3,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66767",
+          "stage": "3",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66768",
+          "stage": "4",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66782",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24234",
+      "registered": "2026-10-06",
+      "statusCode": "3",
+      "sourceStatus": "Pendaftaran diterima",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-06",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-12-01",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66515",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24251",
+      "registered": "2026-10-06",
+      "statusCode": "3",
+      "sourceStatus": "Pendaftaran diterima",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-07",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-12-11",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66553",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24260",
+      "registered": "2026-10-07",
+      "statusCode": "10",
+      "sourceStatus": "Proses penyeliaan",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-07",
+        "tgl_terima_upk": "2026-10-27",
+        "tgl_terima_lab": "2026-10-27",
+        "tgl_ukur_mulai": "2026-11-03",
+        "tgl_ukur_selesai": "2026-11-05",
+        "tgl_laporan_selesai": "2026-11-06",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "2026-11-06",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-11-13",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66554",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66848",
+          "stage": "2",
+          "target": 9,
+          "realization": 4,
+          "status": "Lebih Cepat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24261",
+      "registered": "2026-10-07",
+      "statusCode": "10",
+      "sourceStatus": "Proses penyeliaan",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-07",
+        "tgl_terima_upk": "2026-10-27",
+        "tgl_terima_lab": "2026-10-27",
+        "tgl_ukur_mulai": "2026-11-03",
+        "tgl_ukur_selesai": "2026-11-05",
+        "tgl_laporan_selesai": "2026-11-06",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "2026-11-06",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-11-13",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66555",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66840",
+          "stage": "2",
+          "target": 9,
+          "realization": 4,
+          "status": "Lebih Cepat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24266",
+      "registered": "2026-10-07",
+      "statusCode": "13",
+      "sourceStatus": "Laporan disahkan direktur",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-07",
+        "tgl_terima_upk": "2026-10-07",
+        "tgl_terima_lab": "2026-10-07",
+        "tgl_ukur_mulai": "2026-10-12",
+        "tgl_ukur_selesai": "2026-10-20",
+        "tgl_laporan_selesai": "2026-10-20",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-20",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-27",
+        "tgl_pengesahan": "2026-10-27",
+        "tgl_target_selesai": "2026-11-10",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66556",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66674",
+          "stage": "2",
+          "target": 20,
+          "realization": 7,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66769",
+          "stage": "3",
+          "target": 2,
+          "realization": 6,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66770",
+          "stage": "4",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66784",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24270",
+      "registered": "2026-10-08",
+      "statusCode": "16",
+      "sourceStatus": "Alat diserahkan ke pelanggan",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-08",
+        "tgl_terima_upk": "2026-10-08",
+        "tgl_terima_lab": "2026-10-08",
+        "tgl_ukur_mulai": "2026-10-12",
+        "tgl_ukur_selesai": "2026-10-20",
+        "tgl_laporan_selesai": "2026-10-20",
+        "tgl_penyeliaan": "2026-10-27",
+        "tgl_draft_sertifikat": "2026-10-20",
+        "tgl_verifikasi": "2026-10-27",
+        "tgl_persetujuan": "2026-10-28",
+        "tgl_pengesahan": "2026-10-28",
+        "tgl_target_selesai": "2026-10-29",
+        "tgl_keluar_lab": "2026-10-29",
+        "tgl_serah_alat": "2026-10-29"
+      },
+      "monitoring": [
+        {
+          "sourceId": "66557",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66602",
+          "stage": "2",
+          "target": 11,
+          "realization": 7,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66759",
+          "stage": "3",
+          "target": 2,
+          "realization": 6,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66760",
+          "stage": "4",
+          "target": 1,
+          "realization": 2,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66791",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24302",
+      "registered": "2026-10-12",
+      "statusCode": "13",
+      "sourceStatus": "Laporan disahkan direktur",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-12",
+        "tgl_terima_upk": "2026-10-26",
+        "tgl_terima_lab": "2026-10-26",
+        "tgl_ukur_mulai": "2026-10-29",
+        "tgl_ukur_selesai": "2026-11-02",
+        "tgl_laporan_selesai": "2026-11-03",
+        "tgl_penyeliaan": "2026-11-03",
+        "tgl_draft_sertifikat": "2026-11-03",
+        "tgl_verifikasi": "2026-11-03",
+        "tgl_persetujuan": "2026-11-03",
+        "tgl_pengesahan": "2026-11-03",
+        "tgl_target_selesai": "2026-11-13",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66589",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66808",
+          "stage": "2",
+          "target": 10,
+          "realization": 4,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66838",
+          "stage": "3",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66839",
+          "stage": "4",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66849",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24303",
+      "registered": "2026-10-12",
+      "statusCode": "2",
+      "sourceStatus": "Pendaftaran dibatalkan pelanggan",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": []
+    },
+    {
+      "sourceId": "24304",
+      "registered": "2026-10-12",
+      "statusCode": "4",
+      "sourceStatus": "Pendaftaran ditolak",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-12",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": []
+    },
+    {
+      "sourceId": "24305",
+      "registered": "2026-10-12",
+      "statusCode": "4",
+      "sourceStatus": "Pendaftaran ditolak",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-12",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": []
+    },
+    {
+      "sourceId": "24307",
+      "registered": "2026-10-12",
+      "statusCode": "2",
+      "sourceStatus": "Pendaftaran dibatalkan pelanggan",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-12",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-11-13",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66590",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24383",
+      "registered": "2026-10-21",
+      "statusCode": "3",
+      "sourceStatus": "Pendaftaran diterima",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-21",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-12-16",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66730",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24396",
+      "registered": "2026-10-23",
+      "statusCode": "3",
+      "sourceStatus": "Pendaftaran diterima",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-26",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-12-17",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66747",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24397",
+      "registered": "2026-10-23",
+      "statusCode": "8",
+      "sourceStatus": "Pengukuran sedang berlangsung",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-26",
+        "tgl_terima_upk": "2026-11-04",
+        "tgl_terima_lab": "2026-11-04",
+        "tgl_ukur_mulai": "2026-11-06",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-11-23",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66740",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24398",
+      "registered": "2026-10-23",
+      "statusCode": "3",
+      "sourceStatus": "Pendaftaran diterima",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-26",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-12-18",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66742",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24399",
+      "registered": "2026-10-23",
+      "statusCode": "10",
+      "sourceStatus": "Proses penyeliaan",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-26",
+        "tgl_terima_upk": "2026-11-04",
+        "tgl_terima_lab": "2026-11-04",
+        "tgl_ukur_mulai": "2026-11-05",
+        "tgl_ukur_selesai": "2026-11-05",
+        "tgl_laporan_selesai": "2026-11-05",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "2026-11-05",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-11-20",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66746",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        },
+        {
+          "sourceId": "66882",
+          "stage": "2",
+          "target": 8,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        }
+      ]
+    },
+    {
+      "sourceId": "24404",
+      "registered": "2026-10-27",
+      "statusCode": "13",
+      "sourceStatus": "Laporan disahkan direktur",
+      "hasCertificate": true,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-10-27",
+        "tgl_terima_upk": "2026-10-29",
+        "tgl_terima_lab": "2026-10-29",
+        "tgl_ukur_mulai": "2026-10-29",
+        "tgl_ukur_selesai": "2026-11-02",
+        "tgl_laporan_selesai": "2026-11-02",
+        "tgl_penyeliaan": "2026-11-02",
+        "tgl_draft_sertifikat": "2026-11-02",
+        "tgl_verifikasi": "2026-11-02",
+        "tgl_persetujuan": "2026-11-03",
+        "tgl_pengesahan": "2026-11-03",
+        "tgl_target_selesai": "2026-11-12",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66781",
+          "stage": "1",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66817",
+          "stage": "2",
+          "target": 6,
+          "realization": 3,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66832",
+          "stage": "3",
+          "target": 2,
+          "realization": 1,
+          "status": "Lebih Cepat"
+        },
+        {
+          "sourceId": "66833",
+          "stage": "4",
+          "target": 1,
+          "realization": 2,
+          "status": "Terlambat"
+        },
+        {
+          "sourceId": "66837",
+          "stage": "5",
+          "target": 1,
+          "realization": 1,
+          "status": "Tepat Waktu"
+        }
+      ]
+    },
+    {
+      "sourceId": "24407",
+      "registered": "2026-10-30",
+      "statusCode": "4",
+      "sourceStatus": "Pendaftaran ditolak",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-11-02",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": []
+    },
+    {
+      "sourceId": "24408",
+      "registered": "2026-10-30",
+      "statusCode": "4",
+      "sourceStatus": "Pendaftaran ditolak",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-11-02",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": []
+    },
+    {
+      "sourceId": "24409",
+      "registered": "2026-10-30",
+      "statusCode": "2",
+      "sourceStatus": "Pendaftaran dibatalkan pelanggan",
+      "hasCertificate": false,
+      "milestones": {
+        "tgl_konfirmasi_pendaftaran": "2026-11-02",
+        "tgl_terima_upk": "",
+        "tgl_terima_lab": "",
+        "tgl_ukur_mulai": "",
+        "tgl_ukur_selesai": "",
+        "tgl_laporan_selesai": "",
+        "tgl_penyeliaan": "",
+        "tgl_draft_sertifikat": "",
+        "tgl_verifikasi": "",
+        "tgl_persetujuan": "",
+        "tgl_pengesahan": "",
+        "tgl_target_selesai": "2026-12-08",
+        "tgl_keluar_lab": "",
+        "tgl_serah_alat": ""
+      },
+      "monitoring": [
+        {
+          "sourceId": "66829",
+          "stage": "1",
+          "target": 2,
+          "realization": 2,
+          "status": "Tepat Waktu"
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "orders": 27,
+    "completeReview": 10,
+    "stages": [
+      {
+        "id": "1",
+        "covered": 22,
+        "within": 22,
+        "late": 0,
+        "missing": 5
+      },
+      {
+        "id": "2",
+        "covered": 13,
+        "within": 13,
+        "late": 0,
+        "missing": 14
+      },
+      {
+        "id": "3",
+        "covered": 10,
+        "within": 5,
+        "late": 5,
+        "missing": 17
+      },
+      {
+        "id": "4",
+        "covered": 10,
+        "within": 6,
+        "late": 4,
+        "missing": 17
+      },
+      {
+        "id": "5",
+        "covered": 10,
+        "within": 9,
+        "late": 1,
+        "missing": 17
+      }
+    ]
+  }
+}

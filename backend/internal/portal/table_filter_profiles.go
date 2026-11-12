@@ -58,6 +58,11 @@ func configureTableFilters(data *tableData, q url.Values) {
 			labels = append(labels, "Merek", "Model")
 		}
 		switch metric {
+		case "service-standards":
+			labels = []string{"Kelengkapan monitoring review", "Status SPARTA"}
+			for _, label := range serviceStandardLabels {
+				labels = append(labels, "Status "+label)
+			}
 		case "service-stages":
 			labels = []string{"Jenis Order", "Bidang", "Kelengkapan tanggal", "Status SPARTA", "Pelanggan", "Alat"}
 			numeric = []string{"Durasi (hari kalender)"}

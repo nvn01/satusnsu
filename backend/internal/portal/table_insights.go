@@ -133,6 +133,13 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 		}
 		add("Terlambat lebih dari 30 hari", late)
 	case "services":
+		if metric == "service-standards" {
+			review := summarizeServiceStandards(data)
+			add("Order V2", float64(review.Orders))
+			add("Monitoring review lengkap", float64(review.CompleteReview))
+			add("Monitoring review belum lengkap", float64(review.Orders-review.CompleteReview))
+			return metrics
+		}
 		label := map[string]string{"queue": "Alat dalam antrean", "measurement": "Alat dengan tanggal pengukuran", "locations": "Permohonan kalibrasi", "up": "Pendaftaran uji profisiensi", "materials": "Rincian pesanan bahan acuan"}[metric]
 		if label == "" {
 			label = "Permohonan layanan"

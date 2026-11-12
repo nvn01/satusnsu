@@ -138,6 +138,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := q.Get("metric")
+	if metric == "service-standards" {
+		return api.serviceStandardTable(r)
+	}
 	if metric == "service-stages" {
 		return api.serviceStageTable(r)
 	}
@@ -347,6 +350,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	data.Metrics = tableInsightMetrics(data, q)
 	if q.Get("view") == "services" && q.Get("metric") == "service-stages" {
 		data.ServiceStageReview = summarizeServiceStages(data)
+	}
+	if q.Get("view") == "services" && q.Get("metric") == "service-standards" {
+		data.ServiceStandardReview = summarizeServiceStandards(data)
 	}
 	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
 		data.PostponementReview = summarizePostponements(data)

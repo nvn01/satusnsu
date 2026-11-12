@@ -52,7 +52,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const chart = page.charts.find(option => option.id === chartId);
   if (serviceSubscopePage(section, page.slug) && ["mrb", "tk", "deputy"].includes(user.profile)) {
     const serviceContext = serviceAnalysisContext(params);
-    const overviewOnScope = page.slug === "certificate-accuracy" && chart?.combinedOnly ? "lab"
+    const overviewOnScope = chart?.source.metric === "service-standards" ? "lab" : page.slug === "certificate-accuracy" && chart?.combinedOnly ? "lab"
       : page.slug === "cmc" && chart && !serviceSubscopeSupported(chart.source) ? "subscope" : undefined;
     return frame(<ServiceSubscopes key={key} path={analysisPath(page)} allowComparison={!!page.labEntry}
       filters={quickCustomerFilter ? <QuickCustomerFilter /> : undefined}

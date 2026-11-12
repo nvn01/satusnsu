@@ -87,6 +87,13 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		p.Label = "Antrean pada snapshot · " + p.Label
 		p.Basis = "Tahun pendaftaran; status mengikuti data tersimpan"
 	}
+	if view == "services" && metric == "service-standards" {
+		p.Basis = "Tanggal pendaftaran SPARTA V2; target, realisasi dan status monitoring pada publikasi aktif. Cutoff bisnis belum terverifikasi."
+		p.Label = "Tahun pendaftaran V2"
+		if year != "" && year != "0" {
+			p.Label += " " + year
+		}
+	}
 	if isOutcomeQuery(q) {
 		p.Label = "Snapshot · tahun pendaftaran"
 		if year != "" && year != "0" {
@@ -160,6 +167,8 @@ func configureTableMeaning(data *tableData, q url.Values) {
 	case "services":
 		label = "Jumlah permohonan layanan"
 		switch q.Get("metric") {
+		case "service-standards":
+			label = "Jumlah order V2"
 		case "up":
 			label = "Jumlah pendaftaran UP"
 		case "queue":

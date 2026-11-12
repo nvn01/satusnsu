@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { setTimeout as pause } from "node:timers/promises";
+import { chromium } from "playwright";
+
+if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
+const appURL = "http://127.0.0.1:3402", apiURL = "http://127.0.0.1:8080", evidence = "service-standards-browser-evidence";
+const fixture = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standards-massa-pilot.json", "utf8"));
+const labels = ["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"];
+const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }];
+const calls = [], errors = [];
+let failStandards = false, unpublished = false;
+function result(q) {
+  const selected = fixture.orders.filter(order => (!q.get("year") || q.get("year") === "0" || order.registered.startsWith(q.get("year"))) && (!q.get("q") || JSON.stringify(order).includes(q.get("q"))));
+  const stages = fixture.standards.map((stage, index) => {
+    const records = selected.flatMap(order => order.monitoring.filter(item => item.stage === stage.id));
+    return { id: stage.id, label: labels[index], masterLabel: stage.label, days: stage.days, covered: records.length,
+      within: records.filter(item => ["Lebih Cepat", "Tepat Waktu"].includes(item.status)).length,
+      late: records.filter(item => item.status === "Terlambat").length, missing: selected.length - records.length, other: 0 };
+  });
+  const columns = ["No. Order", "ID kalibrasi V2", "Tanggal Daftar", ...labels.map(label => "Status " + label)].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : "text" }));
+  const records = selected.map(order => {
+    const byStage = Object.fromEntries(order.monitoring.map(item => [item.stage, item]));
+    const cells = ["CI-" + order.sourceId, order.sourceId, order.registered, ...stages.map(stage => byStage[stage.id]?.status || "Monitoring belum tercatat")];
+    const details = [...columns.map((column, index) => ({ label: column.label, value: cells[index] })),
+      ...order.monitoring.flatMap(item => [
+        { label: labels[Number(item.stage) - 1] + " · target", value: String(item.target) },
+        { label: labels[Number(item.stage) - 1] + " · realisasi", value: String(item.realization) },
+        { label: labels[Number(item.stage) - 1] + " · ID monitoring V2", value: item.sourceId },
+      ])];
+    return { id: "v2:" + order.sourceId, sourceTable: "kalibrasi", sourceId: order.sourceId, cells, details };
+  });
+  const size = Number(q.get("pageSize") || 10), page = Number(q.get("page") || 1), group = q.get("group") || "Kelengkapan monitoring review";
+  return { title: "Standar Layanan · Massa · SPARTA V2", sourceLabel: "Sumber pilot tanpa identitas pribadi", dateLabel: "Tanggal Daftar",
+    columns, records: records.slice((page - 1) * size, page * size), total: records.length, sourceTotal: records.length, page, pageSize: size,
+    groups: ["Kelengkapan monitoring review", ...labels.map(label => "Status " + label)], facets: [], numericFilters: [], metrics: [],
+    period: { label: "Tahun pendaftaran V2 " + (q.get("year") || "2026"), basis: "Tanggal daftar V2", years: ["2025", "2026"] },
+    chart: { title: "Monitoring review", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Order V2", points: records.length ? [{ label: "Monitoring", value: records.length }] : [] },
+    serviceStandardReview: { source: unpublished ? null : { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredSourceDate: "" },
+      cohort: q.get("cohort") || "pilot", orders: records.length,
+      completeReview: selected.filter(order => ["3", "4", "5"].every(id => order.monitoring.some(item => item.stage === id))).length,
+      noMonitoring: selected.filter(order => !order.monitoring.length).length, stages } };
+}
+const mock = createServer((request, response) => {
+  const url = new URL(request.url, apiURL), path = url.pathname.replace(/^\/main-portal/, ""), q = url.searchParams;
+  function send(body, status = 200) { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); response.end(JSON.stringify(body)); }
+  if (path === "/api/auth/me") return send({ username: "ci-standards", displayName: "Akun uji Standar Layanan", role: "snsu_mrb_director", profile: "mrb", sessionExpiresAt: "2099-12-31T00:00:00Z" });
+  if (path === "/api/sistu/summary") return send({ laboratories: labs, years: [2025, 2026], subscopes: { options: [{ laboratoryId: labs[0].id, code: "gaya-torsi", name: "Gaya dan Torsi", measurements: [] }] } });
+  if (path === "/api/table-view" || path === "/api/table-view/export") {
+    calls.push(Object.fromEntries(q));
+    if (q.get("metric") === "service-standards") {
+      if (failStandards) return send({ error: "Monitoring layanan belum dapat dimuat." }, 503);
+      assert.equal(q.get("field"), "massa");
+      assert.equal(q.has("subscope"), false);
+      const data = result(q);
+      if (path.endsWith("/export")) {
+        const orders = fixture.orders.filter(order => !q.get("q") || order.sourceId === q.get("q"));
+        const csv = ["ID kalibrasi V2,Penyeliaan target,Penyeliaan realisasi,Penyeliaan status", ...orders.map(order => {
+          const item = order.monitoring.find(item => item.stage === "3");
+          return [order.sourceId, item?.target ?? "", item?.realization ?? "", item?.status ?? ""].join(",");
+        })].join("\r\n");
+        response.writeHead(200, { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=standar-layanan-massa.csv" });
+        return response.end(csv);
+      }
+      return send(data);
+    }
+    const data = result(q);
+    return send({ ...data, serviceStandardReview: undefined, postponementExecutors: [],
+      postponementReview: { events: 4, instruments: 3, repeatedInstruments: 1, executors: [], monthly: [], extensionBins: [], extensionEvents: 0, medianExtensionDays: 12 } });
+  }
+  return send({});
+});
+let server, browser;
+try {
+  mkdirSync(evidence, { recursive: true });
+  cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
+  if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
+  await new Promise((resolve, reject) => { mock.once("error", reject); mock.listen(8080, "127.0.0.1", resolve); });
+  server = spawn(process.execPath, [".next/standalone/server.js"], { env: { ...process.env, PORT: "3402", HOSTNAME: "127.0.0.1", API_INTERNAL_URL: apiURL }, stdio: "inherit" });
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(appURL).then(() => true, () => false)) break;
+    if (i === 99) throw new Error("Compiled portal did not start.");
+    await pause(200);
+  }
+  browser = await chromium.launch({ headless: true });
+  async function open(width, suffix = "") {
+    const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", acceptDownloads: true, isMobile: width < 500 });
+    await context.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }]);
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(appURL + "/services/turnaround-time?year=2026&lab=massa" + suffix);
+    return page;
+  }
+  async function loaded(page) {
+    await page.waitForFunction(() => document.querySelector('[data-standard-total]')?.textContent === "27");
+    await page.waitForFunction(() => document.querySelector('[aria-label="Sublingkup layanan"]')?.disabled === false);
+    await page.evaluate(() => document.fonts.ready);
+  }
+  const desktop = await open(1440);
+  await loaded(desktop);
+  assert.equal(await desktop.getByRole("heading", { name: "Status layanan per tahap", exact: true }).count(), 1);
+  assert.equal(await desktop.getByText("10", { exact: true }).count() > 0, true);
+  assert.equal(await desktop.getByRole("list", { name: "Status monitoring tiap tahap" }).getByRole("listitem").count(), 5);
+  await desktop.screenshot({ path: evidence + "/massa-standards-desktop.png", fullPage: true, animations: "disabled" });
+  await desktop.getByRole("link", { name: "Penyeliaan", exact: true }).focus();
+  await desktop.keyboard.press("Enter");
+  await desktop.waitForURL(url => url.searchParams.get("chart") === "standards-massa-3");
+  const search = desktop.getByRole("searchbox", { name: "Cari di semua kolom dan rincian" });
+  await search.waitFor();
+  await search.fill("24194");
+  await desktop.getByRole("button", { name: "Rincian CI-24194 (kalibrasi 24194)", exact: true }).click();
+  const drawer = desktop.getByRole("dialog");
+  await drawer.getByText("Penyeliaan · realisasi", { exact: true }).waitFor();
+  assert.equal(await drawer.getByText("6", { exact: true }).count() > 0, true);
+  assert.equal(await drawer.getByText("Terlambat", { exact: true }).count() > 0, true);
+  await desktop.screenshot({ path: evidence + "/massa-standards-detail.png", animations: "disabled" });
+  await desktop.keyboard.press("Escape");
+  const download = desktop.waitForEvent("download");
+  await desktop.getByRole("button", { name: "Ekspor terpilih", exact: true }).click();
+  await desktop.getByRole("menuitem", { name: "CSV (.csv)", exact: true }).click();
+  const saved = await download;
+  const path = await saved.path();
+  const csv = readFileSync(path, "utf8");
+  assert.equal(csv.split(/\r?\n/).length, 2);
+  assert.ok(csv.includes("24194,2,6,Terlambat"));
+  await desktop.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
+  await loaded(desktop);
+  await desktop.getByRole("link", { name: "Pengunduran target", exact: true }).click();
+  await desktop.waitForFunction(() => document.querySelector('[data-tat-executive] dl dd')?.textContent === "4");
+  assert.equal(new URL(desktop.url()).searchParams.get("tat"), "targets");
+  const mobile = await open(390);
+  await loaded(mobile);
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobile.screenshot({ path: evidence + "/massa-standards-mobile.png", fullPage: true, animations: "disabled" });
+  const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
+  await filtered.getByRole("link", { name: "Tampilkan seluruh sublingkup Massa", exact: true }).waitFor();
+  assert.equal(await filtered.locator("[data-standard-total]").count(), 0);
+  await filtered.getByRole("link", { name: "Tampilkan seluruh sublingkup Massa", exact: true }).click();
+  await loaded(filtered);
+  const empty = await open(390, "&cohort=year");
+  await loaded(empty);
+  await empty.goto(appURL + "/services/turnaround-time?year=2025&lab=massa&tat=standards&cohort=year");
+  await empty.getByText("Tidak ada order pada cakupan dan tahun ini. Pilih cakupan data atau tahun lain.", { exact: true }).waitFor();
+  await empty.screenshot({ path: evidence + "/massa-standards-empty.png", fullPage: true });
+  failStandards = true;
+  const failure = await open(390);
+  await failure.locator("[data-service-standards]").getByRole("alert").waitFor();
+  failStandards = false;
+  await failure.getByRole("button", { name: "Muat ulang", exact: true }).click();
+  await loaded(failure);
+  unpublished = true;
+  const absent = await open(390);
+  await absent.getByText("Belum ada monitoring V2 yang dipublikasikan.", { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+  writeFileSync(evidence + "/verification.json", JSON.stringify({ source: fixture.source, pilot: fixture.expected, calls, errors, passed: true }, null, 2));
+  console.log("Published V2 standards: 27-order coverage, source detail, filtered CSV, keyboard, desktop/mobile, target-change return and empty/error/unpublished states passed.");
+} finally {
+  await browser?.close();
+  server?.kill();
+  mock.close();
+}

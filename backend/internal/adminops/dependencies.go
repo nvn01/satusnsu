@@ -22,6 +22,19 @@ func candidateOwnershipConflicts(ctx context.Context, tx pgx.Tx, id string) (int
  ) SELECT count(DISTINCT k) FROM conflicts`, id).Scan(&count)
 	return count, e
 }
+
+func combinedCertificateConflicts(ctx context.Context, tx pgx.Tx, candidate string) (int, error) {
+	var conflicts int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM fakta_sertifikat f
+ JOIN permohonan_layanan p ON p.id=f.permohonan_id
+ JOIN sparta_calon c ON c.id=$1::uuid
+ LEFT JOIN sparta_baris_calon r ON r.candidate_id=c.id AND r.source_table='tb_pendaftarankalibrasi' AND r.source_key::text=p.id_sumber
+ WHERE p.sumber='SPARTA' AND p.tabel_sumber='tb_pendaftarankalibrasi' AND p.ada_di_snapshot AND
+ (r.source_key IS NULL OR admin_sparta_lab(r.payload->>'attr_tipe_lab',c.mapping_revision) IS DISTINCT FROM p.laboratorium_id
+ OR (NOT p.dihapus_di_sumber AND lower(btrim(COALESCE(r.payload->>'attr_hapus',''))) NOT IN('','null')))`, candidate).Scan(&conflicts)
+	return conflicts, err
+}
+
 func rollbackFeedbackConflicts(ctx context.Context, tx pgx.Tx, target string) (int, error) {
 	var count int
 	e := tx.QueryRow(ctx, `SELECT count(*) FROM sumber_tindak_lanjut_masukan s JOIN tindak_lanjut_masukan f ON f.id=s.tindak_lanjut_id JOIN baris_impor old ON old.id=s.baris_impor_awal_id JOIN sparta_publikasi p ON p.id=$1::uuid

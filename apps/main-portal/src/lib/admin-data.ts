@@ -46,11 +46,13 @@ export type SpartaReconciliation = {
 export type AdminCandidate = {
   id: string; uploadId: string; adapter: string; state: string; phase: string; attempt: number; processed: number;
   v1UploadId?: string | null;
-  baselineBatchId: string | null; baselineRevision: number; mappingRevision: number; stale: boolean;
+  baselineBatchId: string | null; baselineRevision: number; mappingRevision: number; stale: boolean; published?: boolean;
   createdAt: string; updatedAt: string; finishedAt: string | null; errorCode: string | null; errorMessage: string | null;
   extraction: { version?: string; rows?: number; includedRows?: number; fullStructure?: boolean; tables?: { name: string; rows: number; included: number; identityKind: string; decision: string }[] };
   comparison: { datasets?: AdminDatasetDiff[]; includedRows?: number; sourceRows?: number; protected?: string[]; affectedPages?: string[]; reconciliation?: SpartaReconciliation };
 };
+
+export const spartaCombinedSourceAdapter = "sparta-v1-v2-publication-v1";
 
 export function adminSpartaLayout(report: NonNullable<AdminImport["report"]>): "v2" | "v1-expanded" | "legacy" {
   if (report.tables === 128 && report.findings.some(table => table.name === "kalibrasi" && table.hasData)) return "v2";

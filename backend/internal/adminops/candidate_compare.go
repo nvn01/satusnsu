@@ -24,8 +24,14 @@ func validation(ctx context.Context, tx pgx.Tx, id, rule, severity, table, messa
 	_, e = tx.Exec(ctx, `INSERT INTO sparta_hasil_validasi(candidate_id,rule,severity,source_table,affected,sample_keys,message) VALUES($1::uuid,$2,$3,NULLIF($4,''),$5,$6::jsonb,$7)`, id, rule, severity, table, count, sample, message)
 	return e
 }
-func (h *Handler) compareCandidate(ctx context.Context, tx pgx.Tx, id string, report extractionReport) (any, error) {
+
+const v1CommunicationTable = "tb_pendaftarankalibrasi_komunikasi"
+
+func (h *Handler) compareCandidate(ctx context.Context, tx pgx.Tx, id string, report extractionReport) (map[string]any, error) {
 	contracts, e := sourceCatalog()
+	if report.Version == combinedSourceVersion {
+		contracts, e = expandedV1Catalog(len(report.Tables))
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -42,7 +48,11 @@ func (h *Handler) compareCandidate(ctx context.Context, tx pgx.Tx, id string, re
 		}
 		diffs = append(diffs, d)
 		if d.Missing > 0 && contract.IdentityKind != "snapshot_ordinal" {
-			if e = validation(ctx, tx, id, "SOURCE_ROWS_MISSING", "BLOCK", contract.Table, "Baris lama tidak ditemukan dalam file. Tidak dihapus otomatis; gunakan backup lengkap atau alur pemulihan.", d.Missing, nil); e != nil {
+			rule, severity, message := "SOURCE_ROWS_MISSING", "BLOCK", "Baris lama tidak ditemukan dalam file. Tidak dihapus otomatis; gunakan backup lengkap atau alur pemulihan."
+			if report.Version == combinedSourceVersion && contract.Table == v1CommunicationTable {
+				rule, severity, message = "COMMUNICATION_HISTORY_RETAINED", "WARNING", "Baris komunikasi lama disimpan pada batch asal. Angka backup baru mengikuti isi file sumber."
+			}
+			if e = validation(ctx, tx, id, rule, severity, contract.Table, message, d.Missing, nil); e != nil {
 				return nil, e
 			}
 		}
@@ -87,6 +97,15 @@ func (h *Handler) compareCandidate(ctx context.Context, tx pgx.Tx, id string, re
 	if e = validation(ctx, tx, id, "LOCAL_OWNERSHIP_CONFLICT", "BLOCK", "tb_pendaftarankalibrasi", "Lab atau ketersediaan order yang dipakai catatan lokal berubah. Kepemilikan dan riwayat tidak dipindahkan otomatis.", ownership, nil); e != nil {
 		return nil, e
 	}
+	if report.Version == combinedSourceVersion {
+		conflicts, err := combinedCertificateConflicts(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		if e = validation(ctx, tx, id, "WORKBOOK_ORDER_CONFLICT", "BLOCK", v1RequestTable, "Periksa perubahan lab atau ketersediaan order yang terhubung ke fakta sertifikat workbook.", conflicts, nil); e != nil {
+			return nil, e
+		}
+	}
 	e = tx.QueryRow(ctx, `SELECT count(DISTINCT NULLIF(btrim(payload->>'attr_nosertifikat'),'')) FROM sparta_baris_calon c WHERE candidate_id=$1::uuid AND source_table='tb_pendaftarankalibrasi' AND NOT EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.nomor_sertifikat=btrim(c.payload->>'attr_nosertifikat'))`, id).Scan(&extraCertificates)
 	if e != nil {
 		return nil, e
@@ -111,7 +130,7 @@ func (h *Handler) candidateDiff(w http.ResponseWriter, r *http.Request, _ Actor)
 		return
 	}
 	table := r.URL.Query().Get("table")
-	catalog, e := sourceCatalog()
+	catalog, e := expandedV1Catalog(96)
 	known := false
 	for _, c := range catalog {
 		if c.Table == table && c.Decision == "included" {
@@ -135,7 +154,7 @@ func (h *Handler) candidateDiff(w http.ResponseWriter, r *http.Request, _ Actor)
 		Fields []fieldChange `json:"fields"`
 	}
 	items := []rowChange{}
-	rows, e := h.db.Query(r.Context(), `WITH candidate AS(SELECT id,baseline_batch_id FROM sparta_calon WHERE id=$1::uuid AND v1_upload_id IS NULL), old AS(SELECT r.nomor_baris_sumber k,r.data_mentah d FROM baris_impor r JOIN candidate c ON c.baseline_batch_id=r.batch_impor_id WHERE r.lembar_sumber=$2), fresh AS(SELECT source_key k,payload d FROM sparta_baris_calon r JOIN candidate c ON c.id=r.candidate_id WHERE source_table=$2) SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d ORDER BY COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n)
+	rows, e := h.db.Query(r.Context(), `WITH candidate AS(SELECT id,baseline_batch_id FROM sparta_calon WHERE id=$1::uuid AND (v1_upload_id IS NULL OR adapter_version=$5)), old AS(SELECT r.nomor_baris_sumber k,r.data_mentah d FROM baris_impor r JOIN candidate c ON c.baseline_batch_id=r.batch_impor_id WHERE r.lembar_sumber=$2), fresh AS(SELECT source_key k,payload d FROM sparta_baris_calon r JOIN candidate c ON c.id=r.candidate_id WHERE source_table=$2) SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d ORDER BY COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n, combinedSourceVersion)
 	if e != nil {
 		fail(w, 503, "DIFF_UNAVAILABLE", "Perbandingan belum tersedia")
 		return

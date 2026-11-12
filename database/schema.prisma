@@ -168,6 +168,7 @@ model Laboratory {
   katalogLayanan        KatalogLayanan[]
   pihakLayanan          PihakLayanan[]
   spartaMappings        SpartaMapping[]
+  spartaOrderIdentities SpartaOrderIdentity[]
   subscopes             LaboratorySubscope[]
   subscopeMappings      CatalogueSubscopeMapping[]
   subscopeMappingHistory SubscopeMappingHistory[]
@@ -940,6 +941,7 @@ model ImportBatch {
   rincianLayanan    RincianLayanan[]
   spartaCandidateBaselines SpartaCandidate[]
   spartaPublications SpartaPublication[]
+  spartaV2Publications SpartaPublication[] @relation("SpartaPublicationV2Batch")
 
   akipImport AkipImport?
   akipActions AkipAction[]
@@ -1020,6 +1022,8 @@ model SpartaPublication {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   candidateId String? @map("candidate_id") @db.Uuid
   batchId String @map("batch_id") @db.Uuid
+  v2BatchId String? @map("v2_batch_id") @db.Uuid
+  evidenceOriginId String? @map("evidence_origin_id") @db.Uuid
   previousId String? @map("previous_id") @db.Uuid
   action String @db.VarChar(16)
   revision BigInt @unique
@@ -1032,14 +1036,63 @@ model SpartaPublication {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   candidate SpartaCandidate? @relation(fields:[candidateId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   batch ImportBatch @relation(fields:[batchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  v2Batch ImportBatch? @relation("SpartaPublicationV2Batch",fields:[v2BatchId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  evidenceOrigin SpartaPublication? @relation("SpartaEvidenceOrigin",fields:[evidenceOriginId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  evidenceRestores SpartaPublication[] @relation("SpartaEvidenceOrigin")
   actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull,onUpdate:NoAction)
   previous SpartaPublication? @relation("SpartaPublicationChain",fields:[previousId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   successors SpartaPublication[] @relation("SpartaPublicationChain")
   active SpartaActive?
   projections SpartaProjectionVersion[]
+  orderIdentities SpartaOrderIdentity[]
+  monitoringObservations SpartaMonitoringObservation[]
   targetActions SpartaAction[] @relation("SpartaActionTarget")
   resultActions SpartaAction[] @relation("SpartaActionResult")
   @@map("sparta_publikasi")
+}
+
+model SpartaOrderIdentity {
+  publicationId String @map("publication_id") @db.Uuid
+  schemaVersion String @map("schema_version") @db.VarChar(2)
+  sourceTable String @map("source_table") @db.VarChar(96)
+  sourceKey String @map("source_key") @db.VarChar(32)
+  sourceRowId BigInt @map("source_row_id")
+  requestId String? @map("permohonan_id") @db.Uuid
+  laboratoryId String? @map("laboratorium_id") @db.Uuid
+  resolution String @db.VarChar(16)
+  matchEvidence String? @map("match_evidence") @db.VarChar(32)
+  counterpartKey String? @map("counterpart_key") @db.VarChar(32)
+  differences Json @default("[]")
+  publication SpartaPublication @relation(fields:[publicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  sourceRow ImportRow @relation(fields:[sourceRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  request PermohonanLayanan? @relation(fields:[requestId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  laboratory Laboratory? @relation(fields:[laboratoryId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  monitoringObservations SpartaMonitoringObservation[]
+  @@id([publicationId,schemaVersion,sourceKey])
+  @@unique([publicationId,sourceRowId])
+  @@index([requestId],map:"sparta_identity_request_idx")
+  @@index([publicationId,schemaVersion,laboratoryId],map:"sparta_identity_lab_idx")
+  @@map("sparta_identitas_versi")
+}
+
+model SpartaMonitoringObservation {
+  publicationId String @map("publication_id") @db.Uuid
+  sourceKey String @map("source_key") @db.VarChar(32)
+  orderSchema String @default("V2") @map("order_schema") @db.VarChar(2)
+  orderSourceKey String @map("order_source_key") @db.VarChar(32)
+  stageSourceKey String @map("stage_source_key") @db.VarChar(32)
+  sourceRowId BigInt @map("source_row_id")
+  standardRowId BigInt @map("standard_row_id")
+  target Int
+  realization Int
+  sourceStatus String @map("source_status") @db.VarChar(32)
+  publication SpartaPublication @relation(fields:[publicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  order SpartaOrderIdentity @relation(fields:[publicationId,orderSchema,orderSourceKey],references:[publicationId,schemaVersion,sourceKey],onDelete:Restrict,onUpdate:NoAction)
+  sourceRow ImportRow @relation("SpartaMonitoringSource",fields:[sourceRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  standardRow ImportRow @relation("SpartaMonitoringStandard",fields:[standardRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([publicationId,sourceKey])
+  @@unique([publicationId,orderSourceKey,stageSourceKey])
+  @@map("sparta_observasi_monitoring")
 }
 
 model SpartaActive {
@@ -1187,6 +1240,7 @@ model ImportRow {
   importBatchId    String   @map("batch_impor_id") @db.Uuid
   sourceSheet      String?  @map("lembar_sumber")
   sourceRowNumber  Int      @map("nomor_baris_sumber")
+  sourceTextKey    String?  @map("id_sumber_teks") @db.VarChar(32)
   rawData          Json     @map("data_mentah")
   normalizedData   Json?    @map("data_ternormalisasi")
   validationState  String   @map("status_validasi") @db.VarChar(32)
@@ -1201,6 +1255,9 @@ model ImportRow {
   rincianLayanan  RincianLayanan?
   cmcCapability   CmcCapability?
   feedbackSources FeedbackFollowupSource[]
+  spartaOrderIdentities SpartaOrderIdentity[]
+  spartaMonitoringSources SpartaMonitoringObservation[] @relation("SpartaMonitoringSource")
+  spartaMonitoringStandards SpartaMonitoringObservation[] @relation("SpartaMonitoringStandard")
 
   akipVersions AkipRecordVersion[]
   akipCandidates AkipImportCandidate[]
@@ -1305,6 +1362,7 @@ model PermohonanLayanan {
   aktivitas      AktivitasLayanan[]
   sertifikat     CertificateFact?
   rincian        RincianLayanan[]
+  spartaOrderIdentities SpartaOrderIdentity[]
 
   @@unique([sumber, idSumber])
   @@index([laboratoriumId, tanggalDaftar])

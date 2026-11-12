@@ -95,6 +95,29 @@ Rincian dan CSV memakai tahap, target, realisasi, status, dan tanggal literal
 yang tersedia pada sumber. Hasil monitoring merujuk order dan tahap. Bukti
 serah-terima dan putaran pengembalian diperlukan untuk evaluasi per individu.
 
+### Penerapan gabungan
+
+Buka pratinjau perbandingan yang siap, lalu pilih **Siapkan pratinjau penerapan**.
+Periksa perubahan dataset V1, selisih identitas, cakupan V2, dan hasil validasi.
+Hak penerapan, alasan, pengakuan review, revisi aktif, dan receipt backup
+tetap diperiksa pada tindakan **Perbarui data**.
+
+Satu publikasi menautkan batch V1 dan V2. Dasbor yang membaca proyeksi lama
+mengikuti nilai V1 dari pasangan tersebut. Riwayat batch asal menyimpan baris
+komunikasi yang hanya tersedia pada versi terdahulu, dan pratinjau memberi
+peringatan beserta jumlahnya. Perubahan ketersediaan atau lab pada order yang
+terhubung ke fakta workbook, Sistu, dan tindak lanjut ditinjau melalui validasi.
+
+Identitas V2 dengan bukti pencocokan yang sesuai memakai UUID V1 yang sama.
+Order khusus V2 dan identitas yang perlu ditinjau tersimpan dengan kunci
+sumber teks. Observasi monitoring merujuk order, baris sumber, dan baris
+standar pada batch V2. Target, realisasi, status, tanggal proses, dan
+riwayat target mengikuti nilai sumber pada versi tersebut.
+
+Riwayat penerapan menampilkan kedua nama backup dan receipt menyertakan
+checksum V2. Untuk pemulihan, pilih versi yang dimaksud pada riwayat sumber.
+Proyeksi dan pembacaan bukti V2 mengikuti versi yang diaktifkan kembali.
+
 ## Konsistensi pembaca dan pemulihan
 
 Pembaca SPARTA memakai pointer `admin_sparta_active_batch()` dan lima view

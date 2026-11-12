@@ -71,7 +71,7 @@ func (h *Handler) cleanupPlan(ctx context.Context, tx pgx.Tx, settings Operation
 			continue
 		}
 		var id string
-		e = tx.QueryRow(ctx, `SELECT j.id::text FROM operasi_data_pekerjaan j WHERE storage_key=$1 AND state NOT IN('QUEUED','RUNNING') AND NOT EXISTS(SELECT 1 FROM sparta_calon c WHERE c.upload_id=j.id AND c.state IN('QUEUED','RUNNING')) AND NOT EXISTS(SELECT 1 FROM sparta_tindakan a JOIN sparta_calon c ON c.id=a.candidate_id WHERE c.upload_id=j.id AND a.state IN('QUEUED','RUNNING')) AND NOT EXISTS(SELECT 1 FROM batch_impor b WHERE b.id=admin_sparta_active_batch() AND lower(b.checksum_berkas)=j.source_sha256) FOR UPDATE OF j`, name).Scan(&id)
+		e = tx.QueryRow(ctx, `SELECT j.id::text FROM operasi_data_pekerjaan j WHERE storage_key=$1 AND state NOT IN('QUEUED','RUNNING') AND NOT EXISTS(SELECT 1 FROM sparta_calon c WHERE j.id IN(c.upload_id,c.v1_upload_id) AND c.state IN('QUEUED','RUNNING')) AND NOT EXISTS(SELECT 1 FROM sparta_tindakan a JOIN sparta_calon c ON c.id=a.candidate_id WHERE c.upload_id=j.id AND a.state IN('QUEUED','RUNNING')) AND NOT EXISTS(SELECT 1 FROM batch_impor b WHERE b.id=admin_sparta_active_batch() AND lower(b.checksum_berkas)=j.source_sha256) FOR UPDATE OF j`, name).Scan(&id)
 		if e == pgx.ErrNoRows {
 			continue
 		}

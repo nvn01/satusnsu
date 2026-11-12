@@ -135,7 +135,7 @@ func (h *Handler) candidateDiff(w http.ResponseWriter, r *http.Request, _ Actor)
 		Fields []fieldChange `json:"fields"`
 	}
 	items := []rowChange{}
-	rows, e := h.db.Query(r.Context(), `WITH old AS(SELECT r.nomor_baris_sumber k,r.data_mentah d FROM baris_impor r JOIN sparta_calon c ON c.baseline_batch_id=r.batch_impor_id WHERE c.id=$1::uuid AND r.lembar_sumber=$2), fresh AS(SELECT source_key k,payload d FROM sparta_baris_calon WHERE candidate_id=$1::uuid AND source_table=$2) SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d ORDER BY COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n)
+	rows, e := h.db.Query(r.Context(), `WITH candidate AS(SELECT id,baseline_batch_id FROM sparta_calon WHERE id=$1::uuid AND v1_upload_id IS NULL), old AS(SELECT r.nomor_baris_sumber k,r.data_mentah d FROM baris_impor r JOIN candidate c ON c.baseline_batch_id=r.batch_impor_id WHERE r.lembar_sumber=$2), fresh AS(SELECT source_key k,payload d FROM sparta_baris_calon r JOIN candidate c ON c.id=r.candidate_id WHERE source_table=$2) SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d ORDER BY COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n)
 	if e != nil {
 		fail(w, 503, "DIFF_UNAVAILABLE", "Perbandingan belum tersedia")
 		return

@@ -153,6 +153,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin-data/imports/{id}/preview", h.guard(h.createCandidate))
 	mux.HandleFunc("GET /api/admin-data/candidates/{candidate}", h.guard(h.candidateDetail))
 	mux.HandleFunc("GET /api/admin-data/candidates/{candidate}/diff", h.guard(h.candidateDiff))
+	mux.HandleFunc("GET /api/admin-data/candidates/{candidate}/reconciliation", h.guard(h.reconciliationRows))
+	mux.HandleFunc("GET /api/admin-data/reconciliation/baselines", h.guard(h.reconciliationBaselines))
 	mux.HandleFunc("POST /api/admin-data/candidates/{candidate}/cancel", h.guard(h.candidateCancel))
 	mux.HandleFunc("POST /api/admin-data/source/{action}", h.guard(h.submitSourceAction))
 	mux.HandleFunc("GET /api/admin-data/source-actions", h.guard(h.sourceActions))

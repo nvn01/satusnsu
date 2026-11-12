@@ -142,6 +142,15 @@
 .actions{display:flex;justify-content:flex-start;gap:10px;margin:16px 0}
 .previewToolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
 .previewToolbar small{display:block;margin-top:4px}
+.previewLineage{margin-top:7px;color:#496b80;font-size:12px}
+.previewLineage summary{cursor:pointer;color:#176182;font-weight:600}
+.previewLineage code{display:block;margin-top:4px;overflow-wrap:anywhere}
+.previewLineage dl{display:grid;gap:5px;margin:8px 0}
+.previewLineage dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.previewLineage dd{margin:0;font-variant-numeric:tabular-nums}
+.previewObservations{display:grid;gap:7px;list-style:none;margin:0;padding:0}
+.previewObservations li+li{border-top:1px solid #dce8ef;padding-top:6px}
+@media(max-width:760px){.previewMonitoringTable td{grid-column:1/-1}}
 .previewValidation h3{font-size:15px;margin:16px 0 10px}
 .previewValidation p{margin:3px 0}
 .sourceActionForm{display:grid;gap:11px;border-top:1px solid #d9e7ef;padding-top:14px;margin-top:16px}

@@ -61,7 +61,7 @@ type extractionReport struct {
 }
 
 var errSourceContract = errors.New("SPARTA source is outside the supported extraction contract")
-var dumpConditional = regexp.MustCompile("(?is)^![0-9]{5,6}\\s+(SET\\s+[^;]+|ALTER\\s+TABLE\\s+`[^`]+`\\s+(DISABLE|ENABLE)\\s+KEYS|DEFAULT\\s+CHARACTER\\s+SET\\s+[a-z0-9_]+)\\s*$")
+var dumpConditional = regexp.MustCompile("(?is)^![0-9]{5,6}\\s+(SET\\s+[^;]+|ALTER\\s+TABLE\\s+`[^`]+`\\s+(DISABLE|ENABLE)\\s+KEYS|DEFAULT\\s+CHARACTER\\s+SET\\s+[a-z0-9_]+(?:\\s+COLLATE\\s+[a-z0-9_]+)?)\\s*$")
 var sourceNumber = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
 
 func validateDumpComment(value string) error {
@@ -151,11 +151,15 @@ func (p *dumpParser) tail() error {
 // functions, routines, expressions, client commands or conditional statements.
 // At most one bounded row and one CopyFrom chunk are retained by the caller.
 func extractSparta(ctx context.Context, input io.Reader, emit func(extractedRow) error, progress func(int64)) (extractionReport, error) {
-	report := extractionReport{Version: extractionVersion, Tables: []extractionTable{}}
 	contracts, e := sourceCatalog()
 	if e != nil {
-		return report, e
+		return extractionReport{}, e
 	}
+	return extractWithCatalog(ctx, input, extractionVersion, contracts, emit, progress)
+}
+
+func extractWithCatalog(ctx context.Context, input io.Reader, version string, contracts []sourceContract, emit func(extractedRow) error, progress func(int64)) (extractionReport, error) {
+	report := extractionReport{Version: version, Tables: []extractionTable{}}
 	byName := map[string]sourceContract{}
 	seen := map[string]bool{}
 	counts := map[string]int{}

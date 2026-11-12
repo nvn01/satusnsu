@@ -25,13 +25,45 @@ export type AdminImport = {
 };
 export type AdminPage<T> = { items: T[]; total: number; page: number; pageSize: number };
 export type AdminDatasetDiff = { table: string; before: number; after: number; added: number; changed: number; unchanged: number; missing: number; deleted: number; identityKind: string };
+export type SpartaPreviewBackup = { uploadId: string; name: string; checksum: string; tables: number };
+export type SpartaMatchKind = "matched" | "conflict" | "v1-only" | "v2-only" | "unclear";
+export type SpartaMonitoring = { sourceId: string; stage: number; target: number; realization: number; status: string };
+export type SpartaPreviewOrder = {
+  sourceId: string; order: string; registration?: string; certificate: string; registered: string; authorized: string;
+  sourceStatus: string; statusCode?: string; lab?: string; resolvedLab?: { slug: string; name: string };
+  milestones?: Record<string, string>; monitoring?: SpartaMonitoring[];
+};
+export type SpartaReconciliationRow = {
+  kind: SpartaMatchKind; match?: "certificate" | "source-id-and-order"; v1: SpartaPreviewOrder | null; v2: SpartaPreviewOrder | null;
+  applicationId?: string; changes?: string[];
+};
+export type SpartaReconciliation = {
+  v1: SpartaPreviewBackup; v2: SpartaPreviewBackup; v1Orders: number; v2Orders: number; monitoringRows: number; unmappedV2Lab: number;
+  counts: Partial<Record<SpartaMatchKind, number>>; certificatePairs: number; certificatesV1Only: number; certificatesV2Only: number;
+  registrationDateDiffs: number; authorizationDiffs: number;
+  pilot: { from: string; through: string; orders: number; completeReview: number; stages: { id: number; label: string; days: number | null; covered: number; within: number; late: number }[] };
+};
 export type AdminCandidate = {
   id: string; uploadId: string; adapter: string; state: string; phase: string; attempt: number; processed: number;
+  v1UploadId?: string | null;
   baselineBatchId: string | null; baselineRevision: number; mappingRevision: number; stale: boolean;
   createdAt: string; updatedAt: string; finishedAt: string | null; errorCode: string | null; errorMessage: string | null;
   extraction: { version?: string; rows?: number; includedRows?: number; fullStructure?: boolean; tables?: { name: string; rows: number; included: number; identityKind: string; decision: string }[] };
-  comparison: { datasets?: AdminDatasetDiff[]; includedRows?: number; sourceRows?: number; protected?: string[]; affectedPages?: string[] };
+  comparison: { datasets?: AdminDatasetDiff[]; includedRows?: number; sourceRows?: number; protected?: string[]; affectedPages?: string[]; reconciliation?: SpartaReconciliation };
 };
+
+export function adminSpartaLayout(report: NonNullable<AdminImport["report"]>): "v2" | "v1-expanded" | "legacy" {
+  if (report.tables === 128 && report.findings.some(table => table.name === "kalibrasi" && table.hasData)) return "v2";
+  if (report.tables === 96 && report.findings.some(table => table.name === "tb_pendaftarankalibrasi" && table.hasData)) return "v1-expanded";
+  return "legacy";
+}
+
+export async function readAdminPreview<T>(response: Response): Promise<T> {
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(adminErrorMessage(data?.error || "Tindakan belum dapat diselesaikan.", response.headers.get("X-Request-ID"), data));
+  if (!data) throw new Error("Hasil belum dapat dibaca.");
+  return data as T;
+}
 export type AdminValidation = { rule: string; severity: "BLOCK" | "WARNING" | "INFO"; table: string | null; affected: number; sampleKeys: number[]; message: string };
 export type AdminOverview = {
   checks: AdminCheck[];

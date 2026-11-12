@@ -68,6 +68,33 @@ operator disimpan terpisah; tanggal sumber kosong tetap belum diketahui.
 Cakupan `fakta_sertifikat` tetap mengikuti workbook existing. Registrasi SQL
 di luar populasi workbook tidak otomatis menjadi sertifikat terbit.
 
+### Pratinjau rekonsiliasi SPARTA V1–V2
+
+Unggah dan periksa kedua backup. Pada rincian backup V2, buka **Pratinjau**,
+pilih backup pembanding V1, lalu pilih **Bandingkan data**. Adapter ini
+mengenali ekspor V1 dengan 95 atau 96 tabel dan ekspor V2 dengan 128 tabel.
+Antrean memeriksa kembali checksum dan membaca kolom yang diperlukan untuk
+perbandingan. Kandidat ini hanya tersedia untuk review Admin Data.
+
+**Rekonsiliasi order** menampilkan pasangan dari nomor sertifikat unik atau
+ID dan nomor order yang cocok, selisih nilai sumber, serta identitas yang perlu
+ditinjau. Cari memakai nomor registrasi, order, ID sumber, atau sertifikat.
+UUID aplikasi ditampilkan dari identitas V1 bila tersedia. Dua nomor sama
+yang ambigu tetap menjadi hasil review.
+
+Rincian menampilkan label lab dari backup dan hasil pemetaan ke lab aktif.
+Pemetaan V1 mengikuti revisi alias pada kandidat. V2 menggunakan layanan
+katalog dan direktorat. Gunakan filter **Lab V2 belum terpetakan**
+untuk meninjau referensi yang kosong atau belum dikenali.
+Filter **Kolom yang berbeda** membuka selisih tertentu, seperti tanggal daftar
+atau nomor order. Status ditampilkan sesuai label sumber tiap versi.
+
+**Standar Layanan Massa** menampilkan pilot TAT dari tanggal 1 bulan sebelum
+pendaftaran terbaru sampai tanggal pendaftaran terbaru pada backup V2.
+Rincian dan CSV memakai tahap, target, realisasi, status, dan tanggal literal
+yang tersedia pada sumber. Hasil monitoring merujuk order dan tahap. Bukti
+serah-terima dan putaran pengembalian diperlukan untuk evaluasi per individu.
+
 ## Konsistensi pembaca dan pemulihan
 
 Pembaca SPARTA memakai pointer `admin_sparta_active_batch()` dan lima view

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { adminDate, adminSpartaLayout, adminStatus, adminTone, readAdminPreview as read, type AdminCandidate, type AdminDatasetDiff, type AdminImport, type AdminValidation, type SpartaPreviewBackup } from "../lib/admin-data";
+import { adminDate, adminSpartaLayout, adminStatus, adminTone, readAdminPreview as read, spartaCombinedSourceAdapter, type AdminCandidate, type AdminDatasetDiff, type AdminImport, type AdminValidation, type SpartaPreviewBackup } from "../lib/admin-data";
 import styles from "./admin-data.module.css";
 import { CandidateActions } from "./AdminSpartaActions";
 import AdminSpartaReconciliation from "./AdminSpartaReconciliation";
@@ -70,16 +70,16 @@ export default function AdminSpartaPreview({ uploadId, candidateId, report, onCh
       .catch(cause => { if (!controller.signal.aborted) setDiff({ table: selected, items: [], error: cause instanceof Error ? cause.message : "Perubahan belum dapat dibaca." }); });
     return () => controller.abort();
   }, [id, selected]);
-  async function prepare(revalidate: boolean) {
+  async function prepare(revalidate: boolean, preparePublication = false) {
     if (mutation.current) return;
     const controller = new AbortController(); mutation.current = controller;
-    const signature = `${uploadId}:${selectedV1}:${revalidate}`;
+    const signature = `${uploadId}:${selectedV1}:${revalidate}:${preparePublication}`;
     const pending = request.current;
     const requestId = pending?.signature === signature ? pending.id : crypto.randomUUID();
     request.current = { signature, id: requestId };
     setBusy(true); setError("");
     try {
-      const data = await read<{ candidate: AdminCandidate }>(await apiFetch(`${endpoint}/imports/${uploadId}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, revalidate, ...(isV2 ? { v1UploadId: selectedV1 } : {}) }), signal: controller.signal }));
+      const data = await read<{ candidate: AdminCandidate }>(await apiFetch(`${endpoint}/imports/${uploadId}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId, revalidate, ...(isV2 ? { v1UploadId: selectedV1 } : {}), ...(preparePublication ? { preparePublication } : {}) }), signal: controller.signal }));
       if (!controller.signal.aborted) { setCreated(data.candidate.id); setSelected(""); setResource({ id: data.candidate.id, data: { candidate: data.candidate, validations: [] }, error: "" }); request.current = null; setRefresh(value => value + 1); onChange(); }
     } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Pratinjau belum dapat dimulai."); }
     finally { if (!controller.signal.aborted) { setBusy(false); mutation.current = null; } }
@@ -93,6 +93,7 @@ export default function AdminSpartaPreview({ uploadId, candidateId, report, onCh
   }
   const data = resource.id === id ? resource.data : null;
   const candidate = data?.candidate;
+  const combined = candidate?.adapter === spartaCombinedSourceAdapter;
   const selectedV1 = choice ?? candidate?.v1UploadId ?? "";
   const canCompare = !isV2 || !!baselines?.some(item => item.uploadId === selectedV1);
   const active = candidate?.state === "QUEUED" || candidate?.state === "RUNNING";
@@ -111,15 +112,19 @@ export default function AdminSpartaPreview({ uploadId, candidateId, report, onCh
       {baselineError ? <p role="alert" className={styles.error}>{baselineError}</p> : baselines && !baselines.length ? <p className={styles.notice}>Unggah dan periksa backup V1 melalui Pembaruan Data.</p> : null}
     </> : null}
     <div className={styles.previewToolbar}><div>{candidate ? <><span className={styles.status} data-tone={adminTone(candidate.state)}>{adminStatus(candidate.state)}</span><small className={styles.subtle}>Diperiksa {adminDate(candidate.updatedAt)}</small></> : <p className={styles.subtle}>{isV2 ? "Cocokkan identitas dan tanggal order dari kedua backup." : "Bandingkan backup dengan sumber aktif sebelum memperbarui data."}</p>}</div>
-      <button type="button" className={!id ? styles.primary : undefined} disabled={busy || !!active || !canCompare} onClick={() => void prepare(!!id)}>{busy ? "Menyimpan…" : id ? "Bandingkan ulang" : "Bandingkan data"}</button>
+      <div className={styles.actions}>
+        <button type="button" className={!id ? styles.primary : undefined} disabled={busy || !!active || !canCompare} onClick={() => void prepare(!!id, combined)}>{busy ? "Menyimpan…" : id ? "Bandingkan ulang" : "Bandingkan data"}</button>
+        {isV2 && completed && !combined && !candidate.stale ? <button type="button" className={styles.primary} disabled={busy || !canCompare} onClick={() => void prepare(false, true)}>Siapkan pratinjau penerapan</button> : null}
+      </div>
     </div>
     {error || resource.id === id && resource.error ? <p role="alert" className={styles.error}>{error || resource.error}</p> : null}
     {id && !data ? <p role="status" className={styles.loading}>Memuat pratinjau…</p> : null}
-    {candidate?.stale ? <p className={styles.warnings}>Pratinjau perlu dibandingkan ulang untuk membaca hasil terkini.</p> : null}
+    {candidate?.stale && !candidate.published ? <p className={styles.warnings}>Pratinjau perlu dibandingkan ulang untuk membaca hasil terkini.</p> : null}
     {active ? <div role="status" className={styles.notice}><div>{adminStatus(candidate.phase)} · {number(candidate.processed)} baris disiapkan. Pekerjaan berlanjut walaupun halaman ditutup.<div className={styles.actions}><button disabled={busy} type="button" onClick={() => void cancel()}>Batalkan pratinjau</button></div></div></div> : null}
     {candidate?.errorMessage ? <p className={styles.error} role="alert">{candidate.errorMessage}</p> : null}
-    {isV2 && completed && !candidate.stale && candidate.comparison.reconciliation ? <AdminSpartaReconciliation key={candidate.id} candidateId={candidate.id} summary={candidate.comparison.reconciliation} /> : null}
-    {!isV2 && completed ? <>
+    {isV2 && completed && (!candidate.stale || candidate.published) && candidate.comparison.reconciliation ? <AdminSpartaReconciliation key={candidate.id} candidateId={candidate.id} summary={candidate.comparison.reconciliation} /> : null}
+    {(!isV2 || combined) && completed ? <>
+      {combined ? <><h3>Dampak pada pembaca V1</h3><p className={styles.subtle}>Dasbor memakai nilai pada backup V1. Bukti V2, selisih nilai, dan monitoring ditautkan ke versi penerapan ini.</p></> : null}
       <dl className={styles.details}><div><dt>Baris sumber</dt><dd>{number(candidate.comparison.sourceRows || 0)}</dd></div><div><dt>Baris diperbolehkan</dt><dd>{number(candidate.comparison.includedRows || 0)}</dd></div></dl>
       <div className={styles.toolbar}><label className={styles.search}>Dataset<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Cari tabel sumber" maxLength={96} /></label></div>
       <div className={styles.tableWrap}><table className={`${styles.table} ${styles.diffTable}`}><thead><tr><th>Dataset</th><th>Lama → Calon</th><th>Baru</th><th>Berubah</th><th>Perlu diperiksa</th><th>Aksi</th></tr></thead><tbody>{datasets.slice((currentPage - 1) * 12, currentPage * 12).map(row => <DatasetRow key={row.table} row={row} onSelect={() => setSelected(row.table)} />)}</tbody></table></div>

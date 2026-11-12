@@ -82,26 +82,41 @@ func (h *Handler) reconciliationBaselines(w http.ResponseWriter, r *http.Request
 }
 
 type reconciliationComparison struct {
-	Summary reconciliationSummary `json:"reconciliation"`
+	Summary      reconciliationSummary `json:"reconciliation"`
+	V2Extraction *extractionReport     `json:"v2Extraction,omitempty"`
 }
 
-func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, mappingRevision int, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
+func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, mappingRevision int, combined bool, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
 	var result reconciliationComparison
-	v1Contracts, err := reconciliationV1Catalog(v1.Tables)
-	if err != nil {
-		return extractionReport{}, result, err
-	}
-	v2Contracts, err := reconciliationV2Catalog()
-	if err != nil {
-		return extractionReport{}, result, err
-	}
-	v1Rows, _, err := h.readReconciliationBackup(ctx, v1, v1Contracts, v1PreviewTables)
+	v1Rows, v1Report, err := h.readReconciliationV1(ctx, v1, combined, emit)
 	if err != nil {
 		return extractionReport{}, result, fmt.Errorf("V1: %w", err)
 	}
-	v2Rows, report, err := h.readReconciliationBackup(ctx, v2, v2Contracts, v2PreviewTables)
+	v2Tables := v2PreviewTables
+	if combined {
+		v2Tables = v2PublicationTables()
+	}
+	v2Contracts, err := selectedV2Catalog(v2Tables)
+	if err != nil {
+		return extractionReport{}, result, err
+	}
+	v2Rows, report, err := h.readReconciliationBackup(ctx, v2, v2Contracts, v2Tables)
 	if err != nil {
 		return report, result, fmt.Errorf("V2: %w", err)
+	}
+	if combined {
+		v2Report := report
+		v2Report.Version = combinedSourceVersion
+		result.V2Extraction = &v2Report
+		report = v1Report
+		for _, row := range v2Rows["kalibrasi_riwayat_ubah_target"] {
+			if v2Rows["kalibrasi"][row.key("kalibrasi_id")] == nil {
+				return report, result, fmt.Errorf("%w: missing target history parent", errSourceContract)
+			}
+		}
+		if err := stageV2SourceRows(ctx, v2Rows, emit); err != nil {
+			return report, result, err
+		}
 	}
 	for _, table := range []string{"kalibrasi_sertifikat", "kalibrasi_pelaksanaan"} {
 		for key := range v2Rows[table] {
@@ -142,6 +157,52 @@ func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 pre
 		}
 	}
 	return report, result, nil
+}
+
+func (h *Handler) readReconciliationV1(ctx context.Context, backup previewBackup, combined bool, emit func(extractedRow) error) (previewSourceRows, extractionReport, error) {
+	if !combined {
+		contracts, err := reconciliationV1Catalog(backup.Tables)
+		if err != nil {
+			return nil, extractionReport{}, err
+		}
+		return h.readReconciliationBackup(ctx, backup, contracts, v1PreviewTables)
+	}
+	contracts, err := expandedV1Catalog(backup.Tables)
+	if err != nil {
+		return nil, extractionReport{}, err
+	}
+	rows := previewSourceRows{v1RequestTable: make(map[string]sourceValues)}
+	report, err := h.extractBackup(ctx, backup, combinedSourceVersion, contracts, func(row extractedRow) error {
+		if row.Table == v1RequestTable {
+			if err := collectSourceRow(rows[row.Table], row, v1PreviewTables[row.Table].key); err != nil {
+				return err
+			}
+		}
+		return emit(row)
+	})
+	return rows, report, err
+}
+
+func stageV2SourceRows(ctx context.Context, tables previewSourceRows, emit func(extractedRow) error) error {
+	for _, table := range sortedKeys(tables) {
+		for i, key := range sortedKeys(tables[table]) {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			payload, err := json.Marshal(struct {
+				Key  string       `json:"sourceKey"`
+				Data sourceValues `json:"data"`
+			}{key, tables[table][key]})
+			if err != nil {
+				return err
+			}
+			ordinal := i + 1
+			if err := emit(extractedRow{Table: v2StagePrefix + table, Key: int32(ordinal), Ordinal: ordinal, Data: payload}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func reconciliationLabs(ctx context.Context, tx pgx.Tx, v1 map[string]sourceValues, mappingRevision int) (map[string]*previewLab, map[string]*previewLab, error) {
@@ -231,9 +292,11 @@ func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ A
 	}
 	defer tx.Rollback(ctx)
 	var ready bool
-	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_calon WHERE id=$1::uuid AND adapter_version=$2 AND state='READY'
- AND artifacts_expired_at IS NULL AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch()
- AND baseline_revision=COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0) AND mapping_revision=admin_sparta_mapping_revision())`, id, reconciliationVersion).Scan(&ready)
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_calon c WHERE id=$1::uuid
+ AND ((adapter_version=$2 AND state='READY') OR (adapter_version=$3 AND state IN('READY','BLOCKED')))
+ AND artifacts_expired_at IS NULL AND ((baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch()
+ AND baseline_revision=COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0) AND mapping_revision=admin_sparta_mapping_revision())
+ OR EXISTS(SELECT 1 FROM sparta_publikasi p WHERE p.candidate_id=c.id)))`, id, reconciliationVersion, combinedSourceVersion).Scan(&ready)
 	if err != nil {
 		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rekonsiliasi belum tersedia")
 		return

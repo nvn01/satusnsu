@@ -1,0 +1,201 @@
+package adminops
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+func TestCISpartaCombinedPublication(t *testing.T) {
+	ctx, db, actor := integrationDB(t)
+	if _, err := db.Exec(ctx, `INSERT INTO hak_akses(pengguna_id,aplikasi_id,peran_id) SELECT $1::uuid,a.id,p.id FROM aplikasi a CROSS JOIN peran p WHERE a.kode='main-portal' AND p.kode IN('admin_sparta_publish','admin_sparta_rollback')`, actor.ID); err != nil {
+		t.Fatal(err)
+	}
+	verifiedAt := time.Now().UTC().Format(time.RFC3339Nano)
+	receipt := filepath.Join(t.TempDir(), "host.json")
+	if err := os.WriteFile(receipt, []byte(fmt.Sprintf(`{"schema":"satusnsu-host-v1","observedAt":%q,"backup":{"status":"verified","verifiedAt":%q}}`, verifiedAt, verifiedAt)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	failPostcheck := false
+	h := New(db, Config{
+		PublicOrigin: "https://data.satusnsu.site", StorageDir: t.TempDir(), HostReceiptPath: receipt,
+		Authorize: func(http.ResponseWriter, *http.Request) (Actor, bool) { return actor, true },
+		VerifyPublication: func(context.Context, pgx.Tx) error {
+			if failPostcheck {
+				return fmt.Errorf("fixture postcheck failure")
+			}
+			return nil
+		},
+	})
+	apply := func(action string, body map[string]any, expectedError string) SourceAction {
+		t.Helper()
+		body["requestId"], body["reason"] = newID(), "Verifikasi publikasi gabungan dengan data uji"
+		path := "/api/admin-data/source/" + action
+		response := candidateRequest(t, h, path, body)
+		var accepted struct{ Action SourceAction }
+		if response.Code != 202 || json.Unmarshal(response.Body.Bytes(), &accepted) != nil || accepted.Action.ID == "" {
+			t.Fatalf("source action %d %s", response.Code, response.Body.String())
+		}
+		if replay := candidateRequest(t, h, path, body); replay.Code != 200 {
+			t.Fatalf("action replay: %d", replay.Code)
+		}
+		owner := newID()
+		id, err := h.claimSourceAction(ctx, owner)
+		if err != nil || id != accepted.Action.ID {
+			t.Fatal("action claim", err)
+		}
+		h.runSourceAction(ctx, id, owner)
+		saved, err := scanAction(db.QueryRow(ctx, `SELECT `+actionColumns+` FROM sparta_tindakan WHERE id=$1::uuid`, id))
+		if err != nil || (expectedError == "" && (saved.State != "APPLIED" || saved.ResultPublicationID == nil)) || (expectedError != "" && (saved.State != "FAILED" || stringOrEmpty(saved.ErrorCode) != expectedError)) {
+			t.Fatalf("source action state=%s error=%s read=%v", saved.State, stringOrEmpty(saved.ErrorCode), err)
+		}
+		return saved
+	}
+	publish := func(c Candidate, revision int64, failure string) SourceAction {
+		return apply("publish", map[string]any{"candidateId": c.ID, "expectedRevision": revision, "acknowledgeUnknownCutoff": true}, failure)
+	}
+	rollback := func(publication string, revision int64) SourceAction {
+		return apply("rollback", map[string]any{"targetPublicationId": publication, "expectedRevision": revision}, "")
+	}
+
+	baselineDump := extractionFixture(t,
+		sourceTestInsert(t, v1RequestTable, 23, map[string]string{"attr_tipe_lab": "massa", "attr_noorder": "E-OLD", "attr_urut": "REG-OLD", "attr_status_detail": "Pendaftaran diterima"})+"\n"+
+			sourceTestInsert(t, v1RequestTable, 34, map[string]string{"attr_tipe_lab": "massa", "attr_noorder": "E-MATCH", "attr_nosertifikat": "TEST-CERT-PAIR"})+"\n"+
+			sourceTestInsert(t, v1CommunicationTable, 88, nil))
+	baseline := publish(preparedTestCandidate(t, h, baselineDump), 0, "")
+	var retainedID, pairedID, baselineBatch string
+	if err := db.QueryRow(ctx, `SELECT (SELECT id::text FROM permohonan_layanan WHERE sumber='SPARTA' AND id_sumber='23'),(SELECT id::text FROM permohonan_layanan WHERE sumber='SPARTA' AND id_sumber='34'),admin_sparta_active_batch()::text`).Scan(&retainedID, &pairedID, &baselineBatch); err != nil {
+		t.Fatal(err)
+	}
+	if tag, err := db.Exec(ctx, `WITH record AS (INSERT INTO akip_rekaman(jenis,cakupan,tahun,kunci_sumber,revisi) VALUES('SERVICE_RECONCILIATION','MRB',2026,'combined-fixture',1) RETURNING id)
+ INSERT INTO akip_versi_rekaman(rekaman_id,urutan,data,sidik_data,referensi_sumber,baris_impor_id,aktor_id)
+ SELECT record.id,1,'{}',repeat('a',64),'Bukti fixture V1',r.id,$2::uuid FROM record,baris_impor r WHERE r.batch_impor_id=$1::uuid AND r.lembar_sumber=$3 AND r.nomor_baris_sumber=88`, baselineBatch, actor.ID, v1CommunicationTable); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("failed to link fixture AKIP source", err)
+	}
+	if _, err := db.Exec(ctx, `WITH wb AS (INSERT INTO batch_impor(sistem_sumber) VALUES('QA_WORKBOOK') RETURNING id),
+ row AS (INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,data_mentah,status_validasi) SELECT id,'Sertifikat',1,'{}','VALID' FROM wb RETURNING id,batch_impor_id)
+ INSERT INTO fakta_sertifikat(nomor_sertifikat,batch_impor_id,baris_impor_id,nomor_pesanan,bidang_pengukuran,tanggal_pengesahan,tanggal_data_sumber,permohonan_id)
+ SELECT 'TEST-CERT-PAIR',batch_impor_id,id,'E-MATCH','Massa','2026-09-23',now(),$1::uuid FROM row`, pairedID); err != nil {
+		t.Fatal(err)
+	}
+	protectedBefore, err := protectedDigests(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, v2 := previewFixturePair(t)
+	v1Catalog, err := expandedV1Catalog(96)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := reconciliationFixture(v1Catalog, map[string][]map[string]string{
+		v1RequestTable: {
+			{"id_pendaftarankalibrasi": "23", "attr_noorder": "'E-OLD'", "attr_urut": "'REG-OLD'", "attr_nosertifikat": "'TEST-CERT-OLD'", "attr_pengesahan": "'2026-10-10'", "attr_tipe_lab": "'massa'", "attr_status_detail": "'Sertifikat disahkan'", "attr_target": "'2026-10-23'", "attr_mulai_pengukuran": "'2026-09-25'", "attr_selesai_pengukuran": "'2026-09-27'"},
+			{"id_pendaftarankalibrasi": "34", "attr_noorder": "'E-MATCH'", "attr_nosertifikat": "'TEST-CERT-PAIR'", "attr_tanggal_daftar": "'2026-10-04'", "attr_tipe_lab": "'massa'"},
+		},
+		v1ExtraCertificateTable: {{"id": "1", "id_pendaftarankalibrasi": "23", "attr_nosertifikat": "'TEST-CERT-OLD'"}},
+	})
+	owner := newID()
+	inspect := func(name, input string) string {
+		t.Helper()
+		response := uploadRequest(t, h, name, input)
+		var result struct{ Job Job }
+		if response.Code != 202 || json.Unmarshal(response.Body.Bytes(), &result) != nil || result.Job.ID == "" {
+			t.Fatalf("upload %s: %d", name, response.Code)
+		}
+		id, key, err := h.claim(ctx, owner)
+		if err != nil || id != result.Job.ID {
+			t.Fatal("claim inspection", err)
+		}
+		h.inspectJob(ctx, id, key, owner)
+		return id
+	}
+	left, right := inspect("combined-v1.sql", v1), inspect("combined-v2.sql", v2)
+	prepare := func() Candidate {
+		t.Helper()
+		path := "/api/admin-data/imports/" + right + "/preview"
+		body := map[string]any{"requestId": newID(), "v1UploadId": left, "revalidate": true, "preparePublication": true}
+		response := candidateRequest(t, h, path, body)
+		var accepted struct{ Candidate Candidate }
+		if response.Code != 202 || json.Unmarshal(response.Body.Bytes(), &accepted) != nil || accepted.Candidate.Adapter != combinedSourceVersion {
+			t.Fatalf("prepare publication %d %s", response.Code, response.Body.String())
+		}
+		id, err := h.claimCandidate(ctx, owner)
+		if err != nil || id != accepted.Candidate.ID {
+			t.Fatal("claim combined preview", err)
+		}
+		h.buildCandidate(ctx, id, owner)
+		candidate, err := h.readCandidate(ctx, id)
+		if err != nil || candidate.State != "READY" {
+			t.Fatalf("combined preview state=%s error=%s read=%v", candidate.State, stringOrEmpty(candidate.ErrorMessage), err)
+		}
+		return candidate
+	}
+	ready := prepare()
+	var retainedWarnings int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM sparta_hasil_validasi WHERE candidate_id=$1::uuid AND rule='COMMUNICATION_HISTORY_RETAINED' AND affected=1`, ready.ID).Scan(&retainedWarnings); err != nil || retainedWarnings != 1 {
+		t.Fatal("missing retained-history review notice", err)
+	}
+	failPostcheck = true
+	publish(ready, 1, "POSTCHECK_FAILED")
+	var active, persisted int
+	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_monitoring_aktif),(SELECT count(*) FROM sparta_observasi_monitoring)`).Scan(&active, &persisted); err != nil || active != 0 || persisted != 0 {
+		t.Fatal("failed publication left monitoring evidence", err)
+	}
+	failPostcheck = false
+	combined := publish(ready, 1, "")
+	var versioned, wide, paired, zero, retained, approved int
+	if err := db.QueryRow(ctx, `SELECT
+ (SELECT count(*) FROM sparta_identitas_aktif),
+ (SELECT count(*) FROM sparta_identitas_aktif WHERE schema_version='V2' AND source_key=$1 AND resolution='V2_ONLY' AND permohonan_id IS NULL),
+ (SELECT count(*) FROM sparta_identitas_aktif WHERE schema_version='V2' AND source_key='34' AND resolution='LINKED' AND permohonan_id=$2::uuid),
+ (SELECT count(*) FROM sparta_monitoring_aktif WHERE order_source_key='34' AND source_key='1' AND realization=0 AND target=2 AND source_status='Lebih Cepat'),
+ (SELECT count(*) FROM sparta_permohonan_aktif WHERE id=$3::uuid AND nomor_sertifikat_sumber='TEST-CERT-OLD' AND tanggal_pengesahan_sumber='2026-10-10'),
+ (SELECT count(*) FROM sparta_publikasi WHERE id=$4::uuid AND v2_batch_id IS NOT NULL AND actor_id=$5::uuid AND manifest->>'canonicalPolicy'='v1_projection_with_versioned_v2_evidence')`, previewWideKey, pairedID, retainedID, *combined.ResultPublicationID, actor.ID).Scan(&versioned, &wide, &paired, &zero, &retained, &approved); err != nil || versioned != 5 || wide != 1 || paired != 1 || zero != 1 || retained != 1 || approved != 1 {
+		t.Fatalf("combined readback identities=%d wide=%d paired=%d zero=%d retained=%d approved=%d err=%v", versioned, wide, paired, zero, retained, approved, err)
+	}
+	archived, err := h.readCandidate(ctx, ready.ID)
+	if err != nil || !archived.Published || !archived.Stale {
+		t.Fatal("reviewed candidate did not preserve publication lineage", err)
+	}
+	var rawStatus, rawStart, rawEnd, target, registered, v2Target string
+	if err := db.QueryRow(ctx, `SELECT r.data_mentah->>'attr_status_detail',r.data_mentah->>'attr_mulai_pengukuran',r.data_mentah->>'attr_selesai_pengukuran',p.target_selesai::text,
+ (SELECT tanggal_daftar::text FROM sparta_permohonan_aktif WHERE id=$2::uuid),
+ (SELECT b.data_mentah->>'tgl_baru' FROM sparta_publikasi v JOIN baris_impor b ON b.batch_impor_id=v.v2_batch_id WHERE v.id=$3::uuid AND b.lembar_sumber='kalibrasi_riwayat_ubah_target' AND b.id_sumber_teks='90')
+ FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=admin_sparta_active_batch() AND r.lembar_sumber=p.tabel_sumber AND r.nomor_baris_sumber::text=p.id_sumber WHERE p.id=$1::uuid`, retainedID, pairedID, *combined.ResultPublicationID).Scan(&rawStatus, &rawStart, &rawEnd, &target, &registered, &v2Target); err != nil || rawStatus != "Sertifikat disahkan" || rawStart != "2026-09-25" || rawEnd != "2026-09-27" || target != "2026-10-23" || registered != "2026-10-04" || v2Target != "2026-10-09" {
+		t.Fatal("status, interval, target or source precedence differs from the fixture", err)
+	}
+	export := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/api/admin-data/candidates/"+ready.ID+"/reconciliation?view=monitoring&format=csv", nil)
+	mux := http.NewServeMux()
+	h.Register(mux)
+	mux.ServeHTTP(export, request)
+	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(export.Body.String(), "\ufeff"))).ReadAll()
+	if export.Code != 200 || err != nil || len(rows) != 3 || rows[1][15] != "0" || rows[2][0] != previewWideKey || rows[2][15] != "" {
+		t.Fatalf("published preview export status=%d rows=%d err=%v", export.Code, len(rows), err)
+	}
+	publish(prepare(), 2, "ALREADY_ACTIVE")
+	rollback(*baseline.ResultPublicationID, 2)
+	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_monitoring_aktif),(SELECT count(*) FROM sparta_observasi_monitoring)`).Scan(&active, &persisted); err != nil || active != 0 || persisted != 4 {
+		t.Fatal("restoring V1 did not restore the evidence view", err)
+	}
+	rollback(*combined.ResultPublicationID, 3)
+	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_monitoring_aktif),(SELECT count(*) FROM sparta_observasi_monitoring)`).Scan(&active, &persisted); err != nil || active != 4 || persisted != 4 {
+		t.Fatal("restoring combined source duplicated or lost evidence", err)
+	}
+	protectedAfter, err := protectedDigests(ctx, db)
+	if err != nil || !reflect.DeepEqual(protectedBefore, protectedAfter) {
+		t.Fatal("protected application records changed", err)
+	}
+}

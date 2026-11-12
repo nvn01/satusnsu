@@ -24,6 +24,7 @@ type Publication struct {
 	CreatedAt   time.Time       `json:"createdAt"`
 	FileName    string          `json:"fileName"`
 	Checksum    string          `json:"checksum"`
+	V2FileName  string          `json:"v2FileName,omitempty"`
 	Active      bool            `json:"active"`
 	Manifest    json.RawMessage `json:"manifest"`
 }
@@ -31,7 +32,7 @@ type Publication struct {
 func (h *Handler) publications(w http.ResponseWriter, r *http.Request, a Actor) {
 	p, n := pagination(r)
 	items := []Publication{}
-	rows, e := h.db.Query(r.Context(), `SELECT p.id::text,p.batch_id::text,p.previous_id::text,p.candidate_id::text,p.action,p.revision,p.reason,p.declared_source_date,p.created_at,COALESCE(b.nama_berkas_asli,''),COALESCE(b.checksum_berkas,''),EXISTS(SELECT 1 FROM sparta_aktif a WHERE a.publication_id=p.id),p.manifest FROM sparta_publikasi p JOIN batch_impor b ON b.id=p.batch_id ORDER BY p.revision DESC LIMIT $1 OFFSET $2`, n, (p-1)*n)
+	rows, e := h.db.Query(r.Context(), `SELECT p.id::text,p.batch_id::text,p.previous_id::text,p.candidate_id::text,p.action,p.revision,p.reason,p.declared_source_date,p.created_at,COALESCE(b.nama_berkas_asli,''),COALESCE(b.checksum_berkas,''),COALESCE(v2.nama_berkas_asli,''),EXISTS(SELECT 1 FROM sparta_aktif a WHERE a.publication_id=p.id),p.manifest FROM sparta_publikasi p JOIN batch_impor b ON b.id=p.batch_id LEFT JOIN batch_impor v2 ON v2.id=p.v2_batch_id ORDER BY p.revision DESC LIMIT $1 OFFSET $2`, n, (p-1)*n)
 	if e != nil {
 		fail(w, 503, "PUBLICATIONS_UNAVAILABLE", "Riwayat versi sumber belum tersedia")
 		return
@@ -39,7 +40,7 @@ func (h *Handler) publications(w http.ResponseWriter, r *http.Request, a Actor) 
 	defer rows.Close()
 	for rows.Next() {
 		var v Publication
-		if e = rows.Scan(&v.ID, &v.BatchID, &v.PreviousID, &v.CandidateID, &v.Action, &v.Revision, &v.Reason, &v.SourceDate, &v.CreatedAt, &v.FileName, &v.Checksum, &v.Active, &v.Manifest); e != nil {
+		if e = rows.Scan(&v.ID, &v.BatchID, &v.PreviousID, &v.CandidateID, &v.Action, &v.Revision, &v.Reason, &v.SourceDate, &v.CreatedAt, &v.FileName, &v.Checksum, &v.V2FileName, &v.Active, &v.Manifest); e != nil {
 			fail(w, 503, "PUBLICATIONS_UNAVAILABLE", "Riwayat versi sumber belum dapat dibaca")
 			return
 		}

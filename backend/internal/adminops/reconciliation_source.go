@@ -8,15 +8,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const reconciliationVersion = "sparta-v1-v2-reconciliation-v1"
+const combinedSourceVersion = "sparta-v1-v2-publication-v1"
 const v1RequestTable = "tb_pendaftarankalibrasi"
 const v1ExtraCertificateTable = "tb_pendaftarankalibrasi_sertifikat"
+const v2StagePrefix = "v2/"
 
 // The catalog describes the 128-table export. Only the fields used in
 // reconciliation are retained, and their source keys never pass through float64.
@@ -45,6 +49,24 @@ var v2PreviewTables = map[string]previewTable{
 	"direktorat":            {"id", []string{"id", "alias"}},
 }
 
+func v2PublicationTables() map[string]previewTable {
+	tables := maps.Clone(v2PreviewTables)
+	for name, columns := range map[string][]string{
+		"kalibrasi_pelaksanaan": {"tgl_konfirmasi_pendaftaran", "tgl_terima_upk", "tgl_target_selesai", "tgl_keluar_lab", "tgl_serah_alat"},
+		"kalibrasi_monitoring":  {"user_id", "created_at", "updated_at"},
+		"standar_layanan":       {"created_at", "updated_at"},
+		"status_tracking":       {"status_pelaksana", "status_penyelia", "status_direktur"},
+	} {
+		table := tables[name]
+		table.columns = append(slices.Clone(table.columns), columns...)
+		tables[name] = table
+	}
+	tables["kalibrasi_riwayat_ubah_target"] = previewTable{"id", []string{
+		"id", "kalibrasi_id", "tgl_perubahan", "tgl_lama", "tgl_baru", "ket_ubah", "status_persetujuan", "diproses_pada",
+	}}
+	return tables
+}
+
 func previewContracts(contracts []sourceContract, selected map[string]previewTable) ([]sourceContract, error) {
 	matched := 0
 	for i := range contracts {
@@ -71,23 +93,41 @@ func previewContracts(contracts []sourceContract, selected map[string]previewTab
 	return contracts, nil
 }
 
-func reconciliationV1Catalog(tableCount int) ([]sourceContract, error) {
+func expandedV1Catalog(tableCount int) ([]sourceContract, error) {
 	contracts, err := sourceCatalog()
 	if err != nil {
 		return nil, err
 	}
 	if tableCount == 96 {
-		contracts = append(contracts, sourceContract{Table: v1ExtraCertificateTable, Columns: []sourceColumn{
-			{Name: "id", Type: "int(11)"}, {Name: "id_pendaftarankalibrasi", Type: "int(11)"},
-			{Name: "attr_nosertifikat", Type: "varchar(100)"}, {Name: "source", Type: "varchar(10)"}, {Name: "last_update", Type: "datetime"},
-		}})
+		key := "id"
+		contracts = append(contracts, sourceContract{
+			Table: v1ExtraCertificateTable, Category: "sertifikat", Decision: "included",
+			IdentityKind: "source_key", IdentityColumn: &key,
+			Columns: []sourceColumn{
+				{Name: "id", Type: "int(11)"}, {Name: "id_pendaftarankalibrasi", Type: "int(11)"},
+				{Name: "attr_nosertifikat", Type: "varchar(100)"}, {Name: "source", Type: "varchar(10)"}, {Name: "last_update", Type: "datetime"},
+			},
+			ImportedColumns: []string{"id", "id_pendaftarankalibrasi", "attr_nosertifikat", "source", "last_update"},
+		})
 	} else if tableCount != 95 {
 		return nil, errSourceContract
+	}
+	return contracts, nil
+}
+
+func reconciliationV1Catalog(tableCount int) ([]sourceContract, error) {
+	contracts, err := expandedV1Catalog(tableCount)
+	if err != nil {
+		return nil, err
 	}
 	return previewContracts(contracts, v1PreviewTables)
 }
 
 func reconciliationV2Catalog() ([]sourceContract, error) {
+	return selectedV2Catalog(v2PreviewTables)
+}
+
+func selectedV2Catalog(selected map[string]previewTable) ([]sourceContract, error) {
 	var shapes []struct {
 		Table   string      `json:"table"`
 		Columns [][2]string `json:"columns"`
@@ -103,7 +143,26 @@ func reconciliationV2Catalog() ([]sourceContract, error) {
 		}
 		contracts = append(contracts, sourceContract{Table: shape.Table, Columns: columns})
 	}
-	return previewContracts(contracts, v2PreviewTables)
+	contracts, err := previewContracts(contracts, selected)
+	if err != nil {
+		return nil, err
+	}
+	for i := range contracts {
+		contract := &contracts[i]
+		contract.Category = "di_luar_kontrak"
+		if contract.Decision == "included" {
+			contract.Category = "referensi"
+			if strings.HasPrefix(contract.Table, "kalibrasi") {
+				contract.Category = "kalibrasi"
+			}
+		}
+		for _, column := range contract.Columns {
+			if !slices.Contains(contract.ImportedColumns, column.Name) {
+				contract.ExcludedColumns = append(contract.ExcludedColumns, column.Name)
+			}
+		}
+	}
+	return contracts, nil
 }
 
 type sourceValues map[string]json.RawMessage
@@ -161,36 +220,45 @@ type previewBackup struct {
 	storageKey string
 }
 
-func (h *Handler) readReconciliationBackup(ctx context.Context, backup previewBackup, contracts []sourceContract, selected map[string]previewTable) (previewSourceRows, extractionReport, error) {
+func (h *Handler) extractBackup(ctx context.Context, backup previewBackup, version string, contracts []sourceContract, emit func(extractedRow) error) (extractionReport, error) {
 	path, err := h.privatePath(backup.storageKey)
 	if err != nil {
-		return nil, extractionReport{}, err
+		return extractionReport{}, err
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, extractionReport{}, err
+		return extractionReport{}, err
 	}
 	defer file.Close()
 	digest := sha256.New()
+	report, err := extractWithCatalog(ctx, io.TeeReader(file, digest), version, contracts, emit, nil)
+	if err == nil && hex.EncodeToString(digest.Sum(nil)) != backup.Checksum {
+		err = errSourceContract
+	}
+	return report, err
+}
+
+func collectSourceRow(rows map[string]sourceValues, row extractedRow, keyColumn string) error {
+	var fields sourceValues
+	if err := json.Unmarshal(row.Data, &fields); err != nil {
+		return err
+	}
+	key := fields.key(keyColumn)
+	if key == "" || rows[key] != nil {
+		return fmt.Errorf("%w: identity in %s", errSourceContract, row.Table)
+	}
+	rows[key] = fields
+	return nil
+}
+
+func (h *Handler) readReconciliationBackup(ctx context.Context, backup previewBackup, contracts []sourceContract, selected map[string]previewTable) (previewSourceRows, extractionReport, error) {
 	rows := make(previewSourceRows, len(selected))
 	for table := range selected {
 		rows[table] = make(map[string]sourceValues)
 	}
-	report, err := extractWithCatalog(ctx, io.TeeReader(file, digest), reconciliationVersion, contracts, func(row extractedRow) error {
-		var fields sourceValues
-		if err := json.Unmarshal(row.Data, &fields); err != nil {
-			return err
-		}
-		key := fields.key(selected[row.Table].key)
-		if key == "" || rows[row.Table][key] != nil {
-			return fmt.Errorf("%w: identity in %s", errSourceContract, row.Table)
-		}
-		rows[row.Table][key] = fields
-		return nil
-	}, nil)
-	if err == nil && hex.EncodeToString(digest.Sum(nil)) != backup.Checksum {
-		err = errSourceContract
-	}
+	report, err := h.extractBackup(ctx, backup, reconciliationVersion, contracts, func(row extractedRow) error {
+		return collectSourceRow(rows[row.Table], row, selected[row.Table].key)
+	})
 	if err != nil {
 		return nil, report, err
 	}

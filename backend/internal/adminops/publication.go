@@ -147,7 +147,7 @@ func (h *Handler) submitSourceAction(w http.ResponseWriter, r *http.Request, a A
 	}
 	if action == "PUBLISH" {
 		var ready bool
-		e = tx.QueryRow(r.Context(), `SELECT state='READY' AND artifacts_expired_at IS NULL AND adapter_version=$2 AND baseline_revision=$3 AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch() AND mapping_revision=admin_sparta_mapping_revision() FROM sparta_calon WHERE id=$1::uuid`, in.CandidateID, extractionVersion, revision).Scan(&ready)
+		e = tx.QueryRow(r.Context(), `SELECT state='READY' AND artifacts_expired_at IS NULL AND adapter_version IN($2,$4) AND baseline_revision=$3 AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch() AND mapping_revision=admin_sparta_mapping_revision() FROM sparta_calon WHERE id=$1::uuid`, in.CandidateID, extractionVersion, revision, combinedSourceVersion).Scan(&ready)
 		if e != nil || !ready {
 			fail(w, 409, "PREVIEW_NOT_READY", "Pratinjau belum siap, ditahan, atau sudah usang")
 			return
@@ -267,7 +267,7 @@ func (h *Handler) runSourceAction(parent context.Context, id, owner string) {
 		}
 	}()
 	var sourceBytes int64
-	e := h.db.QueryRow(ctx, `SELECT COALESCE(j.size_bytes,0) FROM sparta_tindakan a LEFT JOIN sparta_calon c ON c.id=a.candidate_id LEFT JOIN operasi_data_pekerjaan j ON j.id=c.upload_id WHERE a.id=$1::uuid`, id).Scan(&sourceBytes)
+	e := h.db.QueryRow(ctx, `SELECT COALESCE(j.size_bytes,0)+COALESCE(v1.size_bytes,0) FROM sparta_tindakan a LEFT JOIN sparta_calon c ON c.id=a.candidate_id LEFT JOIN operasi_data_pekerjaan j ON j.id=c.upload_id LEFT JOIN operasi_data_pekerjaan v1 ON v1.id=c.v1_upload_id WHERE a.id=$1::uuid`, id).Scan(&sourceBytes)
 	var release func()
 	if e == nil {
 		release, e = h.admitHeavy(ctx, sourceBytes)
@@ -356,6 +356,9 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 	var batch string
 	var manifest json.RawMessage
 	var target *string
+	var v2Batch, evidenceOrigin *string
+	var reconciliation reconciliationComparison
+	adapter := extractionVersion
 	if a.Action == "PUBLISH" {
 		if a.CandidateID == nil {
 			return pipelineFail("PREVIEW_REQUIRED", "Pratinjau diperlukan.")
@@ -364,7 +367,7 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if e != nil {
 			return e
 		}
-		if c.State != "READY" || c.Adapter != extractionVersion || c.BaselineRevision != revision || stringOrEmpty(c.BaselineBatchID) != stringOrEmpty(baseline) {
+		if c.State != "READY" || (c.Adapter != extractionVersion && c.Adapter != combinedSourceVersion) || c.BaselineRevision != revision || stringOrEmpty(c.BaselineBatchID) != stringOrEmpty(baseline) {
 			return pipelineFail("PREVIEW_STALE", "Pratinjau tidak lagi cocok dengan sumber aktif.")
 		}
 		var retained bool
@@ -402,9 +405,35 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if e = checkCandidateDependencies(ctx, tx, c.ID); e != nil {
 			return e
 		}
+		if c.Adapter == combinedSourceVersion {
+			conflicts, err := combinedCertificateConflicts(ctx, tx, c.ID)
+			if err != nil {
+				return err
+			}
+			if conflicts > 0 {
+				return pipelineFail("WORKBOOK_ORDER_CONFLICT", "Perubahan pada order yang terhubung ke fakta sertifikat perlu ditinjau ulang.")
+			}
+		}
 		batch, e = prepareSourceBatch(ctx, tx, c, a)
 		if e != nil {
 			return e
+		}
+		adapter = c.Adapter
+		if adapter == combinedSourceVersion {
+			var prepared string
+			prepared, reconciliation, e = prepareCombinedV2Batch(ctx, tx, c, a)
+			if e != nil {
+				return e
+			}
+			v2Batch = &prepared
+			var alreadyActive bool
+			e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_aktif a JOIN sparta_publikasi p ON p.id=a.publication_id WHERE a.singleton AND p.batch_id=$1::uuid AND p.v2_batch_id=$2::uuid)`, batch, prepared).Scan(&alreadyActive)
+			if e != nil {
+				return e
+			}
+			if alreadyActive {
+				return pipelineFail("ALREADY_ACTIVE", "Pasangan backup ini sudah menjadi versi aktif.")
+			}
 		}
 		// A newly loaded snapshot can be much larger than the preceding batch.
 		// Give joins current cardinalities before planning the bulk projections.
@@ -420,7 +449,7 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if _, e = tx.Exec(ctx, `INSERT INTO candidate_settings VALUES($1)`, c.MappingRevision); e != nil {
 			return e
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO source_rows SELECT source_table,source_key,payload FROM sparta_baris_calon WHERE candidate_id=$1::uuid`, c.ID); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO source_rows SELECT source_table,source_key,payload FROM sparta_baris_calon WHERE candidate_id=$1::uuid AND source_table<>$2 AND source_table NOT LIKE $3`, c.ID, reconciliationTable, v2StagePrefix+"%"); e != nil {
 			return e
 		}
 		// Presence checks compare native IDs with text canonical keys. Match that
@@ -434,13 +463,27 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if e = verifyProjection(ctx, tx, batch); e != nil {
 			return e
 		}
-		manifest, _ = json.Marshal(map[string]any{"adapter": c.Adapter, "candidateId": c.ID, "extraction": c.Extraction, "comparison": c.Comparison, "mappingRevision": c.MappingRevision, "cutoffOrigin": "operator_declaration_separate_from_verified_business_cutoff", "certificatePolicy": "workbook_population_preserved"})
+		details := map[string]any{"adapter": c.Adapter, "candidateId": c.ID, "extraction": c.Extraction, "comparison": c.Comparison, "mappingRevision": c.MappingRevision, "cutoffOrigin": "operator_declaration_separate_from_verified_business_cutoff", "certificatePolicy": "workbook_population_preserved"}
+		if v2Batch != nil {
+			details["v2BatchId"] = *v2Batch
+			details["v2Source"] = reconciliation.Summary.V2
+			details["v2Extraction"] = reconciliation.V2Extraction
+			details["canonicalPolicy"] = "v1_projection_with_versioned_v2_evidence"
+			details["comparison"] = map[string]any{
+				"v1Orders": reconciliation.Summary.V1Orders, "v2Orders": reconciliation.Summary.V2Orders,
+				"certificatePairs": reconciliation.Summary.CertificatePairs, "monitoringRows": reconciliation.Summary.MonitoringRows,
+				"resolutionCounts": reconciliation.Summary.Counts, "unmappedV2Lab": reconciliation.Summary.UnmappedV2Lab,
+			}
+		}
+		manifest, _ = json.Marshal(details)
 	} else {
 		if a.TargetPublicationID == nil {
 			return pipelineFail("RECOVERY_REQUIRED", "Versi pemulihan diperlukan.")
 		}
 		target = a.TargetPublicationID
-		e = tx.QueryRow(ctx, `SELECT batch_id::text,manifest,declared_source_date FROM sparta_publikasi WHERE id=$1::uuid AND revision<=$2`, *target, revision).Scan(&batch, &manifest, &a.DeclaredSourceDate)
+		e = tx.QueryRow(ctx, `SELECT batch_id::text,manifest,declared_source_date,adapter_version,v2_batch_id::text,
+ CASE WHEN v2_batch_id IS NOT NULL THEN COALESCE(evidence_origin_id,id)::text END
+ FROM sparta_publikasi WHERE id=$1::uuid AND revision<=$2`, *target, revision).Scan(&batch, &manifest, &a.DeclaredSourceDate, &adapter, &v2Batch, &evidenceOrigin)
 		if e != nil {
 			return pipelineFail("RECOVERY_NOT_FOUND", "Versi pemulihan tidak tersedia dalam riwayat sumber.")
 		}
@@ -455,9 +498,14 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		}
 	}
 	publication := newID()
-	_, e = tx.Exec(ctx, `INSERT INTO sparta_publikasi(id,candidate_id,batch_id,previous_id,action,revision,actor_id,request_id,reason,declared_source_date,adapter_version,manifest) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7::uuid,$8::uuid,$9,$10,$11,$12::jsonb)`, publication, a.CandidateID, batch, current, a.Action, revision+1, a.ActorID, a.RequestID, a.Reason, a.DeclaredSourceDate, extractionVersion, manifest)
+	_, e = tx.Exec(ctx, `INSERT INTO sparta_publikasi(id,candidate_id,batch_id,previous_id,action,revision,actor_id,request_id,reason,declared_source_date,adapter_version,manifest,v2_batch_id,evidence_origin_id) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7::uuid,$8::uuid,$9,$10,$11,$12::jsonb,$13::uuid,$14::uuid)`, publication, a.CandidateID, batch, current, a.Action, revision+1, a.ActorID, a.RequestID, a.Reason, a.DeclaredSourceDate, adapter, manifest, v2Batch, evidenceOrigin)
 	if e != nil {
 		return e
+	}
+	if v2Batch != nil && a.Action == "PUBLISH" {
+		if e = recordCombinedEvidence(ctx, tx, publication, *a.CandidateID, batch, *v2Batch, reconciliation.Summary); e != nil {
+			return e
+		}
 	}
 	if e = snapshotProjection(ctx, tx, publication); e != nil {
 		return e
@@ -488,38 +536,64 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 }
 
 func prepareSourceBatch(ctx context.Context, tx pgx.Tx, c Candidate, a SourceAction) (string, error) {
+	var extracted extractionReport
+	if e := json.Unmarshal(c.Extraction, &extracted); e != nil {
+		return "", e
+	}
+	upload := c.UploadID
+	contracts, e := sourceCatalog()
+	if c.Adapter == combinedSourceVersion {
+		upload = stringOrEmpty(c.V1UploadID)
+		contracts, e = expandedV1Catalog(len(extracted.Tables))
+	}
+	if e != nil {
+		return "", e
+	}
+	return prepareRawSourceBatch(ctx, tx, c.ID, upload, a.ActorID, extracted, contracts, false)
+}
+
+// V2 rows use storage ordinals in the candidate and text primary keys in the
+// imported batch. V1 native source keys retain their existing representation.
+const stagedImportRows = `WITH staged AS (
+ SELECT CASE WHEN $3 THEN substring(source_table FROM 4) ELSE source_table END AS source_table, source_key,
+  CASE WHEN $3 THEN payload->>'sourceKey' END AS text_key,
+  CASE WHEN $3 THEN payload->'data' ELSE payload END AS payload
+ FROM sparta_baris_calon WHERE candidate_id=$1::uuid AND
+  CASE WHEN $3 THEN source_table LIKE 'v2/%' ELSE source_table NOT LIKE 'v2/%' AND source_table<>'rekonsiliasi_order' END
+) `
+
+func prepareRawSourceBatch(ctx context.Context, tx pgx.Tx, candidate, upload string, actor *string, extracted extractionReport, contracts []sourceContract, v2 bool) (string, error) {
 	var checksum, filename string
-	e := tx.QueryRow(ctx, `SELECT source_sha256,filename FROM operasi_data_pekerjaan WHERE id=$1::uuid`, c.UploadID).Scan(&checksum, &filename)
+	e := tx.QueryRow(ctx, `SELECT source_sha256,filename FROM operasi_data_pekerjaan WHERE id=$1::uuid`, upload).Scan(&checksum, &filename)
 	if e != nil {
 		return "", e
 	}
 	var batch string
 	e = tx.QueryRow(ctx, `SELECT id::text FROM batch_impor WHERE sistem_sumber='SPARTA' AND lower(checksum_berkas)=$1 ORDER BY diterapkan_pada DESC NULLS LAST,id LIMIT 1`, checksum).Scan(&batch)
 	if errors.Is(e, pgx.ErrNoRows) {
-		e = tx.QueryRow(ctx, `INSERT INTO batch_impor(sistem_sumber,nama_berkas_asli,checksum_berkas,status,total_baris,baris_diterima,baris_ditolak,diunggah_oleh_pengguna_id,diterapkan_pada) VALUES('SPARTA',$1,$2,'APPLIED',$3,$3,0,$4::uuid,now()) RETURNING id::text`, filename, checksum, c.Processed, a.ActorID).Scan(&batch)
+		e = tx.QueryRow(ctx, `INSERT INTO batch_impor(sistem_sumber,nama_berkas_asli,checksum_berkas,status,total_baris,baris_diterima,baris_ditolak,diunggah_oleh_pengguna_id,diterapkan_pada) VALUES('SPARTA',$1,$2,'APPLIED',$3,$3,0,$4::uuid,now()) RETURNING id::text`, filename, checksum, extracted.IncludedRows, actor).Scan(&batch)
 	}
 	if e != nil {
 		return "", e
 	}
 	var mismatch bool
-	e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM baris_impor old LEFT JOIN sparta_baris_calon fresh ON fresh.candidate_id=$1::uuid AND fresh.source_table=old.lembar_sumber AND fresh.source_key=old.nomor_baris_sumber WHERE old.batch_impor_id=$2::uuid AND(old.data_mentah IS DISTINCT FROM fresh.payload))`, c.ID, batch).Scan(&mismatch)
+	e = tx.QueryRow(ctx, stagedImportRows+`SELECT EXISTS(SELECT 1 FROM baris_impor old LEFT JOIN staged fresh ON fresh.source_table=old.lembar_sumber AND fresh.source_key=old.nomor_baris_sumber WHERE old.batch_impor_id=$2::uuid AND (old.data_mentah,old.id_sumber_teks) IS DISTINCT FROM (fresh.payload,fresh.text_key))`, candidate, batch, v2).Scan(&mismatch)
 	if e != nil {
 		return "", e
 	}
 	if mismatch {
 		return "", pipelineFail("CHECKSUM_LINEAGE_CONFLICT", "Checksum sudah terdaftar tetapi nilai sumber berbeda; penerapan ditahan.")
 	}
-	_, e = tx.Exec(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,data_mentah,status_validasi) SELECT $2::uuid,source_table,source_key,payload,'SOURCE_PRESERVED' FROM sparta_baris_calon WHERE candidate_id=$1::uuid ON CONFLICT(batch_impor_id,lembar_sumber,nomor_baris_sumber) DO NOTHING`, c.ID, batch)
+	_, e = tx.Exec(ctx, stagedImportRows+`INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) SELECT $2::uuid,source_table,source_key,text_key,payload,'SOURCE_PRESERVED' FROM staged ON CONFLICT(batch_impor_id,lembar_sumber,nomor_baris_sumber) DO NOTHING`, candidate, batch, v2)
 	if e != nil {
 		return "", e
 	}
-	contracts, e := sourceCatalog()
-	if e != nil {
+	var rows int
+	if e = tx.QueryRow(ctx, `SELECT count(*) FROM baris_impor WHERE batch_impor_id=$1::uuid`, batch).Scan(&rows); e != nil {
 		return "", e
 	}
-	var extracted extractionReport
-	if e = json.Unmarshal(c.Extraction, &extracted); e != nil {
-		return "", e
+	if rows != extracted.IncludedRows {
+		return "", pipelineFail("SOURCE_COUNT_MISMATCH", "Jumlah baris pada batch tidak cocok dengan hasil ekstraksi.")
 	}
 	counts := map[string]extractionTable{}
 	for _, v := range extracted.Tables {

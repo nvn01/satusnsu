@@ -35,7 +35,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
     || chart.source.metric === "service-standards" && initial.lab !== "massa";
   const standards = chart.source.metric === "service-standards";
   const cohort = serviceStandardCohort(params.get("cohort"));
-  const source = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}) };
+  const source: Record<string, string | number> = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}) };
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");

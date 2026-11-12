@@ -179,12 +179,13 @@ jobs:
         run: node tests/service-subscopes.browser.mjs
 
       - name: Verify Massa V2 service standards in the compiled portal
+        id: service_standards_browser
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/service-standards.browser.mjs
 
       - name: Save Massa service standards browser evidence
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal' && steps.service_standards_browser.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: service-standards-screenshots

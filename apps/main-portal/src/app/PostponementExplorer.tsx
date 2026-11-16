@@ -13,6 +13,7 @@ import { insightNumber as count, medianInsight, monthlyInsight, personInsight } 
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import { ExtensionPlot, MonthlyPlot, PeoplePlot } from "./PostponementCharts";
 import InsightWidget from "./InsightWidget";
+import ServiceStandardDelayInsight from "./ServiceStandardDelayInsight";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
 import styles from "./postponement-explorer.module.css";
 
@@ -89,6 +90,8 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       <InsightWidget title={review ? personInsight(people) : "Pelaksana terkait"} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>{people.length ? <><PeoplePlot people={visiblePeople} selected={applied.person} onChoose={person => choose({ ...applied, person: applied.person === person ? "" : person, executor: "", name: "" })} /><div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div></> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}{!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}</InsightWidget>
       <InsightWidget title={review ? monthlyInsight(review) : "Tren bulanan"} href={detail("Bulan")} chart="postponed-monthly">{review?.monthly?.length ? <MonthlyPlot review={review} /> : review?.events ? <p className={styles.empty}>Tanggal kejadian belum tersedia untuk grafik bulanan.</p> : empty}</InsightWidget>
       <InsightWidget title={review ? medianInsight(review) : "Besar pengunduran"} href={detail("Kelompok tambahan target")} chart="postponed-extension">{review?.extensionEvents ? <><ExtensionPlot review={review} /><p className={styles.axisCaption}>Tambahan hari kalender · kelompok rentang</p></> : review?.events ? <p className={styles.empty}>Selisih target positif yang valid belum tersedia.</p> : empty}</InsightWidget>
+      {(!lab || lab === "massa") && page.charts.some(option => option.source.metric === "service-standards") && <ServiceStandardDelayInsight year={year}
+        blocked={hasPostponementSelection(applied) ? "Monitoring V2 belum mendukung pilihan pengunduran atau pelaksana ini." : context.subscope || context.measurement || context.customerType ? "Monitoring V2 belum memiliki pemetaan untuk filter sublingkup atau pelanggan ini." : ""} />}
     </div>
   </section>;
 }

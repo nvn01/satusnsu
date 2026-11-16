@@ -10,9 +10,9 @@ type DelayRow = { id: string; cells: (string | number | null)[]; serviceStandard
 type DelayData = { records: DelayRow[]; total: number; pageSize: number; columns: { label: string }[] };
 const count = (value: number) => value.toLocaleString("id-ID");
 
-export default function ServiceStandardDelays({ query, review }: { query: string; review: ServiceStandardReview }) {
+export default function ServiceStandardDelays({ query, review, initialStage = "" }: { query: string; review: ServiceStandardReview; initialStage?: string }) {
   const titleId = useId();
-  const [view, setView] = useState("late"), [stage, setStage] = useState(""), [search, setSearch] = useState(""), [page, setPage] = useState(1);
+  const [view, setView] = useState("late"), [stage, setStage] = useState(initialStage), [search, setSearch] = useState(""), [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0), [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
   const [resource, setResource] = useState<{ key: string; data?: DelayData; error?: string }>({ key: "" });
   const params = new URLSearchParams(query);

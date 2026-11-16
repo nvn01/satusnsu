@@ -28,6 +28,8 @@
 .overviewCard>h3{margin:0;padding:16px 18px 8px;font-size:16px;line-height:1.5}
 .overviewCard>h3 a{color:#173d52;text-decoration:none}
 .overviewCard>h3 a:hover{text-decoration:underline}
+.widgetTitle{font:inherit;font-weight:inherit;color:#173d52;border:0;background:none;padding:0;text-align:left;cursor:pointer}.widgetTitle:hover{text-decoration:underline}.widgetOpen{font-family:inherit;border:0;border-top:1px solid #e1ebf2;cursor:pointer}.overviewCard button:focus-visible{outline:2px solid #168fdb;outline-offset:-2px}
+.widgetTitle:disabled{cursor:default}.widgetTitle:disabled:hover{text-decoration:none}.widgetOpen:disabled{opacity:.6;cursor:default}
 .wideCard{grid-column:1/-1}
 .feedbackList{list-style:none;margin:0;padding:0;display:grid}
 .feedbackList>li{display:grid;grid-template-columns:170px minmax(0,1fr);gap:20px;padding:15px 0;border-bottom:1px solid #e1ebf2;text-align:left;font-size:13px;line-height:1.6}

@@ -38,11 +38,6 @@ export function serviceStandardHref(year: string, cohort: string, stage?: string
     chart: "standards-massa" + (stage ? "-" + stage : "") });
 }
 
-export function serviceStandardMode(requested: string | null, filtered: boolean, exploring: boolean) {
-  if (requested === "standards" || requested === "targets") return requested;
-  return filtered || exploring ? "targets" : "standards";
-}
-
 export const serviceStandardOptions = [
   { id: "standards-massa", title: "Kelengkapan monitoring review · Massa", group: "Kelengkapan monitoring review" },
   ...serviceStandardLabels.map((label, index) => ({ id: "standards-massa-" + (index + 1), title: "Status " + label + " menurut SPARTA · Massa", group: "Status " + label })),

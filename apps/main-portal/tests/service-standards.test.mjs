@@ -1,17 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { serviceStandardCohort, serviceStandardHref, serviceStandardMode, serviceStandardOptions, serviceStandardDate, serviceStandardTargetDirection } from "../src/lib/service-standards.ts";
+import { serviceStandardCohort, serviceStandardHref, serviceStandardOptions, serviceStandardDate, serviceStandardTargetDirection } from "../src/lib/service-standards.ts";
 import { analysisPages } from "../src/lib/analysis-pages.ts";
 import { serviceSubscopeSupported } from "../src/lib/service-subscopes.ts";
 import { customerTypeSupported } from "../src/lib/customer-type.ts";
 import { recordTableColumns } from "../src/lib/record-table-layout.ts";
 
-test("Massa standards preserve explicit target-change links and filtered journeys", () => {
-  assert.equal(serviceStandardMode(null, false, false), "standards");
-  assert.equal(serviceStandardMode(null, true, false), "targets");
-  assert.equal(serviceStandardMode(null, false, true), "targets");
-  assert.equal(serviceStandardMode("targets", false, false), "targets");
-  assert.equal(serviceStandardMode("standards", true, false), "standards");
+test("Massa monitoring preserves explicit pilot and year scopes", () => {
   assert.equal(serviceStandardCohort(null), "pilot");
   assert.equal(serviceStandardCohort("year"), "year");
 });

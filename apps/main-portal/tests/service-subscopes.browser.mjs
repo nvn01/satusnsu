@@ -182,6 +182,36 @@ try {
     await page.waitForURL(url => !url.searchParams.has("chart"));
     assert.equal(new URL(page.url()).searchParams.get("subscope"), "gaya-torsi");
   }
+  for (const width of [1440, 390]) {
+    const operations = await open(width, "mrb", "/services/operations?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
+    const source = operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
+    await source.waitFor();
+    assert.ok((await source.textContent()).includes("SPARTA V1"));
+    assert.ok((await source.textContent()).includes("seluruh MRB, tanpa filter lab"));
+    await source.getByText("Tautan V2 membuka tahun yang sama untuk seluruh sublingkup, pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
+    for (const [name, path] of [["Backlog Massa V2", "/services/backlog-rate"], ["TAT Massa V2", "/services/turnaround-time"]]) {
+      const href = new URL(await source.getByRole("link", { name, exact: true }).getAttribute("href"), appURL);
+      assert.equal(href.pathname, path);
+      assert.deepEqual(Object.fromEntries(href.searchParams), { year: "2026", lab: "massa" });
+    }
+    await settled(operations);
+    assert.ok(await operations.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await operations.screenshot({ path: evidence + "/operations-source-" + width + ".png", fullPage: true, animations: "disabled" });
+    await source.getByRole("link", { name: "TAT Massa V2", exact: true }).click();
+    await operations.waitForURL(url => url.pathname === "/services/turnaround-time" && url.searchParams.get("year") === "2026" && url.searchParams.get("lab") === "massa" && !url.searchParams.has("subscope") && !url.searchParams.has("measurement"));
+    await expectEvents(operations, 4);
+    assert.equal(await operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true }).count(), 0);
+  }
+  const multipleYears = await open(1440, "mrb", "/services/operations?year=2025%2C2026&lab=massa");
+  const sourceNote = multipleYears.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
+  await sourceNote.waitFor();
+  const multipleHref = new URL(await sourceNote.getByRole("link", { name: "Backlog Massa V2", exact: true }).getAttribute("href"), appURL);
+  assert.equal(multipleHref.searchParams.get("year"), "2025,2026");
+  for (const [profile, field] of [["mrb", "panjang"], ["tk", "kelistrikan"]]) {
+    const other = await open(1440, profile, "/services/operations?year=2026&lab=" + field);
+    await settled(other);
+    assert.equal(await other.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true }).count(), 0);
+  }
   const cmc = await open(1440, "mrb", "/scientific/cmc?year=2026&lab=massa");
   await cmc.getByRole("heading", { name: "Jumlah CMC per tahun", exact: true }).waitFor();
   await apiResponse(cmc, { lab: "massa", subscope: "gaya-torsi" }, () => control(cmc, "Sublingkup layanan").selectOption("gaya-torsi"), "/api/cmc/insights");
@@ -216,7 +246,7 @@ try {
   await failure.screenshot({ path: evidence + "/metadata-error-mobile.png", fullPage: true, animations: "disabled" });
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/requests.json", JSON.stringify(calls, null, 2));
-  console.log("Compiled portal: scope/detail/person/year navigation, drilldowns, lab reset, unmapped/empty/error states, MRB/TK, keyboard and mobile checks passed.");
+  console.log("Compiled portal: scope/detail/person/year navigation, Operations source context and V2 links, drilldowns, lab reset, unmapped/empty/error states, MRB/TK, keyboard and mobile checks passed.");
 } finally {
   await browser?.close();
   server?.kill();

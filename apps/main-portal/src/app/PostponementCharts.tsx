@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { axisTicks, insightNumber as count, monthLabel, monthTickIndices, wrapInsightLabel } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
+import type { ServiceStandardStage } from "../lib/service-standards";
 import styles from "./postponement-explorer.module.css";
 
 function usePlotWidth() {
@@ -81,6 +82,29 @@ export function PeoplePlot({ people, selected, onChoose }: { people: Postponemen
         <text className={styles.category} x={narrow ? 0 : left - 12} y={narrow ? start + 14 : center - (row.lines.length - 1) * 8 + 4} textAnchor={narrow ? "start" : "end"}>{row.lines.map((line, j) => <tspan key={j} x={narrow ? 0 : left - 12} dy={j ? 17 : 0}>{line}</tspan>)}</text>
         <line className={styles.stem} x1={left} x2={x(row.events)} y1={center} y2={center} /><circle className={styles.blue} cx={x(row.events)} cy={center} r="5" />
         <text className={styles.value} x={x(row.events) + 11} y={center + 4}>{count(row.events)}</text>
+      </g>;
+    })}
+  </PlotSvg>}</div>;
+}
+
+export function MonitoringStagePlot({ stages, onChoose }: { stages: ServiceStandardStage[]; onChoose: (stage: string) => void }) {
+  const { ref, width } = usePlotWidth();
+  const narrow = width < 440, left = narrow ? 12 : Math.min(190, Math.floor(width * .43)), right = width - 36, top = 10;
+  const ticks = axisTicks(Math.max(0, ...stages.map(stage => stage.late))), maximum = ticks[ticks.length - 1];
+  const rowHeight = narrow ? 62 : 48, bottom = top + stages.length * rowHeight, height = bottom + 50;
+  const x = (value: number) => left + value / maximum * (right - left);
+  return <div ref={ref} className={styles.plot}>{width > 0 && <PlotSvg interactive width={width} height={height} label="Order yang melewati target per tahap menurut monitoring V2. Pilih tahap untuk melihat order.">
+    <g className={styles.axes}>{ticks.map(tick => <g key={tick}><line x1={x(tick)} x2={x(tick)} y1={top} y2={bottom} /><text x={x(tick)} y={bottom + 21} textAnchor="middle">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /><text x={(left + right) / 2} y={bottom + 43} textAnchor="middle">Order dengan tahap terlambat</text></g>
+    {stages.map((stage, index) => {
+      const start = top + index * rowHeight, center = start + (narrow ? 40 : rowHeight / 2);
+      const lines = wrapInsightLabel(stage.label, narrow ? 38 : Math.max(15, Math.floor((left - 12) / 7)));
+      const choose = () => onChoose(stage.id);
+      return <g key={stage.id} role="button" tabIndex={0} aria-label={`${stage.label}: ${stage.covered ? count(stage.late) + " order terlambat" : "monitoring belum tercatat"}`} className={styles.mark} onClick={choose} onKeyDown={event => activate(event, choose)} data-monitoring-stage={stage.id} data-value={stage.covered ? stage.late : undefined}>
+        <title>{stage.label}: {count(stage.late)} order terlambat; {count(stage.missing)} monitoring belum tercatat</title>
+        <rect className={styles.hit} x="0" y={start} width={width} height={rowHeight} rx="3" />
+        <text className={styles.category} x={narrow ? 0 : left - 12} y={narrow ? start + 14 : center - (lines.length - 1) * 8 + 4} textAnchor={narrow ? "start" : "end"}>{lines.map((line, i) => <tspan key={i} x={narrow ? 0 : left - 12} dy={i ? 17 : 0}>{line}</tspan>)}</text>
+        <line className={styles.stem} x1={left} x2={x(stage.late)} y1={center} y2={center} /><circle className={stage.covered ? styles.blue : styles.openMarker} cx={x(stage.late)} cy={center} r="5" />
+        <text className={styles.value} x={x(stage.late) + 11} y={center + 4}>{stage.covered ? count(stage.late) : "Belum tercatat"}</text>
       </g>;
     })}
   </PlotSvg>}</div>;

@@ -1,17 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { serviceStandardCohort, serviceStandardHref, serviceStandardMode, serviceStandardOptions } from "../src/lib/service-standards.ts";
+import { serviceStandardCohort, serviceStandardHref, serviceStandardOptions, serviceStandardDate, serviceStandardTargetDirection } from "../src/lib/service-standards.ts";
 import { analysisPages } from "../src/lib/analysis-pages.ts";
 import { serviceSubscopeSupported } from "../src/lib/service-subscopes.ts";
 import { customerTypeSupported } from "../src/lib/customer-type.ts";
 import { recordTableColumns } from "../src/lib/record-table-layout.ts";
 
-test("Massa standards preserve explicit target-change links and filtered journeys", () => {
-  assert.equal(serviceStandardMode(null, false, false), "standards");
-  assert.equal(serviceStandardMode(null, true, false), "targets");
-  assert.equal(serviceStandardMode(null, false, true), "targets");
-  assert.equal(serviceStandardMode("targets", false, false), "targets");
-  assert.equal(serviceStandardMode("standards", true, false), "standards");
+test("Massa monitoring preserves explicit pilot and year scopes", () => {
   assert.equal(serviceStandardCohort(null), "pilot");
   assert.equal(serviceStandardCohort("year"), "year");
 });
@@ -40,4 +35,15 @@ test("the compact monitoring table keeps all three review stages visible", () =>
   const columns = ["No. Order", "ID kalibrasi V2", "Bidang", "Tanggal Daftar", "No. Sertifikat", "Status SPARTA", "Status Penyeliaan", "Status Kalab", "Status Direktur"].map(label => ({ label, type: "text" }));
   const visible = recordTableColumns({ view: "services", metric: "service-standards" }, columns);
   assert.deepEqual(visible.map(item => columns[item.index].label), ["No. Order", "ID kalibrasi V2", "Tanggal Daftar", "Status Penyeliaan", "Status Kalab", "Status Direktur"]);
+});
+
+test("V2 target history preserves literal direction and invalid dates", () => {
+  assert.equal(serviceStandardTargetDirection("2026-10-23", "2026-10-29"), "Target mundur");
+  assert.equal(serviceStandardTargetDirection("2026-09-16", "2026-09-14"), "Target maju");
+  assert.equal(serviceStandardTargetDirection("2026-09-16", "2026-09-16"), "Target tetap");
+  assert.equal(serviceStandardTargetDirection("2026-02-30", "2026-03-04"), "Tanggal belum dapat dibandingkan");
+  assert.equal(serviceStandardTargetDirection("", "2026-03-04"), "Tanggal belum dapat dibandingkan");
+  assert.equal(serviceStandardDate(""), "Belum tercatat");
+  assert.equal(serviceStandardDate("0000-00-00"), "Belum tercatat");
+  assert.equal(serviceStandardDate("2026-02-30"), "2026-02-30 · perlu diperiksa");
 });

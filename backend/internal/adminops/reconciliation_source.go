@@ -18,6 +18,7 @@ import (
 
 const reconciliationVersion = "sparta-v1-v2-reconciliation-v1"
 const combinedSourceVersion = "sparta-v1-v2-publication-v1"
+const v2UpdateVersion = "sparta-v2-update-v1"
 const v1RequestTable = "tb_pendaftarankalibrasi"
 const v1ExtraCertificateTable = "tb_pendaftarankalibrasi_sertifikat"
 const v2StagePrefix = "v2/"
@@ -213,11 +214,12 @@ func previewText(value string, limit int) string {
 }
 
 type previewBackup struct {
-	ID         string `json:"uploadId"`
-	Name       string `json:"name"`
-	Checksum   string `json:"checksum"`
-	Tables     int    `json:"tables"`
-	storageKey string
+	ID               string `json:"uploadId,omitempty"`
+	PublishedBatchID string `json:"publishedBatchId,omitempty"`
+	Name             string `json:"name"`
+	Checksum         string `json:"checksum"`
+	Tables           int    `json:"tables"`
+	storageKey       string
 }
 
 func (h *Handler) extractBackup(ctx context.Context, backup previewBackup, version string, contracts []sourceContract, emit func(extractedRow) error) (extractionReport, error) {

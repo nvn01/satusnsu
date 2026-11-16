@@ -78,7 +78,18 @@ func (h *Handler) reconciliationBaselines(w http.ResponseWriter, r *http.Request
 		fail(w, 503, "BACKUP_LIST_UNAVAILABLE", "Daftar backup V1 belum tersedia")
 		return
 	}
-	respond(w, 200, map[string]any{"items": items})
+	var batch, name, checksum string
+	var publishedCore map[string]string
+	err = h.db.QueryRow(r.Context(), `SELECT b.id::text,b.nama_berkas_asli,b.checksum_berkas FROM sparta_aktif a
+ JOIN sparta_publikasi p ON p.id=a.publication_id JOIN batch_impor b ON b.id=p.batch_id
+ WHERE a.singleton AND p.v2_batch_id IS NOT NULL AND EXISTS(SELECT 1 FROM sparta_identitas_aktif WHERE schema_version='V1')`).Scan(&batch, &name, &checksum)
+	if err == nil {
+		publishedCore = map[string]string{"batchId": batch, "name": name, "checksum": checksum}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		fail(w, 503, "BACKUP_LIST_UNAVAILABLE", "Baseline historis belum dapat dibaca")
+		return
+	}
+	respond(w, 200, map[string]any{"items": items, "publishedCore": publishedCore})
 }
 
 type reconciliationComparison struct {
@@ -87,11 +98,15 @@ type reconciliationComparison struct {
 }
 
 func (h *Handler) buildReconciliation(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, mappingRevision int, combined bool, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
-	var result reconciliationComparison
 	v1Rows, v1Report, err := h.readReconciliationV1(ctx, v1, combined, emit)
 	if err != nil {
-		return extractionReport{}, result, fmt.Errorf("V1: %w", err)
+		return extractionReport{}, reconciliationComparison{}, fmt.Errorf("V1: %w", err)
 	}
+	return h.reconcileV2(ctx, tx, v1, v2, v1Rows, v1Report, mappingRevision, combined, emit)
+}
+
+func (h *Handler) reconcileV2(ctx context.Context, tx pgx.Tx, v1, v2 previewBackup, v1Rows previewSourceRows, v1Report extractionReport, mappingRevision int, combined bool, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
+	var result reconciliationComparison
 	v2Tables := v2PreviewTables
 	if combined {
 		v2Tables = v2PublicationTables()
@@ -293,10 +308,10 @@ func (h *Handler) reconciliationRows(w http.ResponseWriter, r *http.Request, _ A
 	defer tx.Rollback(ctx)
 	var ready bool
 	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sparta_calon c WHERE id=$1::uuid
- AND ((adapter_version=$2 AND state='READY') OR (adapter_version=$3 AND state IN('READY','BLOCKED')))
+ AND ((adapter_version=$2 AND state='READY') OR (adapter_version IN($3,$4) AND state IN('READY','BLOCKED')))
  AND artifacts_expired_at IS NULL AND ((baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch()
  AND baseline_revision=COALESCE((SELECT revision FROM sparta_aktif WHERE singleton),0) AND mapping_revision=admin_sparta_mapping_revision())
- OR EXISTS(SELECT 1 FROM sparta_publikasi p WHERE p.candidate_id=c.id)))`, id, reconciliationVersion, combinedSourceVersion).Scan(&ready)
+ OR EXISTS(SELECT 1 FROM sparta_publikasi p WHERE p.candidate_id=c.id)))`, id, reconciliationVersion, combinedSourceVersion, v2UpdateVersion).Scan(&ready)
 	if err != nil {
 		fail(w, 503, "RECONCILIATION_UNAVAILABLE", "Rekonsiliasi belum tersedia")
 		return

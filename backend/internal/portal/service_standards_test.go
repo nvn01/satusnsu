@@ -39,6 +39,17 @@ func serviceStandardFixture(t *testing.T) (serviceStandardPilotFixture, []servic
 	if err = json.Unmarshal(raw, &fixture); err != nil {
 		t.Fatal(err)
 	}
+	historyRaw, err := os.ReadFile("testdata/service-standard-target-history-pilot.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history map[string][]serviceStandardTargetChange
+	if err = json.Unmarshal(historyRaw, &history); err != nil {
+		t.Fatal(err)
+	}
+	for i := range fixture.Orders {
+		fixture.Orders[i].TargetChanges = history[fixture.Orders[i].SourceID]
+	}
 	definitions := []serviceStandardDefinition{}
 	for _, stage := range fixture.Standards {
 		index, _ := strconv.Atoi(stage.ID)
@@ -132,6 +143,9 @@ func assertStandardSourceRows(t *testing.T, header []string, rows [][]string, fi
 			if value(row, "Tanggal "+milestone.Label) != tableDay(order.Milestones[milestone.Field]) || value(row, milestone.Field+" (literal sumber)") != order.Milestones[milestone.Field] {
 				t.Fatal("source milestone changed", key, milestone.Field)
 			}
+		}
+		if value(row, "Riwayat target V2") != serviceStandardTargetHistory(order) || value(row, "Jumlah perubahan target V2") != strconv.Itoa(len(order.TargetChanges)) || value(row, "Hasil target akhir") != serviceStandardFinalResult(order) {
+			t.Fatal("literal target history or final result differs", key)
 		}
 	}
 }

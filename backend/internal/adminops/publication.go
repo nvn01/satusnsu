@@ -147,7 +147,7 @@ func (h *Handler) submitSourceAction(w http.ResponseWriter, r *http.Request, a A
 	}
 	if action == "PUBLISH" {
 		var ready bool
-		e = tx.QueryRow(r.Context(), `SELECT state='READY' AND artifacts_expired_at IS NULL AND adapter_version IN($2,$4) AND baseline_revision=$3 AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch() AND mapping_revision=admin_sparta_mapping_revision() FROM sparta_calon WHERE id=$1::uuid`, in.CandidateID, extractionVersion, revision, combinedSourceVersion).Scan(&ready)
+		e = tx.QueryRow(r.Context(), `SELECT state='READY' AND artifacts_expired_at IS NULL AND adapter_version IN($2,$4,$5) AND baseline_revision=$3 AND baseline_batch_id IS NOT DISTINCT FROM admin_sparta_active_batch() AND mapping_revision=admin_sparta_mapping_revision() FROM sparta_calon WHERE id=$1::uuid`, in.CandidateID, extractionVersion, revision, combinedSourceVersion, v2UpdateVersion).Scan(&ready)
 		if e != nil || !ready {
 			fail(w, 409, "PREVIEW_NOT_READY", "Pratinjau belum siap, ditahan, atau sudah usang")
 			return
@@ -367,7 +367,7 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if e != nil {
 			return e
 		}
-		if c.State != "READY" || (c.Adapter != extractionVersion && c.Adapter != combinedSourceVersion) || c.BaselineRevision != revision || stringOrEmpty(c.BaselineBatchID) != stringOrEmpty(baseline) {
+		if c.State != "READY" || (c.Adapter != extractionVersion && c.Adapter != combinedSourceVersion && c.Adapter != v2UpdateVersion) || c.BaselineRevision != revision || stringOrEmpty(c.BaselineBatchID) != stringOrEmpty(baseline) {
 			return pipelineFail("PREVIEW_STALE", "Pratinjau tidak lagi cocok dengan sumber aktif.")
 		}
 		var retained bool
@@ -402,8 +402,10 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 			return pipelineFail("VALIDATION_BLOCKED", "Masih ada hasil validasi yang menghalangi penerapan.")
 		}
 		// Re-evaluate local dependencies inside the same transaction as activation.
-		if e = checkCandidateDependencies(ctx, tx, c.ID); e != nil {
-			return e
+		if c.Adapter != v2UpdateVersion {
+			if e = checkCandidateDependencies(ctx, tx, c.ID); e != nil {
+				return e
+			}
 		}
 		if c.Adapter == combinedSourceVersion {
 			conflicts, err := combinedCertificateConflicts(ctx, tx, c.ID)
@@ -419,9 +421,13 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 			return e
 		}
 		adapter = c.Adapter
-		if adapter == combinedSourceVersion {
+		if adapter == combinedSourceVersion || adapter == v2UpdateVersion {
 			var prepared string
-			prepared, reconciliation, e = prepareCombinedV2Batch(ctx, tx, c, a)
+			if adapter == v2UpdateVersion {
+				prepared, reconciliation, e = prepareV2Update(ctx, tx, c, a)
+			} else {
+				prepared, reconciliation, e = prepareCombinedV2Batch(ctx, tx, c, a)
+			}
 			if e != nil {
 				return e
 			}
@@ -435,33 +441,35 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 				return pipelineFail("ALREADY_ACTIVE", "Pasangan backup ini sudah menjadi versi aktif.")
 			}
 		}
-		// A newly loaded snapshot can be much larger than the preceding batch.
-		// Give joins current cardinalities before planning the bulk projections.
-		if _, e = tx.Exec(ctx, `ANALYZE baris_impor`); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, `CREATE TEMP TABLE batch(id uuid) ON COMMIT DROP; CREATE TEMP TABLE candidate_settings(mapping_revision integer) ON COMMIT DROP; CREATE TEMP TABLE source_rows(tabel text,id_sumber integer,data jsonb,PRIMARY KEY(tabel,id_sumber)) ON COMMIT DROP;`); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, `INSERT INTO batch VALUES($1::uuid);`, batch); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, `INSERT INTO candidate_settings VALUES($1)`, c.MappingRevision); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, `INSERT INTO source_rows SELECT source_table,source_key,payload FROM sparta_baris_calon WHERE candidate_id=$1::uuid AND source_table<>$2 AND source_table NOT LIKE $3`, c.ID, reconciliationTable, v2StagePrefix+"%"); e != nil {
-			return e
-		}
-		// Presence checks compare native IDs with text canonical keys. Match that
-		// expression so a full snapshot does not rescan each source family per row.
-		if _, e = tx.Exec(ctx, `CREATE INDEX source_rows_text_key ON source_rows(tabel,(id_sumber::text)); ANALYZE source_rows; ANALYZE batch; ANALYZE candidate_settings;`); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, projectionSQL); e != nil {
-			return e
-		}
-		if e = verifyProjection(ctx, tx, batch); e != nil {
-			return e
+		if adapter != v2UpdateVersion {
+			// A newly loaded snapshot can be much larger than the preceding batch.
+			// Give joins current cardinalities before planning the bulk projections.
+			if _, e = tx.Exec(ctx, `ANALYZE baris_impor`); e != nil {
+				return e
+			}
+			if _, e = tx.Exec(ctx, `CREATE TEMP TABLE batch(id uuid) ON COMMIT DROP; CREATE TEMP TABLE candidate_settings(mapping_revision integer) ON COMMIT DROP; CREATE TEMP TABLE source_rows(tabel text,id_sumber integer,data jsonb,PRIMARY KEY(tabel,id_sumber)) ON COMMIT DROP;`); e != nil {
+				return e
+			}
+			if _, e = tx.Exec(ctx, `INSERT INTO batch VALUES($1::uuid);`, batch); e != nil {
+				return e
+			}
+			if _, e = tx.Exec(ctx, `INSERT INTO candidate_settings VALUES($1)`, c.MappingRevision); e != nil {
+				return e
+			}
+			if _, e = tx.Exec(ctx, `INSERT INTO source_rows SELECT source_table,source_key,payload FROM sparta_baris_calon WHERE candidate_id=$1::uuid AND source_table<>$2 AND source_table NOT LIKE $3`, c.ID, reconciliationTable, v2StagePrefix+"%"); e != nil {
+				return e
+			}
+			// Presence checks compare native IDs with text canonical keys. Match that
+			// expression so a full snapshot does not rescan each source family per row.
+			if _, e = tx.Exec(ctx, `CREATE INDEX source_rows_text_key ON source_rows(tabel,(id_sumber::text)); ANALYZE source_rows; ANALYZE batch; ANALYZE candidate_settings;`); e != nil {
+				return e
+			}
+			if _, e = tx.Exec(ctx, projectionSQL); e != nil {
+				return e
+			}
+			if e = verifyProjection(ctx, tx, batch); e != nil {
+				return e
+			}
 		}
 		details := map[string]any{"adapter": c.Adapter, "candidateId": c.ID, "extraction": c.Extraction, "comparison": c.Comparison, "mappingRevision": c.MappingRevision, "cutoffOrigin": "operator_declaration_separate_from_verified_business_cutoff", "certificatePolicy": "workbook_population_preserved"}
 		if v2Batch != nil {
@@ -469,6 +477,9 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 			details["v2Source"] = reconciliation.Summary.V2
 			details["v2Extraction"] = reconciliation.V2Extraction
 			details["canonicalPolicy"] = "v1_projection_with_versioned_v2_evidence"
+			if adapter == v2UpdateVersion {
+				details["canonicalPolicy"] = "published_historical_core_with_v2_updates"
+			}
 			details["comparison"] = map[string]any{
 				"v1Orders": reconciliation.Summary.V1Orders, "v2Orders": reconciliation.Summary.V2Orders,
 				"certificatePairs": reconciliation.Summary.CertificatePairs, "monitoringRows": reconciliation.Summary.MonitoringRows,
@@ -536,6 +547,12 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 }
 
 func prepareSourceBatch(ctx context.Context, tx pgx.Tx, c Candidate, a SourceAction) (string, error) {
+	if c.Adapter == v2UpdateVersion {
+		if c.BaselineBatchID == nil {
+			return "", pipelineFail("HISTORICAL_BASELINE_REQUIRED", "Baseline historis belum tersedia")
+		}
+		return *c.BaselineBatchID, nil
+	}
 	var extracted extractionReport
 	if e := json.Unmarshal(c.Extraction, &extracted); e != nil {
 		return "", e

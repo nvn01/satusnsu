@@ -67,7 +67,7 @@ export default function AdminSpartaReconciliation({ candidateId, summary }: { ca
   return <section aria-label="Rekonsiliasi SPARTA V1 dan V2">
     <p className={styles.notice}>Pratinjau penyesuaian sumber</p>
     <dl className={styles.details}>
-      <div><dt>Backup V1 · {summary.v1.tables} tabel</dt><dd>{summary.v1.name} · {format(summary.v1Orders)} pendaftaran</dd></div>
+      <div><dt>{summary.v1.publishedBatchId ? "Data inti historis V1" : "Backup V1"}{summary.v1.tables > 0 ? ` · ${summary.v1.tables} tabel` : ""}</dt><dd>{summary.v1.name} · {format(summary.v1Orders)} pendaftaran</dd></div>
       <div><dt>Backup V2 · {summary.v2.tables} tabel</dt><dd>{summary.v2.name} · {format(summary.v2Orders)} pendaftaran</dd></div>
     </dl>
     <div className={styles.tabs} role="group" aria-label="Hasil pratinjau V2">

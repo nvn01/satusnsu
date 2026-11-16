@@ -162,11 +162,21 @@ bukti V2 dan snapshot proyeksi dari publikasi tujuan.
 
 ### Widget keterlambatan order di TAT Massa
 
-Widget berada pada ringkasan TAT yang sama, tanpa halaman baru. Cakupan pilot
-atau tahun mengikuti kontrol Standar Layanan. Daftar dapat dicari dan difilter
-menurut tahap terlambat, monitoring belum lengkap, atau hasil target akhir.
-Rincian terbuka di tempat dan memperlihatkan kelima tahap, target/realisasi,
-status sumber, target akhir, pengesahan dan kronologi target V2.
+Widget berupa satu kartu grafik pada grid TAT yang sudah ada. Filter
+Laboratorium–Sublingkup–Pelaksana, empat angka ringkasan, dan tiga grafik
+pengunduran tetap dipertahankan; tidak ada pergantian halaman atau tab mode.
+Widget berlabel Massa, mengikuti tahun pendaftaran yang dipilih, dan tersedia
+pada cakupan semua lab atau Massa. `cohort=pilot` tetap tersedia untuk review
+27 order pilot. Pilihan pelaksana, pengunduran, atau sublingkup yang belum
+terpetakan ke V2 membuat kartu menyatakan keterbatasan filter, tanpa membaca
+angka yang mengabaikan pilihan tersebut.
+
+Klik tahap atau **Lihat data** untuk membuka dialog di halaman yang sama.
+Daftar di dalam dialog dapat dicari dan difilter menurut tahap terlambat,
+monitoring belum lengkap, atau hasil target akhir. Rincian memperlihatkan
+kelima tahap, target/realisasi, status sumber, target akhir, pengesahan dan
+kronologi target V2. Dialog mendukung keyboard, pengembalian fokus, dan layar
+ponsel.
 
 Hitungan order terlambat memakai order unik dengan minimal satu status
 `Terlambat`. Satu order dapat memiliki beberapa tahap terlambat. Pengesahan

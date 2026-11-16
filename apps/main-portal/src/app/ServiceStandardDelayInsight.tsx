@@ -65,7 +65,9 @@ function MonitoringDialog({ children, onClose }: { children: ReactNode; onClose:
     node?.showModal(); close.current?.focus(); document.body.style.overflow = "hidden";
     return () => { node?.close(); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, []);
-  return <dialog ref={dialog} className={styles.dialog} aria-label="Rincian monitoring tahap Massa" onCancel={onClose}>
+  return <dialog ref={dialog} className={styles.dialog} aria-label="Rincian monitoring tahap Massa" onCancel={onClose} onKeyDownCapture={event => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
+  }}>
     <header className={styles.dialogHeading}><div><span>SPARTA V2 · LAB MASSA</span><h2>Rincian monitoring tahap</h2></div><button ref={close} type="button" aria-label="Tutup rincian monitoring" onClick={onClose}><X size={20} aria-hidden="true" /></button></header>
     <div className={styles.dialogBody}>{children}</div>
   </dialog>;

@@ -182,6 +182,10 @@ try {
   await mobileWidget.locator("summary").click();
   await mobileWidget.getByText("Target mundur", { exact: true }).waitFor();
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobile.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.scrollTo(0, 0);
+  });
   await mobile.screenshot({ path: evidence + "/massa-order-delays-mobile.png", fullPage: true, animations: "disabled" });
   const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
   await filtered.getByRole("link", { name: "Tampilkan seluruh sublingkup Massa", exact: true }).waitFor();

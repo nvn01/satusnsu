@@ -231,6 +231,56 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	call(deputy, "/api/table-view?"+query, 200)
 	call(director, "/api/table-view?"+query+"&subscope=gaya-torsi", 400)
 	call(director, "/api/table-view/export?"+query+"&format=xlsx&measurement=torsi", 400)
+	const backlogQuery = "view=services&metric=backlog-v2&field=massa&year=2026"
+	backlog := decode("/api/table-view?" + backlogQuery + "&pageSize=5")
+	review := backlog.ServiceBacklogReview
+	if backlog.Total != 28 || len(backlog.Records) != 5 || review == nil || review.Source == nil ||
+		review.Source.PublicationID != publication || review.Source.AgeReference != "2026-11-06" ||
+		review.Groups[backlogProcess] != 9 || review.Groups[backlogSigned] != 6 || review.Groups[backlogUnknown] != 1 {
+		t.Fatal("Backlog V2 did not preserve its publication or registration cohort", review)
+	}
+	ageQuery := backlogQuery + "&group=Kelompok+Umur&backlogScope=process-signed&backlogPublication=" + publication
+	backlog = decode("/api/table-view?" + ageQuery)
+	if backlog.Total != 15 || backlog.SourceTotal != 15 {
+		t.Fatal("Backlog age scope lost records", backlog.Total, backlog.SourceTotal)
+	}
+	ageCSV := call(director, "/api/table-view/export?"+ageQuery+"&format=csv&exportScope=all&q=no-matching-order", 200).Body.String()
+	ageRows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(ageCSV, "\ufeff"))).ReadAll()
+	if err != nil || len(ageRows) != 16 {
+		t.Fatal("Backlog export widened or lost its age scope", len(ageRows), err)
+	}
+	columnIndex := map[string]int{}
+	for i, label := range ageRows[0] {
+		columnIndex[label] = i
+	}
+	for _, label := range []string{"Publikasi sumber", "Acuan umur", "Cutoff resmi"} {
+		if _, ok := columnIndex[label]; !ok {
+			t.Fatal("Backlog CSV omitted provenance", label)
+		}
+	}
+	if ageRows[1][columnIndex["Publikasi sumber"]] != publication || ageRows[1][columnIndex["Acuan umur"]] != "2026-11-06" ||
+		ageRows[1][columnIndex["Cutoff resmi"]] != "" {
+		t.Fatal("Backlog CSV changed the snapshot or cutoff evidence")
+	}
+	ageExcel := call(director, "/api/table-view/export?"+ageQuery+"&format=xlsx", 200)
+	backlogBook, err := excelize.OpenReader(ageExcel.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ageExcelRows, rowsErr := backlogBook.GetRows("Data")
+	backlogNotes, notesErr := backlogBook.GetRows("Catatan data")
+	_ = backlogBook.Close()
+	if rowsErr != nil || notesErr != nil || len(ageExcelRows) != 16 || len(backlogNotes) == 0 {
+		t.Fatal("Backlog Excel omitted source rows or provenance", rowsErr, notesErr)
+	}
+	backlog = decode("/api/table-view?" + backlogQuery + "&q=900003")
+	if backlog.Total != 1 || backlog.ServiceBacklogReview.Orders != 1 || backlog.ServiceBacklogReview.Groups[backlogUnknown] != 1 {
+		t.Fatal("Backlog review did not follow table search", backlog.ServiceBacklogReview)
+	}
+	call(tk, "/api/table-view?"+backlogQuery, 403)
+	call(pic, "/api/table-view?"+backlogQuery, 403)
+	call(director, "/api/table-view?"+backlogQuery+"&subscope=gaya-torsi", 400)
+	call(director, "/api/table-view/export?"+backlogQuery+"&format=csv&backlogScope=unknown", 400)
 	rollback := feedbackTestID()
 	exec(`INSERT INTO sparta_publikasi(id,batch_id,v2_batch_id,evidence_origin_id,previous_id,action,revision,request_id,reason,adapter_version,manifest)
  VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$4::uuid,'ROLLBACK',2,$5::uuid,'Disposable restored evidence','ci','{}')`, rollback, v1Batch, v2Batch, publication, feedbackTestID())
@@ -239,9 +289,18 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	if data.Total != 27 || data.ServiceStandardReview.Source.PublicationID != rollback || data.ServiceStandardReview.Source.EvidencePublicationID != publication || data.ServiceStandardReview.Source.Revision != 2 {
 		t.Fatal("restored evidence lost its active publication identity", data.ServiceStandardReview)
 	}
+	backlog = decode("/api/table-view?" + backlogQuery)
+	if backlog.Total != 28 || backlog.ServiceBacklogReview.Source.PublicationID != rollback {
+		t.Fatal("Backlog did not follow the restored publication", backlog.ServiceBacklogReview)
+	}
+	call(director, "/api/table-view/export?"+ageQuery+"&format=csv", 409)
 	exec(`UPDATE sparta_aktif SET publication_id=$1::uuid,revision=0`, baseline)
 	data = decode("/api/table-view?" + query)
 	if data.Total != 0 || data.ServiceStandardReview.Source != nil {
 		t.Fatal("reader fell back to unpublished or inactive V2 evidence")
+	}
+	backlog = decode("/api/table-view?" + backlogQuery)
+	if backlog.Total != 0 || backlog.ServiceBacklogReview.Source != nil {
+		t.Fatal("Backlog fell back to unpublished or inactive V2 evidence")
 	}
 }

@@ -58,6 +58,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 			labels = append(labels, "Merek", "Model")
 		}
 		switch metric {
+		case backlogV2Metric:
+			labels = []string{backlogStatusGroup, "Kode Status", "Status SPARTA", backlogAgeGroup}
+			numeric = []string{backlogAgeColumn}
 		case "service-standards":
 			labels = []string{"Kelengkapan monitoring review", "Status SPARTA"}
 			for _, label := range serviceStandardLabels {

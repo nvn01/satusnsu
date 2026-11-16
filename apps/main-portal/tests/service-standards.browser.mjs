@@ -62,6 +62,48 @@ function result(q) {
         finalUnknownOrders: selected.filter(order => final(order) === "Belum dapat dinilai").length,
         finalInvalidOrders: 0, targetChangedOrders: selected.filter(order => order.targetChanges.length > 0).length } } };
 }
+function backlogResult(q) {
+  const source = { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredCutoff: "",
+    observedLatest: fixture.source.pilotThrough, ageReference: fixture.source.pilotThrough,
+    lastMassaRegistration: fixture.orders.at(-1).registered, massaAllYears: fixture.orders.length, undatedMassa: 0 };
+  const groupFor = code => ["3", "5", "6", "7", "8", "9", "10", "11", "12"].includes(code) ? "Dalam proses"
+    : code === "13" ? "Disahkan" : ["15", "16"].includes(code) ? "Serah terima" : ["2", "4", "14"].includes(code) ? "Batal / ditolak" : "Status belum terpetakan";
+  const inScope = (order, scope) => !scope || (scope === "process" || scope === "process-signed") && groupFor(order.statusCode) === "Dalam proses"
+    || (scope === "signed" || scope === "process-signed") && groupFor(order.statusCode) === "Disahkan";
+  const ageLabels = ["0–30 hari", "31–60 hari", "61–90 hari", "91–180 hari", ">180 hari"];
+  const age = order => (Date.parse(source.ageReference) - Date.parse(order.registered)) / 86400000;
+  const ageLabel = order => ageLabels[[30, 60, 90, 180, Infinity].findIndex(limit => age(order) <= limit)];
+  const cohort = fixture.orders.filter(order => (!q.get("year") || q.get("year") === "0" || order.registered.startsWith(q.get("year")))
+    && inScope(order, q.get("backlogScope")));
+  const selected = cohort.filter(order => !q.get("q") || order.sourceId.includes(q.get("q")));
+  const groups = {};
+  for (const order of selected) groups[groupFor(order.statusCode)] = (groups[groupFor(order.statusCode)] || 0) + 1;
+  const columns = ["No. Order", "ID Pendaftaran V2", "Kode Status", "Status SPARTA", "Kelompok Status", "Tanggal Daftar",
+    "Umur sejak daftar (hari)", "Tanggal Pengesahan", "Tanggal Serah Alat"].map(label => ({
+      label, type: label.startsWith("Tanggal") ? "date" : label.startsWith("Umur") ? "number" : "text",
+    }));
+  const records = selected.map(order => {
+    const cells = [order.order, order.sourceId, order.statusCode, order.sourceStatus, groupFor(order.statusCode), order.registered,
+      inScope(order, "process-signed") ? age(order) : null, order.milestones.tgl_pengesahan, order.milestones.tgl_serah_alat];
+    return { id: "backlog-v2:" + source.publicationId + ":" + order.sourceId, sourceTable: "kalibrasi", sourceId: order.sourceId, cells,
+      details: [...columns.map((column, i) => ({ label: column.label, value: cells[i] == null ? "" : String(cells[i]) })),
+        { label: "Publikasi sumber", value: source.publicationId }, { label: "Acuan umur", value: source.ageReference }] };
+  });
+  const group = q.get("group") || "Kelompok Status";
+  const points = group === "Kelompok Umur" ? ageLabels.map(label => ({ label, value: selected.filter(order => ageLabel(order) === label).length }))
+    : Object.entries(groups).map(([label, value]) => ({ label, value }));
+  const pageSize = Number(q.get("pageSize") || 5), page = Number(q.get("page") || 1);
+  return { title: "Backlog Massa · SPARTA V2", columns, records: records.slice((page - 1) * pageSize, page * pageSize),
+    total: records.length, sourceTotal: cohort.length, page, pageSize, metrics: [], facets: [], numericFilters: [],
+    dateLabel: "Tanggal daftar", groups: ["Kelompok Status", "Status SPARTA", "Kode Status", "Kelompok Umur"],
+    period: { label: "Pendaftaran SPARTA V2", basis: "Tanggal daftar", years: ["2026"] },
+    chart: { title: "Backlog Massa · SPARTA V2", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Pendaftaran V2", points },
+    serviceBacklogReview: { source, orders: selected.length, groups,
+      age: Object.fromEntries(["process", "signed", "process-signed"].map(scope => [scope, [...ageLabels.map(label => ({
+        label, count: selected.filter(order => inScope(order, scope) && ageLabel(order) === label).length,
+      })), { label: "Tanggal tidak valid / belum diisi", count: 0 }]])),
+      withoutOrderNumber: 0, withoutProcess: 0, delivered: groups["Serah terima"] || 0, withoutDeliveryDate: groups["Serah terima"] || 0, withoutSignatureDate: 0 } };
+}
 const mock = createServer((request, response) => {
   const url = new URL(request.url, apiURL), path = url.pathname.replace(/^\/main-portal/, ""), q = url.searchParams;
   function send(body, status = 200) { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); response.end(JSON.stringify(body)); }
@@ -69,6 +111,20 @@ const mock = createServer((request, response) => {
   if (path === "/api/sistu/summary") return send({ laboratories: labs, years: [2025, 2026], subscopes: { options: [{ laboratoryId: labs[0].id, code: "gaya-torsi", name: "Gaya dan Torsi", measurements: [] }] } });
   if (path === "/api/table-view" || path === "/api/table-view/export") {
     calls.push(Object.fromEntries(q));
+    if (q.get("metric") === "backlog-v2") {
+      assert.equal(q.get("field"), "massa");
+      assert.equal(q.has("subscope"), false);
+      if (q.get("backlogPublication") && q.get("backlogPublication") !== "ci-published-v2") return send({ error: "Publikasi Backlog Massa berubah." }, 409);
+      if (path.endsWith("/export")) {
+        const all = new URLSearchParams(q); all.set("pageSize", "100"); all.set("page", "1");
+        const data = backlogResult(all);
+        const csv = ["ID Pendaftaran V2,Publikasi sumber,Acuan umur", ...data.records.map(row =>
+          [row.sourceId, data.serviceBacklogReview.source.publicationId, data.serviceBacklogReview.source.ageReference].join(","))].join("\r\n");
+        response.writeHead(200, { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=backlog-massa.csv" });
+        return response.end(csv);
+      }
+      return send(backlogResult(q));
+    }
     if (q.get("metric") === "service-standards") {
       if (failStandards) return send({ error: "Monitoring layanan belum dapat dimuat." }, 503);
       assert.equal(q.get("field"), "massa");
@@ -109,12 +165,12 @@ try {
     await pause(200);
   }
   browser = await chromium.launch({ headless: true });
-  async function open(width, suffix = "") {
+  async function open(width, suffix = "", route = "/services/turnaround-time?year=2026&lab=massa&cohort=pilot") {
     const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", acceptDownloads: true, isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }]);
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(appURL + "/services/turnaround-time?year=2026&lab=massa&cohort=pilot" + suffix);
+    await page.goto(appURL + route + suffix);
     return page;
   }
   async function loaded(page) {
@@ -210,9 +266,48 @@ try {
   unpublished = true;
   const absent = await open(390);
   await absent.getByText("Belum ada monitoring V2 yang dipublikasikan.", { exact: true }).waitFor();
+  unpublished = false;
+  const backlogRoute = "/services/backlog-rate?year=2026&lab=massa";
+  for (const width of [1440, 390]) {
+    const backlog = await open(width, "", backlogRoute);
+    const statusCard = backlog.locator('[data-chart="backlog-massa-v2-status"]');
+    const ageCard = backlog.locator('[data-chart="backlog-massa-v2-age"]');
+    await backlog.waitForFunction(() => document.querySelector('[data-chart="backlog-massa-v2-status"] dd')?.textContent === "27");
+    assert.deepEqual(await statusCard.locator("dd").allTextContents(), ["27", "9", "6", "4"]);
+    await backlog.getByRole("heading", { name: "Antrean historis · SPARTA V1", exact: true }).waitFor();
+    const scope = ageCard.getByRole("combobox", { name: "Cakupan umur", exact: true });
+    await scope.focus(); await backlog.keyboard.press("ArrowDown");
+    assert.equal(await scope.inputValue(), "signed");
+    await scope.selectOption("process-signed");
+    assert.equal((await ageCard.locator("strong").allTextContents()).reduce((sum, value) => sum + Number(value), 0), 15);
+    assert.ok(await backlog.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await backlog.screenshot({ path: evidence + "/massa-backlog-" + width + ".png", fullPage: true, animations: "disabled" });
+    await ageCard.getByRole("link", { name: "Lihat data Umur sejak daftar", exact: true }).click();
+    await backlog.getByRole("table", { name: "Backlog Massa · SPARTA V2", exact: true }).waitFor();
+    await backlog.getByRole("columnheader", { name: "ID V2", exact: true }).waitFor();
+    const selectedURL = new URL(backlog.url());
+    assert.equal(selectedURL.searchParams.get("backlogScope"), "process-signed");
+    assert.equal(selectedURL.searchParams.get("backlogPublication"), "ci-published-v2");
+    await backlog.getByRole("button", { name: /^Rincian / }).first().click();
+    const record = backlog.getByRole("dialog");
+    await record.getByText("ci-published-v2", { exact: true }).waitFor();
+    await backlog.keyboard.press("Escape");
+    await record.waitFor({ state: "detached" });
+    await backlog.getByRole("button", { name: "Export data", exact: true }).click();
+    const download = backlog.waitForEvent("download");
+    await backlog.getByRole("menuitem", { name: "CSV (.csv)", exact: true }).click();
+    const file = await download;
+    const exported = readFileSync(await file.path(), "utf8").trim().split(/\r?\n/);
+    assert.equal(exported.length, 16);
+    assert.ok(exported.slice(1).every(line => line.endsWith(",ci-published-v2,2026-11-06")));
+    await backlog.screenshot({ path: evidence + "/massa-backlog-detail-" + width + ".png", fullPage: true, animations: "disabled" });
+  }
+  const backlogFiltered = await open(390, "&subscope=gaya-torsi", backlogRoute);
+  await backlogFiltered.getByText("Backlog Massa V2 tersedia pada pilihan seluruh sublingkup, detail pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
+  assert.equal(await backlogFiltered.locator('[data-chart="backlog-massa-v2-status"]').count(), 0);
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/verification.json", JSON.stringify({ source: fixture.source, pilot: fixture.expected, calls, errors, passed: true }, null, 2));
-  console.log("Inline Massa stage widget: existing TAT grid and filters preserved; modal, 27-order source, filtered CSV, keyboard, desktop/mobile and empty/error/unpublished states passed.");
+  console.log("Massa V2 standards and backlog: TAT grid, modal, registration cohort, age scope, detail provenance, CSV, keyboard, desktop/mobile and unavailable-scope states passed.");
 } finally {
   await browser?.close();
   server?.kill();

@@ -15,6 +15,7 @@ import { serviceAnalysisContext, serviceSubscopeSupported, withServiceContext } 
 import { analysisCohortContext, customerTypeContext, customerTypeSupported } from "../lib/customer-type";
 import QuickCustomerFilter from "./QuickCustomerFilter";
 import { serviceStandardCohort } from "../lib/service-standards";
+import { backlogAgeOption, backlogAgeScope, backlogAgeScopes, backlogV2Metric } from "../lib/service-backlog";
 import RecordTable from "./RecordTable";
 import styles from "./analysis-detail.module.css";
 
@@ -29,13 +30,18 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const year = unifiedYear ? directorYear(initial.year) : years.includes(initial.year) ? initial.year : "0";
   const [period, setPeriod] = useState<AnalysisPeriodData>();
   const context = page.labEntry || subscopeFilter ? serviceAnalysisContext(params) : quickCustomerFilter ? customerTypeContext(params) : {};
+  const backlog = chart.source.metric === backlogV2Metric;
   const unsupportedContext = (context.subscope || context.measurement) && !serviceSubscopeSupported(chart.source)
     || context.customerType && !customerTypeSupported(chart.source)
     || page.slug === "certificate-accuracy" && chart.combinedOnly && lab
-    || chart.source.metric === "service-standards" && initial.lab !== "massa";
+    || (chart.source.metric === "service-standards" || backlog) && initial.lab !== "massa";
   const standards = chart.source.metric === "service-standards";
   const cohort = serviceStandardCohort(params.get("cohort"));
-  const source: Record<string, string | number> = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}) };
+  const backlogAge = chart.id === backlogAgeOption.id;
+  const ageScope = backlogAgeScope(params.get("backlogScope"));
+  const backlogPublication = backlog ? params.get("backlogPublication") : null;
+  const source: Record<string, string | number> = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}),
+    ...(backlogAge ? { backlogScope: ageScope } : {}), ...(backlogPublication ? { backlogPublication } : {}) };
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
@@ -66,6 +72,12 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
     </nav>}
     {controls && <div className={styles.controls}>
       {standards && <label>Cakupan data<select aria-label="Cakupan Standar Layanan" value={cohort} onChange={event => { const next = new URLSearchParams(params); next.set("cohort", event.target.value); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}><option value="pilot">Pilot terbaru</option><option value="year">Tahun terpilih</option></select></label>}
+      {backlogAge && <label>Cakupan umur<select value={ageScope} onChange={event => {
+        const next = new URLSearchParams(params);
+        next.set("backlogScope", event.target.value);
+        setPeriod(undefined);
+        router.replace(analysisPath(page) + "?" + next, { scroll: false });
+      }}>{backlogAgeScopes.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>}
       {!!phaseCharts.length && <label>Interval tanggal<select aria-label="Interval tanggal layanan" value={chart.id} onChange={event => { setPeriod(undefined); const next = new URLSearchParams(params); next.set("chart", event.target.value); next.delete("explore"); next.delete("p"); next.delete("page"); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}>{phaseCharts.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>}
       {chart.labs && !chart.fixedLab && !page.labEntry && !subscopeFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}

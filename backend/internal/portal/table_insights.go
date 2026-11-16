@@ -133,6 +133,13 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 		}
 		add("Terlambat lebih dari 30 hari", late)
 	case "services":
+		if metric == backlogV2Metric {
+			add("Pendaftaran V2", float64(len(data.Records)))
+			add(backlogProcess, rows(backlogStatusGroup, backlogProcess))
+			add(backlogSigned, rows(backlogStatusGroup, backlogSigned))
+			addMedian("Median umur", backlogAgeColumn)
+			return metrics
+		}
 		if metric == "service-standards" {
 			review := summarizeServiceStandards(data)
 			add("Order V2", float64(review.Orders))

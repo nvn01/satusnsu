@@ -94,6 +94,16 @@ func configureTablePeriod(data *tableData, q url.Values) {
 			p.Label += " " + year
 		}
 	}
+	if view == "services" && metric == backlogV2Metric {
+		p.Label = "Pendaftaran SPARTA V2"
+		if year != "" && year != "0" {
+			p.Label += " " + year
+		}
+		p.Basis = "Tahun tanggal daftar. Status mengikuti publikasi V2 yang aktif."
+		if review := data.ServiceBacklogReview; review != nil && review.Source != nil {
+			p.Cutoff = backlogDay(review.Source.DeclaredCutoff)
+		}
+	}
 	if isOutcomeQuery(q) {
 		p.Label = "Snapshot · tahun pendaftaran"
 		if year != "" && year != "0" {
@@ -169,6 +179,8 @@ func configureTableMeaning(data *tableData, q url.Values) {
 		switch q.Get("metric") {
 		case "service-standards":
 			label = "Jumlah order V2"
+		case backlogV2Metric:
+			label = "Jumlah pendaftaran V2"
 		case "up":
 			label = "Jumlah pendaftaran UP"
 		case "queue":

@@ -1,4 +1,5 @@
 import { serviceSubscopeSupported } from "./service-subscopes.ts";
+import { backlogV2Metric } from "./service-backlog.ts";
 
 export type CustomerType = "" | "external" | "internal" | "unknown";
 
@@ -14,7 +15,7 @@ export function customerTypeContext(params: Pick<URLSearchParams, "get">): Recor
 
 export function customerTypeSupported(source: Record<string, string | number>) {
   return ["history", "services", "sparta", "recap", "activities", "validated", "mrq"].includes(String(source.view))
-    && !(source.view === "services" && ["materials", "service-standards"].includes(String(source.metric)))
+    && !(source.view === "services" && ["materials", "service-standards", backlogV2Metric].includes(String(source.metric)))
     && !(source.view === "activities" && !["pelaksana", "penyelia", "billing"].includes(String(source.kind)))
     && !(source.view === "mrq" && source.metric === "comparison");
 }

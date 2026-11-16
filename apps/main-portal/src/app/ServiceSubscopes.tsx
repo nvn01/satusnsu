@@ -37,7 +37,11 @@ export default function ServiceSubscopes({ children, filters, path = "/services/
   const comparing = !!selected && compareRequested;
   function filter(key: string, value: string) {
     const next = serviceFilterQuery(params.toString(), key, value);
-    if (overviewOnScope && (next.has("subscope") || overviewOnScope === "lab" && next.has("lab"))) next.delete("chart");
+    if (overviewOnScope && (next.has("subscope") || overviewOnScope === "lab" && (key === "lab" || next.has("lab")))) {
+      next.delete("chart");
+      next.delete("backlogScope");
+      next.delete("backlogPublication");
+    }
     transition(() => router.replace(path + (next.size ? "?" + next : ""), { scroll: false }));
   }
   const renderFilters = (additional?: ReactNode) => (

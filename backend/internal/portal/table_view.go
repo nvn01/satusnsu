@@ -124,6 +124,7 @@ type tableData struct {
 	PostponementReview    *postponementReview       `json:"postponementReview,omitempty"`
 	ServiceStageReview    *serviceStageReview       `json:"serviceStageReview,omitempty"`
 	ServiceStandardReview *serviceStandardReview    `json:"serviceStandardReview,omitempty"`
+	ServiceBacklogReview  *serviceBacklogReview     `json:"serviceBacklogReview,omitempty"`
 	PostponementExecutors []postponementPersonCount `json:"postponementExecutors,omitempty"`
 	MaintenanceReview     *maintenanceReview        `json:"maintenanceReview,omitempty"`
 	BudgetReview          *budgetReview             `json:"budgetReview,omitempty"`

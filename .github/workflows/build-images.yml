@@ -178,7 +178,7 @@ jobs:
         working-directory: apps/main-portal
         run: node tests/service-subscopes.browser.mjs
 
-      - name: Verify Massa V2 service standards in the compiled portal
+      - name: Verify Massa V2 service standards and backlog in the compiled portal
         id: service_standards_browser
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal

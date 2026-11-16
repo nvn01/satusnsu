@@ -22,6 +22,7 @@ export function recordTableColumns(source: Record<string, string | number>, colu
   else if (view === "budget-outputs") fields = [field("Rincian Output",undefined,2.8),field("Pagu (Rp)",undefined,1.5),field("Serapan (%)",undefined,1),field("Realisasi Output",undefined,1.6)];
   else if (view === "services" && metric === "request-outcomes") fields = [order, lab, tool, status, date, reason];
   else if (view === "services" && metric === "service-standards") fields = [order, field("ID kalibrasi V2", "ID V2", 1), field("Tanggal Daftar", "Pendaftaran"), field("Status Penyeliaan", "Penyeliaan"), field("Status Kalab", "Kalab"), field("Status Direktur", "Direktur")];
+  else if (view === "services" && metric === "backlog-v2") fields = [order, field("ID Pendaftaran V2", "ID V2", 1), status, field("Tanggal Daftar", "Pendaftaran"), field("Umur sejak daftar (hari)", "Umur (hari)")];
   else if (view === "services" && metric === "locations") fields = [order, client, lab, field("Provinsi"), date];
   else if (view === "services" && metric === "materials") fields = [order, tool, lab, field("Jumlah Satuan Sumber", "Jumlah"), field("Nilai Tagihan"), status];
   else if (view === "services" && metric === "service-stages") fields = [order, tool, lab, field("Tanggal Awal"), field("Tanggal Akhir"), field("Durasi (hari kalender)")];

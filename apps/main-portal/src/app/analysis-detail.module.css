@@ -74,6 +74,11 @@
 .barList>div>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
 .barList i{display:block;height:100%;border-radius:3px}
 .barList strong{text-align:right;white-space:nowrap;font-weight:600}
+.backlogMetrics{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 12px}
+.backlogAgeFilter{display:grid;gap:5px;width:fit-content;max-width:100%;margin-bottom:12px;color:#557187;font-size:12px}
+.backlogAgeFilter select{min-height:36px;max-width:100%;padding:6px 10px;border:1px solid #bdd7e7;border-radius:6px;background:#fff;color:#173d52;font:inherit;font-size:14px}
+.backlogAgeNote{margin:12px 0 0}
+.backlogSource{margin:12px 0 0;overflow-wrap:anywhere}
 .progressPreview>p{margin:0 0 18px;font-size:13px;line-height:1.6}
 .progressPreview>p strong{font-size:25px;margin-right:5px}
 .progressPreview .barList>div>div{display:flex}

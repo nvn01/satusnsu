@@ -36,7 +36,7 @@ func validateCustomerTypeFilter(q url.Values) error {
 			return nil
 		}
 	case "services":
-		if q.Get("metric") != "materials" && q.Get("metric") != "service-standards" {
+		if metric := q.Get("metric"); metric != "materials" && metric != "service-standards" && metric != backlogV2Metric {
 			return nil
 		}
 	}

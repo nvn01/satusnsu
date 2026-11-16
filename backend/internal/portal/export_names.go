@@ -136,6 +136,8 @@ func explorationExportTitle(q url.Values) string {
 			if q.Get("group") == "Bidang" {
 				return "Antrean kalibrasi per lab"
 			}
+		case backlogV2Metric:
+			return "Backlog Massa SPARTA V2"
 		case "up":
 			return "Pendaftaran uji profisiensi 2017-2026"
 		case "materials":

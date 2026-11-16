@@ -32,6 +32,12 @@ const fixtures = [
   [{ view: "mrb", metric: "papers" }, ["Kategori", "Seri", "Tahun Sumber", "Laboratorium", "Nilai", "Satuan", "Status / Keterangan", "Judul / Subjek"], ["Judul / Subjek", "Laboratorium", "Tahun Sumber", "Kategori", "Status / Keterangan"]],
 ];
 
+fixtures.push([
+  { view: "services", metric: "backlog-v2" },
+  ["No. Order", "ID Pendaftaran V2", "Kode Status", "Status SPARTA", "Kelompok Status", "Tanggal Daftar", "Umur sejak daftar (hari)", "Tanggal Pengesahan", "Tanggal Serah Alat"],
+  ["No. Order", "ID Pendaftaran V2", "Status SPARTA", "Tanggal Daftar", "Umur sejak daftar (hari)"],
+]);
+
 for (const [source, labels, expected] of fixtures) test(`${source.view}/${source.metric ?? source.kind ?? "records"}: meaningful summary retains original field indices and all drawer data`, () => {
   const columns = Object.freeze(labels.map(label => Object.freeze({ label, type: /Nilai|Harga/.test(label) ? "currency" : "text" })));
   const row = Object.freeze({ cells: Object.freeze(labels.map((_, index) => index === 0 ? 0 : index === 1 ? null : `full original text ${index}`)), details: Object.freeze([{ label: "Extra source field", value: "Untruncated source explanation" }]) });

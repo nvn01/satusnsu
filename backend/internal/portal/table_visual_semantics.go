@@ -96,7 +96,7 @@ func configureTableVisual(data *tableData, q url.Values) {
 	if chart.Type == "doughnut" && chartCanShowComposition(*chart) {
 		chart.Type = "pie"
 	}
-	if view == "services" && metric == "queue" && group == "Kelompok Umur" {
+	if view == "services" && (metric == "queue" || metric == backlogV2Metric) && group == backlogAgeGroup {
 		sortChartPoints(chart, ageChartOrder)
 	}
 	for i := range chart.Points {

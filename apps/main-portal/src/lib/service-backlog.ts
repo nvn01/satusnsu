@@ -7,7 +7,7 @@ export const backlogStatusOption: AnalysisOption = {
   source, group: "Kelompok Status", fixedLab: "massa", years: true, overview: false,
 };
 export const backlogAgeOption: AnalysisOption = {
-  id: "backlog-massa-v2-age", title: "Umur sejak daftar · Massa · SPARTA V2",
+  id: "backlog-massa-v2-age", title: "Umur pendaftaran · Massa · SPARTA V2",
   source, group: "Kelompok Umur", fixedLab: "massa", years: true, overview: false,
 };
 

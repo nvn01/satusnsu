@@ -2,6 +2,7 @@ import { pageDataNotes } from "./analysis-notes.ts";
 import { REQUEST_OUTCOME_CHART } from "./request-outcomes.ts";
 import { servicePhaseDefinitions } from "./service-stages.ts";
 import { serviceStandardOptions } from "./service-standards.ts";
+import { backlogAgeOption, backlogStatusOption } from "./service-backlog.ts";
 
 export type AnalysisOption = {
   id: string;
@@ -103,7 +104,7 @@ export const analysisPages: AnalysisPage[] = [
     { ...delayed("Pola tanggal snapshot", "Pola tanggal pengukuran dan pengesahan pada alat terlambat"), overview: false },
     { ...deadline("Bidang", "Kejadian perubahan target menurut laboratorium"), overview: false }, { ...deadline("Alasan", "Alasan perubahan target selesai"), overview: false },
   ], note: "Riwayat target menghitung kejadian perubahan tenggat, termasuk permohonan yang belum menerbitkan sertifikat. Rincian memuat order, alat, target lama–baru, selisih hari, alasan sumber, dan pengesahan yang dapat dicocokkan. Satu order dapat memiliki beberapa alat dan perubahan; perubahan target tidak otomatis membuktikan penyebab keterlambatan. Target snapshot belum menjadi SLA resmi pada PK." },
-  { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean")], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },
+  { section: "services", slug: "backlog-rate", label: "Backlog Rate", charts: [service("queue", "Bidang", "Antrean kalibrasi per lab"), service("queue", "Kelompok Umur", "Umur permohonan dalam antrean"), backlogStatusOption, backlogAgeOption], note: "Antrean mengikuti status diproses pada snapshot sumber. Belum tersedia denominator dan definisi resmi backlog rate." },
   { section: "services", slug: "satisfaction-score", label: "Satisfaction Score", labFilter: true, charts: [
     ...(["p19", "p10", "p9"] as const).map(form => ({ ...survey("scores", "Pertanyaan", "Skor setiap pertanyaan · " + ({ p19: "P1–P19", p10: "P1–P10", p9: "P1–P9" }[form]), form), overview: form === "p19", source: { view: "survey", metric: "scores", year: 0, form, chartType: "likert" } })),
     { ...survey("topics", "Topik", "Ketersediaan kategori masukan pada sumber"), overview: false },

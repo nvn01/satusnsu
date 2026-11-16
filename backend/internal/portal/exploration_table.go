@@ -138,6 +138,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := q.Get("metric")
+	if metric == backlogV2Metric {
+		return api.serviceBacklogTable(r, year, field)
+	}
 	if metric == "service-standards" {
 		return api.serviceStandardTable(r)
 	}
@@ -353,6 +356,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	}
 	if q.Get("view") == "services" && q.Get("metric") == "service-standards" {
 		data.ServiceStandardReview = summarizeServiceStandards(data)
+	}
+	if q.Get("view") == "services" && q.Get("metric") == backlogV2Metric {
+		data.ServiceBacklogReview = summarizeServiceBacklog(data)
 	}
 	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
 		data.PostponementReview = summarizePostponements(data)

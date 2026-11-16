@@ -686,7 +686,7 @@ func excelTableWorkbook(data *tableData, chartImages ...[]byte) (*excelize.File,
 	} else if data.Chart.Type != "summary-table" {
 		check(workbook.SetCellValue("Diagram", "A2", "Tidak ada data sesuai filter."))
 	}
-	if data.Chart.RequestOutcomes || data.Query.Get("view") == "deadlines" || data.Query.Get("view") == "delays" {
+	if data.Chart.RequestOutcomes || data.Query.Get("view") == "deadlines" || data.Query.Get("view") == "delays" || data.ServiceBacklogReview != nil {
 		_, err := workbook.NewSheet("Catatan data")
 		check(err)
 		notes := [][2]string{{"Sumber", data.SourceLabel}, {"Makna dan batas data", data.GrainNote}, {"Pendaftaran dalam ekspor", strconv.Itoa(len(data.Records))}, {"Pengelompokan diagram", data.Chart.GroupLabel}}

@@ -85,10 +85,11 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 		return
 	}
 	var in struct {
-		RequestID          string `json:"requestId"`
-		Revalidate         bool   `json:"revalidate"`
-		V1UploadID         string `json:"v1UploadId"`
-		PreparePublication bool   `json:"preparePublication"`
+		RequestID            string `json:"requestId"`
+		Revalidate           bool   `json:"revalidate"`
+		V1UploadID           string `json:"v1UploadId"`
+		PreparePublication   bool   `json:"preparePublication"`
+		UsePublishedBaseline bool   `json:"usePublishedBaseline"`
 	}
 	if !decodeAction(w, r, &in) {
 		return
@@ -97,7 +98,7 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 		fail(w, 400, "INVALID_REQUEST_ID", "Referensi tindakan tidak valid")
 		return
 	}
-	if (in.PreparePublication && in.V1UploadID == "") || (in.V1UploadID != "" && (!validID(in.V1UploadID) || in.V1UploadID == id)) {
+	if (in.PreparePublication && in.V1UploadID == "" && !in.UsePublishedBaseline) || in.UsePublishedBaseline && in.V1UploadID != "" || (in.V1UploadID != "" && (!validID(in.V1UploadID) || in.V1UploadID == id)) {
 		fail(w, 400, "INVALID_BACKUP_PAIR", "Pilih backup V1 yang berbeda dari backup V2")
 		return
 	}
@@ -117,7 +118,7 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 	}
 	c, e := scanCandidate(tx.QueryRow(r.Context(), `SELECT `+candidateColumns+` FROM sparta_calon WHERE request_id=$1::uuid`, in.RequestID))
 	if e == nil {
-		if c.UploadID != id || stringOrEmpty(c.V1UploadID) != in.V1UploadID || (c.Adapter == combinedSourceVersion) != in.PreparePublication {
+		if c.UploadID != id || stringOrEmpty(c.V1UploadID) != in.V1UploadID || (c.Adapter == v2UpdateVersion) != in.UsePublishedBaseline || !in.UsePublishedBaseline && (c.Adapter == combinedSourceVersion) != in.PreparePublication {
 			fail(w, 409, "IDEMPOTENCY_CONFLICT", "Referensi tindakan sudah dipakai untuk pekerjaan lain")
 			return
 		}
@@ -144,7 +145,16 @@ func (h *Handler) createCandidate(w http.ResponseWriter, r *http.Request, a Acto
 		return
 	}
 	adapter := extractionVersion
-	if in.V1UploadID != "" {
+	if in.UsePublishedBaseline {
+		var available bool
+		e = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM sparta_aktif a JOIN sparta_publikasi p ON p.id=a.publication_id
+ WHERE a.singleton AND p.v2_batch_id IS NOT NULL AND EXISTS(SELECT 1 FROM sparta_identitas_aktif WHERE schema_version='V1'))`).Scan(&available)
+		if e != nil || !available || !isV2Backup(&report) {
+			fail(w, 409, "HISTORICAL_BASELINE_REQUIRED", "Publikasikan baseline historis dan bukti V2 terlebih dahulu sebelum memakai pembaruan V2 saja")
+			return
+		}
+		adapter = v2UpdateVersion
+	} else if in.V1UploadID != "" {
 		if !isV2Backup(&report) || !h.availableV1Backup(r.Context(), tx, in.V1UploadID) {
 			fail(w, 409, "INVALID_BACKUP_PAIR", "Pilih backup V2 dan backup V1 yang telah diperiksa dan masih tersedia")
 			return
@@ -362,7 +372,10 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	var report extractionReport
 	var comparison any
 	var reconciliation reconciliationComparison
-	if e == nil && (adapter == reconciliationVersion || adapter == combinedSourceVersion) {
+	if e == nil && adapter == v2UpdateVersion {
+		report, reconciliation, e = h.buildV2Update(ctx, tx, id, source, mappingRevision, emit)
+		comparison = reconciliation
+	} else if e == nil && (adapter == reconciliationVersion || adapter == combinedSourceVersion) {
 		report, reconciliation, e = h.buildReconciliation(ctx, tx, v1, source, mappingRevision, adapter == combinedSourceVersion, emit)
 		comparison = reconciliation
 	} else if e == nil && adapter == extractionVersion {
@@ -389,7 +402,9 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	if parent.Err() != nil {
 		return
 	}
-	if e == nil && (adapter == extractionVersion || adapter == combinedSourceVersion) {
+	if e == nil && adapter == v2UpdateVersion {
+		comparison, e = compareV2Update(ctx, tx, id, report, reconciliation.Summary)
+	} else if e == nil && (adapter == extractionVersion || adapter == combinedSourceVersion) {
 		var datasetComparison map[string]any
 		datasetComparison, e = h.compareCandidate(ctx, tx, id, report)
 		if e == nil && adapter == combinedSourceVersion {
@@ -401,7 +416,7 @@ func (h *Handler) buildCandidate(parent context.Context, id, owner string) {
 	if e != nil {
 		_ = tx.Rollback(context.Background())
 		message := extractionError(e)
-		if adapter == reconciliationVersion || adapter == combinedSourceVersion {
+		if adapter == reconciliationVersion || adapter == combinedSourceVersion || adapter == v2UpdateVersion {
 			message = reconciliationError(e)
 		}
 		h.finishCandidateFailure(id, upload, owner, message)

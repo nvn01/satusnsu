@@ -126,6 +126,10 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 		return id
 	}
 	left, right := inspect("combined-v1.sql", v1), inspect("combined-v2.sql", v2)
+	withoutBaseline := candidateRequest(t, h, "/api/admin-data/imports/"+right+"/preview", map[string]any{"requestId": newID(), "usePublishedBaseline": true})
+	if withoutBaseline.Code != 409 {
+		t.Fatal("V2-only update was allowed without a published foundation", withoutBaseline.Code)
+	}
 	prepare := func() Candidate {
 		t.Helper()
 		path := "/api/admin-data/imports/" + right + "/preview"
@@ -199,6 +203,104 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	rollback(*combined.ResultPublicationID, 3)
 	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_monitoring_aktif),(SELECT count(*) FROM sparta_observasi_monitoring)`).Scan(&active, &persisted); err != nil || active != 4 || persisted != 4 {
 		t.Fatal("restoring combined source duplicated or lost evidence", err)
+	}
+	// Future updates upload V2 only, even after the original V1 file expires.
+	var oldV1Key string
+	if err := db.QueryRow(ctx, `SELECT storage_key FROM operasi_data_pekerjaan WHERE id=$1::uuid`, left).Scan(&oldV1Key); err != nil {
+		t.Fatal(err)
+	}
+	oldV1Path, err := h.privatePath(oldV1Key)
+	if err != nil || os.Remove(oldV1Path) != nil {
+		t.Fatal("could not expire the fixture's original V1 file", err)
+	}
+	coreDigests := func() map[string]string {
+		t.Helper()
+		result := map[string]string{}
+		for _, table := range projectionTables {
+			var digest string
+			if err := db.QueryRow(ctx, `SELECT md5(COALESCE(jsonb_agg(to_jsonb(t) ORDER BY id)::text,'')) FROM `+pgx.Identifier{table}.Sanitize()+` t`).Scan(&digest); err != nil {
+				t.Fatal(err)
+			}
+			result[table] = digest
+		}
+		return result
+	}
+	coreBefore := coreDigests()
+	updatedDump := strings.ReplaceAll(strings.Replace(v2, "'2026-10-09'", "'2026-10-05'", 1), "'2026-10-06'", "'2026-10-02'")
+	updatedUpload := inspect("v2-only-update.sql", updatedDump)
+	prepareV2 := func(upload string, states ...string) Candidate {
+		t.Helper()
+		path := "/api/admin-data/imports/" + upload + "/preview"
+		body := map[string]any{"requestId": newID(), "usePublishedBaseline": true, "revalidate": true}
+		response := candidateRequest(t, h, path, body)
+		var accepted struct{ Candidate Candidate }
+		if response.Code != 202 || json.Unmarshal(response.Body.Bytes(), &accepted) != nil || accepted.Candidate.Adapter != v2UpdateVersion || accepted.Candidate.V1UploadID != nil {
+			t.Fatalf("V2-only preview: %d %s", response.Code, response.Body.String())
+		}
+		if replay := candidateRequest(t, h, path, body); replay.Code != 200 {
+			t.Fatal("V2-only preview replay was not idempotent", replay.Code)
+		}
+		body["usePublishedBaseline"] = false
+		if conflict := candidateRequest(t, h, path, body); conflict.Code != 409 {
+			t.Fatal("changing the source policy reused a preview request key", conflict.Code)
+		}
+		id, err := h.claimCandidate(ctx, owner)
+		if err != nil || id != accepted.Candidate.ID {
+			t.Fatal("claim V2-only preview", err)
+		}
+		h.buildCandidate(ctx, id, owner)
+		candidate, err := h.readCandidate(ctx, id)
+		expected := "READY"
+		if len(states) > 0 {
+			expected = states[0]
+		}
+		if err != nil || candidate.State != expected {
+			t.Fatalf("V2-only preview state=%s error=%s read=%v", candidate.State, stringOrEmpty(candidate.ErrorMessage), err)
+		}
+		return candidate
+	}
+	updateReady := prepareV2(updatedUpload)
+	// The preview must compare literal V2 values using the nested source payload,
+	// not candidate storage ordinals, and must retain wide source IDs as text.
+	diff := httptest.NewRecorder()
+	mux.ServeHTTP(diff, httptest.NewRequest(http.MethodGet, "/api/admin-data/candidates/"+updateReady.ID+"/diff?table=kalibrasi_riwayat_ubah_target", nil))
+	if diff.Code != 200 || !strings.Contains(diff.Body.String(), "2026-10-09") || !strings.Contains(diff.Body.String(), "2026-10-05") {
+		t.Fatal("V2 preview did not show the source date change", diff.Code, diff.Body.String())
+	}
+	failPostcheck = true
+	publish(updateReady, 4, "POSTCHECK_FAILED")
+	failPostcheck = false
+	updated := publish(updateReady, 4, "")
+	if !reflect.DeepEqual(coreBefore, coreDigests()) {
+		t.Fatal("a V2-only update rewrote historical canonical records")
+	}
+	if err := db.QueryRow(ctx, `SELECT
+ (SELECT count(*) FROM sparta_identitas_aktif WHERE schema_version='V2' AND source_key='34' AND permohonan_id=$1::uuid AND resolution='LINKED'),
+ (SELECT count(*) FROM sparta_identitas_aktif WHERE schema_version='V2' AND source_key=$2 AND resolution='V2_ONLY'),
+ (SELECT count(*) FROM sparta_permohonan_aktif WHERE id=$3::uuid),
+ (SELECT b.data_mentah->>'tgl_baru' FROM sparta_aktif a JOIN sparta_publikasi p ON p.id=a.publication_id JOIN baris_impor b ON b.batch_impor_id=p.v2_batch_id AND b.lembar_sumber='kalibrasi_riwayat_ubah_target' AND b.id_sumber_teks='90')`, pairedID, previewWideKey, retainedID).Scan(&paired, &wide, &retained, &v2Target); err != nil || paired != 1 || wide != 1 || retained != 1 || v2Target != "2026-10-05" {
+		t.Fatal("V2 refresh lost a historical/core identity or silently repaired a source date", err)
+	}
+	publish(prepareV2(updatedUpload), 5, "ALREADY_ACTIVE")
+	stale := candidateRequest(t, h, "/api/admin-data/source/publish", map[string]any{"candidateId": updateReady.ID, "requestId": newID(), "expectedRevision": 4, "reason": "Stale V2 update must be rejected", "acknowledgeUnknownCutoff": true})
+	if stale.Code != 409 {
+		t.Fatal("stale V2 preview was accepted", stale.Code)
+	}
+	rollback(*combined.ResultPublicationID, 5)
+	rollback(*updated.ResultPublicationID, 6)
+	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_monitoring_aktif),(SELECT count(*) FROM sparta_observasi_monitoring)`).Scan(&active, &persisted); err != nil || active != 4 || persisted != 8 {
+		t.Fatal("V2 update rollback duplicated or lost versioned evidence", err)
+	}
+	completeLines := []string{}
+	for _, line := range strings.Split(updatedDump, "\n") {
+		if !strings.HasPrefix(line, "INSERT INTO `kalibrasi_riwayat_ubah_target`") {
+			completeLines = append(completeLines, line)
+		}
+	}
+	incomplete := prepareV2(inspect("v2-incomplete.sql", strings.Join(completeLines, "\n")), "BLOCKED")
+	var missing int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM sparta_hasil_validasi WHERE candidate_id=$1::uuid AND rule='V2_SOURCE_ROWS_MISSING' AND severity='BLOCK' AND source_table='kalibrasi_riwayat_ubah_target' AND affected=1`, incomplete.ID).Scan(&missing); err != nil || missing != 1 {
+		t.Fatal("partial V2 backup was not held for review", err)
 	}
 	protectedAfter, err := protectedDigests(ctx, db)
 	if err != nil || !reflect.DeepEqual(protectedBefore, protectedAfter) {

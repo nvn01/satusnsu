@@ -130,12 +130,20 @@ func (h *Handler) candidateDiff(w http.ResponseWriter, r *http.Request, _ Actor)
 		return
 	}
 	table := r.URL.Query().Get("table")
+	var adapter string
+	if e := h.db.QueryRow(r.Context(), `SELECT adapter_version FROM sparta_calon WHERE id=$1::uuid`, id).Scan(&adapter); e != nil {
+		fail(w, 404, "PREVIEW_NOT_FOUND", "Pratinjau tidak ditemukan")
+		return
+	}
 	catalog, e := expandedV1Catalog(96)
 	known := false
 	for _, c := range catalog {
 		if c.Table == table && c.Decision == "included" {
 			known = true
 		}
+	}
+	if adapter == v2UpdateVersion {
+		_, known = v2PublicationTables()[table]
 	}
 	if e != nil || !known {
 		fail(w, 400, "INVALID_DATASET", "Pilih dataset dari hasil pratinjau")
@@ -149,12 +157,23 @@ func (h *Handler) candidateDiff(w http.ResponseWriter, r *http.Request, _ Actor)
 		Redacted bool   `json:"redacted"`
 	}
 	type rowChange struct {
-		Key    int           `json:"key"`
+		Key    any           `json:"key"`
 		Kind   string        `json:"kind"`
 		Fields []fieldChange `json:"fields"`
 	}
 	items := []rowChange{}
-	rows, e := h.db.Query(r.Context(), `WITH candidate AS(SELECT id,baseline_batch_id FROM sparta_calon WHERE id=$1::uuid AND (v1_upload_id IS NULL OR adapter_version=$5)), old AS(SELECT r.nomor_baris_sumber k,r.data_mentah d FROM baris_impor r JOIN candidate c ON c.baseline_batch_id=r.batch_impor_id WHERE r.lembar_sumber=$2), fresh AS(SELECT source_key k,payload d FROM sparta_baris_calon r JOIN candidate c ON c.id=r.candidate_id WHERE source_table=$2) SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d ORDER BY COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n, combinedSourceVersion)
+	var rows pgx.Rows
+	if adapter == v2UpdateVersion {
+		rows, e = h.db.Query(r.Context(), `WITH candidate AS(SELECT id,baseline_revision FROM sparta_calon WHERE id=$1::uuid AND adapter_version=$5),
+ old AS(SELECT r.id_sumber_teks k,r.data_mentah d FROM candidate c JOIN sparta_publikasi p ON p.revision=c.baseline_revision
+ JOIN baris_impor r ON r.batch_impor_id=p.v2_batch_id AND r.lembar_sumber=$2),
+ fresh AS(SELECT payload->'data'->>$6 k,payload->'data' d FROM sparta_baris_calon r JOIN candidate c ON c.id=r.candidate_id WHERE source_table=$7)
+ SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,
+ COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d
+ ORDER BY length(COALESCE(old.k,fresh.k)),COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n, v2UpdateVersion, v2PublicationTables()[table].key, v2StagePrefix+table)
+	} else {
+		rows, e = h.db.Query(r.Context(), `WITH candidate AS(SELECT id,baseline_batch_id FROM sparta_calon WHERE id=$1::uuid AND (v1_upload_id IS NULL OR adapter_version=$5)), old AS(SELECT r.nomor_baris_sumber k,r.data_mentah d FROM baris_impor r JOIN candidate c ON c.baseline_batch_id=r.batch_impor_id WHERE r.lembar_sumber=$2), fresh AS(SELECT source_key k,payload d FROM sparta_baris_calon r JOIN candidate c ON c.id=r.candidate_id WHERE source_table=$2) SELECT COALESCE(old.k,fresh.k),CASE WHEN old.k IS NULL THEN 'added' WHEN fresh.k IS NULL THEN 'missing' ELSE 'changed' END,COALESCE(old.d,'{}'),COALESCE(fresh.d,'{}') FROM old FULL JOIN fresh USING(k) WHERE old.d IS DISTINCT FROM fresh.d ORDER BY COALESCE(old.k,fresh.k) LIMIT $3 OFFSET $4`, id, table, n, (p-1)*n, combinedSourceVersion)
+	}
 	if e != nil {
 		fail(w, 503, "DIFF_UNAVAILABLE", "Perbandingan belum tersedia")
 		return
@@ -184,7 +203,11 @@ func (h *Handler) candidateDiff(w http.ResponseWriter, r *http.Request, _ Actor)
 			if string(b[k]) == string(a[k]) {
 				continue
 			}
-			f := fieldChange{Field: k, Redacted: !previewFields[k]}
+			visible := previewFields[k]
+			if adapter == v2UpdateVersion {
+				visible = k == "target" || k == "realisasi" || k == "status" || k == "status_tracking_id" || k == "tgl_lama" || k == "tgl_baru" || k == "tgl_perubahan" || k == "status_persetujuan" || k == "diproses_pada" || strings.HasPrefix(k, "tgl_")
+			}
+			f := fieldChange{Field: k, Redacted: !visible}
 			if !f.Redacted {
 				_ = json.Unmarshal(b[k], &f.Before)
 				_ = json.Unmarshal(a[k], &f.After)

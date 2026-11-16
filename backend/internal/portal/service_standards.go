@@ -27,16 +27,17 @@ type serviceStandardObservation struct {
 }
 
 type serviceStandardOrder struct {
-	SourceID       string                       `json:"sourceId"`
-	Order          string                       `json:"order"`
-	Registered     string                       `json:"registered"`
-	StatusCode     string                       `json:"statusCode"`
-	SourceStatus   string                       `json:"sourceStatus"`
-	Certificate    string                       `json:"certificate"`
-	ApplicationID  string                       `json:"applicationId"`
-	Milestones     map[string]string            `json:"milestones"`
-	Monitoring     []serviceStandardObservation `json:"monitoring"`
-	HasCertificate bool                         `json:"hasCertificate"`
+	SourceID       string                        `json:"sourceId"`
+	Order          string                        `json:"order"`
+	Registered     string                        `json:"registered"`
+	StatusCode     string                        `json:"statusCode"`
+	SourceStatus   string                        `json:"sourceStatus"`
+	Certificate    string                        `json:"certificate"`
+	ApplicationID  string                        `json:"applicationId"`
+	Milestones     map[string]string             `json:"milestones"`
+	Monitoring     []serviceStandardObservation  `json:"monitoring"`
+	HasCertificate bool                          `json:"hasCertificate"`
+	TargetChanges  []serviceStandardTargetChange `json:"targetChanges"`
 }
 
 type serviceStandardSource struct {
@@ -61,12 +62,13 @@ type serviceStandardStage struct {
 }
 
 type serviceStandardReview struct {
-	Source         *serviceStandardSource `json:"source"`
-	Cohort         string                 `json:"cohort"`
-	Orders         int                    `json:"orders"`
-	CompleteReview int                    `json:"completeReview"`
-	NoMonitoring   int                    `json:"noMonitoring"`
-	Stages         []serviceStandardStage `json:"stages"`
+	Source         *serviceStandardSource      `json:"source"`
+	Cohort         string                      `json:"cohort"`
+	Orders         int                         `json:"orders"`
+	CompleteReview int                         `json:"completeReview"`
+	NoMonitoring   int                         `json:"noMonitoring"`
+	Stages         []serviceStandardStage      `json:"stages"`
+	Delay          serviceStandardDelaySummary `json:"delay"`
 }
 
 var serviceStandardLabels = []string{"Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"}
@@ -150,18 +152,28 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	if err != nil || readErr != nil || len(definitions) != len(serviceStandardLabels) {
 		return nil, 503, errors.New("Standar sumber belum lengkap")
 	}
-	rows, err := api.db.Query(r.Context(), `SELECT i.source_key,COALESCE(i.permohonan_id::text,''),
+	rows, err := api.db.Query(r.Context(), `WITH history AS MATERIALIZED (
+ SELECT h.data_mentah->>'kalibrasi_id' order_key,jsonb_agg(jsonb_build_object('sourceId',h.id_sumber_teks,
+ 'changedOn',h.data_mentah->>'tgl_perubahan','oldTarget',h.data_mentah->>'tgl_lama',
+ 'newTarget',h.data_mentah->>'tgl_baru','reason',h.data_mentah->>'ket_ubah',
+ 'approval',h.data_mentah->>'status_persetujuan','processedAt',h.data_mentah->>'diproses_pada')
+ ORDER BY h.data_mentah->>'tgl_perubahan',length(h.id_sumber_teks),h.id_sumber_teks) events
+ FROM baris_impor h WHERE h.batch_impor_id=$1::uuid AND h.lembar_sumber='kalibrasi_riwayat_ubah_target'
+ GROUP BY h.data_mentah->>'kalibrasi_id')
+ SELECT i.source_key,COALESCE(i.permohonan_id::text,''),
  raw.data_mentah,COALESCE(t.data_mentah,'{}'::jsonb),COALESCE(s.data_mentah->>'no_sertifikat',''),
  COALESCE(NULLIF(st.data_mentah->>'status_kalab',''),st.data_mentah->>'status_upk',''),
  COALESCE((SELECT jsonb_agg(jsonb_build_object('sourceId',m.source_key,'stage',m.stage_source_key,
  'target',m.target,'realization',m.realization,'status',m.source_status) ORDER BY m.stage_source_key)
- FROM sparta_monitoring_aktif m WHERE m.order_source_key=i.source_key),'[]'::jsonb)
+ FROM sparta_monitoring_aktif m WHERE m.order_source_key=i.source_key),'[]'::jsonb),
+ COALESCE(history.events,'[]'::jsonb)
  FROM sparta_identitas_aktif i JOIN baris_impor raw ON raw.id=i.source_row_id
  JOIN laboratorium l ON l.id=i.laboratorium_id AND l.slug='lab-massa' AND l.kode_direktorat='SNSU_MRB'
+ LEFT JOIN history ON history.order_key=i.source_key
  LEFT JOIN baris_impor t ON t.batch_impor_id=raw.batch_impor_id AND t.lembar_sumber='kalibrasi_pelaksanaan' AND t.id_sumber_teks=i.source_key
  LEFT JOIN baris_impor s ON s.batch_impor_id=raw.batch_impor_id AND s.lembar_sumber='kalibrasi_sertifikat' AND s.id_sumber_teks=i.source_key
  LEFT JOIN baris_impor st ON st.batch_impor_id=raw.batch_impor_id AND st.lembar_sumber='status_tracking' AND st.id_sumber_teks=raw.data_mentah->>'status_tracking_id'
- WHERE i.schema_version='V2' ORDER BY i.source_key`)
+ WHERE i.schema_version='V2' ORDER BY i.source_key`, source.BatchID)
 	if err != nil {
 		return nil, 503, errors.New("Monitoring Massa belum dapat dimuat")
 	}
@@ -169,12 +181,12 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	orders := []serviceStandardOrder{}
 	for rows.Next() {
 		var order serviceStandardOrder
-		var raw, timing, observations []byte
-		if err = rows.Scan(&order.SourceID, &order.ApplicationID, &raw, &timing, &order.Certificate, &order.SourceStatus, &observations); err != nil {
+		var raw, timing, observations, changes []byte
+		if err = rows.Scan(&order.SourceID, &order.ApplicationID, &raw, &timing, &order.Certificate, &order.SourceStatus, &observations, &changes); err != nil {
 			return nil, 503, errors.New("Monitoring Massa belum dapat dibaca")
 		}
 		var fields, timestamps map[string]json.RawMessage
-		if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(timing, &timestamps) != nil || json.Unmarshal(observations, &order.Monitoring) != nil {
+		if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(timing, &timestamps) != nil || json.Unmarshal(observations, &order.Monitoring) != nil || json.Unmarshal(changes, &order.TargetChanges) != nil {
 			return nil, 503, errors.New("Nilai monitoring sumber belum dapat dibaca")
 		}
 		order.Order, err = serviceStandardScalar(fields["no_order"])
@@ -210,7 +222,11 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	if rows.Err() != nil {
 		return nil, 503, errors.New("Monitoring Massa belum dapat dimuat")
 	}
-	return buildServiceStandardTable(orders, definitions, &source, cohort), 200, nil
+	data := buildServiceStandardTable(orders, definitions, &source, cohort)
+	if err := filterServiceStandardDelays(data, q); err != nil {
+		return nil, 400, err
+	}
+	return data, 200, nil
 }
 
 // Imported JSON preserves SQL number and string types. Read a scalar without
@@ -242,6 +258,8 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 	for _, milestone := range serviceStandardDates {
 		columns = append(columns, tableColumn{"Tanggal " + milestone.Label, "date"})
 	}
+	columns = append(columns, tableColumn{"Tahap terlambat", "text"}, tableColumn{"Hasil target akhir", "text"},
+		tableColumn{"Jumlah perubahan target V2", "number"}, tableColumn{"Riwayat target V2", "text"})
 	data := newExplorationTable("Standar Layanan · Massa · SPARTA V2", "Tanggal Daftar", columns, groups)
 	data.DateCol = 3
 	data.SourceLabel = "SPARTA V2 · monitoring layanan yang dipublikasikan"
@@ -305,6 +323,9 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 			cells = append(cells, tableDay(order.Milestones[milestone.Field]))
 			extras[milestone.Field+" (literal sumber)"] = order.Milestones[milestone.Field]
 		}
+		cells = append(cells, serviceStandardLateLabels(order), serviceStandardFinalResult(order), len(order.TargetChanges), serviceStandardTargetHistory(order))
+		extras["Tahap pemicu perubahan target"] = "Tidak tercatat pada riwayat V2"
+		extras["Cara membaca keterlambatan"] = "Status tahap mengikuti monitoring V2. Satu order bisa terlambat pada beberapa tahap. Riwayat target bukan bukti tahap penyebab atau tanggung jawab petugas."
 		addExplorationRow(data, "v2:"+order.SourceID, "kalibrasi", order.SourceID, order.Registered, cells, extras)
 		data.Records[len(data.Records)-1].ServiceStandards = &order
 	}
@@ -320,6 +341,9 @@ func summarizeServiceStandards(data *tableData) *serviceStandardReview {
 		review.Stages = append(review.Stages, serviceStandardStage{serviceStandardDefinition: item.serviceStandardDefinition})
 	}
 	for _, row := range data.Records {
+		if row.ServiceStandards != nil {
+			review.Delay.add(*row.ServiceStandards)
+		}
 		if row.Groups["Kelengkapan monitoring review"] == "Lengkap" {
 			review.CompleteReview++
 		}

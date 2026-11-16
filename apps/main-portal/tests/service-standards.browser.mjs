@@ -8,29 +8,42 @@ import { chromium } from "playwright";
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
 const appURL = "http://127.0.0.1:3402", apiURL = "http://127.0.0.1:8080", evidence = "service-standards-browser-evidence";
 const fixture = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standards-massa-pilot.json", "utf8"));
+const history = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standard-target-history-pilot.json", "utf8"));
+for (const order of fixture.orders) {
+  order.order = "CI-" + order.sourceId;
+  order.sourceStatus = "Status sumber uji";
+  order.targetChanges = (history[order.sourceId] || []).map(change => ({ ...change, reason: "Alasan sumber uji <script> tidak dijalankan" }));
+}
 const labels = ["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"];
 const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }];
 const calls = [], errors = [];
 let failStandards = false, unpublished = false;
 function result(q) {
-  const selected = fixture.orders.filter(order => (!q.get("year") || q.get("year") === "0" || order.registered.startsWith(q.get("year"))) && (!q.get("q") || JSON.stringify(order).includes(q.get("q"))));
+  const final = order => !order.milestones.tgl_pengesahan || !order.milestones.tgl_target_selesai ? "Belum dapat dinilai" : order.milestones.tgl_pengesahan > order.milestones.tgl_target_selesai ? "Setelah target akhir" : "Sesuai target akhir";
+  const selected = fixture.orders.filter(order => (!q.get("year") || q.get("year") === "0" || order.registered.startsWith(q.get("year"))) && (!q.get("q") || JSON.stringify(order).includes(q.get("q"))))
+    .filter(order => {
+      const late = order.monitoring.filter(item => item.status === "Terlambat");
+      return (!q.get("lateStage") || late.some(item => item.stage === q.get("lateStage"))) &&
+        (q.get("delayView") !== "late" || late.length > 0) && (q.get("delayView") !== "missing" || order.monitoring.length < 5) &&
+        (q.get("delayView") !== "final-late" || final(order) === "Setelah target akhir");
+    });
   const stages = fixture.standards.map((stage, index) => {
     const records = selected.flatMap(order => order.monitoring.filter(item => item.stage === stage.id));
     return { id: stage.id, label: labels[index], masterLabel: stage.label, days: stage.days, covered: records.length,
       within: records.filter(item => ["Lebih Cepat", "Tepat Waktu"].includes(item.status)).length,
       late: records.filter(item => item.status === "Terlambat").length, missing: selected.length - records.length, other: 0 };
   });
-  const columns = ["No. Order", "ID kalibrasi V2", "Tanggal Daftar", ...labels.map(label => "Status " + label)].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : "text" }));
+  const columns = ["No. Order", "ID kalibrasi V2", "Tanggal Daftar", ...labels.map(label => "Status " + label), "Hasil target akhir"].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : "text" }));
   const records = selected.map(order => {
     const byStage = Object.fromEntries(order.monitoring.map(item => [item.stage, item]));
-    const cells = ["CI-" + order.sourceId, order.sourceId, order.registered, ...stages.map(stage => byStage[stage.id]?.status || "Monitoring belum tercatat")];
+    const cells = ["CI-" + order.sourceId, order.sourceId, order.registered, ...stages.map(stage => byStage[stage.id]?.status || "Monitoring belum tercatat"), final(order)];
     const details = [...columns.map((column, index) => ({ label: column.label, value: cells[index] })),
       ...order.monitoring.flatMap(item => [
         { label: labels[Number(item.stage) - 1] + " · target", value: String(item.target) },
         { label: labels[Number(item.stage) - 1] + " · realisasi", value: String(item.realization) },
         { label: labels[Number(item.stage) - 1] + " · ID monitoring V2", value: item.sourceId },
       ])];
-    return { id: "v2:" + order.sourceId, sourceTable: "kalibrasi", sourceId: order.sourceId, cells, details };
+    return { id: "v2:" + order.sourceId, sourceTable: "kalibrasi", sourceId: order.sourceId, cells, details, serviceStandards: order };
   });
   const size = Number(q.get("pageSize") || 10), page = Number(q.get("page") || 1), group = q.get("group") || "Kelengkapan monitoring review";
   return { title: "Standar Layanan · Massa · SPARTA V2", sourceLabel: "Sumber pilot tanpa identitas pribadi", dateLabel: "Tanggal Daftar",
@@ -41,7 +54,13 @@ function result(q) {
     serviceStandardReview: { source: unpublished ? null : { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredSourceDate: "" },
       cohort: q.get("cohort") || "pilot", orders: records.length,
       completeReview: selected.filter(order => ["3", "4", "5"].every(id => order.monitoring.some(item => item.stage === id))).length,
-      noMonitoring: selected.filter(order => !order.monitoring.length).length, stages } };
+      noMonitoring: selected.filter(order => !order.monitoring.length).length, stages,
+      delay: { lateOrders: selected.filter(order => order.monitoring.some(item => item.status === "Terlambat")).length,
+        lateObservations: selected.flatMap(order => order.monitoring.filter(item => item.status === "Terlambat")).length,
+        finalLateOrders: selected.filter(order => final(order) === "Setelah target akhir").length,
+        finalWithinOrders: selected.filter(order => final(order) === "Sesuai target akhir").length,
+        finalUnknownOrders: selected.filter(order => final(order) === "Belum dapat dinilai").length,
+        finalInvalidOrders: 0, targetChangedOrders: selected.filter(order => order.targetChanges.length > 0).length } } };
 }
 const mock = createServer((request, response) => {
   const url = new URL(request.url, apiURL), path = url.pathname.replace(/^\/main-portal/, ""), q = url.searchParams;
@@ -56,7 +75,8 @@ const mock = createServer((request, response) => {
       assert.equal(q.has("subscope"), false);
       const data = result(q);
       if (path.endsWith("/export")) {
-        const orders = fixture.orders.filter(order => !q.get("q") || order.sourceId === q.get("q"));
+        const all = new URLSearchParams(q); all.set("pageSize", "100"); all.set("page", "1");
+        const orders = result(all).records.map(row => row.serviceStandards);
         const csv = ["ID kalibrasi V2,Penyeliaan target,Penyeliaan realisasi,Penyeliaan status", ...orders.map(order => {
           const item = order.monitoring.find(item => item.stage === "3");
           return [order.sourceId, item?.target ?? "", item?.realization ?? "", item?.status ?? ""].join(",");
@@ -97,6 +117,7 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-standard-total]')?.textContent === "27");
     await page.waitForFunction(() => document.querySelector('[aria-label="Sublingkup layanan"]')?.disabled === false);
     await page.evaluate(() => document.fonts.ready);
+    await page.locator("[data-order-delays]").getByText("6 order sesuai filter", { exact: true }).waitFor();
   }
   const desktop = await open(1440);
   await loaded(desktop);
@@ -104,6 +125,27 @@ try {
   assert.equal(await desktop.getByText("10", { exact: true }).count() > 0, true);
   assert.equal(await desktop.getByRole("list", { name: "Status monitoring tiap tahap" }).getByRole("listitem").count(), 5);
   await desktop.screenshot({ path: evidence + "/massa-standards-desktop.png", fullPage: true, animations: "disabled" });
+  const widget = desktop.locator("[data-order-delays]");
+  assert.equal(await widget.locator("details").count(), 5);
+  await widget.getByRole("button", { name: "Berikutnya", exact: true }).click();
+  await widget.getByText("Halaman 2 dari 2", { exact: true }).waitFor();
+  assert.equal(await widget.locator("details").count(), 1);
+  await widget.getByRole("combobox", { name: "Tahap terlambat", exact: true }).selectOption("3");
+  await widget.getByText("5 order sesuai filter", { exact: true }).waitFor();
+  await widget.getByRole("searchbox", { name: "Cari order", exact: true }).fill("24270");
+  await widget.getByText("1 order sesuai filter", { exact: true }).waitFor();
+  await widget.locator("summary").focus(); await desktop.keyboard.press("Enter");
+  await widget.getByText("Target 2 · realisasi 6 hari", { exact: true }).waitFor();
+  await widget.getByText("Target mundur", { exact: true }).waitFor();
+  await widget.getByText("Alasan sumber uji <script> tidak dijalankan", { exact: true }).waitFor();
+  assert.equal(new URL(desktop.url()).searchParams.has("chart"), false);
+  await widget.screenshot({ path: evidence + "/massa-order-delays-desktop.png", animations: "disabled" });
+  const delayDownload = desktop.waitForEvent("download");
+  await widget.getByRole("button", { name: "CSV", exact: true }).click();
+  const delayFile = await delayDownload;
+  assert.ok(readFileSync(await delayFile.path(), "utf8").includes("24270,2,6,Terlambat"));
+  await widget.getByRole("searchbox", { name: "Cari order", exact: true }).fill("no-such-order");
+  await widget.getByText("Tidak ada order sesuai filter ini. Pilih semua order atau kosongkan pencarian untuk melihat cakupan lainnya.", { exact: true }).waitFor();
   await desktop.getByRole("link", { name: "Penyeliaan", exact: true }).focus();
   await desktop.keyboard.press("Enter");
   await desktop.waitForURL(url => url.searchParams.get("chart") === "standards-massa-3");
@@ -134,6 +176,13 @@ try {
   await loaded(mobile);
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.screenshot({ path: evidence + "/massa-standards-mobile.png", fullPage: true, animations: "disabled" });
+  const mobileWidget = mobile.locator("[data-order-delays]");
+  await mobileWidget.getByRole("searchbox", { name: "Cari order", exact: true }).fill("24270");
+  await mobileWidget.getByText("1 order sesuai filter", { exact: true }).waitFor();
+  await mobileWidget.locator("summary").click();
+  await mobileWidget.getByText("Target mundur", { exact: true }).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobile.screenshot({ path: evidence + "/massa-order-delays-mobile.png", fullPage: true, animations: "disabled" });
   const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
   await filtered.getByRole("link", { name: "Tampilkan seluruh sublingkup Massa", exact: true }).waitFor();
   assert.equal(await filtered.locator("[data-standard-total]").count(), 0);

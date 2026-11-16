@@ -8,6 +8,7 @@ import { directorPeriodSource } from "../lib/director-period";
 import { serviceStandardCohort, serviceStandardHref, type ServiceStandardReview } from "../lib/service-standards";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
 import InsightWidget from "./InsightWidget";
+import ServiceStandardDelays from "./ServiceStandardDelays";
 import styles from "./service-standards.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID");
@@ -58,6 +59,7 @@ export default function ServiceStandards({ year, renderScopeFilters, serviceCont
                 <div><dt>Monitoring review lengkap</dt><dd>{count(review.completeReview)}<small> / {count(review.orders)}</small></dd></div>
                 <div><dt>Monitoring review belum lengkap</dt><dd>{count(review.orders - review.completeReview)}</dd></div>
               </dl>
+              {review.orders > 0 && <ServiceStandardDelays key={query} query={query} review={review} />}
               {review.orders === 0 ? <p className={styles.message} role="status">Tidak ada order pada cakupan dan tahun ini. Pilih cakupan data atau tahun lain.</p> : <div className={styles.grid}>
                 <InsightWidget title="Status layanan per tahap" chart="service-standards-status" href={serviceStandardHref(year, cohort)} interactive>
                   <p className={styles.caption}>Penyebut setiap tahap · {count(review.orders)} order</p>

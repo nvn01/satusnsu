@@ -140,6 +140,49 @@ Proyeksi dan pembacaan bukti V2 mengikuti versi yang diaktifkan kembali.
 
 ## Konsistensi pembaca dan pemulihan
 
+### Pembaruan V2 setelah baseline historis
+
+Setelah publikasi pasangan pertama, pembaruan cukup mengunggah **backup V2**.
+Di Pratinjau, pilihan awal **Pertahankan data inti aktif** memakai baris V1
+yang sudah tersimpan pada baseline publikasi. File V1 lama boleh sudah tidak
+tersedia; tidak perlu mengunggah ulang atau menerapkan ulang proyeksinya.
+
+Adapter `sparta-v2-update-v1` membandingkan V2 aktif dengan V2 baru memakai
+kunci sumber teks. Pratinjau tetap menampilkan konflik identitas, order
+khusus V2, perubahan nilai, lab belum terpetakan, dan validasi. Backup lengkap
+yang kehilangan baris V2 aktif ditahan untuk pemeriksaan. Publikasi tetap
+memerlukan hak penerapan, alasan, review, revisi yang cocok dan receipt backup.
+
+UUID, data inti historis, dan fakta workbook tetap pada baseline V1 aktif.
+Monitoring, status, tanggal proses, dan riwayat target yang dibaca oleh insight
+V2 mengikuti snapshot V2 baru. Pembaca proyeksi lama tetap memakai baseline
+historis sampai disesuaikan pada fase modulnya; penerapan V2 ini tidak
+mengklaim seluruh dasbor sudah beralih ke V2. Pemulihan mengaktifkan kembali
+bukti V2 dan snapshot proyeksi dari publikasi tujuan.
+
+### Widget keterlambatan order di TAT Massa
+
+Widget berada pada ringkasan TAT yang sama, tanpa halaman baru. Cakupan pilot
+atau tahun mengikuti kontrol Standar Layanan. Daftar dapat dicari dan difilter
+menurut tahap terlambat, monitoring belum lengkap, atau hasil target akhir.
+Rincian terbuka di tempat dan memperlihatkan kelima tahap, target/realisasi,
+status sumber, target akhir, pengesahan dan kronologi target V2.
+
+Hitungan order terlambat memakai order unik dengan minimal satu status
+`Terlambat`. Satu order dapat memiliki beberapa tahap terlambat. Pengesahan
+terhadap target terakhir dinilai terpisah, hanya untuk pasangan tanggal sah;
+tanggal sebelum pendaftaran atau tanggal tidak sah perlu diperiksa, sedangkan
+pasangan yang kosong belum dapat dinilai. CSV/Excel memakai populasi hasil
+filter dan memuat riwayat target literal yang sama dengan rincian.
+
+Tanggal lama/baru V2 tidak ditukar otomatis berdasarkan V1. Arah maju, mundur,
+atau tetap mengikuti pasangan literal yang valid. Teks alasan tidak
+diklasterkan untuk menentukan penyebab. Riwayat V2 belum mencatat tahap saat
+perubahan target, sehingga widget tidak menetapkan tahap pemicu atau
+tanggung jawab petugas.
+
+### Pembacaan satu versi
+
 Pembaca SPARTA memakai pointer `admin_sparta_active_batch()` dan lima view
 aktif. UUID entitas kanonik dipertahankan. Baris hilang menahan pembaruan biasa;
 rollback hanya mengubah kehadiran sumber/proyeksi, tidak menghapus identitas

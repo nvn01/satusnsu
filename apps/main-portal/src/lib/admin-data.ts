@@ -38,7 +38,7 @@ export type SpartaReconciliationRow = {
   applicationId?: string; changes?: string[];
 };
 export type SpartaReconciliation = {
-  v1: SpartaPreviewBackup; v2: SpartaPreviewBackup; v1Orders: number; v2Orders: number; monitoringRows: number; unmappedV2Lab: number;
+  v1: Omit<SpartaPreviewBackup, "uploadId"> & { uploadId?: string; publishedBatchId?: string }; v2: SpartaPreviewBackup; v1Orders: number; v2Orders: number; monitoringRows: number; unmappedV2Lab: number;
   counts: Partial<Record<SpartaMatchKind, number>>; certificatePairs: number; certificatesV1Only: number; certificatesV2Only: number;
   registrationDateDiffs: number; authorizationDiffs: number;
   pilot: { from: string; through: string; orders: number; completeReview: number; stages: { id: number; label: string; days: number | null; covered: number; within: number; late: number }[] };
@@ -53,6 +53,7 @@ export type AdminCandidate = {
 };
 
 export const spartaCombinedSourceAdapter = "sparta-v1-v2-publication-v1";
+export const spartaV2UpdateAdapter = "sparta-v2-update-v1";
 
 export function adminSpartaLayout(report: NonNullable<AdminImport["report"]>): "v2" | "v1-expanded" | "legacy" {
   if (report.tables === 128 && report.findings.some(table => table.name === "kalibrasi" && table.hasData)) return "v2";

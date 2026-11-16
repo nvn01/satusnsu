@@ -105,6 +105,11 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 		if order.HasCertificate {
 			rawRow("kalibrasi_sertifikat", order.SourceID, map[string]string{"kalibrasi_id": order.SourceID, "no_sertifikat": "CI-CERT-" + order.SourceID})
 		}
+		for _, change := range order.TargetChanges {
+			rawRow("kalibrasi_riwayat_ubah_target", change.SourceID, map[string]string{"id": change.SourceID, "kalibrasi_id": order.SourceID,
+				"tgl_perubahan": change.ChangedOn, "tgl_lama": change.OldTarget, "tgl_baru": change.NewTarget,
+				"ket_ubah": change.Reason, "status_persetujuan": change.Approval, "diproses_pada": change.ProcessedAt})
+		}
 		for _, observation := range order.Monitoring {
 			id := rawRow("kalibrasi_monitoring", observation.SourceID, map[string]string{"id": observation.SourceID, "kalibrasi_id": order.SourceID, "standar_layanan_id": observation.Stage, "target": strconv.Itoa(observation.Target), "realisasi": strconv.Itoa(observation.Realization), "status": observation.Status})
 			exec(`INSERT INTO sparta_observasi_monitoring(publication_id,source_key,order_source_key,stage_source_key,source_row_id,standard_row_id,target,realization,source_status)
@@ -164,6 +169,20 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	if len(seen) != 27 {
 		t.Fatal("pagination omitted source identities")
 	}
+	data = decode("/api/table-view?" + query + "&delayView=late&pageSize=5")
+	if data.Total != 6 || len(data.Records) != 5 || data.ServiceStandardReview.Delay.LateOrders != 6 || data.ServiceStandardReview.Delay.LateObservations != 10 {
+		t.Fatal("late-stage observations became duplicated orders", data.ServiceStandardReview)
+	}
+	data = decode("/api/table-view?" + query + "&delayView=late&lateStage=3")
+	if data.Total != 5 {
+		t.Fatal("late stage filter does not match the pilot")
+	}
+	data = decode("/api/table-view?" + query + "&delayView=late&q=24270")
+	if data.Total != 1 || len(data.Records[0].ServiceStandards.TargetChanges) != 1 || data.Records[0].ServiceStandards.TargetChanges[0].NewTarget != "2026-10-29" || data.ServiceStandardReview.Delay.FinalWithinOrders != 1 {
+		t.Fatal("published V2 target chronology or final outcome changed", data)
+	}
+	call(director, "/api/table-view?"+query+"&delayView=bogus", 400)
+	call(director, "/api/table-view?"+query+"&lateStage=6", 400)
 	data = decode("/api/table-view?" + query + "&q=24194")
 	if data.Total != 1 || data.ServiceStandardReview.CompleteReview != 1 || data.ServiceStandardReview.Stages[2].Late != 1 {
 		t.Fatal("search and summaries differ", data.ServiceStandardReview)

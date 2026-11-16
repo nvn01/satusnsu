@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { adminDate, adminErrorMessage, adminStatus, adminTone, spartaCombinedSourceAdapter, type AdminCandidate } from "../lib/admin-data";
+import { adminDate, adminErrorMessage, adminStatus, adminTone, spartaCombinedSourceAdapter, spartaV2UpdateAdapter, type AdminCandidate } from "../lib/admin-data";
 import styles from "./admin-data.module.css";
 
 type Action = { id: string; action: "PUBLISH" | "ROLLBACK"; state: string; phase: string; createdAt: string; resultPublicationId: string | null; errorMessage: string | null };
@@ -49,6 +49,7 @@ function SourceActionForm({ kind, candidate, publication, revision, onAccepted }
   if (accepted) return <p className={styles.notice} role="status">Tindakan diterima. Hasil akhir diperbarui pada riwayat tindakan di bawah; menutup halaman tidak membatalkan pekerjaan server.</p>;
   let description = "Sumber dan proyeksi layanan mengikuti backup ini setelah pemeriksaan hasil lulus. Data lokal serta cakupan sertifikat workbook dipertahankan.";
   if (kind === "rollback") description = "Sumber SPARTA kembali ke versi terpilih. Konflik dependensi akan menahan pemulihan.";
+  else if (candidate?.adapter === spartaV2UpdateAdapter) description = "Data inti historis dan UUID tetap. Insight V2 membaca status, tanggal proses, monitoring dan riwayat dari backup V2 baru; tidak ada penerapan ulang proyeksi V1.";
   else if (candidate?.adapter === spartaCombinedSourceAdapter) description = "Dasbor mengikuti proyeksi backup V1. Bukti V2, monitoring, dan keputusan identitas ikut disimpan pada versi yang sama.";
   return <form className={styles.sourceActionForm} onSubmit={event => { event.preventDefault(); void submit(); }}>
     <h3>{kind === "publish" ? "Perbarui sumber SPARTA" : `Pulihkan versi ${publication?.revision}`}</h3>

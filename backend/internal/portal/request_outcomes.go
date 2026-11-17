@@ -25,6 +25,7 @@ type requestOutcome struct {
 	Registered, Confirmation, LabCancelled, CustomerCancelled      string
 	AcceptanceReason, CancellationReason, Certificate              string
 	SourceFile, SourceCutoff                                       string
+	SourceTable, LiteralStatus                                     string
 	Deleted, PublishedCertificate                                  bool
 }
 
@@ -98,7 +99,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
  CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_keterangan_batal','') ELSE '' END,COALESCE(p.nomor_sertifikat_sumber,''),
  COALESCE(current_batch.nama_berkas_asli,b.nama_berkas_asli),
  CASE WHEN binding.permohonan_id IS NOT NULL THEN COALESCE(publication.declared_source_date::text,'') ELSE COALESCE(b.tanggal_data_sumber::text,'') END,
- EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id)
+ EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id),COALESCE(p.tabel_sumber,''),COALESCE(p.status_sumber,'')
  FROM sparta_permohonan_aktif p JOIN batch_impor b ON b.id=p.batch_impor_id
  LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
  LEFT JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id AND r.lembar_sumber=p.tabel_sumber
@@ -118,7 +119,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
 		items := []requestOutcome{}
 		for rows.Next() {
 			var p requestOutcome
-			if err := rows.Scan(&p.ID, &p.SourceID, &p.Field, &p.Directorate, &p.Order, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.DetailStatus, &p.AcceptanceCode, &p.Registered, &p.Confirmation, &p.LabCancelled, &p.CustomerCancelled, &p.AcceptanceReason, &p.CancellationReason, &p.Certificate, &p.SourceFile, &p.SourceCutoff, &p.PublishedCertificate); err != nil {
+			if err := rows.Scan(&p.ID, &p.SourceID, &p.Field, &p.Directorate, &p.Order, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.DetailStatus, &p.AcceptanceCode, &p.Registered, &p.Confirmation, &p.LabCancelled, &p.CustomerCancelled, &p.AcceptanceReason, &p.CancellationReason, &p.Certificate, &p.SourceFile, &p.SourceCutoff, &p.PublishedCertificate, &p.SourceTable, &p.LiteralStatus); err != nil {
 				return nil, err
 			}
 			items = append(items, p)
@@ -170,6 +171,9 @@ func buildRequestOutcomesForYears(items []requestOutcome, scope string, selected
 		if status == "Pendaftaran ditolak" {
 			reason, reasonField = outcomeText(p.AcceptanceReason), "attr_konfirmasi_penerimaan_alasan"
 		}
+		if p.SourceTable == "kalibrasi" {
+			reasonField = "Belum tersedia pada sumber yang dipublikasikan"
+		}
 		tags := outcomeReasonTags(reason)
 		shownReason := reason
 		if shownReason == "" {
@@ -192,9 +196,16 @@ func buildRequestOutcomesForYears(items []requestOutcome, scope string, selected
 			}
 			return "Belum tersedia"
 		}
-		addExplorationRow(data, "request-outcome:"+p.ID, "tb_pendaftarankalibrasi", p.SourceID, registered, []any{p.SourceID, p.Order, explorationLabName(p.Field), p.Instrument, status, shownReason, strings.Join(tags, "; "), registered, outcomeActorUnknown, outcomeConflicts(p)}, map[string]string{
+		sourceTable, literalStatus := p.SourceTable, p.LiteralStatus
+		if sourceTable == "" {
+			sourceTable = "tb_pendaftarankalibrasi"
+		}
+		if literalStatus == "" && p.SourceTable == "" {
+			literalStatus = p.Status
+		}
+		addExplorationRow(data, "request-outcome:"+p.ID, sourceTable, p.SourceID, registered, []any{p.SourceID, p.Order, explorationLabName(p.Field), p.Instrument, status, shownReason, strings.Join(tags, "; "), registered, outcomeActorUnknown, outcomeConflicts(p)}, map[string]string{
 			"ID Permohonan": p.ID, "ID sumber": p.SourceID, "Direktorat": p.Directorate, "Tahun Pendaftaran": yearLabel, "Parameter": p.Parameter,
-			"Status detail sumber": p.DetailStatus, "Kode penerimaan sumber": p.AcceptanceCode, "Status analitik tersimpan": p.AnalyticalStatus,
+			"Status utama sumber": literalStatus, "Status detail sumber": p.DetailStatus, "Kode penerimaan sumber": p.AcceptanceCode, "Status analitik tersimpan": p.AnalyticalStatus,
 			"Tanggal konfirmasi sumber": displayDate(p.Confirmation), "Tanggal pembatalan lab": displayDate(p.LabCancelled), "Tanggal pembatalan pelanggan (sumber)": displayDate(p.CustomerCancelled),
 			"Catatan penerimaan sebelumnya": outcomeText(p.AcceptanceReason), "Catatan pembatalan sumber": outcomeText(p.CancellationReason), "Field alasan utama": reasonField,
 			"Nomor sertifikat sumber": p.Certificate, "Fakta sertifikat terbit tercatat": strconv.FormatBool(p.PublishedCertificate), "Berkas sumber": p.SourceFile, "Cutoff resmi sumber": cutoff,

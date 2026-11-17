@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -279,6 +280,21 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 				}
 				defer book.Close()
 				records, err = book.GetRows("Data")
+				if err == nil && len(records) == 2 && len(records[1]) > 6 {
+					rawDate, cellErr := book.GetCellValue("Data", "G2", excelize.Options{RawCellValue: true})
+					if cellErr != nil {
+						t.Fatal(cellErr)
+					}
+					serial, parseErr := strconv.ParseFloat(rawDate, 64)
+					if parseErr != nil {
+						t.Fatal(parseErr)
+					}
+					date, dateErr := excelize.ExcelDateToTime(serial, false)
+					if dateErr != nil {
+						t.Fatal(dateErr)
+					}
+					records[1][6] = date.Format("2006-01-02")
+				}
 			}
 			if err != nil || len(records) != 2 || len(records[1]) < 9 || records[1][0] != "CI-SERVICE-TORQUE" || records[1][6] != "2026-10-23" || records[1][7] != quarter.Records[0].SourceID {
 				t.Fatalf("%s export disagrees with filtered register: %v, %v", format, records, err)

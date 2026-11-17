@@ -15,6 +15,7 @@ import type { RenderScopeFilters } from "./ServiceSubscopes";
 import MaintenanceInsights from "./MaintenanceInsights";
 import BudgetInsights from "./BudgetInsights";
 import BacklogMassaInsight from "./BacklogMassaInsight";
+import OperationsSourceNote from "./OperationsSourceNote";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
 import { Diagram, type Chart } from "./RecordTable";
@@ -208,6 +209,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         {page.slug === "satisfaction-score" && <Link className={styles.back} href={`/services/feedback-followup?${new URLSearchParams({ year, ...(lab ? { lab } : {}) })}`}>Lihat tindak lanjut masukan layanan<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
+        {page.slug === "operations" && <OperationsSourceNote lab={lab} year={year} filtered={hasSubscope || !!serviceContext?.customerType} />}
         {partialScope && <p className={styles.cohortLabel}>Sublingkup mengikuti pemetaan layanan. Rekap dan aktivitas yang belum mendukung pemetaan ini tidak ditampilkan selama filter aktif.</p>}
         <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(backlogAvailable || groups.length > 1 || group.label !== page.label) && <h2>{backlogAvailable ? "Antrean historis · SPARTA V1" : group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>)}</div>
         {backlogAvailable && <BacklogMassaInsight key={year} page={page} year={year} unifiedYear={unifiedYear} />}

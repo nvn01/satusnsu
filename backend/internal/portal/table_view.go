@@ -274,6 +274,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		handler = api.activityRecords
 	case "validated":
 		handler = api.validatedActivityRecords
+		if isServiceRevisionSource(query) {
+			handler = api.serviceRevisionRecords
+		}
 	case "mrq":
 		handler = api.mrqDashboardRecords
 	default:
@@ -331,7 +334,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	}
 	data.SourceTotal = len(data.Records)
 	configureTablePeriod(data, query)
-	if data.Period != nil && hasContract && (contract.View == "sparta" && contract.Period == "month" || contract.View == "validated" && contract.Period == "quarter") {
+	if data.Period != nil && hasContract && !isServiceRevisionSource(query) && (contract.View == "sparta" && contract.Period == "month" || contract.View == "validated" && contract.Period == "quarter") {
 		cutoff, err := api.certificateSourceCutoff(r.Context())
 		if err != nil {
 			return nil, 503, errors.New("Cakupan data sumber belum dapat dimuat")
@@ -377,6 +380,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	}
 	data.Metrics = tableInsightMetrics(data, query)
 	configureTableYearComparison(data, query)
+	if isServiceRevisionSource(query) {
+		configureServiceRevisionChart(data)
+	}
 	if view == "history" && hasContract && query.Get("chartId") == "history-quarters" {
 		var coverage map[string]certificateYearCoverage
 		if isServiceCertificateSource(query) {
@@ -439,6 +445,12 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			data.GrainNote = "Satu baris per aktivitas revisi bertanggal pada tahun pilihan. Sertifikat asal dapat disahkan pada tahun sebelumnya; tanggal/tahun yang belum diketahui tetap kosong atau ditandai. Jumlah aktivitas berbeda dari jumlah sertifikat unik dan bukan tingkat kesalahan."
 			labels = append(labels, "Tahun Pengesahan Asal")
 			keys = append(keys, "authorizationYear")
+		}
+		if isServiceRevisionSource(query) {
+			data.SourceLabel = "SPARTA · riwayat revisi terpadu"
+			data.GrainNote = "Satu baris per kejadian revisi pada permohonan yang tertaut. Tahun mengikuti tanggal revisi. Revisi berulang pada sertifikat yang sama dihitung sebagai kejadian tersendiri. Tanggal pengesahan mengikuti data layanan."
+			labels = append(labels, "ID Revisi", "ID Permohonan", "Tabel Revisi Sumber", "ID Revisi Sumber", "Tanggal Pengesahan pada Catatan Revisi", "Revisi Ke", "Persetujuan Direktur")
+			keys = append(keys, "id", "requestId", "sourceSheet", "sourceRow", "revisionAuthorized", "sourceRevisionNumber", "approval")
 		}
 	case "mrq":
 		labels = source.Columns
@@ -520,6 +532,10 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			}
 			if view == "validated" {
 				row.SourceTable = "aktivitas_layanan"
+				if isServiceRevisionSource(query) {
+					row.SourceID = textValue(record["id"])
+					row.ID = "revision:" + row.SourceID
+				}
 			}
 			if view == "sparta" {
 				row.Details = append(row.Details, mrqField{Label: "Jenis Pelanggan", Value: mrqRelationLabel(textValue(record["relation"]))})
@@ -598,7 +614,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			month, _ := strconv.Atoi(row.Date[5:7])
 			row.Groups["Triwulan"] = fmt.Sprintf("TW %d", (month-1)/3+1)
 		}
-		if view == "history" {
+		if view == "history" || isServiceRevisionSource(query) {
 			row.Groups["Tahun"] = "Tanpa tanggal"
 			if row.Date != "" {
 				row.Groups["Tahun"] = row.Date[:4]
@@ -611,7 +627,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		if group == primaryGroup {
 			continue
 		}
-		available := group == "Bulan" || group == "Triwulan" || view == "history" && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
+		available := group == "Bulan" || group == "Triwulan" || (view == "history" || isServiceRevisionSource(query)) && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
 		for _, column := range data.Columns {
 			if column.Label == group {
 				available = true

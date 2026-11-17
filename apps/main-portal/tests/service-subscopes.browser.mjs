@@ -57,6 +57,42 @@ const mock = createServer((request, response) => {
   }
   if (path !== "/api/table-view") return send({});
   calls.push(Object.fromEntries(q));
+  if (q.get("view") === "validated" && q.get("metric") === "service-revisions") {
+    const selected = Array.from({ length: 132 }, (_, index) => {
+      const year = index < 20 ? "2026" : index < 37 ? "2025" : "2021";
+      const month = index < 6 ? "02" : index < 10 ? "05" : index < 16 ? "08" : "11";
+      const requestId = String(index === 1 ? 0 : index);
+      return { id: "revision-" + index, requestId, certificate: "CI-REVISION-CERT-" + requestId,
+        eventDate: year + "-" + (year === "2026" ? month : "07") + "-05",
+        authorized: index === 19 ? "" : year + "-01-02",
+        subscope: index === 19 ? "unmapped" : "gaya-torsi", measurement: index === 19 ? "" : "gaya" };
+    }).filter(row => (!q.get("year") || q.get("year") === "0" || row.eventDate.startsWith(q.get("year") + "-"))
+      && (!q.get("subscope") || row.subscope === q.get("subscope"))
+      && (!q.get("measurement") || row.measurement === q.get("measurement")));
+    const group = q.get("group") || "Triwulan";
+    const buckets = new Map();
+    for (const row of selected) {
+      const label = group === "Triwulan" ? "TW " + Math.ceil(Number(row.eventDate.slice(5, 7)) / 3) : "Massa";
+      buckets.set(label, (buckets.get(label) || 0) + 1);
+    }
+    const dates = selected.map(row => row.eventDate).sort();
+    const columns = ["No. Sertifikat", "No. Order", "Bidang", "Tanggal Kejadian", "Tanggal Pengesahan", "ID Revisi", "ID Permohonan"];
+    return send({ title: "Revisi sertifikat", sourceLabel: "SPARTA · riwayat revisi terpadu", dateLabel: "Tanggal kejadian",
+      columns: columns.map(label => ({ label, type: label.startsWith("Tanggal") ? "date" : "text" })),
+      records: selected.map(row => {
+        const cells = [row.certificate, "CI-REVISION-ORDER", "Massa", row.eventDate, row.authorized, row.id, row.requestId];
+        return { id: "revision:" + row.id, cells, details: columns.map((label, i) => ({ label, value: cells[i] })),
+          sourceTable: "aktivitas_layanan", sourceId: row.id };
+      }),
+      total: selected.length, sourceTotal: selected.length, page: 1, pageSize: 100, undated: 0,
+      groups: ["Triwulan", "Bidang"], facets: [], numericFilters: [], metrics: [],
+      period: { label: q.get("year") === "0" ? "Riwayat revisi · 2021–2026" : "Revisi " + q.get("year"),
+        years: [...new Set(selected.map(row => row.eventDate.slice(0, 4)))], firstDate: dates[0], lastDate: dates.at(-1), basis: "Tanggal revisi" },
+      chart: { title: "Revisi sertifikat", group, groupLabel: group, valueLabel: "Jumlah kejadian revisi",
+        type: group === "Triwulan" ? "column" : "bar", currency: false,
+        points: [...buckets].map(([label, value]) => ({ label, value })) },
+    });
+  }
   const base = fixtures.filter(row => (!q.get("field") || row.field === q.get("field")) && (!q.get("subscope") || row.subscope === q.get("subscope")) && (!q.get("measurement") || row.measurement === q.get("measurement")) && (q.get("year") === "0" || !q.get("year") || row.year === q.get("year")));
   const rows = base.filter(row => !q.get("executorId") || row.person === q.get("executorId"));
   const group = q.get("group") || "Bidang", count = rows.length;
@@ -224,7 +260,12 @@ try {
 
   for (const slug of ["backlog-rate", "operations", "certificate-accuracy"]) {
     const page = await open(1440, "mrb", "/services/" + slug + "?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
-    await page.waitForFunction(() => !!document.querySelector('[data-chart][data-visual-type="metric"]'));
+    if (slug === "certificate-accuracy") {
+      await readyCards(page, 2);
+      assert.equal(await page.locator('[data-chart][data-visual-type="empty"]').count(), 2);
+    } else {
+      await page.waitForFunction(() => !!document.querySelector('[data-chart][data-visual-type="metric"]'));
+    }
     assert.equal(await control(page, "Detail pengukuran layanan").inputValue(), "torsi");
     await settled(page);
     await page.screenshot({ path: evidence + "/" + slug + "-desktop.png", fullPage: true, animations: "disabled" });
@@ -272,6 +313,49 @@ try {
   const missingDateDrawer = missingDate.getByRole("dialog", { name: "CI-unknown" });
   await missingDateDrawer.getByText("Belum tercatat", { exact: true }).waitFor();
   await missingDate.context().close();
+  for (const width of [1440, 390]) {
+    const revisions = await open(width, "mrb", "/services/certificate-accuracy?year=2026&lab=massa");
+    await readyCards(revisions, 2);
+    await revisions.getByRole("complementary", { name: "Sumber data revisi Massa" }).waitFor();
+    const total = revisions.locator('[data-chart="validated-revisi-lab"]');
+    const quarter = revisions.locator('[data-chart="validated-revisi"]');
+    await total.getByText("20", { exact: true }).waitFor();
+    assert.equal(await quarter.locator("time").getAttribute("datetime"), "2026-11-05");
+    await revisions.screenshot({ path: evidence + "/revisions-massa-2026-" + width + ".png", fullPage: true, animations: "disabled" });
+    await apiResponse(revisions, { metric: "service-revisions", field: "massa", year: "0", group: "Triwulan" },
+      () => control(revisions, "Tahun ringkasan").selectOption("0"));
+    await readyCards(revisions, 2);
+    await total.getByText("132", { exact: true }).waitFor();
+    await revisions.screenshot({ path: evidence + "/revisions-massa-all-years-" + width + ".png", fullPage: true, animations: "disabled" });
+    const all = await apiResponse(revisions, { metric: "service-revisions", year: "0", group: "Triwulan" },
+      () => quarter.getByRole("link", { name: /Lihat data/ }).click());
+    assert.equal(all.total, 132);
+    await revisions.getByRole("link", { name: "Ringkasan Certificate Accuracy", exact: true }).click();
+    await revisions.waitForURL(url => !url.searchParams.has("chart"));
+    await apiResponse(revisions, { metric: "service-revisions", year: "2025" },
+      () => control(revisions, "Tahun ringkasan").selectOption("2025"));
+    await readyCards(revisions, 2);
+    await total.getByText("17", { exact: true }).waitFor();
+    await apiResponse(revisions, { metric: "service-revisions", year: "2026" },
+      () => control(revisions, "Tahun ringkasan").selectOption("2026"));
+    await apiResponse(revisions, { metric: "service-revisions", year: "2026", subscope: "gaya-torsi" },
+      () => control(revisions, "Sublingkup layanan").selectOption("gaya-torsi"));
+    await readyCards(revisions, 2);
+    await total.getByText("19", { exact: true }).waitFor();
+    const detail = await apiResponse(revisions, { metric: "service-revisions", year: "2026", subscope: "gaya-torsi" },
+      () => quarter.getByRole("link", { name: /Lihat data/ }).click());
+    assert.equal(detail.total, 19);
+    await revisions.getByRole("button", { name: /Rincian CI-REVISION-CERT-/ }).first().click();
+    const drawer = revisions.getByRole("dialog");
+    await drawer.getByText("ID Revisi", { exact: true }).waitFor();
+    await drawer.getByText("ID Permohonan", { exact: true }).waitFor();
+    await revisions.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await revisions.getByRole("link", { name: "Ringkasan Certificate Accuracy", exact: true }).click();
+    await revisions.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("subscope") === "gaya-torsi");
+    assert.equal(await revisions.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await revisions.context().close();
+  }
   for (const width of [1440, 390]) {
     const operations = await open(width, "mrb", "/services/operations?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     const source = operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });

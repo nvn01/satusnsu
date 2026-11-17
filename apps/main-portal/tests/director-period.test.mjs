@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analysisPages, analysisGroups, findAnalysisPage, analysisSource } from "../src/lib/analysis-pages.ts";
+import { analysisPages, analysisGroups, analysisOverviewGroups, findAnalysisPage, analysisSource, certificateAnalysisSource } from "../src/lib/analysis-pages.ts";
 import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears } from "../src/lib/director-period.ts";
 
 test("director periods default to 2026, retain all-years, and list actual source years without filling gaps", () => {
@@ -51,4 +51,30 @@ test("PNBP year discovery follows the selected reporting directorate",()=>{
   assert.equal(directorYearRequests(pnbp,"tk").length,3);
   for(const scope of ["mrb","tk",""]) for(const path of directorYearRequests(pnbp,scope)) assert.equal(new URL(path,"https://portal.test").searchParams.get("directorate"),scope);
   assert.ok(directorYearRequests(pnbp,"mrb").some(path=>new URL(path,"https://portal.test").searchParams.get("metric")==="pnbp-quarterly"));
+});
+
+test("Massa revision year discovery and drilldowns use the same canonical event source", () => {
+  const page = findAnalysisPage("services", "certificate-accuracy");
+  const sources = directorYearRequests(page, "mrb", "massa").map(path => new URL(path, "https://portal.test").searchParams);
+  const revisions = sources.filter(params => params.get("view") === "validated");
+  assert.equal(revisions.length, 1);
+  assert.equal(revisions[0].get("metric"), "service-revisions");
+  assert.equal(revisions[0].get("field"), "massa");
+  assert.equal(revisions[0].get("year"), "0");
+  for (const year of ["2026", "2025", "0"]) {
+    for (const chart of analysisGroups(page, "massa").flatMap(group => group.charts)) {
+      const source = certificateAnalysisSource(page, directorAnalysisSource(chart, "massa", year));
+      assert.equal(source.metric, "service-revisions");
+      assert.equal(source.year, year);
+      assert.equal(certificateAnalysisSource(page, analysisSource(chart, "massa", year)).year, year);
+      const detail = new URL(directorDetailPath(page, chart, "massa", year), "https://portal.test");
+      assert.equal(detail.searchParams.get("year"), year);
+    }
+    assert.ok(analysisOverviewGroups(page, "massa", year).every(group => group.year === year));
+  }
+  for (const lab of ["", "panjang"]) {
+    for (const path of directorYearRequests(page, "mrb", lab)) {
+      assert.equal(new URL(path, "https://portal.test").searchParams.has("metric"), false);
+    }
+  }
 });

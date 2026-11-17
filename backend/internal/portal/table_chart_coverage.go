@@ -106,7 +106,11 @@ func tableChartCoverageNotes(data *tableData) []string {
 	}
 	for _, point := range data.Chart.Points {
 		if point.Missing {
-			notes = append(notes, "Slot kalender setelah batas cakupan data ditampilkan kosong; nol tetap dipakai untuk periode tercakup tanpa catatan.")
+			if isServiceRevisionSource(data.Query) {
+				notes = append(notes, "Triwulan tanpa catatan revisi ditampilkan kosong. Cakupan periode lengkap belum dikonfirmasi.")
+			} else {
+				notes = append(notes, "Slot kalender setelah batas cakupan data ditampilkan kosong; nol tetap dipakai untuk periode tercakup tanpa catatan.")
+			}
 			break
 		}
 	}

@@ -1,16 +1,19 @@
 package portal
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xuri/excelize/v2"
 )
 
 // The shared order deliberately contains several instrument requests. Scope
@@ -190,4 +193,123 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 	if err = json.Unmarshal(response.Body.Bytes(), &all); err != nil || all.Total != 2 {
 		t.Fatal("multi-year scope selection lost events", all.Total, err)
 	}
+
+	t.Run("Massa certificates use canonical dates and identities", func(t *testing.T) {
+		t.Cleanup(func() {
+			exec(`UPDATE permohonan_layanan SET nomor_sertifikat_sumber=NULL,tanggal_pengesahan_sumber=NULL,tanggal_daftar='2026-01-02',status_analitik='diproses',
+			 status_sumber=CASE id_sumber WHEN '810002' THEN 'Pendaftaran diterima' WHEN '810003' THEN 'Order dibatalkan Lab' ELSE 'Pendaftaran ditolak' END
+			 WHERE batch_impor_id=$1::uuid`, batch)
+			exec(`UPDATE fakta_sertifikat SET kode_relasi_pelanggan=NULL WHERE batch_impor_id=$1::uuid`, batch)
+		})
+		// The archive has three January certificates. The active cohort has a
+		// corrected date, a new certificate and one missing authorization date.
+		exec(`UPDATE permohonan_layanan SET
+		 nomor_sertifikat_sumber=CASE id_sumber WHEN '810001' THEN 'CI-SUBSCOPE-0' WHEN '810002' THEN 'CI-SERVICE-TORQUE' WHEN '810003' THEN 'CI-SUBSCOPE-2' ELSE 'CI-SUBSCOPE-3' END,
+		 tanggal_pengesahan_sumber=CASE id_sumber WHEN '810001' THEN '2026-02-05'::date WHEN '810002' THEN '2026-10-23'::date WHEN '810004' THEN '2026-03-01'::date END,
+		 tanggal_daftar=CASE WHEN id_sumber='810001' THEN '2025-12-30'::date ELSE tanggal_daftar END,
+		 status_analitik='bersertifikat',status_sumber='Disahkan'
+		 WHERE batch_impor_id=$1::uuid`, batch)
+		exec(`UPDATE fakta_sertifikat SET kode_relasi_pelanggan=CASE nomor_sertifikat WHEN 'CI-SUBSCOPE-0' THEN 'E' ELSE 'IL' END WHERE batch_impor_id=$1::uuid`, batch)
+		base := "view=history&metric=" + serviceCertificateMetric + "&field=massa&year=2026&pageSize=25"
+		get := func(query string) tableData {
+			t.Helper()
+			res := feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+query, nil)
+			feedbackExpect(t, res, http.StatusOK)
+			var data tableData
+			if err := json.Unmarshal(res.Body.Bytes(), &data); err != nil {
+				t.Fatal(err)
+			}
+			return data
+		}
+		quarter := get(base + "&chartId=history-quarters")
+		if quarter.Total != 2 || len(quarter.QuarterCoverage) != 4 || quarter.Period.LastDate != "2026-10-23" {
+			t.Fatalf("unexpected dated cohort: %d rows, period %+v, coverage %+v", quarter.Total, quarter.Period, quarter.QuarterCoverage)
+		}
+		if quarter.QuarterCoverage[1].Value != nil || quarter.QuarterCoverage[1].Cutoff != "" || quarter.QuarterCoverage[3].Value == nil || *quarter.QuarterCoverage[3].Value != 1 {
+			t.Fatalf("the archive cutoff supplied coverage to the service cohort: %+v", quarter.QuarterCoverage)
+		}
+		if quarter.Records[0].Cells[0] != "CI-SERVICE-TORQUE" || quarter.Records[1].Cells[6] != "2026-02-05" || quarter.Records[1].Cells[8] != "2025-12-30" {
+			t.Fatalf("unexpected order, authorization or registration dates: %+v", quarter.Records)
+		}
+		for _, row := range quarter.Records {
+			if row.ID != "certificate:"+row.SourceID || row.Cells[7] != row.SourceID || row.SourceTable != "permohonan_layanan" {
+				t.Fatalf("missing canonical request link: %+v", row)
+			}
+		}
+		for _, chart := range []string{"&group=Bulan&chartType=line", "&group=Bidang", "&chartId=history-year"} {
+			data := get(base + chart)
+			if data.Total != quarter.Total || len(data.Records) != len(quarter.Records) || data.Records[0].ID != quarter.Records[0].ID {
+				t.Fatalf("chart %s did not use the same certificate cohort", chart)
+			}
+		}
+		torque := base + "&subscope=ci-filter&measurement=ci-torque"
+		if data := get(torque + "&customerType=unknown"); data.Total != 1 || data.Records[0].ID != quarter.Records[0].ID || data.Records[0].Cells[4] != "Tidak diketahui" {
+			t.Fatalf("the new certificate acquired a different certificate's customer category: %+v", data.Records)
+		}
+		if get(torque+"&customerType=internal").Total != 0 || get(base+"&customerType=external").Total != 1 {
+			t.Fatal("customer filters do not follow exact certificate attribution")
+		}
+		if archive := get("view=history&field=massa&year=2026&group=Tahun&q=CI-SUBSCOPE"); archive.Total != 3 || archive.Records[0].Cells[6] != "2026-01-30" {
+			t.Fatal("the historical reader lost its original cohort or dates")
+		}
+		if filtered := get(base + "&subscope=unmapped"); filtered.Total != 0 {
+			t.Fatal("the undated certificate entered the dated register")
+		}
+		undated := get("view=services&metric=requests&kind=kalibrasi&field=massa&year=2026&subscope=unmapped&q=CI-SUBSCOPE-ORDER")
+		if undated.Total != 1 {
+			t.Fatalf("expected the undated order in Operasional: %d", undated.Total)
+		}
+		details := map[string]string{}
+		for _, field := range undated.Records[0].Details {
+			details[field.Label] = field.Value
+		}
+		if details["No. Sertifikat Sumber"] != "CI-SUBSCOPE-2" || details["Tanggal Pengesahan Sumber"] != "" {
+			t.Fatal("missing authorization was replaced in order details", details)
+		}
+		for _, format := range []string{"csv", "xlsx"} {
+			res := feedbackTestCall(handler, mrb, "GET", "/api/table-view/export?"+torque+"&customerType=unknown&format="+format+"&exportScope=all", nil)
+			feedbackExpect(t, res, http.StatusOK)
+			var records [][]string
+			var err error
+			if format == "csv" {
+				records, err = csv.NewReader(strings.NewReader(res.Body.String())).ReadAll()
+			} else {
+				book, openErr := excelize.OpenReader(bytes.NewReader(res.Body.Bytes()))
+				if openErr != nil {
+					t.Fatal(openErr)
+				}
+				defer book.Close()
+				records, err = book.GetRows("Data")
+				if err == nil && len(records) == 2 && len(records[1]) > 6 {
+					rawDate, cellErr := book.GetCellValue("Data", "G2", excelize.Options{RawCellValue: true})
+					if cellErr != nil {
+						t.Fatal(cellErr)
+					}
+					serial, parseErr := strconv.ParseFloat(rawDate, 64)
+					if parseErr != nil {
+						t.Fatal(parseErr)
+					}
+					date, dateErr := excelize.ExcelDateToTime(serial, false)
+					if dateErr != nil {
+						t.Fatal(dateErr)
+					}
+					records[1][6] = date.Format("2006-01-02")
+				}
+			}
+			if err != nil || len(records) != 2 || len(records[1]) < 9 || records[1][0] != "CI-SERVICE-TORQUE" || records[1][6] != "2026-10-23" || records[1][7] != quarter.Records[0].SourceID {
+				t.Fatalf("%s export disagrees with filtered register: %v, %v", format, records, err)
+			}
+		}
+		feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+base, nil), http.StatusForbidden)
+		feedbackExpect(t, feedbackTestCall(handler, deputy, "GET", "/api/table-view?"+base+"&directorate=tk", nil), http.StatusForbidden)
+		feedbackExpect(t, feedbackTestCall(handler, feedbackTestSession{}, "GET", "/api/table-view?"+base, nil), http.StatusUnauthorized)
+		feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+strings.Replace(base, "field=massa", "field=panjang", 1), nil), http.StatusBadRequest)
+		exec(`UPDATE permohonan_layanan SET tanggal_pengesahan_sumber='2025-12-31' WHERE batch_impor_id=$1::uuid AND id_sumber='810003'`, batch)
+		combined := strings.Replace(base, "year=2026", "year=0&years=2025,2026&compareYears=1", 1)
+		if data := get(combined + "&chartId=history-quarters"); data.Total != 3 || len(data.Chart.Series) != 2 {
+			t.Fatal("multi-year certificate cohort lost dated orders", data.Total, data.Chart.Series)
+		}
+		exec(`UPDATE permohonan_layanan SET nomor_sertifikat_sumber='CI-SUBSCOPE-0' WHERE batch_impor_id=$1::uuid AND id_sumber='810003'`, batch)
+		feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+base, nil), http.StatusServiceUnavailable)
+	})
 }

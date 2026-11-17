@@ -119,13 +119,17 @@ try {
   await calendar.getByRole("button", { name: /Vacuum Gauge.*100 Torr/ }).click();
   await desktop.getByRole("dialog").getByText("100 Torr", { exact: true }).waitFor();
   await desktop.keyboard.press("Escape");
-  assert.match(await desktop.evaluate(() => document.activeElement.textContent), /100 Torr/);
+  await desktop.getByRole("dialog").waitFor({ state: "hidden" });
+  await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("100 Torr"));
   await calendar.getByRole("button", { name: /Molbloc-L.*4 baris alat/ }).click();
   assert.equal(await desktop.getByRole("dialog").getByRole("listitem").count(), 4);
   await desktop.keyboard.press("Escape");
+  // Closing the dialog restores focus on the next animation frame.
+  await desktop.getByRole("dialog").waitFor({ state: "hidden" });
+  await desktop.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("Molbloc-L"));
   const nextYear = calendar.getByRole("button", { name: "2027, 5 jadwal", exact: true });
-  await nextYear.focus();
-  await desktop.keyboard.press("Enter");
+  await nextYear.press("Enter");
   await desktop.getByRole("heading", { name: "Jadwal 2027", exact: true }).waitFor();
   assert.equal(await nextYear.getAttribute("aria-pressed"), "true");
   assert.equal(await records(desktop).count(), 5);

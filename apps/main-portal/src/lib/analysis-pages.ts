@@ -159,6 +159,18 @@ export function analysisSource(chart: AnalysisOption, lab = "", year = "0", snap
   return { directorate: "mrb", ...chart.source, ...(chart.labs && lab ? { field: lab } : {}), ...(chart.years ? { year } : {}), ...(chart.source.view === "recap" ? { snapshot } : {}) };
 }
 
+export const serviceCertificateMetric = "service-certificates";
+export function isCertificatePage(page: AnalysisPage) {
+  return page.section === "services" && ["certificate-issued", "certificates"].includes(page.slug);
+}
+
+export function certificateAnalysisSource(page: AnalysisPage, source: Record<string, string | number>): Record<string, string | number> {
+  if (isCertificatePage(page) && source.field === "massa" && source.view === "history") {
+    return { ...source, metric: serviceCertificateMetric };
+  }
+  return source;
+}
+
 export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = "") {
   const query = new URLSearchParams({ chart: chart.id });
   if (chart.source.directorate !== undefined) query.set("directorate", String(chart.source.directorate));

@@ -126,6 +126,7 @@ try {
   await desktop.keyboard.press("Escape");
   // Closing the dialog restores focus on the next animation frame.
   await desktop.getByRole("dialog").waitFor({ state: "hidden" });
+  await desktop.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("Molbloc-L"));
   const nextYear = calendar.getByRole("button", { name: "2027, 5 jadwal", exact: true });
   await nextYear.press("Enter");

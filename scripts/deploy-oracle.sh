@@ -49,6 +49,29 @@ sql='SELECT concat_ws(chr(124),(SELECT count(*) FROM permohonan_layanan),(SELECT
 counts() { compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "$1"' sh "$sql"; }
 before="$(counts)"
 printf '%s\n' "$before" > "$receipt/counts-before.txt"
+expected="$before"
+if "$migrate"; then
+  # Only this reviewed one-time projection may add requests. Derive its exact
+  # delta from active evidence, excluding UUIDs already in the common model.
+  # Every other count, and every later migration, retains the equality guard.
+  request_delta_sql=$(cat <<'SQL'
+SELECT CASE WHEN EXISTS (
+ SELECT 1 FROM _prisma_migrations WHERE migration_name='202611170002_project_published_massa'
+ AND finished_at IS NOT NULL AND rolled_back_at IS NULL
+) THEN 0 ELSE (
+ SELECT count(*) FROM sparta_identitas_aktif i JOIN laboratorium l ON l.id=i.laboratorium_id
+ WHERE i.schema_version='V2' AND i.resolution='V2_ONLY' AND l.slug='lab-massa' AND l.kode_direktorat='SNSU_MRB'
+ AND NOT EXISTS(SELECT 1 FROM permohonan_layanan p WHERE p.id=md5('SPARTA:kalibrasi:'||i.source_key)::uuid)
+) END
+SQL
+)
+  request_delta="$(compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "$1"' sh "$request_delta_sql")"
+  [[ "$request_delta" =~ ^[0-9]+$ ]]
+  IFS='|' read -r requests activities documents akip <<< "$before"
+  expected="$((requests + request_delta))|$activities|$documents|$akip"
+  printf '%s\n' "$request_delta" > "$receipt/expected-request-delta.txt"
+fi
+printf '%s\n' "$expected" > "$receipt/counts-expected.txt"
 backup=none
 if "$migrate"; then
   backup="backups/before-$application-$version-$stamp.dump"
@@ -88,7 +111,7 @@ test "$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:310
 test "$(docker inspect -f '{{.Id}}' satusnsu-preview-postgres-1)" = "$database_id"
 after="$(counts)"
 printf '%s\n' "$after" > "$receipt/counts-after.txt"
-test "$before" = "$after"
+test "$expected" = "$after"
 docker inspect --format '{{.Name}} {{.Image}} {{.Config.Image}} {{.State.Health.Status}}' \
   satusnsu-preview-postgres-1 satusnsu-preview-satusnsu-api-1 satusnsu-preview-data-web-1 > "$receipt/runtime.txt"
 trap - ERR

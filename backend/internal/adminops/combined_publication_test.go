@@ -372,4 +372,58 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(protectedBefore, protectedAfter) {
 		t.Fatal("source upgrade changed protected application records", err)
 	}
+	// Verify the actual release guard against the migrated disposable database:
+	// a pending projection adds exactly one missing UUID, then becomes a no-op.
+	deployScript, err := os.ReadFile("../../../scripts/deploy-oracle.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, guardSQL, found := strings.Cut(string(deployScript), "request_delta_sql=$(cat <<'SQL'\n")
+	if !found {
+		t.Fatal("release delta guard missing")
+	}
+	guardSQL, _, found = strings.Cut(guardSQL, "\nSQL\n)")
+	if !found {
+		t.Fatal("release delta guard boundary missing")
+	}
+	guardTx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer guardTx.Rollback(ctx)
+	var delta, countBefore, countAfter int
+	if err = guardTx.QueryRow(ctx, guardSQL).Scan(&delta); err != nil || delta != 0 {
+		t.Fatal("already applied migration must not allow a delta", delta, err)
+	}
+	if _, err = guardTx.Exec(ctx, `DELETE FROM _prisma_migrations WHERE migration_name='202611170002_project_published_massa'`); err != nil {
+		t.Fatal(err)
+	}
+	if err = guardTx.QueryRow(ctx, guardSQL).Scan(&delta); err != nil || delta != 0 {
+		t.Fatal("existing common UUID was counted again", delta, err)
+	}
+	if err = guardTx.QueryRow(ctx, `SELECT count(*) FROM permohonan_layanan`).Scan(&countBefore); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = guardTx.Exec(ctx, `WITH fixture AS (
+ INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi)
+ SELECT p.v2_batch_id,'kalibrasi',999999,'9000000000000000000',
+ jsonb_build_object('id','9000000000000000000','no_order',NULL,'tgl_pendaftaran','2026-11-06','status_tracking_id',3),'VALID'
+ FROM sparta_aktif a JOIN sparta_publikasi p ON p.id=a.publication_id RETURNING id)
+ INSERT INTO sparta_identitas_versi(publication_id,schema_version,source_table,source_key,source_row_id,laboratorium_id,resolution)
+ SELECT a.publication_id,'V2','kalibrasi','9000000000000000000',f.id,l.id,'V2_ONLY'
+ FROM fixture f CROSS JOIN sparta_aktif a CROSS JOIN laboratorium l WHERE a.singleton AND l.slug='lab-massa'`); err != nil {
+		t.Fatal(err)
+	}
+	if err = guardTx.QueryRow(ctx, guardSQL).Scan(&delta); err != nil || delta != 1 {
+		t.Fatal("missing common request must declare exactly one addition", delta, err)
+	}
+	if _, err = guardTx.Exec(ctx, `SELECT sparta_project_massa(publication_id) FROM sparta_aktif WHERE singleton`); err != nil {
+		t.Fatal(err)
+	}
+	if err = guardTx.QueryRow(ctx, `SELECT count(*) FROM permohonan_layanan`).Scan(&countAfter); err != nil || countAfter != countBefore+delta {
+		t.Fatal("release delta differs from actual projection", err)
+	}
+	if err = guardTx.QueryRow(ctx, guardSQL).Scan(&delta); err != nil || delta != 0 {
+		t.Fatal("replayed projection declared an extra request", delta, err)
+	}
 }

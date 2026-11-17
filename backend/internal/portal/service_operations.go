@@ -2,9 +2,10 @@ package portal
 
 import (
 	"errors"
-	"github.com/nvn01/satusnsu/backend/internal/subscope"
 	"net/http"
 	"strconv"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type serviceOperationsReview struct {

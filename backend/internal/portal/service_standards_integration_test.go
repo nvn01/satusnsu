@@ -331,9 +331,9 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 		t.Fatal("operation month population differs from literal source dates", stageData.Total, expected)
 	}
 	file := call(director, "/api/table-view/export?"+stageQuery+"&format=csv", 200)
-	exported, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(file.Body.String(), "\ufeff"))).ReadAll()
-	if err != nil || len(exported) != expected+1 {
-		t.Fatal("operation export lost or duplicated requests", err, len(exported))
+	stageCSV, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(file.Body.String(), "\ufeff"))).ReadAll()
+	if err != nil || len(stageCSV) != expected+1 {
+		t.Fatal("operation export lost or duplicated requests", err, len(stageCSV))
 	}
 	call(tk, "/api/table-view?"+stageQuery, 403)
 	call(pic, "/api/table-view?"+stageQuery, 403)

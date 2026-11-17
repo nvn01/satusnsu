@@ -8,6 +8,11 @@ ALTER TABLE permohonan_layanan
  ADD COLUMN tanggal_persetujuan date,
  ADD COLUMN tanggal_serah_alat date;
 
+-- PostgreSQL expands SELECT * when a view is defined. Refresh its projection
+-- explicitly so readers see the newly added common workflow columns too.
+CREATE OR REPLACE VIEW sparta_permohonan_aktif AS
+ SELECT * FROM permohonan_layanan WHERE sumber<>'SPARTA' OR ada_di_snapshot;
+
 -- Separate projection bindings from the immutable reconciliation verdict. A
 -- V2_ONLY verdict remains truthful even after that order gets a business UUID.
 CREATE TABLE sparta_proyeksi_order (

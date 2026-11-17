@@ -3,11 +3,11 @@ import type { AnalysisOption } from "./analysis-pages.ts";
 export const backlogV2Metric = "backlog-v2";
 const source = { view: "services", metric: backlogV2Metric, field: "massa", chartType: "bar" };
 export const backlogStatusOption: AnalysisOption = {
-  id: "backlog-massa-v2-status", title: "Status pendaftaran Massa · SPARTA V2",
+  id: "backlog-massa-v2-status", title: "Status pendaftaran Massa · SPARTA",
   source, group: "Kelompok Status", fixedLab: "massa", years: true, overview: false,
 };
 export const backlogAgeOption: AnalysisOption = {
-  id: "backlog-massa-v2-age", title: "Umur pendaftaran · Massa · SPARTA V2",
+  id: "backlog-massa-v2-age", title: "Umur pendaftaran · Massa · SPARTA",
   source, group: "Kelompok Umur", fixedLab: "massa", years: true, overview: false,
 };
 

@@ -34,10 +34,10 @@ export default function BacklogMassaInsight({ page, year, unifiedYear }: { page:
   const destination = unifiedYear ? directorDetailPath : analysisDetailPath;
   return (
     <section className={styles.overviewGroup} aria-labelledby="backlog-massa-title">
-      <h2 id="backlog-massa-title">Backlog Massa · SPARTA V2</h2>
+      <h2 id="backlog-massa-title">Backlog Massa · SPARTA</h2>
       {current?.error ? <p className={styles.cohortLabel} role="alert">{current.error} <button type="button" onClick={() => setRevision(value => value + 1)}>Coba lagi</button></p>
         : !current?.data ? <p className={styles.cohortLabel} role="status">Memuat Backlog Massa…</p>
-          : !current.data.source ? <p className={styles.cohortLabel} role="status">Publikasi SPARTA V2 belum tersedia.</p>
+          : !current.data.source ? <p className={styles.cohortLabel} role="status">Publikasi SPARTA belum tersedia.</p>
             : !current.data.orders ? <p className={styles.cohortLabel} role="status">Tidak ada pendaftaran Massa dalam tahun yang dipilih.</p>
               : <BacklogMassaCards review={current.data} statusHref={destination(page, backlogStatusOption, "massa", year)}
                   ageHref={destination(page, backlogAgeOption, "massa", year)} />}
@@ -68,7 +68,7 @@ export function BacklogMassaCards({ review, statusHref, ageHref }: { review: Bac
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{count(value)}</dd></div>)}
         </dl>
         <p className={styles.focusNote}>{count(groups["Batal / ditolak"] ?? 0)} batal atau ditolak{groups["Menunggu konfirmasi"] ? " · " + count(groups["Menunggu konfirmasi"]) + " menunggu konfirmasi" : ""}{groups["Status belum terpetakan"] ? " · " + count(groups["Status belum terpetakan"]) + " status belum terpetakan" : ""}.</p>
-        <p className={styles.focusNote}>Pendaftaran dihitung lewat ID V2. Definisi persentase Backlog Rate menunggu konfirmasi Lab Massa.</p>
+        <p className={styles.focusNote}>Pendaftaran dihitung lewat ID sumber. Definisi persentase Backlog Rate menunggu konfirmasi Lab Massa.</p>
       </InsightWidget>
       <InsightWidget title="Umur sejak daftar" chart={backlogAgeOption.id} href={ageDestination} interactive>
         <label className={styles.backlogAgeFilter}>Cakupan umur
@@ -81,13 +81,13 @@ export function BacklogMassaCards({ review, statusHref, ageHref }: { review: Bac
             <span>{bin.label}</span><div aria-hidden="true"><i style={{ width: bin.count / maximum * 100 + "%", background: "#056992" }} /></div><strong>{count(bin.count)}</strong>
           </div>)}
         </div> : <p className={styles.emptyPreview} role="status">Tidak ada pendaftaran pada cakupan umur ini.</p>}
-        <p className={styles.focusNote + " " + styles.backlogAgeNote}>Acuan umur {sourceDate(source.ageReference)}{source.declaredCutoff ? " · tanggal cutoff sumber" : source.ageReference ? " · tanggal daftar terakhir di publikasi V2" : ""}. Umur dihitung dalam hari kalender.</p>
+        <p className={styles.focusNote + " " + styles.backlogAgeNote}>Acuan umur {sourceDate(source.ageReference)}{source.declaredCutoff ? " · tanggal cutoff sumber" : source.ageReference ? " · tanggal daftar terakhir di publikasi aktif" : ""}. Umur dihitung dalam hari kalender.</p>
       </InsightWidget>
     </div>
     <details className={styles.dataNote + " " + styles.backlogSource}>
       <summary>Sumber dan kelengkapan data</summary>
       <p>{source.file} · Publikasi {source.publicationId} · SHA-256 {source.sha256}</p>
-      <p>{count(source.massaAllYears)} pendaftaran Massa pada publikasi V2{source.undatedMassa ? ", " + count(source.undatedMassa) + " tanpa tanggal daftar valid" : ""}. Pada cakupan terpilih, {count(review.withoutOrderNumber)} tanpa nomor order dan {count(review.withoutProcess)} tanpa baris proses.</p>
+      <p>{count(source.massaAllYears)} pendaftaran Massa pada publikasi aktif{source.undatedMassa ? ", " + count(source.undatedMassa) + " tanpa tanggal daftar valid" : ""}. Pada cakupan terpilih, {count(review.withoutOrderNumber)} tanpa nomor order dan {count(review.withoutProcess)} tanpa baris proses.</p>
       {!!review.delivered && <p>Dari {count(review.delivered)} pendaftaran berstatus diserahkan, {count(review.withoutDeliveryDate)} belum memiliki tanggal serah valid dan {count(review.withoutSignatureDate)} belum memiliki tanggal pengesahan valid.</p>}
     </details>
   </>;

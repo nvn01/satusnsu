@@ -30,7 +30,7 @@ const recordOrderIdentities = `WITH compared AS MATERIALIZED (
 ), v1 AS MATERIALIZED (
  SELECT c.*, r.id AS source_row_id, p.id AS request_id, p.laboratorium_id
  FROM compared c JOIN baris_impor r ON r.batch_impor_id=$3::uuid AND r.lembar_sumber='tb_pendaftarankalibrasi' AND r.nomor_baris_sumber=c.v1_key::integer
- JOIN permohonan_layanan p ON p.sumber='SPARTA' AND p.tabel_sumber=r.lembar_sumber AND p.id_sumber=c.v1_key AND p.batch_impor_id=r.batch_impor_id AND p.ada_di_snapshot
+ JOIN permohonan_layanan p ON p.sumber='SPARTA' AND p.tabel_sumber=r.lembar_sumber AND p.id_sumber=c.v1_key AND p.ada_di_snapshot
  WHERE c.payload->>'applicationId' IS NULL OR c.payload->>'applicationId'=p.id::text
 ), v2 AS (
  SELECT c.*, r.id AS source_row_id, l.id AS laboratorium_id,

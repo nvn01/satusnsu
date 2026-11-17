@@ -32,9 +32,9 @@ test("pilot monitoring remains in the Massa source scope of TAT", () => {
 });
 
 test("the compact monitoring table keeps all three review stages visible", () => {
-  const columns = ["No. Order", "ID kalibrasi V2", "Bidang", "Tanggal Daftar", "No. Sertifikat", "Status SPARTA", "Status Penyeliaan", "Status Kalab", "Status Direktur"].map(label => ({ label, type: "text" }));
+  const columns = ["No. Order", "ID kalibrasi sumber", "Bidang", "Tanggal Daftar", "No. Sertifikat", "Status SPARTA", "Status Penyeliaan", "Status Kalab", "Status Direktur"].map(label => ({ label, type: "text" }));
   const visible = recordTableColumns({ view: "services", metric: "service-standards" }, columns);
-  assert.deepEqual(visible.map(item => columns[item.index].label), ["No. Order", "ID kalibrasi V2", "Tanggal Daftar", "Status Penyeliaan", "Status Kalab", "Status Direktur"]);
+  assert.deepEqual(visible.map(item => columns[item.index].label), ["No. Order", "ID kalibrasi sumber", "Tanggal Daftar", "Status Penyeliaan", "Status Kalab", "Status Direktur"]);
 });
 
 test("V2 target history preserves literal direction and invalid dates", () => {

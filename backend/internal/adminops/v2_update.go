@@ -10,7 +10,8 @@ import (
 )
 
 // A V2 update uses the already published historical core. No V1 upload/file is
-// needed and the canonical V1 projection is never reapplied by this adapter.
+// needed. Reviewed identities update the common service projection after the
+// immutable evidence has been recorded; unrelated history is retained.
 func (h *Handler) buildV2Update(ctx context.Context, tx pgx.Tx, candidate string, source previewBackup, mappingRevision int, emit func(extractedRow) error) (extractionReport, reconciliationComparison, error) {
 	var core previewBackup
 	var batch string
@@ -81,7 +82,7 @@ func compareV2Update(ctx context.Context, tx pgx.Tx, candidate string, report ex
 		rule, severity, message string
 		count                   int
 	}{
-		{"HISTORICAL_CORE_PRESERVED", "INFO", "Data inti historis dan UUID tetap pada baseline yang telah dipublikasikan. Monitoring, tanggal proses, status dan riwayat V2 memakai snapshot baru tanpa menukar tanggal dengan V1.", 1},
+		{"HISTORICAL_CORE_PRESERVED", "INFO", "UUID yang cocok tetap sama. Order Massa baru ditambahkan ke data layanan; status dan tanggal mengikuti backup baru. Riwayat yang tidak ada pada backup baru tetap disimpan.", 1},
 		{"V2_LAB_UNMAPPED", "WARNING", "Order V2 belum memiliki pemetaan lab terverifikasi dan tidak masuk insight lab sampai pemetaannya tersedia.", summary.UnmappedV2Lab},
 		{"SOURCE_CUTOFF_UNKNOWN", "WARNING", "Tanggal unggah/nama file tidak membuktikan cutoff bisnis. Tanggal deklarasi operator disimpan terpisah.", 1},
 	} {
@@ -90,9 +91,9 @@ func compareV2Update(ctx context.Context, tx pgx.Tx, candidate string, report ex
 		}
 	}
 	return map[string]any{"datasets": diffs, "includedRows": report.IncludedRows, "sourceRows": report.Rows,
-		"reconciliation": summary, "v2Extraction": report, "corePolicy": "published_historical_core",
-		"protected":     []string{"data inti historis V1 dan UUID", "akun dan akses", "Sistu dan bukti", "tindak lanjut layanan", "fakta sertifikat workbook", "sumber non-SPARTA"},
-		"affectedPages": []string{"widget TAT Massa dan pembaca monitoring V2", "rincian serta ekspor V2"}}, nil
+		"reconciliation": summary, "v2Extraction": report, "corePolicy": "unified_massa_orders",
+		"protected":     []string{"UUID yang sudah ditautkan", "riwayat di luar backup baru", "akun dan akses", "Sistu dan bukti", "tindak lanjut layanan", "fakta sertifikat workbook", "sumber non-SPARTA"},
+		"affectedPages": []string{"Operasional, Backlog dan TAT Massa", "rincian serta ekspor layanan"}}, nil
 }
 
 func prepareV2Update(ctx context.Context, tx pgx.Tx, c Candidate, action SourceAction) (string, reconciliationComparison, error) {

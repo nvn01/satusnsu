@@ -1045,10 +1045,27 @@ model SpartaPublication {
   active SpartaActive?
   projections SpartaProjectionVersion[]
   orderIdentities SpartaOrderIdentity[]
+  orderProjections SpartaOrderProjection[]
   monitoringObservations SpartaMonitoringObservation[]
   targetActions SpartaAction[] @relation("SpartaActionTarget")
   resultActions SpartaAction[] @relation("SpartaActionResult")
   @@map("sparta_publikasi")
+}
+
+model SpartaOrderProjection {
+  publicationId String @map("publication_id") @db.Uuid
+  sourceTable String @map("source_table") @db.VarChar(96)
+  sourceKey String @map("source_key") @db.VarChar(32)
+  sourceRowId BigInt @map("source_row_id")
+  requestId String @map("permohonan_id") @db.Uuid
+  publication SpartaPublication @relation(fields:[publicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  sourceRow ImportRow @relation(fields:[sourceRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  request PermohonanLayanan @relation(fields:[requestId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([publicationId,sourceTable,sourceKey])
+  @@unique([publicationId,requestId])
+  @@unique([publicationId,sourceRowId])
+  @@index([sourceTable,sourceKey],map:"sparta_order_projection_identity_idx")
+  @@map("sparta_proyeksi_order")
 }
 
 model SpartaOrderIdentity {
@@ -1258,6 +1275,7 @@ model ImportRow {
   spartaOrderIdentities SpartaOrderIdentity[]
   spartaMonitoringSources SpartaMonitoringObservation[] @relation("SpartaMonitoringSource")
   spartaMonitoringStandards SpartaMonitoringObservation[] @relation("SpartaMonitoringStandard")
+  spartaOrderProjections SpartaOrderProjection[]
 
   akipVersions AkipRecordVersion[]
   akipCandidates AkipImportCandidate[]
@@ -1336,8 +1354,14 @@ model PermohonanLayanan {
   nomorSeri           String?   @map("nomor_seri")
   parameter           String?
   statusSumber        String?   @map("status_sumber")
+  kodeStatusSumber    String?   @map("kode_status_sumber") @db.VarChar(32)
   statusAnalitik      String?   @map("status_analitik") @db.VarChar(32)
   tanggalDaftar       DateTime? @map("tanggal_daftar") @db.Date
+  tanggalKonfirmasiPendaftaran DateTime? @map("tanggal_konfirmasi_pendaftaran") @db.Date
+  tanggalPenyeliaan DateTime? @map("tanggal_penyeliaan") @db.Date
+  tanggalDraftSertifikat DateTime? @map("tanggal_draft_sertifikat") @db.Date
+  tanggalPersetujuan DateTime? @map("tanggal_persetujuan") @db.Date
+  tanggalSerahAlat DateTime? @map("tanggal_serah_alat") @db.Date
   tanggalPengesahanSumber DateTime? @map("tanggal_pengesahan_sumber") @db.Date
   tanggalTerimaUpk    DateTime? @map("tanggal_terima_upk") @db.Date
   tanggalTerimaLab    DateTime? @map("tanggal_terima_lab") @db.Date
@@ -1363,6 +1387,7 @@ model PermohonanLayanan {
   sertifikat     CertificateFact?
   rincian        RincianLayanan[]
   spartaOrderIdentities SpartaOrderIdentity[]
+  spartaOrderProjections SpartaOrderProjection[]
 
   @@unique([sumber, idSumber])
   @@index([laboratoriumId, tanggalDaftar])

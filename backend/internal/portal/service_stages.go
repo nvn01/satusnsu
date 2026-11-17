@@ -109,17 +109,22 @@ func (api *spartaAPI) serviceStageTable(r *http.Request) (*tableData, int, error
 	}
 	rows, err := api.db.Query(r.Context(), `SELECT p.id::text,p.id_sumber,COALESCE(p.nomor_pesanan,''),COALESCE(p.bidang_sumber,''),
 	 COALESCE(p.tanggal_daftar::text,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),COALESCE(p.status_sumber,''),
-	 jsonb_object_agg(k,COALESCE(raw.data_mentah->>k,''))
+	 (SELECT jsonb_object_agg(k,COALESCE(dates.value->>k,'')) FROM unnest(ARRAY[
+	 'attr_diterima_upk','attr_diterima_lab','attr_dicek_lab','attr_mulai_pengukuran',
+	 'attr_selesai_pengukuran','attr_selesai_laporan','attr_verifikasi','attr_persetujuan','attr_pengesahan',
+	 'attr_alat_dapat_diambil','attr_alat_sudah_diambil']) k)
 	 FROM sparta_permohonan_aktif p JOIN laboratorium l ON l.id=p.laboratorium_id
-	 JOIN baris_impor raw ON raw.batch_impor_id=p.batch_impor_id AND raw.lembar_sumber=p.tabel_sumber
+	 LEFT JOIN baris_impor raw ON raw.batch_impor_id=p.batch_impor_id AND raw.lembar_sumber=p.tabel_sumber
 	 AND raw.nomor_baris_sumber=CASE WHEN p.id_sumber~'^[0-9]+$' THEN p.id_sumber::int END
 	 AND raw.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
-	 CROSS JOIN unnest(ARRAY['attr_diterima_upk','attr_diterima_lab','attr_dicek_lab','attr_mulai_pengukuran',
-	 'attr_selesai_pengukuran','attr_selesai_laporan','attr_verifikasi','attr_persetujuan','attr_pengesahan',
-	 'attr_alat_dapat_diambil','attr_alat_sudah_diambil']) k
-	 WHERE NOT p.dihapus_di_sumber AND p.tabel_sumber='tb_pendaftarankalibrasi' AND p.jenis_layanan='kalibrasi'
+	 CROSS JOIN LATERAL (SELECT CASE WHEN p.kode_status_sumber IS NOT NULL THEN jsonb_build_object(
+	 'attr_diterima_upk',p.tanggal_terima_upk::text,'attr_diterima_lab',p.tanggal_terima_lab::text,
+	 'attr_mulai_pengukuran',p.tanggal_mulai_pengukuran::text,'attr_selesai_pengukuran',p.tanggal_selesai_pengukuran::text,
+	 'attr_selesai_laporan',p.tanggal_selesai_laporan::text,'attr_verifikasi',p.tanggal_verifikasi::text,
+	 'attr_persetujuan',p.tanggal_persetujuan::text,'attr_pengesahan',p.tanggal_pengesahan_sumber::text)
+	 ELSE raw.data_mentah END AS value) dates
+	 WHERE NOT p.dihapus_di_sumber AND p.jenis_layanan='kalibrasi'
 	 AND ($1='' OR l.kode_direktorat::text=$1) AND ($2=0 OR EXTRACT(year FROM p.tanggal_daftar)::int=$2)
-	 GROUP BY p.id,p.id_sumber,p.nomor_pesanan,p.bidang_sumber,p.tanggal_daftar,p.nama_alat,p.nama_pemilik,p.status_sumber
 	 ORDER BY p.id`, directorateScope(r.Context()), year)
 	if err != nil {
 		return nil, 503, errors.New("Tanggal tahapan SPARTA belum dapat dimuat")
@@ -153,8 +158,8 @@ func buildServiceStageTable(items []serviceStageRequest, phase servicePhaseDefin
 		{"Status SPARTA", "text"}, {"Pelanggan", "text"},
 	}, []string{"Kelengkapan tanggal", "Bidang", "Status SPARTA", "Bulan"})
 	data.DateCol = 3
-	data.SourceLabel = "SPARTA · tb_pendaftarankalibrasi · parameter tanggal asli"
-	data.GrainNote = "Satu baris adalah satu ID pendaftaran alat. Tahun mengikuti tanggal pendaftaran. Durasi adalah selisih hari kalender antara dua parameter tanggal sumber, bukan jam kerja, SLA, penyebab atau keterlambatan seseorang. Tanggal kosong/tidak valid/terbalik tidak diganti nol. Semua literal parameter disertakan pada rincian. Standar peran memerlukan satuan hari dan pemetaan peran-ke-parameter yang terkonfirmasi sebelum evaluasi SLA."
+	data.SourceLabel = "SPARTA · tanggal tahapan layanan"
+	data.GrainNote = "Satu baris adalah satu order di aplikasi. Tahun mengikuti tanggal pendaftaran. Durasi memakai hari kalender antara dua tanggal tahap, bukan jam kerja, SLA atau penyebab keterlambatan. Tanggal kosong/tidak valid/terbalik tidak diganti nol. Tahap yang belum punya padanan tanggal terverifikasi tetap kosong. Standar peran memerlukan satuan hari dan pemetaan peran-ke-parameter yang terkonfirmasi sebelum evaluasi SLA."
 	seen := map[string]bool{}
 	for _, item := range items {
 		if seen[item.ID] {

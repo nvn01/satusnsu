@@ -98,7 +98,7 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 		return nil, 403, errors.New("Pilot Massa berada di luar cakupan TK")
 	}
 	if q.Get("subscope") != "" || q.Get("measurement") != "" || q.Get("customerType") != "" {
-		return nil, 400, errors.New("Monitoring V2 belum mendukung filter sublingkup, pengukuran atau jenis pelanggan")
+		return nil, 400, errors.New("Monitoring belum mendukung filter sublingkup, pengukuran atau jenis pelanggan")
 	}
 	cohort := q.Get("cohort")
 	if cohort == "" {
@@ -160,7 +160,7 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
  ORDER BY h.data_mentah->>'tgl_perubahan',length(h.id_sumber_teks),h.id_sumber_teks) events
  FROM baris_impor h WHERE h.batch_impor_id=$1::uuid AND h.lembar_sumber='kalibrasi_riwayat_ubah_target'
  GROUP BY h.data_mentah->>'kalibrasi_id')
- SELECT i.source_key,COALESCE(i.permohonan_id::text,''),
+ SELECT i.source_key,COALESCE(binding.permohonan_id::text,i.permohonan_id::text,''),
  raw.data_mentah,COALESCE(t.data_mentah,'{}'::jsonb),COALESCE(s.data_mentah->>'no_sertifikat',''),
  COALESCE(NULLIF(st.data_mentah->>'status_kalab',''),st.data_mentah->>'status_upk',''),
  COALESCE((SELECT jsonb_agg(jsonb_build_object('sourceId',m.source_key,'stage',m.stage_source_key,
@@ -168,6 +168,7 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
  FROM sparta_monitoring_aktif m WHERE m.order_source_key=i.source_key),'[]'::jsonb),
  COALESCE(history.events,'[]'::jsonb)
  FROM sparta_identitas_aktif i JOIN baris_impor raw ON raw.id=i.source_row_id
+ LEFT JOIN sparta_proyeksi_order binding ON binding.publication_id=i.publication_id AND binding.source_table=i.source_table AND binding.source_key=i.source_key
  JOIN laboratorium l ON l.id=i.laboratorium_id AND l.slug='lab-massa' AND l.kode_direktorat='SNSU_MRB'
  LEFT JOIN history ON history.order_key=i.source_key
  LEFT JOIN baris_impor t ON t.batch_impor_id=raw.batch_impor_id AND t.lembar_sumber='kalibrasi_pelaksanaan' AND t.id_sumber_teks=i.source_key
@@ -247,23 +248,23 @@ func serviceStandardScalar(raw json.RawMessage) (string, error) {
 }
 
 func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serviceStandardDefinition, source *serviceStandardSource, cohort string) *tableData {
-	columns := []tableColumn{{"No. Order", "text"}, {"ID kalibrasi V2", "text"}, {"Bidang", "text"},
+	columns := []tableColumn{{"No. Order", "text"}, {"ID kalibrasi sumber", "text"}, {"Bidang", "text"},
 		{"Tanggal Daftar", "date"}, {"No. Sertifikat", "text"}, {"Status SPARTA", "text"}, {"Kelengkapan monitoring review", "text"}}
 	groups := []string{"Kelengkapan monitoring review", "Status SPARTA", "Bulan"}
 	for _, stage := range definitions {
 		columns = append(columns, tableColumn{"Status " + stage.Label, "text"}, tableColumn{stage.Label + " · target", "number"},
-			tableColumn{stage.Label + " · realisasi", "number"}, tableColumn{stage.Label + " · ID monitoring V2", "text"})
+			tableColumn{stage.Label + " · realisasi", "number"}, tableColumn{stage.Label + " · ID monitoring", "text"})
 		groups = append(groups, "Status "+stage.Label)
 	}
 	for _, milestone := range serviceStandardDates {
 		columns = append(columns, tableColumn{"Tanggal " + milestone.Label, "date"})
 	}
 	columns = append(columns, tableColumn{"Tahap terlambat", "text"}, tableColumn{"Hasil target akhir", "text"},
-		tableColumn{"Jumlah perubahan target V2", "number"}, tableColumn{"Riwayat target V2", "text"})
-	data := newExplorationTable("Standar Layanan · Massa · SPARTA V2", "Tanggal Daftar", columns, groups)
+		tableColumn{"Jumlah perubahan target", "number"}, tableColumn{"Riwayat target", "text"})
+	data := newExplorationTable("Standar Layanan · Massa · SPARTA", "Tanggal Daftar", columns, groups)
 	data.DateCol = 3
-	data.SourceLabel = "SPARTA V2 · monitoring layanan yang dipublikasikan"
-	data.GrainNote = "Satu baris adalah satu ID kalibrasi V2, termasuk order khusus V2. Tahun dan rentang pilot mengikuti tanggal pendaftaran V2. Target, realisasi dan status mengikuti monitoring SPARTA. Monitoring yang belum tercatat tetap kosong, realisasi nol tetap nol. Satuan dan kalender perhitungan mengikuti sumber dan belum dikonfirmasi sebagai SLA resmi atau durasi per putaran revisi."
+	data.SourceLabel = "SPARTA · monitoring layanan yang dipublikasikan"
+	data.GrainNote = "Satu baris adalah satu ID kalibrasi sumber, termasuk order yang baru masuk ke aplikasi. Tahun dan rentang pilot mengikuti tanggal pendaftaran. Target, realisasi dan status mengikuti monitoring SPARTA. Monitoring yang belum tercatat tetap kosong, realisasi nol tetap nol. Satuan dan kalender perhitungan mengikuti sumber dan belum dikonfirmasi sebagai SLA resmi atau durasi per putaran revisi."
 	if source != nil {
 		data.SourceLabel += " · " + source.File
 	}
@@ -300,13 +301,13 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 			}
 		}
 		cells := []any{order.Order, order.SourceID, "Massa", order.Registered, order.Certificate, order.SourceStatus, quality}
-		extras := map[string]string{"ID status tracking V2": order.StatusCode, "Versi sumber": "SPARTA V2"}
+		extras := map[string]string{"Kode status sumber": order.StatusCode, "Versi sumber": "SPARTA"}
 		if order.ApplicationID != "" {
 			extras["ID Permohonan tertaut"] = order.ApplicationID
 		}
 		if source != nil {
-			extras["Publikasi aktif"], extras["Publikasi bukti"], extras["Batch V2"] = source.PublicationID, source.EvidencePublicationID, source.BatchID
-			extras["Berkas sumber"], extras["Checksum sumber V2"] = source.File, source.Checksum
+			extras["Publikasi aktif"], extras["Publikasi bukti"], extras["Batch sumber"] = source.PublicationID, source.EvidencePublicationID, source.BatchID
+			extras["Berkas sumber"], extras["Checksum sumber"] = source.File, source.Checksum
 		}
 		for _, stage := range definitions {
 			status := "Monitoring belum tercatat"
@@ -317,15 +318,15 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 			}
 			cells = append(cells, status, target, actual, key)
 			extras[stage.Label+" · standar sumber"] = stage.MasterLabel
-			extras[stage.Label+" · ID standar V2"] = stage.ID
+			extras[stage.Label+" · ID standar sumber"] = stage.ID
 		}
 		for _, milestone := range serviceStandardDates {
 			cells = append(cells, tableDay(order.Milestones[milestone.Field]))
 			extras[milestone.Field+" (literal sumber)"] = order.Milestones[milestone.Field]
 		}
 		cells = append(cells, serviceStandardLateLabels(order), serviceStandardFinalResult(order), len(order.TargetChanges), serviceStandardTargetHistory(order))
-		extras["Tahap pemicu perubahan target"] = "Tidak tercatat pada riwayat V2"
-		extras["Cara membaca keterlambatan"] = "Status tahap mengikuti monitoring V2. Satu order bisa terlambat pada beberapa tahap. Riwayat target bukan bukti tahap penyebab atau tanggung jawab petugas."
+		extras["Tahap pemicu perubahan target"] = "Tidak tercatat pada riwayat sumber"
+		extras["Cara membaca keterlambatan"] = "Status tahap mengikuti monitoring. Satu order bisa terlambat pada beberapa tahap. Riwayat target bukan bukti tahap penyebab atau tanggung jawab petugas."
 		addExplorationRow(data, "v2:"+order.SourceID, "kalibrasi", order.SourceID, order.Registered, cells, extras)
 		data.Records[len(data.Records)-1].ServiceStandards = &order
 	}

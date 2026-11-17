@@ -37,6 +37,7 @@ type serviceBacklogSource struct {
 
 type serviceBacklogOrder struct {
 	id, number, registered, code, status, signed, handed string
+	applicationID                                        string
 	hasProcess                                           bool
 }
 
@@ -76,11 +77,13 @@ SELECT p.id::text,p.revision,p.nama_berkas_asli,p.checksum_berkas,COALESCE(p.dec
  COALESCE(i.source_key,''),COALESCE(raw.data_mentah->>'no_order',''),
  COALESCE(raw.data_mentah->>'tgl_pendaftaran',''),COALESCE(raw.data_mentah->>'status_tracking_id',''),
  COALESCE(NULLIF(st.data_mentah->>'status_kalab',''),st.data_mentah->>'status_upk',''),
- COALESCE(t.data_mentah->>'tgl_pengesahan',''),COALESCE(t.data_mentah->>'tgl_serah_alat',''),t.id IS NOT NULL
+ COALESCE(t.data_mentah->>'tgl_pengesahan',''),COALESCE(t.data_mentah->>'tgl_serah_alat',''),t.id IS NOT NULL,
+ COALESCE(binding.permohonan_id::text,i.permohonan_id::text,'')
 FROM snapshot p CROSS JOIN boundary
 LEFT JOIN sparta_identitas_aktif i ON i.active_publication_id=p.id AND i.schema_version='V2'
  AND i.laboratorium_id IN (SELECT id FROM laboratorium WHERE slug='lab-massa' AND kode_direktorat='SNSU_MRB')
 LEFT JOIN baris_impor raw ON raw.id=i.source_row_id AND raw.batch_impor_id=p.v2_batch_id
+LEFT JOIN sparta_proyeksi_order binding ON binding.publication_id=i.publication_id AND binding.source_table=i.source_table AND binding.source_key=i.source_key
 LEFT JOIN baris_impor t ON t.batch_impor_id=p.v2_batch_id AND t.lembar_sumber='kalibrasi_pelaksanaan' AND t.id_sumber_teks=i.source_key
 LEFT JOIN baris_impor st ON st.batch_impor_id=p.v2_batch_id AND st.lembar_sumber='status_tracking'
  AND st.id_sumber_teks=raw.data_mentah->>'status_tracking_id'
@@ -114,7 +117,7 @@ func (api *spartaAPI) serviceBacklogTable(r *http.Request, year int, field strin
 		var provenance serviceBacklogSource
 		var order serviceBacklogOrder
 		err := rows.Scan(&provenance.PublicationID, &provenance.Revision, &provenance.File, &provenance.Checksum, &provenance.DeclaredCutoff, &provenance.ObservedLatest,
-			&order.id, &order.number, &order.registered, &order.code, &order.status, &order.signed, &order.handed, &order.hasProcess)
+			&order.id, &order.number, &order.registered, &order.code, &order.status, &order.signed, &order.handed, &order.hasProcess, &order.applicationID)
 		if err != nil {
 			return nil, 503, errors.New("Snapshot Backlog Massa belum dapat dibaca")
 		}
@@ -173,15 +176,15 @@ func backlogDay(value string) string {
 }
 
 func buildServiceBacklogTable(orders []serviceBacklogOrder, source *serviceBacklogSource, year int, years, scope string) *tableData {
-	data := newExplorationTable("Backlog Massa · SPARTA V2", "Tanggal daftar", []tableColumn{
-		{"No. Order", "text"}, {"ID Pendaftaran V2", "text"}, {"Kode Status", "text"}, {"Status SPARTA", "text"},
+	data := newExplorationTable("Backlog Massa · SPARTA", "Tanggal daftar", []tableColumn{
+		{"No. Order", "text"}, {"ID Pendaftaran", "text"}, {"Kode Status", "text"}, {"Status SPARTA", "text"},
 		{backlogStatusGroup, "text"}, {"Tanggal Daftar", "date"}, {backlogAgeColumn, "number"},
 		{"Tanggal Pengesahan", "date"}, {"Tanggal Serah Alat", "date"},
 	}, []string{backlogStatusGroup, "Status SPARTA", "Kode Status", backlogAgeGroup})
 	data.DateCol = 5
 	data.ServiceBacklogReview = &serviceBacklogReview{}
-	data.SourceLabel = "SPARTA V2 · Lab Massa"
-	data.GrainNote = "Satu ID pendaftaran V2 per baris. Status dalam proses memakai kode 3 dan 5–12. Umur adalah selisih sejak tanggal daftar dalam hari kalender. Definisi persentase Backlog Rate menunggu konfirmasi Lab Massa."
+	data.SourceLabel = "SPARTA · Lab Massa"
+	data.GrainNote = "Satu pendaftaran pada backup terbaru per baris. Status dalam proses memakai kode 3 dan 5–12. Umur adalah selisih sejak tanggal daftar dalam hari kalender. Definisi persentase Backlog Rate menunggu konfirmasi Lab Massa."
 	if source == nil {
 		data.ServiceBacklogReview = summarizeServiceBacklog(data)
 		return data
@@ -199,7 +202,7 @@ func buildServiceBacklogTable(orders []serviceBacklogOrder, source *serviceBackl
 		data.GrainNote += " Acuan umur " + source.AgeReference + "."
 	}
 	if source.DeclaredCutoff == "" {
-		data.GrainNote += " Cutoff resmi belum tercatat. Acuan umur mengikuti tanggal daftar terakhir pada publikasi V2."
+		data.GrainNote += " Cutoff resmi belum tercatat. Acuan umur mengikuti tanggal daftar terakhir pada publikasi aktif."
 	}
 	data.SourceLabel += " · " + source.File
 	selected := map[string]bool{}
@@ -244,8 +247,8 @@ func buildServiceBacklogTable(orders []serviceBacklogOrder, source *serviceBackl
 		}
 		addExplorationRow(data, "backlog-v2:"+source.PublicationID+":"+order.id, "kalibrasi", order.id, day,
 			[]any{order.number, order.id, order.code, status, group, order.registered, age, order.signed, order.handed},
-			map[string]string{backlogAgeGroup: ageLabel, "Catatan proses V2": process,
-				"Versi sumber": "SPARTA V2", "Publikasi sumber": source.PublicationID, "Revisi publikasi": strconv.Itoa(source.Revision),
+			map[string]string{backlogAgeGroup: ageLabel, "Catatan proses": process, "ID Permohonan": order.applicationID,
+				"Versi sumber": "SPARTA", "Publikasi sumber": source.PublicationID, "Revisi publikasi": strconv.Itoa(source.Revision),
 				"Berkas sumber": source.File, "SHA-256 sumber": source.Checksum, "Acuan umur": source.AgeReference, "Cutoff resmi": source.DeclaredCutoff})
 	}
 	data.ServiceBacklogReview = summarizeServiceBacklog(data)
@@ -266,7 +269,7 @@ func summarizeServiceBacklog(data *tableData) *serviceBacklogReview {
 		if strings.TrimSpace(row.Groups["No. Order"]) == "" {
 			review.WithoutOrderNumber++
 		}
-		if row.Groups["Catatan proses V2"] == "Belum tersedia" {
+		if row.Groups["Catatan proses"] == "Belum tersedia" {
 			review.WithoutProcess++
 		}
 		if row.Groups["Kode Status"] == "16" {

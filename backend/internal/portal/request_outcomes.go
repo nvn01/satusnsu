@@ -25,6 +25,7 @@ type requestOutcome struct {
 	Registered, Confirmation, LabCancelled, CustomerCancelled      string
 	AcceptanceReason, CancellationReason, Certificate              string
 	SourceFile, SourceCutoff                                       string
+	SourceTable, LiteralStatus                                     string
 	Deleted, PublishedCertificate                                  bool
 }
 
@@ -86,19 +87,31 @@ func outcomeConflicts(p requestOutcome) string {
 
 func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcome, error) {
 	return cachedReportSource(ctx, "request-outcomes", func() ([]requestOutcome, error) {
-		rows, err := api.db.Query(ctx, `SELECT p.id::text,p.id_sumber,COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,''),
- COALESCE(p.nomor_pesanan,''),COALESCE(p.nama_alat,''),COALESCE(p.parameter,''),COALESCE(p.status_sumber,''),COALESCE(p.status_analitik,''),
- COALESCE(r.data_mentah->>'attr_status_detail',''),COALESCE(r.data_mentah->>'attr_konfirmasi_penerimaan',''),COALESCE(p.tanggal_daftar::text,''),
- COALESCE(r.data_mentah->>'attr_konfirmasi',''),COALESCE(r.data_mentah->>'attr_tglbatalorderlab',''),COALESCE(r.data_mentah->>'attr_batal',''),
- COALESCE(r.data_mentah->>'attr_konfirmasi_penerimaan_alasan',''),COALESCE(r.data_mentah->>'attr_keterangan_batal',''),COALESCE(p.nomor_sertifikat_sumber,''),
- b.nama_berkas_asli,COALESCE(b.tanggal_data_sumber::text,''),EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id)
+		rows, err := api.db.Query(ctx, `SELECT p.id::text,COALESCE(binding.source_key,p.id_sumber),COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,''),
+ COALESCE(p.nomor_pesanan,''),COALESCE(p.nama_alat,''),COALESCE(p.parameter,''),
+ CASE p.kode_status_sumber WHEN '2' THEN 'Order dibatalkan Pelanggan' WHEN '4' THEN 'Pendaftaran ditolak' WHEN '14' THEN 'Order dibatalkan' ELSE COALESCE(p.status_sumber,'') END,COALESCE(p.status_analitik,''),
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_status_detail','') ELSE '' END,
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_konfirmasi_penerimaan','') ELSE '' END,COALESCE(p.tanggal_daftar::text,''),
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_konfirmasi','') ELSE COALESCE(p.tanggal_konfirmasi_pendaftaran::text,'') END,
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_tglbatalorderlab','') ELSE '' END,
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_batal','') ELSE '' END,
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_konfirmasi_penerimaan_alasan','') ELSE '' END,
+ CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_keterangan_batal','') ELSE '' END,COALESCE(p.nomor_sertifikat_sumber,''),
+ COALESCE(current_batch.nama_berkas_asli,b.nama_berkas_asli),
+ CASE WHEN binding.permohonan_id IS NOT NULL THEN COALESCE(publication.declared_source_date::text,'') ELSE COALESCE(b.tanggal_data_sumber::text,'') END,
+ EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id),COALESCE(binding.source_table,p.tabel_sumber,''),COALESCE(p.status_sumber,'')
  FROM sparta_permohonan_aktif p JOIN batch_impor b ON b.id=p.batch_impor_id
  LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
  LEFT JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id AND r.lembar_sumber=p.tabel_sumber
- AND r.nomor_baris_sumber=p.id_sumber::int AND r.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
- WHERE p.sumber='SPARTA' AND p.jenis_layanan='kalibrasi' AND p.tabel_sumber='tb_pendaftarankalibrasi'
+ AND r.nomor_baris_sumber=CASE WHEN p.id_sumber~'^[0-9]+$' THEN p.id_sumber::int END AND r.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
+ LEFT JOIN sparta_aktif active ON active.singleton
+ LEFT JOIN sparta_publikasi publication ON publication.id=active.publication_id
+ LEFT JOIN sparta_proyeksi_order binding ON binding.publication_id=COALESCE(publication.evidence_origin_id,publication.id) AND binding.permohonan_id=p.id
+ LEFT JOIN baris_impor current_row ON current_row.id=binding.source_row_id
+ LEFT JOIN batch_impor current_batch ON current_batch.id=current_row.batch_impor_id
+ WHERE p.sumber='SPARTA' AND p.jenis_layanan='kalibrasi'
  AND NOT p.dihapus_di_sumber AND COALESCE(r.data_mentah->>'attr_hapus','')<>'hapus'
- AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id_sumber::bigint`, directorateScope(ctx))
+ AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY length(p.id_sumber),p.id_sumber`, directorateScope(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +119,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
 		items := []requestOutcome{}
 		for rows.Next() {
 			var p requestOutcome
-			if err := rows.Scan(&p.ID, &p.SourceID, &p.Field, &p.Directorate, &p.Order, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.DetailStatus, &p.AcceptanceCode, &p.Registered, &p.Confirmation, &p.LabCancelled, &p.CustomerCancelled, &p.AcceptanceReason, &p.CancellationReason, &p.Certificate, &p.SourceFile, &p.SourceCutoff, &p.PublishedCertificate); err != nil {
+			if err := rows.Scan(&p.ID, &p.SourceID, &p.Field, &p.Directorate, &p.Order, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.DetailStatus, &p.AcceptanceCode, &p.Registered, &p.Confirmation, &p.LabCancelled, &p.CustomerCancelled, &p.AcceptanceReason, &p.CancellationReason, &p.Certificate, &p.SourceFile, &p.SourceCutoff, &p.PublishedCertificate, &p.SourceTable, &p.LiteralStatus); err != nil {
 				return nil, err
 			}
 			items = append(items, p)
@@ -158,6 +171,9 @@ func buildRequestOutcomesForYears(items []requestOutcome, scope string, selected
 		if status == "Pendaftaran ditolak" {
 			reason, reasonField = outcomeText(p.AcceptanceReason), "attr_konfirmasi_penerimaan_alasan"
 		}
+		if p.SourceTable == "kalibrasi" {
+			reasonField = "Belum tersedia pada sumber yang dipublikasikan"
+		}
 		tags := outcomeReasonTags(reason)
 		shownReason := reason
 		if shownReason == "" {
@@ -180,9 +196,16 @@ func buildRequestOutcomesForYears(items []requestOutcome, scope string, selected
 			}
 			return "Belum tersedia"
 		}
-		addExplorationRow(data, "request-outcome:"+p.ID, "tb_pendaftarankalibrasi", p.SourceID, registered, []any{p.SourceID, p.Order, explorationLabName(p.Field), p.Instrument, status, shownReason, strings.Join(tags, "; "), registered, outcomeActorUnknown, outcomeConflicts(p)}, map[string]string{
+		sourceTable, literalStatus := p.SourceTable, p.LiteralStatus
+		if sourceTable == "" {
+			sourceTable = "tb_pendaftarankalibrasi"
+		}
+		if literalStatus == "" && p.SourceTable == "" {
+			literalStatus = p.Status
+		}
+		addExplorationRow(data, "request-outcome:"+p.ID, sourceTable, p.SourceID, registered, []any{p.SourceID, p.Order, explorationLabName(p.Field), p.Instrument, status, shownReason, strings.Join(tags, "; "), registered, outcomeActorUnknown, outcomeConflicts(p)}, map[string]string{
 			"ID Permohonan": p.ID, "ID sumber": p.SourceID, "Direktorat": p.Directorate, "Tahun Pendaftaran": yearLabel, "Parameter": p.Parameter,
-			"Status detail sumber": p.DetailStatus, "Kode penerimaan sumber": p.AcceptanceCode, "Status analitik tersimpan": p.AnalyticalStatus,
+			"Status utama sumber": literalStatus, "Status detail sumber": p.DetailStatus, "Kode penerimaan sumber": p.AcceptanceCode, "Status analitik tersimpan": p.AnalyticalStatus,
 			"Tanggal konfirmasi sumber": displayDate(p.Confirmation), "Tanggal pembatalan lab": displayDate(p.LabCancelled), "Tanggal pembatalan pelanggan (sumber)": displayDate(p.CustomerCancelled),
 			"Catatan penerimaan sebelumnya": outcomeText(p.AcceptanceReason), "Catatan pembatalan sumber": outcomeText(p.CancellationReason), "Field alasan utama": reasonField,
 			"Nomor sertifikat sumber": p.Certificate, "Fakta sertifikat terbit tercatat": strconv.FormatBool(p.PublishedCertificate), "Berkas sumber": p.SourceFile, "Cutoff resmi sumber": cutoff,

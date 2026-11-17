@@ -7,6 +7,21 @@ import (
 	"testing"
 )
 
+func TestCommonOutcomeKeepsActualSourceAndLiteralStatus(t *testing.T) {
+	request := outcomeFixture("new", "Order dibatalkan Pelanggan")
+	request.SourceTable, request.LiteralStatus = "kalibrasi", "Pendaftaran dibatalkan pelanggan"
+	request.AcceptanceReason, request.CancellationReason = "", ""
+	data := buildRequestOutcomes([]requestOutcome{request}, "SNSU_MRB", 2026, "")
+	if len(data.Records) != 1 || data.Records[0].SourceTable != "kalibrasi" || data.Records[0].Groups["Status utama sumber"] != request.LiteralStatus || data.Records[0].Groups["Field alasan utama"] != "Belum tersedia pada sumber yang dipublikasikan" {
+		t.Fatal("common outcome invented historical provenance or lost its literal status", data.Records)
+	}
+	request.LiteralStatus = ""
+	data = buildRequestOutcomes([]requestOutcome{request}, "SNSU_MRB", 2026, "")
+	if data.Records[0].Groups["Status utama sumber"] != "" {
+		t.Fatal("an unknown literal status was filled with a classification label")
+	}
+}
+
 func TestRequestOutcomeWorkbookRecalculatesLiteralReasonCounts(t *testing.T) {
 	multi := outcomeFixture("multi", "Order dibatalkan Lab")
 	multi.CancellationReason = "Standar rusak sehingga lab tidak memiliki kemampuan"

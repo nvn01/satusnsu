@@ -48,7 +48,7 @@ export default function ServiceStandardDelays({ query, review, initialStage = ""
     finally { setExporting(false); }
   }
   return <article className={styles.widget} aria-labelledby={titleId} data-order-delays>
-    <header className={styles.heading}><div><p className={styles.eyebrow}>TELUSURI ORDER</p><h3 id={titleId}>Keterlambatan per order</h3><p>Tahap yang melewati target menurut monitoring SPARTA V2.</p></div><span className={styles.scope}>Lab Massa</span></header>
+    <header className={styles.heading}><div><p className={styles.eyebrow}>TELUSURI ORDER</p><h3 id={titleId}>Keterlambatan per order</h3><p>Tahap yang melewati target menurut monitoring SPARTA.</p></div><span className={styles.scope}>Lab Massa</span></header>
     {delay && <dl className={styles.metrics} aria-label="Ringkasan keterlambatan pada cakupan data">
       <div><dt>Order dengan tahap terlambat</dt><dd>{count(delay.lateOrders)}<small> / {count(review.orders)}</small></dd></div>
       <div><dt>Disahkan setelah target akhir</dt><dd>{count(delay.finalLateOrders)}<small> / {count(delay.finalLateOrders + delay.finalWithinOrders)} dinilai</small></dd></div>
@@ -56,7 +56,7 @@ export default function ServiceStandardDelays({ query, review, initialStage = ""
     </dl>}
     <p className={styles.note}>Satu order bisa terlambat pada beberapa tahap, lalu tetap selesai sesuai target akhir. {delay ? `${count(delay.finalUnknownOrders)} order belum punya pasangan tanggal untuk penilaian akhir.${delay.finalInvalidOrders ? ` ${count(delay.finalInvalidOrders)} order memiliki tanggal yang perlu diperiksa.` : ""}` : ""}</p>
     <div className={styles.filters}>
-      <label className={styles.search}>Cari order<input type="search" maxLength={120} placeholder="Nomor order, sertifikat atau ID V2" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
+      <label className={styles.search}>Cari order<input type="search" maxLength={120} placeholder="Nomor order, sertifikat atau ID sumber" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
       <label>Tampilkan<select value={view} onChange={event => { setView(event.target.value); setPage(1); }}>
         <option value="late">Ada tahap terlambat</option><option value="all">Semua order</option><option value="final-late">Lewat target akhir</option><option value="missing">Monitoring belum lengkap</option>
       </select></label>
@@ -75,7 +75,7 @@ export default function ServiceStandardDelays({ query, review, initialStage = ""
               const finalIndex = data.columns.findIndex(column => column.label === "Hasil target akhir");
               const finalResult = String(row.cells[finalIndex] || "Belum dapat dinilai");
               return <li key={row.id}><details className={styles.order}>
-                <summary><span className={styles.identity}><strong>{order.order || "ID V2 " + order.sourceId}</strong><small>Daftar {day(order.registered)} · V2 {order.sourceId}</small></span>
+                <summary><span className={styles.identity}><strong>{order.order || "ID sumber " + order.sourceId}</strong><small>Daftar {day(order.registered)} · ID sumber {order.sourceId}</small>{order.applicationId && <small>ID permohonan {order.applicationId}</small>}</span>
                   <span className={styles.tags}>{late.length ? late.map(item => <span className={styles.late} key={item.stage}>{serviceStandardLabels[Number(item.stage) - 1]}</span>) : <span className={styles.muted}>{order.monitoring.length < 5 ? "Belum ada keterlambatan tercatat · monitoring belum lengkap" : "Tidak ada tahap terlambat"}</span>}</span>
                   <span className={styles.outcome} data-attention={finalResult === "Setelah target akhir" || finalResult === "Tanggal perlu diperiksa"}>{finalResult}<small>{order.targetChanges?.length ? `${order.targetChanges.length} perubahan target` : "Belum ada perubahan target tercatat"}</small></span>
                   <span className={styles.open}>Rincian<ChevronDown size={15} aria-hidden="true" /></span></summary>
@@ -90,8 +90,8 @@ export default function ServiceStandardDelays({ query, review, initialStage = ""
                       <p>{day(change.oldTarget)} <span aria-label="menjadi">→</span> {day(change.newTarget)}</p>
                       <p>{change.approval || "Persetujuan belum tercatat"} · ID perubahan {change.sourceId}</p>
                       {change.processedAt && <p>Diproses: {change.processedAt}</p>}<p className={styles.reason}>{change.reason || "Alasan belum tercatat"}</p>
-                    </li>)}</ol> : <p className={styles.caption}>Belum ada perubahan target tercatat pada snapshot V2 ini.</p>}</section></div>
-                  <p className={styles.evidence}>Riwayat V2 tidak mencatat tahap saat target diubah. Tahap terlambat dan perubahan target tidak menetapkan penyebab atau tanggung jawab petugas. Tanggal ditampilkan sesuai V2 tanpa ditukar dengan nilai V1.</p>
+                    </li>)}</ol> : <p className={styles.caption}>Belum ada perubahan target tercatat pada snapshot ini.</p>}</section></div>
+                  <p className={styles.evidence}>Riwayat sumber tidak mencatat tahap saat target diubah. Tahap terlambat dan perubahan target tidak menetapkan penyebab atau tanggung jawab petugas. Tanggal kosong tetap ditampilkan sebagai belum tercatat.</p>
                   <small className={styles.caption}>Sumber: {review.source?.file} · revisi publikasi {review.source?.revision} · ID kalibrasi {order.sourceId}</small>
                 </div>
               </details></li>;

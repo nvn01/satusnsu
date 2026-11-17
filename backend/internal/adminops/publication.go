@@ -476,10 +476,7 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 			details["v2BatchId"] = *v2Batch
 			details["v2Source"] = reconciliation.Summary.V2
 			details["v2Extraction"] = reconciliation.V2Extraction
-			details["canonicalPolicy"] = "v1_projection_with_versioned_v2_evidence"
-			if adapter == v2UpdateVersion {
-				details["canonicalPolicy"] = "published_historical_core_with_v2_updates"
-			}
+			details["canonicalPolicy"] = "unified_massa_orders"
 			details["comparison"] = map[string]any{
 				"v1Orders": reconciliation.Summary.V1Orders, "v2Orders": reconciliation.Summary.V2Orders,
 				"certificatePairs": reconciliation.Summary.CertificatePairs, "monitoringRows": reconciliation.Summary.MonitoringRows,
@@ -515,6 +512,9 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 	}
 	if v2Batch != nil && a.Action == "PUBLISH" {
 		if e = recordCombinedEvidence(ctx, tx, publication, *a.CandidateID, batch, *v2Batch, reconciliation.Summary); e != nil {
+			return e
+		}
+		if _, e = tx.Exec(ctx, `SELECT sparta_project_massa($1::uuid)`, publication); e != nil {
 			return e
 		}
 	}

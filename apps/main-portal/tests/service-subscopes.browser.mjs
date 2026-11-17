@@ -60,6 +60,20 @@ const mock = createServer((request, response) => {
   const base = fixtures.filter(row => (!q.get("field") || row.field === q.get("field")) && (!q.get("subscope") || row.subscope === q.get("subscope")) && (!q.get("measurement") || row.measurement === q.get("measurement")) && (q.get("year") === "0" || !q.get("year") || row.year === q.get("year")));
   const rows = base.filter(row => !q.get("executorId") || row.person === q.get("executorId"));
   const group = q.get("group") || "Bidang", count = rows.length;
+  if (q.get("view") === "services" && q.get("metric") === "operations") {
+    const labels = { "measurement-start": "Mulai pengukuran", "measurement-finish": "Selesai pengukuran", report: "Selesai laporan", supervision: "Penyeliaan", authorization: "Pengesahan", handover: "Serah alat" };
+    const phase = q.get("phase"), label = labels[phase];
+    const dates = { force: "2026-01-05", torque: "2026-02-06", pressure: "2026-02-09", unknown: "2026-03-04" };
+    const selected = rows.filter(row => dates[row.id] && !(phase === "handover" && row.id === "unknown"));
+    const months = {};
+    for (const row of selected) { const month = dates[row.id].slice(0,7); months[month] = (months[month] || 0) + 1; }
+    return send({title: label+" per bulan · Massa", sourceLabel: "Fixture tanggal tahap", dateLabel: "Tanggal "+label,
+      columns: ["No. Order","Alat / Skema","Bidang","Status SPARTA","Tanggal Daftar","Tanggal Tahap"].map(label=>({label,type:label.startsWith("Tanggal")?"date":"text"})),
+      records: selected.map(row=>({id:"operation:"+phase+":"+row.id,cells:["CI-"+row.id,"Alat uji","Massa","Status uji","2025-12-01",dates[row.id]],details:[{label:"ID Permohonan",value:row.id}],sourceTable:"ci_fixture",sourceId:row.id})),
+      total:selected.length,sourceTotal:selected.length,page:1,pageSize:25,undated:0,metrics:[],groups:["Bulan"],facets:[],numericFilters:[],
+      period:{label:"Tanggal tahap 2026",years:["2026"],basis:"Tanggal tahap; pendaftaran dapat berbeda tahun"},
+      chart:{title:label,group:"Bulan",groupLabel:"Bulan",valueLabel:"order",type:"bar",currency:false,points:Object.entries(months).map(([label,value])=>({label,value}))}});
+  }
   const review = { events: count, instruments: count, repeatedInstruments: 0, frequency: count ? [{ events: 1, instruments: count }] : [], executors: people(rows), stages: [], personEventPairs: count, sharedEvents: 0, unidentifiedEvents: 0, boundedStageEvents: 0,
     monthly: count ? [{ month: "2026-04", events: count }] : [], extensionBins: [{ label: "8–14", events: count }], medianExtensionDays: count ? 13 : null, extensionEvents: count, undatedEvents: 0, firstDate: count ? "2026-04-01" : "", lastDate: count ? "2026-04-01" : "", lastMonthPartial: false };
   return send({ title: "Data uji filter", sourceLabel: "Fixture CI", dateLabel: "Tanggal kejadian", columns: [{ label: "No. Order", type: "text" }, { label: "Bidang", type: "text" }],
@@ -69,6 +83,7 @@ const mock = createServer((request, response) => {
     chart: { title: "Data uji filter", group, groupLabel: group, valueLabel: "catatan", type: "bar", currency: false, points: count ? [{ label: "Fixture terpilih", value: count }] : [] },
     ...(q.get("view") === "deadlines" ? { postponementReview: review, postponementExecutors: people(base) } : {}),
     ...(q.get("metric") === "request-outcomes" ? { outcomeContext: { population: base.length, years: [2025, 2026], labs: ["massa"] } } : {}),
+    ...(q.get("view") === "services" && q.get("metric") === "requests" && q.get("field") === "massa" ? { serviceOperationsReview: { orders: rows.length, currentSnapshot: rows.filter(row => row.id !== "unknown").length, historicalOnly: rows.filter(row => row.id === "unknown").length, withoutOrderNumber: 0 } } : {}),
   });
 });
 
@@ -112,6 +127,19 @@ try {
   async function settled(page) {
     await page.waitForFunction(() => !document.querySelector('[aria-label="Pilihan layanan laboratorium"][aria-busy="true"]') && !document.querySelector('[data-director-analysis] [inert]'));
     await page.evaluate(() => document.fonts.ready);
+  }
+  async function readyOperations(page) {
+    const cards = page.locator("article[data-chart]");
+    assert.equal(await cards.count(),11);
+    for(const card of await cards.all()) {
+      await card.scrollIntoViewIfNeeded();
+      const id = await card.getAttribute("data-chart");
+      await page.waitForFunction(id=>document.querySelector('article[data-chart="'+CSS.escape(id)+'"]')?.getAttribute("aria-busy")==="false",id);
+      assert.equal(await card.getByRole("alert").count(),0,id);
+    }
+    await settled(page);
+    assert.equal(await page.getByText("Memuat diagram…",{exact:true}).count(),0);
+    await page.evaluate(()=>window.scrollTo(0,0));
   }
   const desktop = await open(1440);
   await expectEvents(desktop, 4);
@@ -186,26 +214,41 @@ try {
     const operations = await open(width, "mrb", "/services/operations?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     const source = operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
     await source.waitFor();
-    assert.ok((await source.textContent()).includes("SPARTA V1"));
-    assert.ok((await source.textContent()).includes("seluruh MRB, tanpa filter lab"));
-    await source.getByText("Tautan V2 membuka tahun yang sama untuk seluruh sublingkup, pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
-    for (const [name, path] of [["Backlog Massa V2", "/services/backlog-rate"], ["TAT Massa V2", "/services/turnaround-time"]]) {
+    await source.getByText(/4 order unik; 3 tercakup backup terbaru dan 1 hanya pada riwayat sebelumnya/).waitFor();
+    assert.ok((await source.textContent()).includes("satu data layanan"));
+    assert.equal(/SPARTA V[12]/.test(await source.textContent()), false);
+    assert.ok((await source.textContent()).includes("grafik tahapan mengikuti tanggal kejadian"));
+    assert.equal(await operations.getByRole("heading", { name: "Catatan ekspor kegiatan", exact: true }).count(), 0);
+    assert.equal(await operations.locator('[data-chart^="operations-massa-"]').count(), 6);
+    await source.getByText("Tautan membuka tahun yang sama untuk seluruh sublingkup, pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
+    for (const [name, path] of [["Backlog Massa", "/services/backlog-rate"], ["TAT Massa", "/services/turnaround-time"]]) {
       const href = new URL(await source.getByRole("link", { name, exact: true }).getAttribute("href"), appURL);
       assert.equal(href.pathname, path);
       assert.deepEqual(Object.fromEntries(href.searchParams), { year: "2026", lab: "massa" });
     }
-    await settled(operations);
+    await readyOperations(operations);
     assert.ok(await operations.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await operations.screenshot({ path: evidence + "/operations-source-" + width + ".png", fullPage: true, animations: "disabled" });
-    await source.getByRole("link", { name: "TAT Massa V2", exact: true }).click();
+    const supervision = operations.locator('[data-chart="operations-massa-supervision"]');
+    await apiResponse(operations,{view:"services",metric:"operations",phase:"supervision",field:"massa",subscope:"gaya-torsi",measurement:"torsi"},()=>supervision.getByRole("link",{name:/Lihat data/}).click());
+    await operations.waitForURL(url=>url.searchParams.get("chart")==="operations-massa-supervision");
+    await operations.getByRole("columnheader",{name:"Tanggal Tahap",exact:true}).waitFor();
+    await operations.getByRole("link",{name:/Ringkasan Operasional layanan/}).click();
+    await operations.waitForURL(url=>!url.searchParams.has("chart") && url.searchParams.get("measurement")==="torsi");
+    await source.getByRole("link", { name: "TAT Massa", exact: true }).click();
     await operations.waitForURL(url => url.pathname === "/services/turnaround-time" && url.searchParams.get("year") === "2026" && url.searchParams.get("lab") === "massa" && !url.searchParams.has("subscope") && !url.searchParams.has("measurement"));
     await expectEvents(operations, 4);
     assert.equal(await operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true }).count(), 0);
+    const allOperations = await open(width,"mrb","/services/operations?year=2026&lab=massa");
+    await readyOperations(allOperations);
+    assert.ok(await allOperations.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(await allOperations.locator('[data-chart^="operations-massa-"] [role="status"]').count(),0);
+    await allOperations.screenshot({path:evidence+"/operations-all-"+width+".png",fullPage:true,animations:"disabled"});
   }
   const multipleYears = await open(1440, "mrb", "/services/operations?year=2025%2C2026&lab=massa");
   const sourceNote = multipleYears.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
   await sourceNote.waitFor();
-  const multipleHref = new URL(await sourceNote.getByRole("link", { name: "Backlog Massa V2", exact: true }).getAttribute("href"), appURL);
+  const multipleHref = new URL(await sourceNote.getByRole("link", { name: "Backlog Massa", exact: true }).getAttribute("href"), appURL);
   assert.equal(multipleHref.searchParams.get("year"), "2025,2026");
   for (const [profile, field] of [["mrb", "panjang"], ["tk", "kelistrikan"]]) {
     const other = await open(1440, profile, "/services/operations?year=2026&lab=" + field);
@@ -246,7 +289,7 @@ try {
   await failure.screenshot({ path: evidence + "/metadata-error-mobile.png", fullPage: true, animations: "disabled" });
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/requests.json", JSON.stringify(calls, null, 2));
-  console.log("Compiled portal: scope/detail/person/year navigation, Operations source context and V2 links, drilldowns, lab reset, unmapped/empty/error states, MRB/TK, keyboard and mobile checks passed.");
+  console.log("Compiled portal: scope/detail/person/year navigation, all 11 Operations widgets and six dated-stage drilldowns, source context, lab reset, unmapped/empty/error states, MRB/TK, keyboard and mobile checks passed.");
 } finally {
   await browser?.close();
   server?.kill();

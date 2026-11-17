@@ -16,6 +16,8 @@ type explorationRequest struct {
 	Address                                                                                                                             string
 	Insitu                                                                                                                              *bool
 	Manufacturer, Model, Serial, Certificate                                                                                            string
+	CurrentSnapshot                                                                                                                     bool
+	Supervised, HandedOver                                                                                                              string
 }
 type servicePoint struct {
 	Label string `json:"label"`
@@ -28,7 +30,7 @@ type serviceDuration struct {
 }
 
 var serviceKindNames = map[string]string{"kalibrasi": "Kalibrasi", "bahan_acuan": "Bahan acuan", "uji_profisiensi": "Uji profisiensi", "pelatihan": "Pelatihan"}
-var requestStatusNames = map[string]string{"bersertifikat": "Bersertifikat menurut SPARTA", "diproses": "Masih diproses", "ditolak": "Ditolak", "dibatalkan": "Dibatalkan", "tidak_diketahui": "Tidak diketahui"}
+var requestStatusNames = map[string]string{"bersertifikat": "Bersertifikat menurut SPARTA", "diproses": "Masih diproses", "menunggu_konfirmasi": "Menunggu konfirmasi", "ditolak": "Ditolak", "dibatalkan": "Dibatalkan", "tidak_diketahui": "Tidak diketahui"}
 
 func explorationLabName(field string) string {
 	if field == "" {
@@ -75,7 +77,10 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
         COALESCE(p.tanggal_daftar::text,''),COALESCE(p.tanggal_mulai_pengukuran::text,''),COALESCE(p.tanggal_selesai_pengukuran::text,''),
         COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(p.tanggal_pengesahan_sumber::text,''),
         COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0),COALESCE(p.alamat_pemilik,''),p.insitu,
-        COALESCE(p.merek,''),COALESCE(p.model,''),COALESCE(p.nomor_seri,''),COALESCE(p.nomor_sertifikat_sumber,'')
+        COALESCE(p.merek,''),COALESCE(p.model,''),COALESCE(p.nomor_seri,''),COALESCE(p.nomor_sertifikat_sumber,''),
+        EXISTS(SELECT 1 FROM sparta_aktif active JOIN sparta_publikasi publication ON publication.id=active.publication_id
+          JOIN sparta_proyeksi_order binding ON binding.publication_id=COALESCE(publication.evidence_origin_id,publication.id)
+          WHERE active.singleton AND binding.permohonan_id=p.id),COALESCE(p.tanggal_penyeliaan::text,''),COALESCE(p.tanggal_serah_alat::text,'')
         FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id LEFT JOIN laboratorium l ON l.id=COALESCE(p.laboratorium_id,k.laboratorium_id)
 		WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id`, directorateScope(ctx))
 	if err != nil {
@@ -85,7 +90,7 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
 	result := []explorationRequest{}
 	for rows.Next() {
 		var p explorationRequest
-		if err := rows.Scan(&p.ID, &p.SourceID, &p.SourceTable, &p.Kind, &p.Field, &p.Directorate, &p.Order, &p.Registration, &p.Customer, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.Registered, &p.Started, &p.Finished, &p.Reported, &p.Verified, &p.CertificateDate, &p.Year, &p.Address, &p.Insitu, &p.Manufacturer, &p.Model, &p.Serial, &p.Certificate); err != nil {
+		if err := rows.Scan(&p.ID, &p.SourceID, &p.SourceTable, &p.Kind, &p.Field, &p.Directorate, &p.Order, &p.Registration, &p.Customer, &p.Instrument, &p.Parameter, &p.Status, &p.AnalyticalStatus, &p.Registered, &p.Started, &p.Finished, &p.Reported, &p.Verified, &p.CertificateDate, &p.Year, &p.Address, &p.Insitu, &p.Manufacturer, &p.Model, &p.Serial, &p.Certificate, &p.CurrentSnapshot, &p.Supervised, &p.HandedOver); err != nil {
 			return nil, "", err
 		}
 		p.Field = sourceField(p.Field)

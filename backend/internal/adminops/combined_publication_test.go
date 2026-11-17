@@ -99,6 +99,7 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	}
 
 	_, v2 := previewFixturePair(t)
+	v2 = strings.Replace(v2, "'E-NEW'", "NULL", 1)
 	v1Catalog, err := expandedV1Catalog(96)
 	if err != nil {
 		t.Fatal(err)
@@ -172,8 +173,40 @@ func TestCISpartaCombinedPublication(t *testing.T) {
  (SELECT count(*) FROM sparta_identitas_aktif WHERE schema_version='V2' AND source_key='34' AND resolution='LINKED' AND permohonan_id=$2::uuid),
  (SELECT count(*) FROM sparta_monitoring_aktif WHERE order_source_key='34' AND source_key='1' AND realization=0 AND target=2 AND source_status='Lebih Cepat'),
  (SELECT count(*) FROM sparta_permohonan_aktif WHERE id=$3::uuid AND nomor_sertifikat_sumber='TEST-CERT-OLD' AND tanggal_pengesahan_sumber='2026-10-10'),
- (SELECT count(*) FROM sparta_publikasi WHERE id=$4::uuid AND v2_batch_id IS NOT NULL AND actor_id=$5::uuid AND manifest->>'canonicalPolicy'='v1_projection_with_versioned_v2_evidence')`, previewWideKey, pairedID, retainedID, *combined.ResultPublicationID, actor.ID).Scan(&versioned, &wide, &paired, &zero, &retained, &approved); err != nil || versioned != 5 || wide != 1 || paired != 1 || zero != 1 || retained != 1 || approved != 1 {
+ (SELECT count(*) FROM sparta_publikasi WHERE id=$4::uuid AND v2_batch_id IS NOT NULL AND actor_id=$5::uuid AND manifest->>'canonicalPolicy'='unified_massa_orders')`, previewWideKey, pairedID, retainedID, *combined.ResultPublicationID, actor.ID).Scan(&versioned, &wide, &paired, &zero, &retained, &approved); err != nil || versioned != 5 || wide != 1 || paired != 1 || zero != 1 || retained != 1 || approved != 1 {
 		t.Fatalf("combined readback identities=%d wide=%d paired=%d zero=%d retained=%d approved=%d err=%v", versioned, wide, paired, zero, retained, approved, err)
+	}
+	var newRequest string
+	if err := db.QueryRow(ctx, `SELECT p.id::text FROM sparta_proyeksi_order b JOIN sparta_permohonan_aktif p ON p.id=b.permohonan_id
+ WHERE b.publication_id=$1::uuid AND b.source_key=$2 AND p.nomor_pesanan IS NULL AND p.kode_status_sumber='3'`, *combined.ResultPublicationID, previewWideKey).Scan(&newRequest); err != nil {
+		t.Fatal("new unnumbered order did not get a common business identity", err)
+	}
+	var replayed int
+	if err := db.QueryRow(ctx, `SELECT sparta_project_massa($1::uuid)`, *combined.ResultPublicationID).Scan(&replayed); err != nil || replayed != 2 {
+		t.Fatal("replaying a projection must retain exactly two covered identities", replayed, err)
+	}
+	var common, sameNew int
+	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_permohonan_aktif),(SELECT count(*) FROM sparta_proyeksi_order WHERE publication_id=$1::uuid AND source_key=$2 AND permohonan_id=$3::uuid)`, *combined.ResultPublicationID, previewWideKey, newRequest).Scan(&common, &sameNew); err != nil || common != 3 || sameNew != 1 {
+		t.Fatal("replay duplicated or lost a matched/new/historical request", common, sameNew, err)
+	}
+	// A missing latest date must clear the common date, even when an older
+	// request/workbook has a date. This fixture transaction is rolled back.
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, `UPDATE baris_impor SET data_mentah=jsonb_set(data_mentah,'{tgl_pengesahan}','null') WHERE batch_impor_id=(SELECT v2_batch_id FROM sparta_publikasi WHERE id=$1::uuid) AND lembar_sumber='kalibrasi_pelaksanaan' AND id_sumber_teks='34'`, *combined.ResultPublicationID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, `SELECT sparta_project_massa($1::uuid)`, *combined.ResultPublicationID); err != nil {
+		t.Fatal(err)
+	}
+	var nullDate bool
+	if err = tx.QueryRow(ctx, `SELECT tanggal_pengesahan_sumber IS NULL FROM permohonan_layanan WHERE id=$1::uuid`, pairedID).Scan(&nullDate); err != nil || !nullDate {
+		t.Fatal("a blank latest date was replaced with history", err)
+	}
+	if err = tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
 	}
 	archived, err := h.readCandidate(ctx, ready.ID)
 	if err != nil || !archived.Published || !archived.Stale {
@@ -183,7 +216,7 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT r.data_mentah->>'attr_status_detail',r.data_mentah->>'attr_mulai_pengukuran',r.data_mentah->>'attr_selesai_pengukuran',p.target_selesai::text,
  (SELECT tanggal_daftar::text FROM sparta_permohonan_aktif WHERE id=$2::uuid),
  (SELECT b.data_mentah->>'tgl_baru' FROM sparta_publikasi v JOIN baris_impor b ON b.batch_impor_id=v.v2_batch_id WHERE v.id=$3::uuid AND b.lembar_sumber='kalibrasi_riwayat_ubah_target' AND b.id_sumber_teks='90')
- FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=admin_sparta_active_batch() AND r.lembar_sumber=p.tabel_sumber AND r.nomor_baris_sumber::text=p.id_sumber WHERE p.id=$1::uuid`, retainedID, pairedID, *combined.ResultPublicationID).Scan(&rawStatus, &rawStart, &rawEnd, &target, &registered, &v2Target); err != nil || rawStatus != "Sertifikat disahkan" || rawStart != "2026-09-25" || rawEnd != "2026-09-27" || target != "2026-10-23" || registered != "2026-10-04" || v2Target != "2026-10-09" {
+ FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=admin_sparta_active_batch() AND r.lembar_sumber=p.tabel_sumber AND r.nomor_baris_sumber::text=p.id_sumber WHERE p.id=$1::uuid`, retainedID, pairedID, *combined.ResultPublicationID).Scan(&rawStatus, &rawStart, &rawEnd, &target, &registered, &v2Target); err != nil || rawStatus != "Sertifikat disahkan" || rawStart != "2026-09-25" || rawEnd != "2026-09-27" || target != "2026-10-23" || registered != "2026-10-05" || v2Target != "2026-10-09" {
 		t.Fatal("status, interval, target or source precedence differs from the fixture", err)
 	}
 	export := httptest.NewRecorder()
@@ -197,6 +230,9 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	}
 	publish(prepare(), 2, "ALREADY_ACTIVE")
 	rollback(*baseline.ResultPublicationID, 2)
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM sparta_permohonan_aktif WHERE id=$1::uuid`, newRequest).Scan(&common); err != nil || common != 0 {
+		t.Fatal("rollback left the new identity active", err)
+	}
 	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM sparta_monitoring_aktif),(SELECT count(*) FROM sparta_observasi_monitoring)`).Scan(&active, &persisted); err != nil || active != 0 || persisted != 4 {
 		t.Fatal("restoring V1 did not restore the evidence view", err)
 	}
@@ -269,10 +305,17 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	}
 	failPostcheck = true
 	publish(updateReady, 4, "POSTCHECK_FAILED")
+	if !reflect.DeepEqual(coreBefore, coreDigests()) {
+		t.Fatal("a failed postcheck changed common service data")
+	}
 	failPostcheck = false
 	updated := publish(updateReady, 4, "")
-	if !reflect.DeepEqual(coreBefore, coreDigests()) {
-		t.Fatal("a V2-only update rewrote historical canonical records")
+	coreAfter := coreDigests()
+	for table, before := range coreBefore {
+		changed := before != coreAfter[table]
+		if changed != (table == "permohonan_layanan") {
+			t.Fatal("only common requests should change during the snapshot update", table)
+		}
 	}
 	if err := db.QueryRow(ctx, `SELECT
  (SELECT count(*) FROM sparta_identitas_aktif WHERE schema_version='V2' AND source_key='34' AND permohonan_id=$1::uuid AND resolution='LINKED'),
@@ -305,5 +348,28 @@ func TestCISpartaCombinedPublication(t *testing.T) {
 	protectedAfter, err := protectedDigests(ctx, db)
 	if err != nil || !reflect.DeepEqual(protectedBefore, protectedAfter) {
 		t.Fatal("protected application records changed", err)
+	}
+	// Exercise the shipped data migration against an existing publication too;
+	// fresh migration checks alone only cover its empty-database path.
+	var oldPublication, snapshotDigest string
+	if err := db.QueryRow(ctx, `SELECT a.publication_id::text,md5(jsonb_agg(to_jsonb(v) ORDER BY entity,canonical_id)::text) FROM sparta_aktif a JOIN sparta_versi_proyeksi v ON v.publication_id=a.publication_id GROUP BY a.publication_id`).Scan(&oldPublication, &snapshotDigest); err != nil {
+		t.Fatal(err)
+	}
+	upgradeSQL, err := os.ReadFile("../../../database/migrations/202611170002_project_published_massa/migration.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, string(upgradeSQL)); err != nil {
+		t.Fatal("published-source data migration", err)
+	}
+	var unchanged, sameIdentities bool
+	if err = db.QueryRow(ctx, `SELECT
+ (SELECT md5(jsonb_agg(to_jsonb(v) ORDER BY entity,canonical_id)::text)=$2 FROM sparta_versi_proyeksi v WHERE publication_id=$1::uuid),
+ (SELECT a.publication_id<>$1::uuid AND count(*) FILTER(WHERE b.permohonan_id IN($3::uuid,$4::uuid))=2 FROM sparta_aktif a JOIN sparta_proyeksi_order b ON b.publication_id=a.publication_id GROUP BY a.publication_id)`, oldPublication, snapshotDigest, pairedID, newRequest).Scan(&unchanged, &sameIdentities); err != nil || !unchanged || !sameIdentities {
+		t.Fatal("upgrade changed old snapshots or business UUIDs", err)
+	}
+	protectedAfter, err = protectedDigests(ctx, db)
+	if err != nil || !reflect.DeepEqual(protectedBefore, protectedAfter) {
+		t.Fatal("source upgrade changed protected application records", err)
 	}
 }

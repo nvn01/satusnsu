@@ -23,7 +23,7 @@ async function sourceYears(url: string) {
 
 export default function DirectorAnalysisFrame({ page, year, children, deputy = false, scope = "mrb", beforeHistory }: { page: AnalysisPage; year: string; children: ReactNode; deputy?: boolean; scope?: Directorate; beforeHistory?: ReactNode }) {
   const router = useRouter(), params = useSearchParams(), pathname = usePathname(), [pending, transition] = useTransition();
-  const requests = JSON.stringify(directorYearRequests(page, scope));
+  const requests = JSON.stringify(directorYearRequests(page, scope, params.get("lab") || ""));
   const [state, setState] = useState<{ key: string; years: (number | string)[]; incomplete: boolean }>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {

@@ -60,6 +60,29 @@ const mock = createServer((request, response) => {
   const base = fixtures.filter(row => (!q.get("field") || row.field === q.get("field")) && (!q.get("subscope") || row.subscope === q.get("subscope")) && (!q.get("measurement") || row.measurement === q.get("measurement")) && (q.get("year") === "0" || !q.get("year") || row.year === q.get("year")));
   const rows = base.filter(row => !q.get("executorId") || row.person === q.get("executorId"));
   const group = q.get("group") || "Bidang", count = rows.length;
+  if (q.get("view") === "history" && q.get("metric") === "service-certificates") {
+    const dates = { force: "2026-02-05", torque: "2026-10-23", pressure: "2026-11-03" };
+    const selected = rows.filter(row => dates[row.id] && (!q.get("customerType") || q.get("customerType") === (row.id === "force" ? "external" : "unknown")));
+    const recorded = selected.map(row => dates[row.id]).sort();
+    const columns = ["No. Sertifikat", "No. Order", "Bidang", "Jenis Pelanggan", "Tanggal Pengesahan"];
+    const buckets = new Map();
+    for (const day of recorded) {
+      const label = group === "Triwulan" ? "TW " + Math.ceil(Number(day.slice(5, 7)) / 3)
+        : group === "Bulan" ? day.slice(0, 7) : group === "Tahun" ? day.slice(0, 4) : "Massa";
+      buckets.set(label, (buckets.get(label) || 0) + 1);
+    }
+    const labels = group === "Triwulan" ? ["TW 1", "TW 2", "TW 3", "TW 4"] : [...buckets.keys()];
+    return send({ title: "Sertifikat Massa", sourceLabel: "SPARTA · data layanan terpadu", dateLabel: "Tanggal pengesahan",
+      columns: columns.map(label => ({ label, type: label.startsWith("Tanggal") ? "date" : "text" })),
+      records: selected.map(row => ({ id: "certificate:" + row.id,
+        cells: ["CI-CERT-" + row.id, "CI-" + row.id, "Massa", row.id === "force" ? "Eksternal" : "Tidak diketahui", dates[row.id]],
+        details: [{ label: "ID Permohonan", value: row.id }, { label: "Tanggal Pengesahan", value: dates[row.id] }], sourceTable: "permohonan_layanan", sourceId: row.id })),
+      total: selected.length, sourceTotal: selected.length, page: 1, pageSize: 25, undated: 0, groups: [group], facets: [], numericFilters: [], metrics: [],
+      period: { label: "Pengesahan 2026", years: ["2026"], basis: "Tanggal pengesahan", lastDate: recorded.at(-1) },
+      chart: { title: "Sertifikat Massa", group, groupLabel: group, valueLabel: "Jumlah sertifikat", type: q.get("chartType") || "bar", currency: false,
+        points: labels.map(label => ({ label, value: buckets.get(label) || 0, missing: !buckets.has(label) })) },
+    });
+  }
   if (q.get("view") === "services" && q.get("metric") === "operations") {
     const labels = { "measurement-start": "Mulai pengukuran", "measurement-finish": "Selesai pengukuran", report: "Selesai laporan", supervision: "Penyeliaan", authorization: "Pengesahan", handover: "Serah alat" };
     const phase = q.get("phase"), label = labels[phase];
@@ -77,7 +100,10 @@ const mock = createServer((request, response) => {
   const review = { events: count, instruments: count, repeatedInstruments: 0, frequency: count ? [{ events: 1, instruments: count }] : [], executors: people(rows), stages: [], personEventPairs: count, sharedEvents: 0, unidentifiedEvents: 0, boundedStageEvents: 0,
     monthly: count ? [{ month: "2026-04", events: count }] : [], extensionBins: [{ label: "8–14", events: count }], medianExtensionDays: count ? 13 : null, extensionEvents: count, undatedEvents: 0, firstDate: count ? "2026-04-01" : "", lastDate: count ? "2026-04-01" : "", lastMonthPartial: false };
   return send({ title: "Data uji filter", sourceLabel: "Fixture CI", dateLabel: "Tanggal kejadian", columns: [{ label: "No. Order", type: "text" }, { label: "Bidang", type: "text" }],
-    records: rows.map(row => ({ id: row.id, cells: ["CI-" + row.id, row.field], details: [{ label: "ID Permohonan", value: row.id }], sourceTable: "ci_fixture", sourceId: row.id })),
+    records: rows.map(row => ({ id: row.id, cells: ["CI-" + row.id, row.field], details: [{ label: "ID Permohonan", value: row.id },
+      ...(q.get("view") === "services" && q.get("metric") === "requests" && row.id === "unknown" ? [
+        { label: "No. Sertifikat Sumber", value: "CI-CERT-unknown" }, { label: "Tanggal Pengesahan Sumber", value: "" },
+      ] : [])], sourceTable: "ci_fixture", sourceId: row.id })),
     total: count, sourceTotal: count, page: 1, pageSize: 25, undated: 0, metrics: [], groups: [group], facets: [], numericFilters: [],
     period: { label: q.get("year") === "0" ? "Semua tahun" : q.get("year") || "2026", years: ["2025", "2026"], basis: "Data uji" },
     chart: { title: "Data uji filter", group, groupLabel: group, valueLabel: "catatan", type: "bar", currency: false, points: count ? [{ label: "Fixture terpilih", value: count }] : [] },
@@ -128,9 +154,9 @@ try {
     await page.waitForFunction(() => !document.querySelector('[aria-label="Pilihan layanan laboratorium"][aria-busy="true"]') && !document.querySelector('[data-director-analysis] [inert]'));
     await page.evaluate(() => document.fonts.ready);
   }
-  async function readyOperations(page) {
+  async function readyCards(page, count) {
     const cards = page.locator("article[data-chart]");
-    assert.equal(await cards.count(),11);
+    await page.waitForFunction(count => document.querySelectorAll("article[data-chart]").length === count, count);
     for(const card of await cards.all()) {
       await card.scrollIntoViewIfNeeded();
       const id = await card.getAttribute("data-chart");
@@ -196,13 +222,13 @@ try {
   await tk.waitForURL(url => url.searchParams.get("subscope") === "kelistrikan");
   await expectEvents(tk, 1);
 
-  for (const slug of ["certificate-issued", "backlog-rate", "operations", "certificate-accuracy"]) {
+  for (const slug of ["backlog-rate", "operations", "certificate-accuracy"]) {
     const page = await open(1440, "mrb", "/services/" + slug + "?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     await page.waitForFunction(() => !!document.querySelector('[data-chart][data-visual-type="metric"]'));
     assert.equal(await control(page, "Detail pengukuran layanan").inputValue(), "torsi");
     await settled(page);
     await page.screenshot({ path: evidence + "/" + slug + "-desktop.png", fullPage: true, animations: "disabled" });
-    const view = slug === "certificate-issued" ? "history" : slug === "certificate-accuracy" ? "validated" : "services";
+    const view = slug === "certificate-accuracy" ? "validated" : "services";
     await apiResponse(page, { field: "massa", subscope: "gaya-torsi", measurement: "torsi", view }, () => page.getByRole("link", { name: /Lihat data/ }).first().click());
     await page.waitForURL(url => !!url.searchParams.get("chart"));
     assert.equal(new URL(page.url()).searchParams.get("measurement"), "torsi");
@@ -210,6 +236,42 @@ try {
     await page.waitForURL(url => !url.searchParams.has("chart"));
     assert.equal(new URL(page.url()).searchParams.get("subscope"), "gaya-torsi");
   }
+  for (const width of [1440, 390]) {
+    const certificates = await open(width, "mrb", "/services/certificate-issued?year=2026&lab=massa");
+    const note = certificates.getByRole("complementary", { name: "Sumber data sertifikat Massa" });
+    await note.waitFor();
+    await readyCards(certificates, 4);
+    const quarter = certificates.locator('[data-chart="history-quarter-issued"]');
+    assert.equal(await quarter.locator("time").getAttribute("datetime"), "2026-11-03");
+    await certificates.screenshot({ path: evidence + "/certificates-massa-" + width + ".png", fullPage: true, animations: "disabled" });
+    await apiResponse(certificates, { view: "history", metric: "service-certificates", field: "massa", subscope: "gaya-torsi" },
+      () => control(certificates, "Sublingkup layanan").selectOption("gaya-torsi"));
+    await apiResponse(certificates, { metric: "service-certificates", measurement: "torsi" },
+      () => control(certificates, "Detail pengukuran layanan").selectOption("torsi"));
+    await apiResponse(certificates, { metric: "service-certificates", customerType: "unknown", measurement: "torsi" },
+      () => control(certificates, "Asal pelanggan").selectOption("unknown"));
+    await readyCards(certificates, 4);
+    assert.equal(await quarter.locator("time").getAttribute("datetime"), "2026-10-23");
+    assert.equal(await certificates.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await certificates.screenshot({ path: evidence + "/certificates-massa-filtered-" + width + ".png", fullPage: true, animations: "disabled" });
+    const detail = await apiResponse(certificates, { metric: "service-certificates", year: "2026", subscope: "gaya-torsi", measurement: "torsi", customerType: "unknown" },
+      () => quarter.getByRole("link", { name: /Lihat data/ }).click());
+    assert.equal(detail.total, 1);
+    await certificates.waitForURL(url => url.searchParams.get("chart") === "history-quarter-issued" && url.searchParams.get("measurement") === "torsi" && url.searchParams.get("customerType") === "unknown");
+    await certificates.getByRole("button", { name: /Rincian CI-CERT-torque/ }).click();
+    const drawer = certificates.getByRole("dialog", { name: "CI-CERT-torque" });
+    await drawer.getByText("ID Permohonan", { exact: true }).waitFor();
+    await certificates.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await certificates.getByRole("link", { name: "Ringkasan Sertifikat & penyelesaian", exact: true }).click();
+    await certificates.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("measurement") === "torsi" && url.searchParams.get("customerType") === "unknown");
+    await certificates.context().close();
+  }
+  const missingDate = await open(390, "mrb", "/services/operations?year=2026&lab=massa&subscope=unmapped&chart=services-requests-Bidang-count-");
+  await missingDate.getByRole("button", { name: /Rincian CI-unknown/ }).click();
+  const missingDateDrawer = missingDate.getByRole("dialog", { name: "CI-unknown" });
+  await missingDateDrawer.getByText("Belum tercatat", { exact: true }).waitFor();
+  await missingDate.context().close();
   for (const width of [1440, 390]) {
     const operations = await open(width, "mrb", "/services/operations?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     const source = operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
@@ -226,7 +288,7 @@ try {
       assert.equal(href.pathname, path);
       assert.deepEqual(Object.fromEntries(href.searchParams), { year: "2026", lab: "massa" });
     }
-    await readyOperations(operations);
+    await readyCards(operations, 11);
     assert.ok(await operations.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await operations.screenshot({ path: evidence + "/operations-source-" + width + ".png", fullPage: true, animations: "disabled" });
     const supervision = operations.locator('[data-chart="operations-massa-supervision"]');
@@ -240,7 +302,7 @@ try {
     await expectEvents(operations, 4);
     assert.equal(await operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true }).count(), 0);
     const allOperations = await open(width,"mrb","/services/operations?year=2026&lab=massa");
-    await readyOperations(allOperations);
+    await readyCards(allOperations, 11);
     assert.ok(await allOperations.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.equal(await allOperations.locator('[data-chart^="operations-massa-"] [role="status"]').count(),0);
     await allOperations.screenshot({path:evidence+"/operations-all-"+width+".png",fullPage:true,animations:"disabled"});

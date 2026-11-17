@@ -265,6 +265,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	switch view {
 	case "history":
 		handler = api.certificateRecords
+		if isServiceCertificateSource(query) {
+			handler = api.serviceCertificateRecords
+		}
 	case "sparta":
 		handler = api.insightRecords
 	case "activities":
@@ -375,11 +378,18 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	data.Metrics = tableInsightMetrics(data, query)
 	configureTableYearComparison(data, query)
 	if view == "history" && hasContract && query.Get("chartId") == "history-quarters" {
-		coverage, coverageErr := api.certificateQuarterCoverage(r.Context(), api.reportField(r))
-		if coverageErr != nil {
-			return nil, 503, errors.New("Cakupan triwulan sertifikat belum dapat dimuat")
+		var coverage map[string]certificateYearCoverage
+		if isServiceCertificateSource(query) {
+			coverage = serviceCertificateQuarterCoverage(data.Records)
+		} else {
+			var coverageErr error
+			coverage, coverageErr = api.certificateQuarterCoverage(r.Context(), api.reportField(r))
+			if coverageErr != nil {
+				return nil, 503, errors.New("Cakupan triwulan sertifikat belum dapat dimuat")
+			}
+			coverage = customerTypeQuarterCoverage(data, query, coverage)
 		}
-		configureCertificateQuarterChart(data, query, customerTypeQuarterCoverage(data, query, coverage))
+		configureCertificateQuarterChart(data, query, coverage)
 	}
 	data.Query = query
 	return data, http.StatusOK, nil
@@ -400,6 +410,12 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		}
 		labels = []string{"No. Sertifikat", "No. Order", "Bidang", "Direktorat", "Jenis Pelanggan", "Nama Pemilik", "Tanggal Pengesahan"}
 		keys = []string{"certificate", "order", "field", "directorate", "relation", "owner", "authorized"}
+		if isServiceCertificateSource(query) {
+			data.SourceLabel = "SPARTA · data layanan terpadu"
+			data.GrainNote = "Satu baris per nomor sertifikat unik. Tahun mengikuti tanggal pengesahan yang tercatat. Asal pelanggan mengikuti catatan yang cocok dengan sertifikat dan permohonannya."
+			labels = append(labels, "ID Permohonan", "Tanggal Daftar", "Status SPARTA")
+			keys = append(keys, "requestId", "registered", "status")
+		}
 		dateKey = "authorized"
 	case "sparta":
 		data.Title, data.DateLabel = "Sertifikat SPARTA 2026", "Tanggal pengesahan"
@@ -497,6 +513,10 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			row.SourceTable = "baris_impor"
 			if view == "history" {
 				row.SourceTable, row.SourceID = "fakta_sertifikat", textValue(record["certificate"])
+				if isServiceCertificateSource(query) {
+					row.SourceTable, row.SourceID = "permohonan_layanan", textValue(record["requestId"])
+					row.ID = "certificate:" + row.SourceID
+				}
 			}
 			if view == "validated" {
 				row.SourceTable = "aktivitas_layanan"

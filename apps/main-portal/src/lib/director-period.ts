@@ -1,4 +1,4 @@
-import { analysisDetailPath, analysisGroups, analysisSource, type AnalysisOption, type AnalysisPage } from "./analysis-pages.ts";
+import { analysisDetailPath, analysisGroups, analysisSource, certificateAnalysisSource, isCertificatePage, type AnalysisOption, type AnalysisPage } from "./analysis-pages.ts";
 
 export const DIRECTOR_DEFAULT_YEAR = "2026";
 export function directorYear(value?: string | null) {
@@ -47,7 +47,7 @@ export function directorPeriodQuery(params: URLSearchParams, year: string) {
 
 // These are existing permission-scoped, read-only source APIs. Their all-year
 // metadata supplies real reporting years without treating a title as evidence.
-export function directorYearRequests(page: AnalysisPage, scope = "mrb") {
+export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = "") {
   if (page.slug === "cmc") return ["/api/cmc/insights?directorate=mrb&year=0"];
   if (page.section === "cooperation") return ["/api/cooperation/summary?directorate=" + scope + "&year=0"];
   if (page.section === "sistu") return ["/api/sistu/summary?directorate=" + scope];
@@ -56,7 +56,8 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb") {
   const charts = page.slug === "satisfaction-score" ? page.charts.filter(chart => chart.source.metric === "scores") : analysisGroups(page).flatMap(group => group.charts);
   for (const chart of charts) {
     if (!directorSupportsYear(chart)) continue;
-    const source = directorAnalysisSource(chart, "", "0");
+    const field = isCertificatePage(page) && scope !== "tk" && ["massa", "SNSU-MASSA"].includes(lab) && chart.source.view === "history" ? "massa" : "";
+    const source = certificateAnalysisSource(page, directorAnalysisSource(chart, field, "0"));
       if (page.section === "financial" && page.slug === "pnbp") source.directorate = scope;
     const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? ""]);
     if (seen.has(key)) continue;

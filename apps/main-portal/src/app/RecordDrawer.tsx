@@ -13,6 +13,7 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const title = String(row.details.find(field => field.label === "Judul / Subjek")?.value || row.cells[0] || "Data sumber");
+  const hasSourceCertificate = row.details.some(field => field.label === "No. Sertifikat Sumber" && field.value);
   const personnelNames = personnelRecord && row.sourceTable === "baris_impor · SDM" ? row.details.find(field => /^Sel E\d+$/.test(field.label)) : undefined;
 
   useEffect(() => {
@@ -57,7 +58,8 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
         </section>}
         <dl>{row.details.map(field => {
           const rawSource = (field.label.endsWith("(JSON)") || field.label === "Data sumber asli") && /^\s*[\[{]/.test(field.value);
-          return <div key={field.label}><dt>{field.label}</dt><dd>{rawSource ? <details className={styles.sourceData}><summary>Buka data sumber</summary><pre>{field.value}</pre></details> : field.value || "–"}</dd></div>;
+          const missing = hasSourceCertificate && field.label === "Tanggal Pengesahan Sumber" ? "Belum tercatat" : "–";
+          return <div key={field.label}><dt>{field.label}</dt><dd>{rawSource ? <details className={styles.sourceData}><summary>Buka data sumber</summary><pre>{field.value}</pre></details> : field.value || missing}</dd></div>;
         })}</dl>
         <footer><span>{row.sourceTable}</span><span>ID / baris {row.sourceId}</span></footer>
       </div>

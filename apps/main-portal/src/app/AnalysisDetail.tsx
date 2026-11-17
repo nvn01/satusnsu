@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { type AnalysisPage, analysisPath, analysisSource, analysisYears, analysisDetailPath } from "../lib/analysis-pages";
+import { type AnalysisPage, analysisPath, analysisSource, analysisYears, analysisDetailPath, certificateAnalysisSource } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { hasPostponementSelection, postponementTableSelection, readPostponementSelection } from "../lib/postponement-selection";
@@ -40,8 +40,8 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const backlogAge = chart.id === backlogAgeOption.id;
   const ageScope = backlogAgeScope(params.get("backlogScope"));
   const backlogPublication = backlog ? params.get("backlogPublication") : null;
-  const source: Record<string, string | number> = { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}),
-    ...(backlogAge ? { backlogScope: ageScope } : {}), ...(backlogPublication ? { backlogPublication } : {}) };
+  const source = certificateAnalysisSource(page, { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}),
+    ...(backlogAge ? { backlogScope: ageScope } : {}), ...(backlogPublication ? { backlogPublication } : {}) });
   const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");

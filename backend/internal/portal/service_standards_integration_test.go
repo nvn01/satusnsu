@@ -303,4 +303,39 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	if backlog.Total != 0 || backlog.ServiceBacklogReview.Source != nil {
 		t.Fatal("Backlog fell back to unpublished or inactive V2 evidence")
 	}
+	// All Massa identities now share the common request reader and exports.
+	exec(`SELECT sparta_project_massa($1::uuid)`, publication)
+	exec(`UPDATE sparta_aktif SET publication_id=$1::uuid,revision=2`, rollback)
+	operationsQuery := "view=services&metric=requests&field=massa&kind=kalibrasi&year=2026"
+	operations := decode("/api/table-view?" + operationsQuery)
+	if operations.Total != 28 || operations.ServiceOperationsReview == nil || operations.ServiceOperationsReview.CurrentSnapshot != 28 || operations.ServiceOperationsReview.HistoricalOnly != 0 {
+		t.Fatal("common operations reader omitted newly bound identities", operations.Total, operations.ServiceOperationsReview)
+	}
+	stages := decode("/api/table-view?view=services&metric=service-stages&field=massa&year=2026&phase=lab-total")
+	if stages.Total != operations.Total {
+		t.Fatal("stage intervals dropped common requests", stages.Total)
+	}
+	outcomes := decode("/api/table-view?view=services&metric=request-outcomes&field=massa&year=2026")
+	if outcomes.OutcomeContext == nil || outcomes.OutcomeContext.Population != 28 {
+		t.Fatal("outcomes did not read the common request population", outcomes.OutcomeContext)
+	}
+	stageQuery := "view=services&metric=operations&field=massa&year=2026&phase=supervision&group=Bulan"
+	stageData := decode("/api/table-view?" + stageQuery)
+	expected := 0
+	for _, order := range fixture.Orders {
+		if day := tableDay(order.Milestones["tgl_penyeliaan"]); strings.HasPrefix(day, "2026-") {
+			expected++
+		}
+	}
+	if stageData.Total != expected {
+		t.Fatal("operation month population differs from literal source dates", stageData.Total, expected)
+	}
+	file := call(director, "/api/table-view/export?"+stageQuery+"&format=csv", 200)
+	exported, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(file.Body.String(), "\ufeff"))).ReadAll()
+	if err != nil || len(exported) != expected+1 {
+		t.Fatal("operation export lost or duplicated requests", err, len(exported))
+	}
+	call(tk, "/api/table-view?"+stageQuery, 403)
+	call(pic, "/api/table-view?"+stageQuery, 403)
+	call(director, "/api/table-view?"+strings.Replace(stageQuery, "phase=supervision", "phase=unknown", 1), 400)
 }

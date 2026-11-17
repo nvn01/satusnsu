@@ -35,6 +35,7 @@
 
 ## Change rules
 
+- User correction on 17 November 2026: SPARTA exports feed one canonical service model. Do not separate V1/V2 into product datasets or duplicate a matched request. Keep source schemas, immutable snapshots and identity evidence internally for reconciliation/rollback. Preserve unmatched historical requests; create canonical identities for verified new orders, including orders without an order number. The current implementation scope is Lab Massa.
 - Every database change is an immutable Prisma migration.
 - Keep schema and data migrations separate.
 - Do not deploy, push, publish images, or alter Cloudflare/Docker Hub/GitHub resources without the user's explicit authorization.

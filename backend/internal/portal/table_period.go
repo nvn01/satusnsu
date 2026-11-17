@@ -87,19 +87,22 @@ func configureTablePeriod(data *tableData, q url.Values) {
 		p.Label = "Antrean pada snapshot · " + p.Label
 		p.Basis = "Tahun pendaftaran; status mengikuti data tersimpan"
 	}
+	if view == "services" && metric == "operations" {
+		p.Basis = "Tanggal tahap pada data layanan terpadu; satu order per tahap, bukan jumlah petugas. Tanggal kosong tidak dihitung sebagai kegiatan."
+	}
 	if view == "services" && metric == "service-standards" {
-		p.Basis = "Tanggal pendaftaran SPARTA V2; target, realisasi dan status monitoring pada publikasi aktif. Cutoff bisnis belum terverifikasi."
-		p.Label = "Tahun pendaftaran V2"
+		p.Basis = "Tanggal pendaftaran SPARTA; target, realisasi dan status monitoring pada publikasi aktif. Cutoff bisnis belum terverifikasi."
+		p.Label = "Tahun pendaftaran"
 		if year != "" && year != "0" {
 			p.Label += " " + year
 		}
 	}
 	if view == "services" && metric == backlogV2Metric {
-		p.Label = "Pendaftaran SPARTA V2"
+		p.Label = "Pendaftaran SPARTA"
 		if year != "" && year != "0" {
 			p.Label += " " + year
 		}
-		p.Basis = "Tahun tanggal daftar. Status mengikuti publikasi V2 yang aktif."
+		p.Basis = "Tahun tanggal daftar. Status mengikuti publikasi aktif yang aktif."
 		if review := data.ServiceBacklogReview; review != nil && review.Source != nil {
 			p.Cutoff = backlogDay(review.Source.DeclaredCutoff)
 		}
@@ -178,9 +181,9 @@ func configureTableMeaning(data *tableData, q url.Values) {
 		label = "Jumlah permohonan layanan"
 		switch q.Get("metric") {
 		case "service-standards":
-			label = "Jumlah order V2"
+			label = "Jumlah order"
 		case backlogV2Metric:
-			label = "Jumlah pendaftaran V2"
+			label = "Jumlah pendaftaran"
 		case "up":
 			label = "Jumlah pendaftaran UP"
 		case "queue":

@@ -13,6 +13,7 @@ export type ServiceStandardReview = {
 };
 
 export type ServiceStandardOrder = {
+  applicationId?: string;
   sourceId: string; order: string; registered: string; sourceStatus: string; certificate: string;
   milestones: Record<string, string>;
   monitoring: { sourceId: string; stage: string; target: number; realization: number; status: string }[];

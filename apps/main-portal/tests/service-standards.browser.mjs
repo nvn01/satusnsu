@@ -33,7 +33,7 @@ function result(q) {
       within: records.filter(item => ["Lebih Cepat", "Tepat Waktu"].includes(item.status)).length,
       late: records.filter(item => item.status === "Terlambat").length, missing: selected.length - records.length, other: 0 };
   });
-  const columns = ["No. Order", "ID kalibrasi V2", "Tanggal Daftar", ...labels.map(label => "Status " + label), "Hasil target akhir"].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : "text" }));
+  const columns = ["No. Order", "ID kalibrasi sumber", "Tanggal Daftar", ...labels.map(label => "Status " + label), "Hasil target akhir"].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : "text" }));
   const records = selected.map(order => {
     const byStage = Object.fromEntries(order.monitoring.map(item => [item.stage, item]));
     const cells = ["CI-" + order.sourceId, order.sourceId, order.registered, ...stages.map(stage => byStage[stage.id]?.status || "Monitoring belum tercatat"), final(order)];
@@ -41,15 +41,15 @@ function result(q) {
       ...order.monitoring.flatMap(item => [
         { label: labels[Number(item.stage) - 1] + " · target", value: String(item.target) },
         { label: labels[Number(item.stage) - 1] + " · realisasi", value: String(item.realization) },
-        { label: labels[Number(item.stage) - 1] + " · ID monitoring V2", value: item.sourceId },
+        { label: labels[Number(item.stage) - 1] + " · ID monitoring", value: item.sourceId },
       ])];
     return { id: "v2:" + order.sourceId, sourceTable: "kalibrasi", sourceId: order.sourceId, cells, details, serviceStandards: order };
   });
   const size = Number(q.get("pageSize") || 10), page = Number(q.get("page") || 1), group = q.get("group") || "Kelengkapan monitoring review";
-  return { title: "Standar Layanan · Massa · SPARTA V2", sourceLabel: "Sumber pilot tanpa identitas pribadi", dateLabel: "Tanggal Daftar",
+  return { title: "Standar Layanan · Massa · SPARTA", sourceLabel: "Sumber pilot tanpa identitas pribadi", dateLabel: "Tanggal Daftar",
     columns, records: records.slice((page - 1) * size, page * size), total: records.length, sourceTotal: records.length, page, pageSize: size,
     groups: ["Kelengkapan monitoring review", ...labels.map(label => "Status " + label)], facets: [], numericFilters: [], metrics: [],
-    period: { label: "Tahun pendaftaran V2 " + (q.get("year") || "2026"), basis: "Tanggal daftar V2", years: ["2025", "2026"] },
+    period: { label: "Tahun pendaftaran " + (q.get("year") || "2026"), basis: "Tanggal daftar V2", years: ["2025", "2026"] },
     chart: { title: "Monitoring review", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Order V2", points: records.length ? [{ label: "Monitoring", value: records.length }] : [] },
     serviceStandardReview: { source: unpublished ? null : { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredSourceDate: "" },
       cohort: q.get("cohort") || "pilot", orders: records.length,
@@ -78,7 +78,7 @@ function backlogResult(q) {
   const selected = cohort.filter(order => !q.get("q") || order.sourceId.includes(q.get("q")));
   const groups = {};
   for (const order of selected) groups[groupFor(order.statusCode)] = (groups[groupFor(order.statusCode)] || 0) + 1;
-  const columns = ["No. Order", "ID Pendaftaran V2", "Kode Status", "Status SPARTA", "Kelompok Status", "Tanggal Daftar",
+  const columns = ["No. Order", "ID Pendaftaran", "Kode Status", "Status SPARTA", "Kelompok Status", "Tanggal Daftar",
     "Umur sejak daftar (hari)", "Tanggal Pengesahan", "Tanggal Serah Alat"].map(label => ({
       label, type: label.startsWith("Tanggal") ? "date" : label.startsWith("Umur") ? "number" : "text",
     }));
@@ -93,11 +93,11 @@ function backlogResult(q) {
   const points = group === "Kelompok Umur" ? ageLabels.map(label => ({ label, value: selected.filter(order => ageLabel(order) === label).length }))
     : Object.entries(groups).map(([label, value]) => ({ label, value }));
   const pageSize = Number(q.get("pageSize") || 5), page = Number(q.get("page") || 1);
-  return { title: "Backlog Massa · SPARTA V2", columns, records: records.slice((page - 1) * pageSize, page * pageSize),
+  return { title: "Backlog Massa · SPARTA", columns, records: records.slice((page - 1) * pageSize, page * pageSize),
     total: records.length, sourceTotal: cohort.length, page, pageSize, metrics: [], facets: [], numericFilters: [],
     dateLabel: "Tanggal daftar", groups: ["Kelompok Status", "Status SPARTA", "Kode Status", "Kelompok Umur"],
-    period: { label: "Pendaftaran SPARTA V2", basis: "Tanggal daftar", years: ["2026"] },
-    chart: { title: "Backlog Massa · SPARTA V2", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Pendaftaran V2", points },
+    period: { label: "Pendaftaran SPARTA", basis: "Tanggal daftar", years: ["2026"] },
+    chart: { title: "Backlog Massa · SPARTA", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Pendaftaran V2", points },
     serviceBacklogReview: { source, orders: selected.length, groups,
       age: Object.fromEntries(["process", "signed", "process-signed"].map(scope => [scope, [...ageLabels.map(label => ({
         label, count: selected.filter(order => inScope(order, scope) && ageLabel(order) === label).length,
@@ -118,7 +118,7 @@ const mock = createServer((request, response) => {
       if (path.endsWith("/export")) {
         const all = new URLSearchParams(q); all.set("pageSize", "100"); all.set("page", "1");
         const data = backlogResult(all);
-        const csv = ["ID Pendaftaran V2,Publikasi sumber,Acuan umur", ...data.records.map(row =>
+        const csv = ["ID Pendaftaran,Publikasi sumber,Acuan umur", ...data.records.map(row =>
           [row.sourceId, data.serviceBacklogReview.source.publicationId, data.serviceBacklogReview.source.ageReference].join(","))].join("\r\n");
         response.writeHead(200, { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=backlog-massa.csv" });
         return response.end(csv);
@@ -133,7 +133,7 @@ const mock = createServer((request, response) => {
       if (path.endsWith("/export")) {
         const all = new URLSearchParams(q); all.set("pageSize", "100"); all.set("page", "1");
         const orders = result(all).records.map(row => row.serviceStandards);
-        const csv = ["ID kalibrasi V2,Penyeliaan target,Penyeliaan realisasi,Penyeliaan status", ...orders.map(order => {
+        const csv = ["ID kalibrasi sumber,Penyeliaan target,Penyeliaan realisasi,Penyeliaan status", ...orders.map(order => {
           const item = order.monitoring.find(item => item.stage === "3");
           return [order.sourceId, item?.target ?? "", item?.realization ?? "", item?.status ?? ""].join(",");
         })].join("\r\n");
@@ -228,6 +228,8 @@ try {
   await modal.getByText("5 order sesuai filter", { exact: true }).waitFor();
   assert.equal(await modal.getByRole("combobox", { name: "Tahap terlambat", exact: true }).inputValue(), "3");
   await modal.getByRole("button", { name: "Tutup rincian monitoring", exact: true }).click();
+  await modal.waitFor({ state: "detached" });
+  assert.equal(await card.getByRole("button", { name: "Penyeliaan: 5 order terlambat", exact: true }).evaluate(node => document.activeElement === node), true);
   const mobile = await open(390);
   await loaded(mobile);
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -246,12 +248,12 @@ try {
   await mobile.screenshot({ path: evidence + "/massa-order-delays-mobile.png", animations: "disabled" });
   await mobileModal.getByRole("button", { name: "Tutup rincian monitoring", exact: true }).click();
   const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
-  await filtered.getByText("Monitoring V2 belum memiliki pemetaan untuk filter sublingkup atau pelanggan ini.", { exact: false }).waitFor();
+  await filtered.getByText("Monitoring belum memiliki pemetaan untuk filter sublingkup atau pelanggan ini.", { exact: false }).waitFor();
   assert.equal(await filtered.locator('[data-chart="v2-stage-delays"] [data-monitoring-stage]').count(), 0);
   await filtered.getByRole("combobox", { name: "Sublingkup layanan", exact: true }).selectOption("");
   await loaded(filtered);
   await filtered.getByRole("combobox", { name: "Pelaksana individu", exact: true }).selectOption("ci-a");
-  await filtered.getByText("Monitoring V2 belum mendukung pilihan pengunduran atau pelaksana ini.", { exact: false }).waitFor();
+  await filtered.getByText("Monitoring belum mendukung pilihan pengunduran atau pelaksana ini.", { exact: false }).waitFor();
   const empty = await open(390, "&cohort=year");
   await loaded(empty);
   await empty.goto(appURL + "/services/turnaround-time?year=2025&lab=massa&tat=standards&cohort=year");
@@ -265,7 +267,7 @@ try {
   await loaded(failure);
   unpublished = true;
   const absent = await open(390);
-  await absent.getByText("Belum ada monitoring V2 yang dipublikasikan.", { exact: true }).waitFor();
+  await absent.getByText("Belum ada monitoring yang dipublikasikan.", { exact: true }).waitFor();
   unpublished = false;
   const backlogRoute = "/services/backlog-rate?year=2026&lab=massa";
   for (const width of [1440, 390]) {
@@ -274,7 +276,7 @@ try {
     const ageCard = backlog.locator('[data-chart="backlog-massa-v2-age"]');
     await backlog.waitForFunction(() => document.querySelector('[data-chart="backlog-massa-v2-status"] dd')?.textContent === "27");
     assert.deepEqual(await statusCard.locator("dd").allTextContents(), ["27", "9", "6", "4"]);
-    await backlog.getByRole("heading", { name: "Antrean historis · SPARTA V1", exact: true }).waitFor();
+    await backlog.getByRole("heading", { name: "Antrean layanan tersimpan", exact: true }).waitFor();
     const scope = ageCard.getByRole("combobox", { name: "Cakupan umur", exact: true });
     await scope.focus(); await backlog.keyboard.press("ArrowDown");
     assert.equal(await scope.inputValue(), "signed");
@@ -283,8 +285,8 @@ try {
     assert.ok(await backlog.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await backlog.screenshot({ path: evidence + "/massa-backlog-" + width + ".png", fullPage: true, animations: "disabled" });
     await ageCard.getByRole("link", { name: "Lihat data Umur sejak daftar", exact: true }).click();
-    await backlog.getByRole("table", { name: "Backlog Massa · SPARTA V2", exact: true }).waitFor();
-    await backlog.getByRole("columnheader", { name: "ID V2", exact: true }).waitFor();
+    await backlog.getByRole("table", { name: "Backlog Massa · SPARTA", exact: true }).waitFor();
+    await backlog.getByRole("columnheader", { name: "ID sumber", exact: true }).waitFor();
     const selectedURL = new URL(backlog.url());
     assert.equal(selectedURL.searchParams.get("backlogScope"), "process-signed");
     assert.equal(selectedURL.searchParams.get("backlogPublication"), "ci-published-v2");

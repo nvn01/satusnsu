@@ -69,6 +69,7 @@ const mock = createServer((request, response) => {
     chart: { title: "Data uji filter", group, groupLabel: group, valueLabel: "catatan", type: "bar", currency: false, points: count ? [{ label: "Fixture terpilih", value: count }] : [] },
     ...(q.get("view") === "deadlines" ? { postponementReview: review, postponementExecutors: people(base) } : {}),
     ...(q.get("metric") === "request-outcomes" ? { outcomeContext: { population: base.length, years: [2025, 2026], labs: ["massa"] } } : {}),
+    ...(q.get("view") === "services" && q.get("metric") === "requests" && q.get("field") === "massa" ? { serviceOperationsReview: { orders: rows.length, currentSnapshot: rows.filter(row => row.id !== "unknown").length, historicalOnly: rows.filter(row => row.id === "unknown").length, withoutOrderNumber: 0 } } : {}),
   });
 });
 
@@ -186,10 +187,14 @@ try {
     const operations = await open(width, "mrb", "/services/operations?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     const source = operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
     await source.waitFor();
-    assert.ok((await source.textContent()).includes("SPARTA V1"));
-    assert.ok((await source.textContent()).includes("seluruh MRB, tanpa filter lab"));
-    await source.getByText("Tautan V2 membuka tahun yang sama untuk seluruh sublingkup, pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
-    for (const [name, path] of [["Backlog Massa V2", "/services/backlog-rate"], ["TAT Massa V2", "/services/turnaround-time"]]) {
+    await source.getByText(/4 order unik; 3 tercakup backup terbaru dan 1 hanya pada riwayat sebelumnya/).waitFor();
+    assert.ok((await source.textContent()).includes("satu data layanan"));
+    assert.equal(/SPARTA V[12]/.test(await source.textContent()), false);
+    assert.ok((await source.textContent()).includes("grafik tahapan mengikuti tanggal kejadian"));
+    assert.equal(await operations.getByRole("heading", { name: "Catatan ekspor kegiatan", exact: true }).count(), 0);
+    assert.equal(await operations.locator('[data-chart^="operations-massa-"]').count(), 6);
+    await source.getByText("Tautan membuka tahun yang sama untuk seluruh sublingkup, pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
+    for (const [name, path] of [["Backlog Massa", "/services/backlog-rate"], ["TAT Massa", "/services/turnaround-time"]]) {
       const href = new URL(await source.getByRole("link", { name, exact: true }).getAttribute("href"), appURL);
       assert.equal(href.pathname, path);
       assert.deepEqual(Object.fromEntries(href.searchParams), { year: "2026", lab: "massa" });
@@ -197,7 +202,7 @@ try {
     await settled(operations);
     assert.ok(await operations.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await operations.screenshot({ path: evidence + "/operations-source-" + width + ".png", fullPage: true, animations: "disabled" });
-    await source.getByRole("link", { name: "TAT Massa V2", exact: true }).click();
+    await source.getByRole("link", { name: "TAT Massa", exact: true }).click();
     await operations.waitForURL(url => url.pathname === "/services/turnaround-time" && url.searchParams.get("year") === "2026" && url.searchParams.get("lab") === "massa" && !url.searchParams.has("subscope") && !url.searchParams.has("measurement"));
     await expectEvents(operations, 4);
     assert.equal(await operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true }).count(), 0);
@@ -205,7 +210,7 @@ try {
   const multipleYears = await open(1440, "mrb", "/services/operations?year=2025%2C2026&lab=massa");
   const sourceNote = multipleYears.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true });
   await sourceNote.waitFor();
-  const multipleHref = new URL(await sourceNote.getByRole("link", { name: "Backlog Massa V2", exact: true }).getAttribute("href"), appURL);
+  const multipleHref = new URL(await sourceNote.getByRole("link", { name: "Backlog Massa", exact: true }).getAttribute("href"), appURL);
   assert.equal(multipleHref.searchParams.get("year"), "2025,2026");
   for (const [profile, field] of [["mrb", "panjang"], ["tk", "kelistrikan"]]) {
     const other = await open(1440, profile, "/services/operations?year=2026&lab=" + field);

@@ -147,6 +147,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 	if metric == "service-stages" {
 		return api.serviceStageTable(r)
 	}
+	if metric == "operations" {
+		return api.serviceOperationTable(r, year, field)
+	}
 	if metric == "request-outcomes" {
 		if q.Get("value") == "amount" || q.Get("kind") != "" && q.Get("kind") != "kalibrasi" {
 			return nil, 400, errors.New("Analisis ini menghitung pendaftaran kalibrasi")
@@ -194,6 +197,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		return buildServiceLocationTable(items, "Lokasi permohonan kalibrasi · "+explorationScopeName(r.Context(), field)), 200, nil
 	}
 	data := buildServiceRequestTable(items, reference, metric, explorationScopeName(r.Context(), field))
+	if metric == "requests" && field == "massa" {
+		data.ServiceOperationsReview = summarizeServiceOperations(data)
+	}
 	if q.Get("subscope") != "" {
 		data.GrainNote += " Sublingkup dan jenis pengukuran mengikuti pemetaan katalog kanonis yang sama dengan rekap layanan."
 	}
@@ -207,7 +213,7 @@ func buildServiceRequestTable(items []explorationRequest, reference, metric, sco
 	data := newExplorationTable("Permohonan layanan SPARTA · "+scope, "Tanggal daftar (bila tersedia)", []tableColumn{{"No. Order", "text"}, {"Jenis Layanan", "text"}, {"Bidang", "text"}, {"Direktorat", "text"}, {"Tahun Sumber", "text"}, {"Nama pada permohonan (sumber)", "text"}, {"Alat / Skema", "text"}, {"Parameter", "text"}, {"Status SPARTA", "text"}, {"Status Analitik", "text"}, {"Tanggal Daftar", "date"}, {"Umur Permohonan (hari)", "number"}, {"Kelompok Umur", "text"}, {"Lama Pengukuran (hari)", "number"}}, []string{"Jenis Layanan", "Bidang", "Direktorat", "Tahun Sumber", "Status SPARTA", "Status Analitik", "Kelompok Umur", "Bulan", "Alat / Skema", "Merek", "Model"})
 	data.DateCol = 10
 	data.SourceLabel = "SQL SPARTA · permohonan layanan aktif"
-	data.GrainNote = "Satu baris adalah satu identitas permohonan pada sumber, bukan satu nomor order. Rincian alat, merek, model, nomor seri dan pengesahan ditampilkan hanya jika dicatat pada permohonan sumber."
+	data.GrainNote = "Satu baris adalah satu permohonan unik di aplikasi. Pasangan sumber yang terverifikasi memakai identitas yang sama. Nomor order kosong tetap disertakan; rincian yang belum tersedia tidak diterka. Riwayat di luar backup terbaru tetap disimpan dan statusnya belum tentu menggambarkan kondisi saat ini."
 	for _, p := range items {
 		if metric == "queue" && (p.Kind != "kalibrasi" || p.AnalyticalStatus != "diproses") {
 			continue
@@ -244,7 +250,11 @@ func buildServiceRequestTable(items []explorationRequest, reference, metric, sco
 		if instrument == "" {
 			instrument = "Tidak tercatat"
 		}
-		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "No. Registrasi": p.Registration, "Merek": p.Manufacturer, "Model": p.Model, "Nomor Seri": p.Serial, "No. Sertifikat Sumber": p.Certificate, "Tanggal Pengesahan Sumber": p.CertificateDate, "Acuan umur": reference, "Alamat pelanggan (sumber)": p.Address, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified})
+		coverage := "Riwayat tersimpan"
+		if p.CurrentSnapshot {
+			coverage = "Tercakup backup terbaru"
+		}
+		addExplorationRow(data, "request:"+p.ID, p.SourceTable, p.SourceID, p.Registered, []any{p.Order, serviceKindNames[p.Kind], lab, p.Directorate, yearLabel, p.Customer, instrument, p.Parameter, p.Status, requestStatusNames[p.AnalyticalStatus], p.Registered, age, ageLabel, duration}, map[string]string{"ID Permohonan": p.ID, "No. Registrasi": p.Registration, "Merek": p.Manufacturer, "Model": p.Model, "Nomor Seri": p.Serial, "No. Sertifikat Sumber": p.Certificate, "Tanggal Pengesahan Sumber": p.CertificateDate, "Acuan umur": reference, "Alamat pelanggan (sumber)": p.Address, "Tanggal Mulai Pengukuran": p.Started, "Tanggal Selesai Pengukuran": p.Finished, "Tanggal Selesai Laporan": p.Reported, "Tanggal Verifikasi": p.Verified, "Cakupan pembaruan": coverage})
 	}
 	return data
 }
@@ -359,6 +369,9 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	}
 	if q.Get("view") == "services" && q.Get("metric") == backlogV2Metric {
 		data.ServiceBacklogReview = summarizeServiceBacklog(data)
+	}
+	if data.ServiceOperationsReview != nil {
+		data.ServiceOperationsReview = summarizeServiceOperations(data)
 	}
 	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
 		data.PostponementReview = summarizePostponements(data)

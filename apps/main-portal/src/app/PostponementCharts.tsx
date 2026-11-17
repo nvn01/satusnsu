@@ -27,8 +27,8 @@ function PlotSvg({ width, height, label, children, interactive = false }: { widt
   return <svg className={styles.svg} role={interactive ? "group" : "img"} aria-label={label} width={width} height={height} viewBox={`0 0 ${width} ${height}`} data-baseline="0">{children}</svg>;
 }
 
-function YAxis({ ticks, left, right, top, bottom, y }: { ticks: number[]; left: number; right: number; top: number; bottom: number; y: (value: number) => number }) {
-  return <g className={styles.axes} data-axis="count"><text x={left} y={top - 36}>Kejadian</text>{ticks.map(tick => <g key={tick}><line x1={left} x2={right} y1={y(tick)} y2={y(tick)} /><text x={left - 9} y={y(tick) + 4} textAnchor="end">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /></g>;
+function YAxis({ ticks, left, right, top, bottom, y, label = "Kejadian" }: { ticks: number[]; left: number; right: number; top: number; bottom: number; y: (value: number) => number; label?: string }) {
+  return <g className={styles.axes} data-axis="count"><text x={left} y={top - 36}>{label}</text>{ticks.map(tick => <g key={tick}><line x1={left} x2={right} y1={y(tick)} y2={y(tick)} /><text x={left - 9} y={y(tick) + 4} textAnchor="end">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /></g>;
 }
 
 export function StagePlot({ stages, selected, onChoose }: { stages: PostponementReview["stages"]; selected: string; onChoose: (code: string) => void }) {
@@ -89,22 +89,25 @@ export function PeoplePlot({ people, selected, onChoose }: { people: Postponemen
 
 export function MonitoringStagePlot({ stages, onChoose }: { stages: ServiceStandardStage[]; onChoose: (stage: string) => void }) {
   const { ref, width } = usePlotWidth();
-  const narrow = width < 440, left = narrow ? 12 : Math.min(190, Math.floor(width * .43)), right = width - 36, top = 10;
+  const narrow = width < 440, left = narrow ? 145 : 43, right = width - (narrow ? 36 : 10), top = narrow ? 30 : 54;
   const ticks = axisTicks(Math.max(0, ...stages.map(stage => stage.late))), maximum = ticks[ticks.length - 1];
-  const rowHeight = narrow ? 62 : 48, bottom = top + stages.length * rowHeight, height = bottom + 50;
+  const bottom = narrow ? top + stages.length * 52 : 250, height = bottom + (narrow ? 46 : 66);
   const x = (value: number) => left + value / maximum * (right - left);
-  return <div ref={ref} className={styles.plot}>{width > 0 && <PlotSvg interactive width={width} height={height} label="Order yang melewati target per tahap menurut monitoring V2. Pilih tahap untuk melihat order.">
-    <g className={styles.axes}>{ticks.map(tick => <g key={tick}><line x1={x(tick)} x2={x(tick)} y1={top} y2={bottom} /><text x={x(tick)} y={bottom + 21} textAnchor="middle">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /><text x={(left + right) / 2} y={bottom + 43} textAnchor="middle">Order dengan tahap terlambat</text></g>
+  const y = (value: number) => bottom - value / maximum * (bottom - top);
+  const peak = Math.max(0, ...stages.map(stage => stage.late));
+  return <div ref={ref} className={styles.plot}>{width > 0 && <PlotSvg interactive width={width} height={height} label="Order yang melewati target per tahap. Pilih tahap untuk melihat order dan riwayat perubahan target.">
+    {narrow ? <g className={styles.axes}><text x={left} y={top - 12}>Order</text>{ticks.map(tick => <g key={tick}><line x1={x(tick)} x2={x(tick)} y1={top} y2={bottom} /><text x={x(tick)} y={bottom + 22} textAnchor="middle">{count(tick)}</text></g>)}<line className={styles.baseline} x1={left} x2={right} y1={bottom} y2={bottom} /></g> : <YAxis ticks={ticks} left={left} right={right} top={top} bottom={bottom} y={y} label="Order" />}
     {stages.map((stage, index) => {
-      const start = top + index * rowHeight, center = start + (narrow ? 40 : rowHeight / 2);
-      const lines = wrapInsightLabel(stage.label, narrow ? 38 : Math.max(15, Math.floor((left - 12) / 7)));
+      const center = narrow ? top + index * 52 + 24 : left + (index + .5) * (right - left) / stages.length;
+      const lines = wrapInsightLabel(stage.label, narrow ? 19 : 12);
+      const barWidth = (right - left) / stages.length * .6;
       const choose = () => onChoose(stage.id);
       return <g key={stage.id} role="button" tabIndex={0} aria-label={`${stage.label}: ${stage.covered ? count(stage.late) + " order terlambat" : "monitoring belum tercatat"}`} className={styles.mark} onClick={choose} onKeyDown={event => activate(event, choose)} data-monitoring-stage={stage.id} data-value={stage.covered ? stage.late : undefined}>
         <title>{stage.label}: {count(stage.late)} order terlambat; {count(stage.missing)} monitoring belum tercatat</title>
-        <rect className={styles.hit} x="0" y={start} width={width} height={rowHeight} rx="3" />
-        <text className={styles.category} x={narrow ? 0 : left - 12} y={narrow ? start + 14 : center - (lines.length - 1) * 8 + 4} textAnchor={narrow ? "start" : "end"}>{lines.map((line, i) => <tspan key={i} x={narrow ? 0 : left - 12} dy={i ? 17 : 0}>{line}</tspan>)}</text>
-        <line className={styles.stem} x1={left} x2={x(stage.late)} y1={center} y2={center} /><circle className={stage.covered ? styles.blue : styles.openMarker} cx={x(stage.late)} cy={center} r="5" />
-        <text className={styles.value} x={x(stage.late) + 11} y={center + 4}>{stage.covered ? count(stage.late) : "Belum tercatat"}</text>
+        <rect className={styles.hit} x={narrow ? 0 : center - (right - left) / stages.length / 2} y={narrow ? center - 24 : top - 10} width={narrow ? width : (right - left) / stages.length} height={narrow ? 48 : height - top} rx="3" />
+        {stage.covered > 0 && <rect className={stage.late === peak && peak > 0 ? styles.accent : styles.blue} x={narrow ? left : center - barWidth / 2} y={narrow ? center - 10 : y(stage.late)} width={narrow ? x(stage.late) - left : barWidth} height={narrow ? 20 : bottom - y(stage.late)} />}
+        <text className={styles.value} x={narrow ? x(stage.covered ? stage.late : 0) + 8 : center} y={narrow ? center + 4 : y(stage.covered ? stage.late : 0) - 8} textAnchor={narrow ? "start" : "middle"}>{stage.covered ? count(stage.late) : "—"}</text>
+        <text className={styles.category} x={narrow ? left - 12 : center} y={narrow ? center - (lines.length - 1) * 8 + 4 : bottom + 23} textAnchor={narrow ? "end" : "middle"}>{lines.map((line, i) => <tspan key={i} x={narrow ? left - 12 : center} dy={i ? 16 : 0}>{line}</tspan>)}</text>
       </g>;
     })}
   </PlotSvg>}</div>;

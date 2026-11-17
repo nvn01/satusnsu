@@ -116,7 +116,7 @@ func assertStandardSourceRows(t *testing.T, header []string, rows [][]string, fi
 	}
 	seen := map[string]bool{}
 	for _, row := range rows {
-		key := value(row, "ID kalibrasi V2")
+		key := value(row, "ID kalibrasi sumber")
 		order, ok := expected[key]
 		if !ok || seen[key] {
 			t.Fatal("export contains a foreign or duplicated identity", key)
@@ -135,7 +135,7 @@ func assertStandardSourceRows(t *testing.T, header []string, rows [][]string, fi
 			if present {
 				status, target, actual, id = observation.Status, strconv.Itoa(observation.Target), strconv.Itoa(observation.Realization), observation.SourceID
 			}
-			if value(row, "Status "+label) != status || value(row, label+" · target") != target || value(row, label+" · realisasi") != actual || value(row, label+" · ID monitoring V2") != id {
+			if value(row, "Status "+label) != status || value(row, label+" · target") != target || value(row, label+" · realisasi") != actual || value(row, label+" · ID monitoring") != id {
 				t.Fatal("monitoring values or null/zero semantics changed", key, label)
 			}
 		}
@@ -144,7 +144,7 @@ func assertStandardSourceRows(t *testing.T, header []string, rows [][]string, fi
 				t.Fatal("source milestone changed", key, milestone.Field)
 			}
 		}
-		if value(row, "Riwayat target V2") != serviceStandardTargetHistory(order) || value(row, "Jumlah perubahan target V2") != strconv.Itoa(len(order.TargetChanges)) || value(row, "Hasil target akhir") != serviceStandardFinalResult(order) {
+		if value(row, "Riwayat target") != serviceStandardTargetHistory(order) || value(row, "Jumlah perubahan target") != strconv.Itoa(len(order.TargetChanges)) || value(row, "Hasil target akhir") != serviceStandardFinalResult(order) {
 			t.Fatal("literal target history or final result differs", key)
 		}
 	}

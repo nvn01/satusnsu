@@ -34,8 +34,8 @@ const fixtures = [
 
 fixtures.push([
   { view: "services", metric: "backlog-v2" },
-  ["No. Order", "ID Pendaftaran V2", "Kode Status", "Status SPARTA", "Kelompok Status", "Tanggal Daftar", "Umur sejak daftar (hari)", "Tanggal Pengesahan", "Tanggal Serah Alat"],
-  ["No. Order", "ID Pendaftaran V2", "Status SPARTA", "Tanggal Daftar", "Umur sejak daftar (hari)"],
+  ["No. Order", "ID Pendaftaran", "Kode Status", "Status SPARTA", "Kelompok Status", "Tanggal Daftar", "Umur sejak daftar (hari)", "Tanggal Pengesahan", "Tanggal Serah Alat"],
+  ["No. Order", "ID Pendaftaran", "Status SPARTA", "Tanggal Daftar", "Umur sejak daftar (hari)"],
 ]);
 
 for (const [source, labels, expected] of fixtures) test(`${source.view}/${source.metric ?? source.kind ?? "records"}: meaningful summary retains original field indices and all drawer data`, () => {

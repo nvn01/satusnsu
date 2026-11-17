@@ -204,6 +204,9 @@ func configureTableMeaning(data *tableData, q url.Values) {
 		}
 	case "activities", "validated":
 		label = "Jumlah catatan kegiatan"
+		if isServiceRevisionSource(q) {
+			label = "Jumlah kejadian revisi"
+		}
 	}
 	if label != "" {
 		data.Chart.ValueLabel = label

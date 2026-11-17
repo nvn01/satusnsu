@@ -156,10 +156,12 @@ export function analysisYears(chart: AnalysisOption) {
 }
 
 export function analysisSource(chart: AnalysisOption, lab = "", year = "0", snapshot = String(chart.source.snapshot ?? "july")) {
-  return { directorate: "mrb", ...chart.source, ...(chart.labs && lab ? { field: lab } : {}), ...(chart.years ? { year } : {}), ...(chart.source.view === "recap" ? { snapshot } : {}) };
+  const revisions = lab === "massa" && chart.source.view === "validated" && chart.source.kind === "revisi";
+  return { directorate: "mrb", ...chart.source, ...(chart.labs && lab ? { field: lab } : {}), ...(chart.years || revisions ? { year } : {}), ...(chart.source.view === "recap" ? { snapshot } : {}) };
 }
 
 export const serviceCertificateMetric = "service-certificates";
+export const serviceRevisionMetric = "service-revisions";
 export function isCertificatePage(page: AnalysisPage) {
   return page.section === "services" && ["certificate-issued", "certificates"].includes(page.slug);
 }
@@ -167,6 +169,9 @@ export function isCertificatePage(page: AnalysisPage) {
 export function certificateAnalysisSource(page: AnalysisPage, source: Record<string, string | number>): Record<string, string | number> {
   if (isCertificatePage(page) && source.field === "massa" && source.view === "history") {
     return { ...source, metric: serviceCertificateMetric };
+  }
+  if (page.section === "services" && page.slug === "certificate-accuracy" && source.field === "massa" && source.view === "validated" && source.kind === "revisi") {
+    return { ...source, metric: serviceRevisionMetric };
   }
   return source;
 }
@@ -230,6 +235,7 @@ function fixed2026Chart(chart: AnalysisOption) {
 }
 
 export function analysisOverviewGroups(page: AnalysisPage, lab = "", year = "2026", form = "p19") {
+  if (page.slug === "certificate-accuracy" && lab === "massa") return [{ label: "Riwayat revisi", year, charts: analysisGroups(page, lab).flatMap(group => group.charts) }];
   if (page.slug === "certificate-issued") return [
     { label: "Sertifikat dalam database", year, charts: page.charts.filter(chart => chart.overview !== false && chart.group !== "Tahun") },
     { label: "Perbandingan tahunan", year: "0", charts: page.charts.filter(chart => chart.overview !== false && chart.group === "Tahun") },

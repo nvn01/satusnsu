@@ -312,4 +312,171 @@ func TestCIServiceSubscopeFilters(t *testing.T) {
 		exec(`UPDATE permohonan_layanan SET nomor_sertifikat_sumber='CI-SUBSCOPE-0' WHERE batch_impor_id=$1::uuid AND id_sumber='810003'`, batch)
 		feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+base, nil), http.StatusServiceUnavailable)
 	})
+
+	t.Run("unified revisions retain event identity across years and exports", func(t *testing.T) {
+		const order = "CI-UNIFIED-REVISION-ORDER"
+		var catalogue string
+		if err := db.QueryRow(ctx, `SELECT katalog_layanan_id::text FROM permohonan_layanan WHERE batch_impor_id=$1::uuid AND id_sumber='810001'`, batch).Scan(&catalogue); err != nil {
+			t.Fatal(err)
+		}
+		firstRequest := feedbackTestID()
+		for i := 0; i < 132; i++ {
+			eventDate, authorized := "", ""
+			switch {
+			case i < 20:
+				month := 2
+				if i >= 16 {
+					month = 11
+				} else if i >= 10 {
+					month = 8
+				} else if i >= 6 {
+					month = 5
+				}
+				eventDate, authorized = fmt.Sprintf("2026-%02d-05", month), "2026-01-02"
+			case i < 37:
+				eventDate, authorized = "2025-12-05", "2025-01-02"
+			default:
+				eventDate, authorized = "2021-07-05", "2021-01-02"
+			}
+			request := feedbackTestID()
+			if i < 2 {
+				request = firstRequest
+			}
+			if i != 1 {
+				if i == 2 {
+					authorized = "2025-12-31"
+				}
+				if i == 19 {
+					authorized = ""
+				}
+				exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,jenis_layanan,tabel_sumber,laboratorium_id,bidang_sumber,katalog_layanan_id,
+				 nomor_pesanan,nomor_sertifikat_sumber,tanggal_pengesahan_sumber,batch_impor_id)
+				 VALUES($1::uuid,'SPARTA',$2,'kalibrasi','tb_pendaftarankalibrasi',$3::uuid,'massa',$4::uuid,$5,$6,NULLIF($7,'')::date,$8::uuid)`,
+					request, fmt.Sprintf("ci-revision-request-%d", i), mass, catalogue, order, fmt.Sprintf("CI-REVISION-CERT-%d", i), authorized, batch)
+			}
+			sourceRow := 900000 + i
+			exec(`INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,data_mentah,status_validasi)
+			 VALUES($1::uuid,'tb_sertifikat_revisi',$2,jsonb_build_object('attr_tanggal_pengesahan',$3::text,'attr_revisi_ke','1'),'VALID')`, batch, sourceRow, eventDate[:4]+"-01-01")
+			exec(`INSERT INTO aktivitas_layanan(sumber,tabel_sumber,id_sumber,permohonan_id,jenis,tanggal_kejadian,alasan,status_kaitan,batch_impor_id)
+			 VALUES('SPARTA','tb_sertifikat_revisi',$1,$2::uuid,'revisi_sertifikat',$3::date,'Alasan fixture terpadu','linked',$4::uuid)`, strconv.Itoa(sourceRow), request, eventDate, batch)
+		}
+		// Missing dates and removed activities cannot enter a dated register.
+		exec(`INSERT INTO aktivitas_layanan(sumber,tabel_sumber,id_sumber,permohonan_id,jenis,tanggal_kejadian,dihapus_di_sumber,status_kaitan,batch_impor_id)
+		 VALUES('SPARTA','tb_sertifikat_revisi','ci-undated',$1::uuid,'revisi_sertifikat',NULL,false,'linked',$2::uuid),
+		 ('SPARTA','tb_sertifikat_revisi','ci-deleted',$1::uuid,'revisi_sertifikat','2026-11-06',true,'linked',$2::uuid)`, firstRequest, batch)
+		base := "view=validated&kind=revisi&metric=" + serviceRevisionMetric + "&field=massa&quarter=0&pageSize=100&q=" + order
+		get := func(query string) tableData {
+			t.Helper()
+			response := feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+query, nil)
+			feedbackExpect(t, response, http.StatusOK)
+			var data tableData
+			if err := json.Unmarshal(response.Body.Bytes(), &data); err != nil {
+				t.Fatal(err)
+			}
+			return data
+		}
+		for _, period := range []struct {
+			year           string
+			events, unique int
+		}{{"2026", 20, 19}, {"2025", 17, 17}, {"0", 132, 131}} {
+			query := base + "&year=" + period.year + "&chartId=validated-quarters"
+			data := get(query)
+			if data.Total != period.events || data.Period.Cutoff != "" || data.Period.LastDate != map[string]string{"2026": "2026-11-05", "2025": "2025-12-05", "0": "2026-11-05"}[period.year] {
+				t.Fatalf("wrong revision cohort for %s: %+v, %d", period.year, data.Period, data.Total)
+			}
+			var sum float64
+			for _, point := range data.Chart.Points {
+				sum += point.Value
+				if point.Value == 0 && !point.Missing {
+					t.Fatal("an empty quarter acquired coverage without source evidence")
+				}
+			}
+			if int(sum) != period.events {
+				t.Fatal("quarter chart differs from dated events", sum, data.Total)
+			}
+			for _, metric := range data.Metrics {
+				if metric.Label == "Sertifikat unik direvisi" && int(metric.Value) != period.unique {
+					t.Fatal("repeat revisions were collapsed", metric)
+				}
+			}
+			allRows := append([]tableRow{}, data.Records...)
+			if data.Total > len(allRows) {
+				allRows = append(allRows, get(query+"&page=2").Records...)
+			}
+			byID := map[string]tableRow{}
+			for _, row := range allRows {
+				if row.ID != "revision:"+row.SourceID || row.SourceTable != "aktivitas_layanan" || row.Cells[8] != row.SourceID {
+					t.Fatalf("missing canonical event identity: %+v", row)
+				}
+				byID[row.SourceID] = row
+			}
+			if len(byID) != period.events {
+				t.Fatal("pagination repeated or lost events", len(byID))
+			}
+			for _, format := range []string{"csv", "xlsx"} {
+				response := feedbackTestCall(handler, mrb, "GET", "/api/table-view/export?"+query+"&format="+format+"&exportScope=filtered", nil)
+				feedbackExpect(t, response, http.StatusOK)
+				var exported [][]string
+				if format == "csv" {
+					exported, err = csv.NewReader(strings.NewReader(response.Body.String())).ReadAll()
+				} else {
+					book, openErr := excelize.OpenReader(bytes.NewReader(response.Body.Bytes()))
+					if openErr != nil {
+						t.Fatal(openErr)
+					}
+					exported, err = book.GetRows("Data")
+					if err != nil || len(exported) != period.events+1 {
+						book.Close()
+						t.Fatal("Excel data worksheet lost events", len(exported), err)
+					}
+					for rowIndex, row := range exported[1:] {
+						for colIndex, column := range data.Columns {
+							if column.Type != "date" || colIndex >= len(row) || row[colIndex] == "" {
+								continue
+							}
+							cell, _ := excelize.CoordinatesToCellName(colIndex+1, rowIndex+2)
+							raw, cellErr := book.GetCellValue("Data", cell, excelize.Options{RawCellValue: true})
+							serial, parseErr := strconv.ParseFloat(raw, 64)
+							value, dateErr := excelize.ExcelDateToTime(serial, false)
+							if cellErr != nil || parseErr != nil || dateErr != nil {
+								t.Fatal("unreadable export date", cell, cellErr, parseErr, dateErr)
+							}
+							row[colIndex] = value.Format("2006-01-02")
+						}
+					}
+					book.Close()
+				}
+				if err != nil || len(exported) != period.events+1 {
+					t.Fatal("export lost events", format, len(exported), err)
+				}
+				seen := map[string]bool{}
+				for _, row := range exported[1:] {
+					wanted, exists := byID[row[8]]
+					if !exists || seen[row[8]] {
+						t.Fatal("export duplicated event identities", format)
+					}
+					seen[row[8]] = true
+					for i := range data.Columns {
+						if row[i] != textValue(wanted.Cells[i]) {
+							t.Fatalf("%s column %s differs from the table: %q / %q", format, data.Columns[i].Label, row[i], textValue(wanted.Cells[i]))
+						}
+					}
+				}
+			}
+		}
+		if get(base+"&year=2026&authorizationYear=unknown").Total != 1 || get(base+"&year=2026&authorizationYear=2025").Total != 1 {
+			t.Fatal("authorization dates were inferred or replaced by archived facts")
+		}
+		if get(base+"&year=2026&subscope=ci-filter&measurement=ci-force").Total != 20 || get(base+"&year=2026&subscope=ci-filter&measurement=ci-torque").Total != 0 {
+			t.Fatal("revision scope followed an order number instead of its request identity")
+		}
+		if get(base+"&year=0&years=2025,2026&compareYears=1&chartId=validated-quarters").Total != 37 {
+			t.Fatal("multi-year selection lost revision events")
+		}
+		feedbackExpect(t, feedbackTestCall(handler, tk, "GET", "/api/table-view?"+base+"&year=2026", nil), http.StatusForbidden)
+		feedbackExpect(t, feedbackTestCall(handler, deputy, "GET", "/api/table-view?"+base+"&year=2026&directorate=tk", nil), http.StatusForbidden)
+		feedbackExpect(t, feedbackTestCall(handler, feedbackTestSession{}, "GET", "/api/table-view?"+base+"&year=2026", nil), http.StatusUnauthorized)
+		feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+strings.Replace(base, "field=massa", "field=panjang", 1)+"&year=2026", nil), http.StatusBadRequest)
+		feedbackExpect(t, feedbackTestCall(handler, mrb, "GET", "/api/table-view?"+strings.Replace(base, "kind=revisi", "kind=pelaksana", 1)+"&year=2026", nil), http.StatusBadRequest)
+	})
 }

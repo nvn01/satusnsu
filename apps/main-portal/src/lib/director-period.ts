@@ -56,7 +56,9 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = ""
   const charts = page.slug === "satisfaction-score" ? page.charts.filter(chart => chart.source.metric === "scores") : analysisGroups(page).flatMap(group => group.charts);
   for (const chart of charts) {
     if (!directorSupportsYear(chart)) continue;
-    const field = isCertificatePage(page) && scope !== "tk" && ["massa", "SNSU-MASSA"].includes(lab) && chart.source.view === "history" ? "massa" : "";
+    const canonicalCertificates = isCertificatePage(page) && chart.source.view === "history";
+    const canonicalRevisions = page.section === "services" && page.slug === "certificate-accuracy" && chart.source.view === "validated";
+    const field = (canonicalCertificates || canonicalRevisions) && scope !== "tk" && ["massa", "SNSU-MASSA"].includes(lab) ? "massa" : "";
     const source = certificateAnalysisSource(page, directorAnalysisSource(chart, field, "0"));
       if (page.section === "financial" && page.slug === "pnbp") source.directorate = scope;
     const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? ""]);

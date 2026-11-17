@@ -87,7 +87,7 @@ func outcomeConflicts(p requestOutcome) string {
 
 func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcome, error) {
 	return cachedReportSource(ctx, "request-outcomes", func() ([]requestOutcome, error) {
-		rows, err := api.db.Query(ctx, `SELECT p.id::text,p.id_sumber,COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,''),
+		rows, err := api.db.Query(ctx, `SELECT p.id::text,COALESCE(binding.source_key,p.id_sumber),COALESCE(p.bidang_sumber,''),COALESCE(l.kode_direktorat::text,''),
  COALESCE(p.nomor_pesanan,''),COALESCE(p.nama_alat,''),COALESCE(p.parameter,''),
  CASE p.kode_status_sumber WHEN '2' THEN 'Order dibatalkan Pelanggan' WHEN '4' THEN 'Pendaftaran ditolak' WHEN '14' THEN 'Order dibatalkan' ELSE COALESCE(p.status_sumber,'') END,COALESCE(p.status_analitik,''),
  CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_status_detail','') ELSE '' END,
@@ -99,7 +99,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
  CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_keterangan_batal','') ELSE '' END,COALESCE(p.nomor_sertifikat_sumber,''),
  COALESCE(current_batch.nama_berkas_asli,b.nama_berkas_asli),
  CASE WHEN binding.permohonan_id IS NOT NULL THEN COALESCE(publication.declared_source_date::text,'') ELSE COALESCE(b.tanggal_data_sumber::text,'') END,
- EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id),COALESCE(p.tabel_sumber,''),COALESCE(p.status_sumber,'')
+ EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id),COALESCE(binding.source_table,p.tabel_sumber,''),COALESCE(p.status_sumber,'')
  FROM sparta_permohonan_aktif p JOIN batch_impor b ON b.id=p.batch_impor_id
  LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
  LEFT JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id AND r.lembar_sumber=p.tabel_sumber

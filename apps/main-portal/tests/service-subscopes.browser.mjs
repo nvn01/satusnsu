@@ -141,7 +141,9 @@ const mock = createServer((request, response) => {
         { label: "No. Sertifikat Sumber", value: "CI-CERT-unknown" }, { label: "Tanggal Pengesahan Sumber", value: "" },
       ] : [])], sourceTable: "ci_fixture", sourceId: row.id })),
     total: count, sourceTotal: count, page: 1, pageSize: 25, undated: 0, metrics: [], groups: [group], facets: [], numericFilters: [],
-    period: { label: q.get("year") === "0" ? "Semua tahun" : q.get("year") || "2026", years: ["2025", "2026"], basis: "Data uji" },
+    period: { label: q.get("year") === "0" ? "Semua tahun" : q.get("year") || "2026", years: ["2025", "2026"], basis: "Data uji",
+      ...(count && q.get("view") === "history" ? { lastDate: "2026-09-18" } : {}),
+      ...(count && q.get("view") === "sparta" ? { lastDate: "2026-07-31" } : {}) },
     chart: { title: "Data uji filter", group, groupLabel: group, valueLabel: "catatan", type: "bar", currency: false, points: count ? [{ label: "Fixture terpilih", value: count }] : [] },
     ...(q.get("view") === "deadlines" ? { postponementReview: review, postponementExecutors: people(base) } : {}),
     ...(q.get("metric") === "request-outcomes" ? { outcomeContext: { population: base.length, years: [2025, 2026], labs: ["massa"] } } : {}),
@@ -162,13 +164,13 @@ try {
     await pause(200);
   }
   browser = await chromium.launch({ headless: true });
-  async function open(width, profile = "mrb", path = "/services/turnaround-time?year=2026&lab=massa&tat=targets") {
+  async function open(width, profile = "mrb", path = "/services/turnaround-time?year=2026&lab=massa&tat=targets", scopeControl = "Sublingkup layanan") {
     const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }, { name: "filter_profile", value: profile, url: appURL }]);
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(appURL + path);
-    await page.waitForFunction(() => document.querySelector('[aria-label="Sublingkup layanan"]')?.disabled === false);
+    await page.waitForFunction(name => document.querySelector('[aria-label="' + CSS.escape(name) + '"]')?.disabled === false, scopeControl);
     return page;
   }
   const apiResponse = (page, expected, action, path = "/api/table-view") => {
@@ -355,6 +357,40 @@ try {
     await revisions.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("subscope") === "gaya-torsi");
     assert.equal(await revisions.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await revisions.context().close();
+  }
+  for (const width of [1440, 390]) {
+    const started = calls.length;
+    const customers = await open(width, "mrb", "/services/customers?year=2026&lab=massa", "Laboratorium SNSU MRB");
+    await readyCards(customers, 10);
+    assert.equal(await control(customers, "Laboratorium SNSU MRB").inputValue(), "massa");
+    await customers.getByRole("complementary", { name: "Sumber data pelanggan Massa" }).waitFor();
+    assert.equal(await customers.getByText("Rekap Juli 2026 · sertifikat eksternal", { exact: true }).count(), 8);
+    assert.equal(await customers.locator('[data-chart="history-customer-relations"] time').getAttribute("datetime"), "2026-09-18");
+    assert.equal(await customers.locator('[data-chart="sparta-customers"] time').getAttribute("datetime"), "2026-07-31");
+    const annual = calls.slice(started).filter(call => call.year === "2026");
+    assert.ok(annual.length >= 10);
+    assert.ok(annual.every(call => call.field === "massa"), JSON.stringify(annual));
+    for (const link of await customers.locator("article[data-chart]").getByRole("link", { name: /Lihat data/ }).all()) {
+      const query = new URL(await link.getAttribute("href"), appURL).searchParams;
+      assert.equal(query.get("lab"), "massa");
+      assert.equal(query.get("year"), "2026");
+    }
+    assert.equal(await customers.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await customers.screenshot({ path: evidence + "/customers-massa-" + width + ".png", fullPage: true, animations: "disabled" });
+    const detail = await apiResponse(customers, { view: "recap", metric: "frequency", field: "massa", year: "2026" },
+      () => customers.locator('[data-chart="recap-frequency-count"]').getByRole("link", { name: /Lihat data/ }).click());
+    assert.equal(detail.total, 4);
+    await customers.waitForURL(url => url.searchParams.get("lab") === "massa" && url.searchParams.get("chart") === "recap-frequency-count");
+    await customers.getByRole("link", { name: "Ringkasan Pelanggan & instansi", exact: true }).click();
+    await readyCards(customers, 10);
+    await apiResponse(customers, { view: "recap", metric: "frequency", field: "panjang", year: "2026" },
+      () => control(customers, "Laboratorium SNSU MRB").selectOption("panjang"));
+    await readyCards(customers, 10);
+    assert.equal(await customers.getByRole("complementary", { name: "Sumber data pelanggan Massa" }).count(), 0);
+    const lengthDetail = await apiResponse(customers, { view: "recap", metric: "frequency", field: "panjang", year: "2026" },
+      () => customers.locator('[data-chart="recap-frequency-count"]').getByRole("link", { name: /Lihat data/ }).click());
+    assert.equal(lengthDetail.total, 1);
+    await customers.context().close();
   }
   for (const width of [1440, 390]) {
     const operations = await open(width, "mrb", "/services/operations?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");

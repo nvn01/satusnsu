@@ -143,13 +143,17 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
   const heatmap = chart?.type === "heatmap" || option.source.chartType === "heatmap";
   const wideHeatmap = heatmap && (!chart || (chart.series?.length ?? 1) > 3 || chart.points.length > 8);
   const pnbpReporting = page.slug === "pnbp" && option.source.view === "mrb" && ["pnbp", "pnbp-monthly", "pnbp-quarterly"].includes(String(option.source.metric));
+  const customerCertificates = page.slug === "customers" && lab === "massa" && ["history", "sparta"].includes(String(source.view));
+  const customerRecap = page.slug === "customers" && lab === "massa" && source.view === "recap" && source.snapshot === "july";
   const latestRecordDate = (source.metric === serviceCertificateMetric && option.id === "history-quarter-issued")
     || (source.metric === serviceRevisionMetric && option.id === "validated-revisi")
+    || customerCertificates
     ? result.period?.lastDate
     : undefined;
   const wide = page.slug === "maintenance" || page.slug === "budget" || page.slug === "certificate-issued" && option.group === "Tahun" || pnbpReporting || scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
   return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
     <h3><Link href={href}>{title}</Link></h3>
+    {customerRecap && <p className={styles.cardNote}>Rekap Juli 2026 · sertifikat eksternal</p>}
     {latestRecordDate && <p className={styles.cardNote}>{source.metric === serviceRevisionMetric ? "Revisi" : "Pengesahan"} terakhir tercatat · <time dateTime={latestRecordDate}>{new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(latestRecordDate + "T00:00:00Z"))}</time></p>}
     {result.metrics && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}
     {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
@@ -219,6 +223,9 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         </aside>}
         {page.slug === "certificate-accuracy" && lab === "massa" && <aside className={styles.dataNote} aria-label="Sumber data revisi Massa">
           <p>Grafik menghitung kejadian revisi menurut tanggal revisi. Satu sertifikat dapat memiliki beberapa revisi.</p>
+        </aside>}
+        {page.slug === "customers" && lab === "massa" && <aside className={styles.dataNote} aria-label="Sumber data pelanggan Massa">
+          <p>Rekap pelanggan, instansi, dan tagihan memakai sertifikat eksternal pada rekap Juli 2026. Nama pelanggan dikelompokkan per tahun sertifikat.</p>
         </aside>}
         {partialScope && <p className={styles.cohortLabel}>Sublingkup mengikuti pemetaan layanan. Rekap dan aktivitas yang belum mendukung pemetaan ini tidak ditampilkan selama filter aktif.</p>}
         <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(backlogAvailable || groups.length > 1 || group.label !== page.label) && <h2>{backlogAvailable ? "Antrean layanan tersimpan" : group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>)}</div>

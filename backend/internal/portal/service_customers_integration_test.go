@@ -49,12 +49,12 @@ func TestCIUnifiedCustomers(t *testing.T) {
 			internal = "1"
 		}
 		var raw int64
-		if err := db.QueryRow(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi',$2,$3,jsonb_build_object('id',$3::text,'is_internal',$4::text),'VALID') RETURNING id`, batch, i, key, internal).Scan(&raw); err != nil {
+		if err := db.QueryRow(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi',$2,$3::text,jsonb_build_object('id',$3::text,'is_internal',$4::text),'VALID') RETURNING id`, batch, i, key, internal).Scan(&raw); err != nil {
 			t.Fatal(err)
 		}
-		exec(`INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi_alat',$2,$3,jsonb_build_object('kalibrasi_id',$3::text,'nama_pemilik_alat',$4::text,'alamat_pemilik_alat','Alamat order di Jakarta'),'VALID')`, batch, i, key, owner)
+		exec(`INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi_alat',$2,$3::text,jsonb_build_object('kalibrasi_id',$3::text,'nama_pemilik_alat',$4::text,'alamat_pemilik_alat','Alamat order di Jakarta'),'VALID')`, batch, i, key, owner)
 		exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,jenis_layanan,tabel_sumber,laboratorium_id,bidang_sumber,nomor_pesanan,nomor_sertifikat_sumber,tanggal_daftar,tanggal_pengesahan_sumber,batch_impor_id)
-		 SELECT $1::uuid,'SPARTA',$2,'kalibrasi','kalibrasi',id,'massa',CASE WHEN $3=32 THEN NULL ELSE 'ORDER-'||$2 END,CASE WHEN $3<=13 THEN 'CERT-'||$2 ELSE NULL END,'2026-10-30',CASE WHEN $3<=13 THEN '2026-11-06'::date ELSE NULL END,$4::uuid FROM laboratorium WHERE kode='SNSU-MASSA'`, id, key, i, base)
+		 SELECT $1::uuid,'SPARTA',$2::text,'kalibrasi','kalibrasi',id,'massa',CASE WHEN $3=32 THEN NULL ELSE 'ORDER-'||$2::text END,CASE WHEN $3<=13 THEN 'CERT-'||$2::text ELSE NULL END,'2026-10-30',CASE WHEN $3<=13 THEN '2026-11-06'::date ELSE NULL END,$4::uuid FROM laboratorium WHERE kode='SNSU-MASSA'`, id, key, i, base)
 		exec(`INSERT INTO sparta_proyeksi_order(publication_id,source_table,source_key,source_row_id,permohonan_id) VALUES($1::uuid,'kalibrasi',$2,$3,$4::uuid)`, pub, key, raw, id)
 		if i <= 2 {
 			exec(`INSERT INTO fakta_sertifikat(nomor_sertifikat,batch_impor_id,baris_impor_id,nomor_pesanan,bidang_pengukuran,kode_direktorat,tanggal_pengesahan,tanggal_data_sumber,permohonan_id,kode_relasi_pelanggan,harga_tagihan_rupiah)

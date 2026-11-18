@@ -98,7 +98,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
  CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_batal','') ELSE '' END,
  CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_konfirmasi_penerimaan_alasan','') ELSE '' END,
  CASE WHEN p.kode_status_sumber IS NULL THEN COALESCE(r.data_mentah->>'attr_keterangan_batal','') ELSE '' END,COALESCE(p.nomor_sertifikat_sumber,''),
- COALESCE(current_batch.nama_berkas_asli,b.nama_berkas_asli),
+ COALESCE(current_batch.nama_berkas_asli,b.nama_berkas_asli,''),
  CASE WHEN binding.permohonan_id IS NOT NULL THEN COALESCE(publication.declared_source_date::text,'') ELSE COALESCE(b.tanggal_data_sumber::text,'') END,
  EXISTS(SELECT 1 FROM fakta_sertifikat f WHERE f.permohonan_id=p.id),COALESCE(binding.source_table,p.tabel_sumber,''),COALESCE(p.status_sumber,''),
  CASE WHEN l.kode='SNSU-MASSA' THEN CASE p.relasi_pelanggan_terpadu WHEN 'E' THEN 'external' WHEN 'I' THEN 'internal' WHEN 'IL' THEN 'internal' WHEN 'AL' THEN 'internal' ELSE 'unknown' END ELSE '' END,

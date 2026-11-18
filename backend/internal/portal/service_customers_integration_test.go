@@ -167,6 +167,15 @@ func TestCIUnifiedCustomers(t *testing.T) {
 	feedbackExpect(t, feedbackTestCall(h, mrb, "GET", "/api/table-view?"+baseQuery+"&metric=customer-orders&customerType=invalid", nil), 400)
 	feedbackExpect(t, feedbackTestCall(h, mrb, "GET", "/api/table-view?view=services&field=panjang&year=2026&metric=customer-orders", nil), 400)
 	t.Run("outcome source notes and origin agree with customers", func(t *testing.T) {
+		items, err := (&spartaAPI{db: db}).fetchRequestOutcomes(ctx)
+		if err != nil || len(items) != 32 {
+			t.Fatal("outcome SELECT/Scan failed with optional source-file metadata", err, len(items))
+		}
+		for _, item := range items {
+			if item.SourceFile != "" {
+				t.Fatal("unknown source filename was invented", item.SourceFile)
+			}
+		}
 		query := "view=services&field=massa&year=2026&metric=request-outcomes&group=Status+sumber&pageSize=100&customerType=external"
 		response := feedbackTestCall(h, mrb, "GET", "/api/table-view?"+query, nil)
 		feedbackExpect(t, response, 200)

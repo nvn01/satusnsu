@@ -100,6 +100,13 @@ test("MRB CRM remains empty and Massa-only details belong exclusively to its lab
         assert.equal(chart.fixedLab, "massa");
         assert.equal(chart.source.field, "massa");
         assert.equal(chart.overview, false);
+      } else if (chart.source.metric === "customer-orders") {
+        assert.equal(page.slug, "customers");
+        assert.equal(chart.fixedLab, "massa");
+        assert.equal(chart.source.field, "massa");
+        assert.equal(chart.overview, false);
+        for (const lab of ["", "panjang"]) assert.ok(!analysisGroups(page, lab).some(group => group.charts.includes(chart)));
+        assert.ok(analysisGroups(page, "massa").some(group => group.charts.includes(chart)));
       } else assert.ok(chart.source.view !== "mrq" && !chart.fixedLab, page.slug);
     }
   }

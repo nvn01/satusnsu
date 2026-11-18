@@ -20,6 +20,9 @@ export function recordTableColumns(source: Record<string, string | number>, colu
   if (view === "cmc" && metric === "inventory") fields = [field("Kemampuan",undefined,2.4,"ID CMC lengkap"),lab,status,field("Tanggal Publikasi", "Terbit",1.2)];
   else if (view === "cmc") fields = [field("Judul / Subjek", "Pengajuan",2.4,"ID CMC lengkap"),lab,status,field("Tahun",undefined,1)];
   else if (view === "budget-outputs") fields = [field("Rincian Output",undefined,2.8),field("Pagu (Rp)",undefined,1.5),field("Serapan (%)",undefined,1),field("Realisasi Output",undefined,1.6)];
+  else if (view === "services" && ["customer-orders", "customer-locations"].includes(metric)) fields = [order, client, field("Alamat Pemilik", "Alamat pemilik", 2.4), field("Provinsi"), field("Tanggal Daftar"), field("Jenis Pelanggan")];
+  else if (view === "services" && ["customer-frequency", "customer-contribution", "customer-billing"].includes(metric)) fields = [client, field("Tahun"), field("Jumlah Sertifikat"), field("Nilai Tagihan", "Tagihan tercatat"), field("Tagihan Belum Tercatat", "Tagihan kosong"), field("Kelompok Pelanggan", "Kelompok")];
+  else if (view === "services" && metric.startsWith("customer-")) fields = [certificate, client, field("Jenis Pelanggan"), date, field("Nilai Tagihan", "Tagihan tercatat")];
   else if (view === "services" && metric === "request-outcomes") fields = [order, lab, tool, status, date, reason];
   else if (view === "services" && metric === "operations") fields = [order, tool, lab, status, field("Tanggal Tahap"), field("Tanggal Daftar", "Pendaftaran")];
   else if (view === "services" && metric === "service-standards") fields = [order, field("ID kalibrasi sumber", "ID sumber", 1), field("Tanggal Daftar", "Pendaftaran"), field("Status Penyeliaan", "Penyeliaan"), field("Status Kalab", "Kalab"), field("Status Direktur", "Direktur")];

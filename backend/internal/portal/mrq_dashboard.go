@@ -218,7 +218,7 @@ func mrqRelationLabel(code string) string {
 	switch strings.TrimSpace(code) {
 	case "E":
 		return "Eksternal"
-	case "IL", "AL":
+	case "I", "IL", "AL":
 		return "Internal/antar lab"
 	default:
 		return "Tidak diketahui"

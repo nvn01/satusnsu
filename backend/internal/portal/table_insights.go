@@ -7,6 +7,9 @@ import (
 )
 
 func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
+	if isCustomerMetric(q.Get("metric")) {
+		return customerTableMetrics(data, q)
+	}
 	if isOutcomeQuery(q) {
 		return outcomeMetrics(data)
 	}

@@ -97,6 +97,7 @@ type tableData struct {
 	SourceLabel             string                    `json:"sourceLabel,omitempty"`
 	ReportingDirectorate    string                    `json:"reportingDirectorate,omitempty"`
 	GrainNote               string                    `json:"grainNote,omitempty"`
+	CustomerReview          *customerReview           `json:"customerReview,omitempty"`
 	Period                  *tablePeriod              `json:"period,omitempty"`
 	DateLabel               string                    `json:"dateLabel"`
 	Columns                 []tableColumn             `json:"columns"`

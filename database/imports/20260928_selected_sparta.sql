@@ -79,7 +79,7 @@ INSERT INTO batch_impor (
   '037F4B21152F31C39E8A2EB70FAB5A02548DFF29D4BDE201DE1463462BAE5BC4',
   NULL, 'APPLIED', 85078, 85078, 0, now()
 )
-ON CONFLICT (sistem_sumber, checksum_berkas) DO UPDATE SET
+ON CONFLICT (sistem_sumber, checksum_berkas, profil_ekstraksi) DO UPDATE SET
   total_baris=EXCLUDED.total_baris, baris_diterima=EXCLUDED.baris_diterima,
   baris_ditolak=EXCLUDED.baris_ditolak, status='APPLIED', diterapkan_pada=now();
 

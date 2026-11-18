@@ -321,3 +321,11 @@ sesudah sumber baru diaktifkan, jangan menganggap rollback ke image lama tersebu
 kompatibel dengan versi sumber aktif. Gunakan pasangan image/sumber yang telah
 diverifikasi; jika dependensi lokal menahan pemulihan sumber, lakukan perbaikan
 backend dengan tetap mempertahankan data aktif.
+
+## Pengayaan pelanggan Massa
+
+Profil ekstraksi tersimpan pada `batch_impor.profil_ekstraksi`. Impor lama tetap memakai `legacy`; kontrak ekstraksi terbaru membentuk sidik dari tabel, kolom dan aturan identitas yang dipilih. Berkas dengan checksum sama dapat memiliki batch baru ketika kontraknya bertambah. Baris mentah, cakupan dan hitungan batch lama tidak ditimpa. Impor ulang dengan berkas dan kontrak yang sama memakai batch yang sama dan tidak menggandakan publikasi aktif.
+
+Migrasi skema pelanggan tidak memasukkan nama/alamat sumber sebagai literal dan tidak menerapkan publikasi secara otomatis. Sesudah rilis aplikasi serta migrasi diotorisasi dan lulus, inspeksi ulang backup SPARTA yang telah diverifikasi melalui Admin Data, buat kandidat pembaruan dengan fondasi publikasi aktif, tinjau rekonsiliasi, lalu publikasikan. Kandidat dari adapter lama harus dibuat ulang. Proyeksi pelanggan berjalan dalam transaksi publikasi setelah proyeksi permohonan dan sebelum snapshot; kegagalan membatalkan transaksi keseluruhan. Ikuti jalur rilis pada `AGENTS.md` untuk pemeriksaan aplikasi melalui GitHub Actions.
+
+Periksa nama/alamat pada order yang sebelumnya kosong, jumlah/UUID permohonan, asal pelanggan, keterisian tagihan serta ekspor. Tanggal kosong, order tanpa nomor dan referensi master yang belum tersedia tetap dibedakan. Pemulihan sumber memakai snapshot permohonan dan binding pelanggan publikasi target melalui `evidence_origin_id`; bukti lama tidak disalin atau dihapus. Rollback aplikasi dan rollback sumber adalah tindakan terpisah yang harus memakai pasangan versi terverifikasi.

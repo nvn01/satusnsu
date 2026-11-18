@@ -35,7 +35,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (!user) return null;
   const scope: Directorate = user.profile === "tk" ? "tk" : user.profile === "mrb" || user.profile === "service" ? "mrb" : user.profile === "lab" ? "" : initial.directorate === "mrb" || initial.directorate === "tk" ? initial.directorate : "";
   const availablePage = analysisRoutePage(pagesForProfile(user.profile, scope), section, slug);
-  const quickCustomerFilter = section === "services" && ["laboratories", "certificate-issued", "certificates"].includes(slug);
+  const quickCustomerFilter = section === "services" && ["laboratories", "certificate-issued", "certificates", "customers"].includes(slug);
   const page = availablePage && quickCustomerFilter && slug !== "laboratories" ? { ...availablePage, labFilter: true } : availablePage;
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
   if (section === "services" && slug === "manual-up") return <ManualUpWorkspace />;

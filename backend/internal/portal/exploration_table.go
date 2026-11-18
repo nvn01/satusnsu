@@ -138,6 +138,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 		return nil, 400, err
 	}
 	metric := q.Get("metric")
+	if isCustomerMetric(metric) {
+		return api.customerTable(r, year, field)
+	}
 	if metric == backlogV2Metric {
 		return api.serviceBacklogTable(r, year, field)
 	}
@@ -318,8 +321,10 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	if err != nil {
 		return nil, status, err
 	}
-	if err = filterTableCustomerType(data, q); err != nil {
-		return nil, http.StatusBadRequest, err
+	if !isCustomerMetric(q.Get("metric")) {
+		if err = filterTableCustomerType(data, q); err != nil {
+			return nil, http.StatusBadRequest, err
+		}
 	}
 	data.SourceTotal = len(data.Records)
 	if q.Get("view") == "deadlines" && q.Get("direction") == "postponed" {
@@ -361,6 +366,19 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 	configureExplorationChart(data, q)
 	configurePostponementChart(data, q)
 	data.Metrics = tableInsightMetrics(data, q)
+	if isCustomerMetric(q.Get("metric")) {
+		data.CustomerReview = summarizeCustomers(data, q)
+		data.Chart.ValueLabel = "Jumlah sertifikat"
+		switch q.Get("metric") {
+		case "customer-orders", "customer-locations":
+			data.Chart.ValueLabel = "Jumlah permohonan"
+		case "customer-frequency", "customer-contribution", "customer-billing":
+			data.Chart.ValueLabel = "Jumlah nama per tahun"
+		}
+		if data.Chart.Currency {
+			data.Chart.ValueLabel = "Tagihan tercatat (Rp)"
+		}
+	}
 	if q.Get("view") == "services" && q.Get("metric") == "service-stages" {
 		data.ServiceStageReview = summarizeServiceStages(data)
 	}
@@ -428,7 +446,11 @@ func configureExplorationChart(data *tableData, q url.Values) {
 	})
 	var order []string
 	metric, group := q.Get("metric"), data.Chart.Group
-	if q.Get("view") == "recap" && group == "Kelompok Pelanggan" {
+	customers := isCustomerMetric(metric)
+	if customers {
+		metric = strings.TrimPrefix(metric, customerMetricPrefix)
+	}
+	if (q.Get("view") == "recap" || customers) && group == "Kelompok Pelanggan" {
 		bins := frequencyBins(q.Get("field"))
 		if metric == "contribution" {
 			bins = contributionBins(q.Get("field"))
@@ -437,7 +459,7 @@ func configureExplorationChart(data *tableData, q url.Values) {
 			order = append(order, b.Label)
 		}
 	}
-	if q.Get("view") == "recap" && group == "Rentang Tagihan" {
+	if (q.Get("view") == "recap" || customers) && group == "Rentang Tagihan" {
 		for _, b := range certificatePriceBins() {
 			order = append(order, b.Label)
 		}
@@ -456,10 +478,15 @@ func configureExplorationChart(data *tableData, q url.Values) {
 			points = append(points, tablePoint{Label: label, Value: values[label], Color: "056992", Missing: data.Chart.Currency && present && !available[label]})
 			known[label] = true
 		}
-		for label, value := range values {
+		extra := []string{}
+		for label := range values {
 			if !known[label] {
-				points = append(points, tablePoint{Label: label, Value: value, Color: "056992", Missing: data.Chart.Currency && !available[label]})
+				extra = append(extra, label)
 			}
+		}
+		sort.Strings(extra)
+		for _, label := range extra {
+			points = append(points, tablePoint{Label: label, Value: values[label], Color: "056992", Missing: data.Chart.Currency && !available[label]})
 		}
 	}
 	limit := 0
@@ -467,6 +494,9 @@ func configureExplorationChart(data *tableData, q url.Values) {
 		limit = 12
 	}
 	if metric == "customers" && group == "Nama Pemilik" {
+		limit = 10
+	}
+	if customers && group == "Nama Pemilik" && (metric == "billing" || metric == "certificates" || metric == "orders") {
 		limit = 10
 	}
 	if metric == "requests" && group == "Alat / Skema" {

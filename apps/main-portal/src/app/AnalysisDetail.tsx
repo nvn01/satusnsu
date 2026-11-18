@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { type AnalysisPage, analysisPath, analysisSource, analysisYears, analysisDetailPath, certificateAnalysisSource } from "../lib/analysis-pages";
+import { type AnalysisPage, analysisChartTitle, analysisPath, analysisSource, analysisYears, analysisDetailPath, certificateAnalysisSource } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
 import { hasPostponementSelection, postponementTableSelection, readPostponementSelection } from "../lib/postponement-selection";
@@ -41,8 +41,9 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const ageScope = backlogAgeScope(params.get("backlogScope"));
   const backlogPublication = backlog ? params.get("backlogPublication") : null;
   const source = certificateAnalysisSource(page, { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}),
-    ...(backlogAge ? { backlogScope: ageScope } : {}), ...(backlogPublication ? { backlogPublication } : {}) });
-  const title = analysisPeriodTitle(chart.title, period, String(source.year ?? "0"));
+    ...(backlogAge ? { backlogScope: ageScope } : {}), ...(backlogPublication ? { backlogPublication } : {}),
+    ...(page.slug === "customers" && params.get("customerArchive") === "1" ? { customerArchive: "1" } : {}) });
+  const title = analysisPeriodTitle(analysisChartTitle(page,chart,lab,source.customerArchive === "1"), period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
   if (unifiedYear || page.slug === "turnaround-time" || page.periodYears) overviewQuery.set("year", year);
@@ -81,9 +82,9 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
       {!!phaseCharts.length && <label>Interval tanggal<select aria-label="Interval tanggal layanan" value={chart.id} onChange={event => { setPeriod(undefined); const next = new URLSearchParams(params); next.set("chart", event.target.value); next.delete("explore"); next.delete("p"); next.delete("page"); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}>{phaseCharts.map(option => <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>}
       {chart.labs && !chart.fixedLab && !page.labEntry && !subscopeFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => updateScope("lab",event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
       {chart.fixedLab && <div className={styles.fixedLab}><span>Laboratorium</span><strong>{mrbLaboratories.find(item => item.field === chart.fixedLab)?.label}</strong></div>}
-      {chart.source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => updateScope("snapshot",event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
+      {source.view === "recap" && <label>Snapshot<select aria-label="Snapshot data" value={snapshot} onChange={event => updateScope("snapshot",event.target.value)}><option value="july">Juli 2026 · sumber Rekap2</option><option value="latest">September 2026 · publikasi terbaru</option></select></label>}
       {quickCustomerFilter && <QuickCustomerFilter />}
     </div>}
-    <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={chart.group} initialSelection={page.slug === "turnaround-time" && chart.source.direction === "postponed" ? postponementTableSelection(selection) : page.slug === "maintenance" && chart.source.metric === "maintenance-estimates" ? { search: "", filters: readMaintenanceFilters(initial.explore), bounds: {}, range: { from: "", to: "" } } : page.slug === "budget" ? { search: "", filters: readBudgetFilters(initial.explore), bounds: {}, range: { from: "", to: "" } } : page.slug === "cmc" && initial.cmc ? { search:initial.cmc,filters:{},bounds:{},range:{from:"",to:""} } : undefined} description={chart.title} onPeriodChange={setPeriod} explorable />
+    <RecordTable key={JSON.stringify([chart.id, source, chart.group])} source={source} initialGroup={String(source.group ?? chart.group)} initialSelection={page.slug === "turnaround-time" && chart.source.direction === "postponed" ? postponementTableSelection(selection) : page.slug === "maintenance" && chart.source.metric === "maintenance-estimates" ? { search: "", filters: readMaintenanceFilters(initial.explore), bounds: {}, range: { from: "", to: "" } } : page.slug === "budget" ? { search: "", filters: readBudgetFilters(initial.explore), bounds: {}, range: { from: "", to: "" } } : page.slug === "cmc" && initial.cmc ? { search:initial.cmc,filters:{},bounds:{},range:{from:"",to:""} } : undefined} description={analysisChartTitle(page,chart,lab,source.customerArchive === "1")} onPeriodChange={setPeriod} explorable />
   </section>;
 }

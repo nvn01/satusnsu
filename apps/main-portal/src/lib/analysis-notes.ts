@@ -60,6 +60,13 @@ const spartaNotes: Record<string, string> = {
 
 export function sourceDataNote(source: Record<string, string | number>, group = ""): string {
   const view = String(source.view), metric = String(source.metric ?? ""), id = String(source.chartId ?? "");
+  if (view === "services" && metric.startsWith("customer-")) {
+    if (["customer-orders", "customer-locations"].includes(metric)) return "Satu baris adalah satu permohonan menurut tahun daftar, termasuk order tanpa nomor atau tanpa pengesahan. Nama dan alamat mengikuti catatan pemilik pada order. ID master dan nilai wilayah sumber tersedia pada rincian; provinsi peta mengikuti teks alamat.";
+    const grain = ["customer-frequency", "customer-contribution", "customer-billing"].includes(metric)
+      ? "Nama pemilik dikelompokkan per tahun pengesahan sertifikat. Jumlah nama berbeda dari pemilik unik. Rincian memuat sertifikat serta ID permohonan pembentuk."
+      : "Satu baris adalah satu sertifikat unik menurut tanggal pengesahan, dengan pemilik yang tertaut pada order.";
+    return grain + " Asal pelanggan memakai kode sertifikat yang cocok, lalu penanda internal pendaftaran jika kode kosong. Tagihan menjumlahkan isian yang tersedia; nilai kosong, nol dan jumlah yang belum tercatat tetap dipisahkan." + (metric === "customer-government" ? " Instansi pemerintah dan PTN dihitung hanya dari klasifikasi sumber yang tersedia." : "");
+  }
   if (view === "services" && metric === "backlog-v2") return "Pendaftaran Massa pada backup terbaru, termasuk nomor order kosong. Tahun mengikuti tanggal daftar. Status dalam proses memakai kode 3 dan 5–12. Pilihan cakupan umur dapat memasukkan status 13 yang sudah disahkan. Umur memakai hari kalender dengan acuan yang tercatat pada rincian sumber. Cutoff kosong tetap ditandai. Definisi persentase Backlog Rate menunggu konfirmasi Lab Massa.";
   if (view === "services" && metric === "operations") return "Satu baris adalah satu order dengan tanggal tahap tercatat. Tahun dan bulan mengikuti tanggal tahap, termasuk order yang didaftarkan pada tahun lain. Tanggal kosong tidak dihitung sebagai kegiatan. Jumlah order bukan jumlah petugas atau penugasan.";
   if (view === "services" && metric === "service-stages") return "Durasi dari pasangan parameter tanggal asli SPARTA, dalam hari kalender. Tahun mengikuti pendaftaran; median hanya memakai pasangan tanggal valid. Tanggal kosong, tidak valid atau terbalik tetap dipisahkan. Belum menghitung SLA per peran atau putaran pengembalian laporan.";

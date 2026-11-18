@@ -96,6 +96,33 @@ const mock = createServer((request, response) => {
   const base = fixtures.filter(row => (!q.get("field") || row.field === q.get("field")) && (!q.get("subscope") || row.subscope === q.get("subscope")) && (!q.get("measurement") || row.measurement === q.get("measurement")) && (q.get("year") === "0" || !q.get("year") || row.year === q.get("year")));
   const rows = base.filter(row => !q.get("executorId") || row.person === q.get("executorId"));
   const group = q.get("group") || "Bidang", count = rows.length;
+  if (q.get("view") === "services" && q.get("metric")?.startsWith("customer-")) {
+    const origin = row => row.id === "force" || row.id === "pressure" ? "external" : row.id === "torque" ? "internal" : "unknown";
+    const selected = rows.filter(row => !q.get("customerType") || q.get("customerType") === origin(row));
+    const metric=q.get("metric"), orders=["customer-orders","customer-locations"].includes(metric);
+    const aggregate=["customer-frequency","customer-contribution","customer-billing"].includes(metric);
+    const amount=row=>row.id==="force"?1250000:row.id==="torque"?0:null;
+    const relation=row=>({external:"Eksternal",internal:"Internal/antar lab",unknown:"Tidak diketahui"})[origin(row)];
+    const owner=row=>"Pemilik order "+row.id;
+    const columns=orders?["No. Order","Nama Pemilik","Alamat Pemilik","Jenis Pelanggan","Provinsi","Tanggal Daftar","No. Sertifikat","Tanggal Pengesahan"]
+      :aggregate?["Nama Pemilik","Tahun","Jumlah Sertifikat","Nilai Tagihan","Kelompok Pelanggan","Tagihan Terisi","Tagihan Belum Tercatat","Jenis Pelanggan"]
+      :["No. Sertifikat","No. Order","Nama Pemilik","Alamat Pemilik","Jenis Pelanggan","Instansi","Kategori Instansi","Tanggal Pengesahan","Nilai Tagihan","Rentang Tagihan","Provinsi","Tanggal Daftar"];
+    const records=selected.map(row=>{
+      const value=amount(row), tier=value===null?"Tagihan belum lengkap":"1–5";
+      const cells=orders?[row.id==="unknown"?"":"CI-"+row.id,owner(row),"Alamat order Jakarta",relation(row),"DKI Jakarta","2026-10-30","CI-CERT-"+row.id,"2026-11-06"]
+        :aggregate?[owner(row),"2026",1,value,tier,value===null?0:1,value===null?1:0,relation(row)]
+        :["CI-CERT-"+row.id,"CI-"+row.id,owner(row),"Alamat order Jakarta",relation(row),"Instansi uji","Swasta","2026-11-06",value,value===null?"Belum tercatat":"<5 juta","DKI Jakarta","2026-10-30"];
+      return {id:(orders?"request:":aggregate?"service-customer:":"certificate:")+row.id,cells,
+        details:[...columns.map((label,i)=>({label,value:cells[i]===null?"":String(cells[i])})),{label:"Nama pada Master Pemilik",value:"Master berbeda"},{label:"ID Master Pemilik (sumber)",value:"18446744073709551615"}],sourceTable:"permohonan_layanan",sourceId:row.id};
+    });
+    const buckets=new Map();
+    for(const row of selected){const label=group==="Provinsi"?"DKI Jakarta":group==="Jenis Pelanggan"?relation(row):group==="Kelompok Pelanggan"?"1–5":group==="Rentang Tagihan"?"Belum tercatat":group==="Instansi"?"Instansi uji":owner(row);buckets.set(label,(buckets.get(label)||0)+(q.get("value")==="amount"?(amount(row)||0):1));}
+    return send({title:"Pelanggan layanan Massa",sourceLabel:"SPARTA · pelanggan layanan terpadu",dateLabel:orders?"Tanggal daftar":"Tanggal pengesahan",columns:columns.map(label=>({label,type:label.includes("Tanggal")?"date":label==="Nilai Tagihan"?"currency":/Jumlah|Terisi|Tercatat/.test(label)?"number":"text"})),records,
+      total:selected.length,sourceTotal:selected.length,page:1,pageSize:100,undated:0,groups:[...new Set([group,"Nama Pemilik","Jenis Pelanggan"])],facets:[],numericFilters:[],metrics:[],
+      customerReview:{records:selected.length,namesPerYear:selected.length,priceKnown:selected.filter(row=>amount(row)!==null).length,priceMissing:selected.filter(row=>amount(row)===null).length,ownerMissing:0,addressMissing:0,unmappedProvince:0},
+      period:{label:"Data 2026",years:["2026"],basis:orders?"Tanggal daftar":"Tanggal pengesahan",lastDate:orders?"2026-10-30":"2026-11-06"},
+      chart:{title:"Pelanggan layanan Massa",group,groupLabel:group,valueLabel:orders?"Jumlah permohonan":"Jumlah sertifikat",type:q.get("chartType")||"bar",currency:q.get("value")==="amount",points:[...buckets].map(([label,value])=>({label,value}))}});
+  }
   if (q.get("view") === "history" && q.get("metric") === "service-certificates") {
     const dates = { force: "2026-02-05", torque: "2026-10-23", pressure: "2026-11-03" };
     const selected = rows.filter(row => dates[row.id] && (!q.get("customerType") || q.get("customerType") === (row.id === "force" ? "external" : "unknown")));
@@ -361,15 +388,17 @@ try {
   for (const width of [1440, 390]) {
     const started = calls.length;
     const customers = await open(width, "mrb", "/services/customers?year=2026&lab=massa", "Laboratorium SNSU MRB");
-    await readyCards(customers, 10);
+    await readyCards(customers, 12);
     assert.equal(await control(customers, "Laboratorium SNSU MRB").inputValue(), "massa");
     await customers.getByRole("complementary", { name: "Sumber data pelanggan Massa" }).waitFor();
-    assert.equal(await customers.getByText("Rekap Juli 2026 · sertifikat eksternal", { exact: true }).count(), 8);
-    assert.equal(await customers.locator('[data-chart="history-customer-relations"] time').getAttribute("datetime"), "2026-09-18");
-    assert.equal(await customers.locator('[data-chart="sparta-customers"] time').getAttribute("datetime"), "2026-07-31");
+    assert.equal(await customers.getByText("Rekap Juli 2026 · sertifikat eksternal", { exact: true }).count(), 0);
+    assert.equal(await customers.locator('[data-chart="history-customer-relations"] time').getAttribute("datetime"), "2026-11-06");
+    assert.equal(await customers.locator('[data-chart="sparta-customers"] time').getAttribute("datetime"), "2026-11-06");
+    assert.equal(await customers.locator('[data-chart="customer-orders"] time').getAttribute("datetime"), "2026-10-30");
     const annual = calls.slice(started).filter(call => call.year === "2026");
-    assert.ok(annual.length >= 10);
+    assert.ok(annual.length >= 12);
     assert.ok(annual.every(call => call.field === "massa"), JSON.stringify(annual));
+    assert.ok(annual.every(call => call.view === "services" && call.metric.startsWith("customer-")), JSON.stringify(annual));
     for (const link of await customers.locator("article[data-chart]").getByRole("link", { name: /Lihat data/ }).all()) {
       const query = new URL(await link.getAttribute("href"), appURL).searchParams;
       assert.equal(query.get("lab"), "massa");
@@ -377,12 +406,26 @@ try {
     }
     assert.equal(await customers.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await customers.screenshot({ path: evidence + "/customers-massa-" + width + ".png", fullPage: true, animations: "disabled" });
-    const detail = await apiResponse(customers, { view: "recap", metric: "frequency", field: "massa", year: "2026" },
+    const detail = await apiResponse(customers, { view: "services", metric: "customer-frequency", field: "massa", year: "2026" },
       () => customers.locator('[data-chart="recap-frequency-count"]').getByRole("link", { name: /Lihat data/ }).click());
     assert.equal(detail.total, 4);
+    assert.equal(await control(customers,"Snapshot data").count(),0);
     await customers.waitForURL(url => url.searchParams.get("lab") === "massa" && url.searchParams.get("chart") === "recap-frequency-count");
     await customers.getByRole("link", { name: "Ringkasan Pelanggan & instansi", exact: true }).click();
-    await readyCards(customers, 10);
+    await readyCards(customers, 12);
+    await apiResponse(customers,{metric:"customer-certificates",customerType:"internal"},()=>control(customers,"Asal pelanggan").selectOption("internal"));
+    await readyCards(customers,12);
+    for(const link of await customers.locator("article[data-chart]").getByRole("link",{name:/Lihat data/}).all()) assert.equal(new URL(await link.getAttribute("href"),appURL).searchParams.get("customerType"),"internal");
+    await apiResponse(customers,{metric:"customer-orders",customerType:"internal"},()=>customers.locator('[data-chart="customer-orders"]').getByRole("link",{name:/Lihat data/}).click());
+    await customers.getByRole("columnheader",{name:"Alamat pemilik",exact:true}).waitFor();
+    assert.ok(await customers.getByText("Alamat order Jakarta",{exact:true}).count()>0);
+    await customers.getByRole("link",{name:"Ringkasan Pelanggan & instansi",exact:true}).click();
+    await readyCards(customers,12);
+    await apiResponse(customers,{metric:"customer-certificates"},()=>control(customers,"Asal pelanggan").selectOption(""));
+    await readyCards(customers,12);
+    await customers.getByText("Arsip rekap pelanggan dan ekspor sertifikat",{exact:true}).click();
+    const archive=customers.locator('details a[href*="customerArchive=1"]').first();
+    assert.equal(new URL(await archive.getAttribute("href"),appURL).searchParams.get("lab"),"massa");
     await Promise.all([
       customers.waitForURL(url => url.searchParams.get("lab") === "panjang" && !url.searchParams.has("chart")),
       control(customers, "Laboratorium SNSU MRB").selectOption("panjang"),

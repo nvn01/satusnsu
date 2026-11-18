@@ -22,6 +22,42 @@ func TestCommonOutcomeKeepsActualSourceAndLiteralStatus(t *testing.T) {
 	}
 }
 
+func TestOutcomeSourceNoteRemainsSeparateFromReasonsDatesAndActors(t *testing.T) {
+	request := outcomeFixture("note", "Pendaftaran ditolak")
+	request.SourceTable = "kalibrasi"
+	request.SourceNote = "Sesuai lingkup\nCatatan umum, bukan sebab keputusan."
+	data := buildRequestOutcomes([]requestOutcome{request}, "SNSU_MRB", 2026, "massa")
+	row := data.Records[0]
+	if row.Groups["Catatan sumber"] != request.SourceNote || row.Groups["Alasan utama"] != outcomeReasonUnknown || row.Groups["Aktor keputusan"] != outcomeActorUnknown || row.Groups["Tanggal pembatalan lab"] != "Belum tersedia" {
+		t.Fatal("a general note became a reason, actor or event date", row)
+	}
+	data.Query = url.Values{"view": {"services"}, "metric": {"request-outcomes"}}
+	data.Total = len(data.Records)
+	data.Chart = buildTableChart(data, outcomeReasonGroup)
+	configureOutcomeChart(data)
+	book, err := excelTableWorkbook(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer book.Close()
+	rows, err := book.GetRows("Data")
+	if err != nil || len(rows) != 2 {
+		t.Fatal("source note export unavailable", err)
+	}
+	note, reason := "", ""
+	for i, label := range rows[0] {
+		if label == "Catatan sumber" {
+			note = rows[1][i]
+		}
+		if label == "Alasan utama" {
+			reason = rows[1][i]
+		}
+	}
+	if note != request.SourceNote || reason != outcomeReasonUnknown {
+		t.Fatal("export changed source-note semantics", note, reason)
+	}
+}
+
 func TestRequestOutcomeWorkbookRecalculatesLiteralReasonCounts(t *testing.T) {
 	multi := outcomeFixture("multi", "Order dibatalkan Lab")
 	multi.CancellationReason = "Standar rusak sehingga lab tidak memiliki kemampuan"

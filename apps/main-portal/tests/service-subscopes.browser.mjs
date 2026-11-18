@@ -505,6 +505,19 @@ try {
   await apiResponse(rejections, { metric: "request-outcomes", subscope: "gaya-torsi", group: "Alasan sumber" }, () => rejections.getByRole("link", { name: "Lihat data", exact: true }).click());
   await rejections.getByRole("link", { name: "Ringkasan penolakan & pembatalan", exact: true }).click();
   await rejections.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("subscope") === "gaya-torsi" && url.searchParams.get("form") === "reasons");
+  for (const width of [1440, 390]) {
+    await rejections.setViewportSize({ width, height: 1000 });
+    await apiResponse(rejections, { metric: "request-outcomes", group: "Alasan sumber", customerType: "external", subscope: "gaya-torsi" }, () => control(rejections, "Asal pelanggan").selectOption("external"));
+    const detailsHref = new URL(await rejections.getByRole("link", { name: "Lihat data", exact: true }).getAttribute("href"), appURL);
+    assert.equal(detailsHref.searchParams.get("customerType"), "external");
+    assert.equal(detailsHref.searchParams.get("lab"), "massa");
+    assert.equal(detailsHref.searchParams.get("year"), "2026");
+    await rejections.getByText("Mengikuti tahun pendaftaran. Alasan dan catatan sumber ditampilkan terpisah; tanggal konfirmasi bukan tanggal keputusan.", { exact: true }).waitFor();
+    await settled(rejections);
+    assert.equal(await rejections.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    await rejections.screenshot({ path: evidence + `/rejections-origin-${width}.png`, fullPage: true, animations: "disabled" });
+    await apiResponse(rejections, { metric: "request-outcomes", group: "Alasan sumber" }, () => control(rejections, "Asal pelanggan").selectOption(""));
+  }
   // Metadata failures remain visible and never masquerade as an empty scope.
   failOptions = true;
   const failed = await browser.newContext({ viewport: { width: 390, height: 900 } });

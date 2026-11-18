@@ -60,7 +60,7 @@ func tableCustomerType(data *tableData, row tableRow, q url.Values) string {
 	if q.Get("view") == "recap" {
 		return "external"
 	}
-	if q.Get("view") == "history" || q.Get("view") == "sparta" || q.Get("view") == "mrq" && q.Get("metric") == "certificates" {
+	if isOutcomeQuery(q) || q.Get("view") == "history" || q.Get("view") == "sparta" || q.Get("view") == "mrq" && q.Get("metric") == "certificates" {
 		return customerRelationType(tableFacetValue(data, row, "Jenis Pelanggan"))
 	}
 	return orderCustomerType(tableFacetValue(data, row, "No. Order"))
@@ -81,13 +81,20 @@ func selectOutcomeCustomerType(items []requestOutcome, q url.Values) []requestOu
 	if choice := q.Get("customerType"); choice != "" {
 		selected := make([]requestOutcome, 0, len(items))
 		for _, item := range items {
-			if orderCustomerType(item.Order) == choice {
+			if outcomeCustomerType(item) == choice {
 				selected = append(selected, item)
 			}
 		}
 		return selected
 	}
 	return items
+}
+
+func outcomeCustomerType(item requestOutcome) string {
+	if item.CustomerType != "" {
+		return item.CustomerType
+	}
+	return orderCustomerType(item.Order)
 }
 
 func filterTableCustomerType(data *tableData, q url.Values) error {

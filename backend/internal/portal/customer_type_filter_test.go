@@ -196,3 +196,23 @@ func TestCustomerOutcomesPopulationIsFilteredBeforeStatusSelection(t *testing.T)
 		t.Fatal("source records mutated")
 	}
 }
+
+func TestOutcomeCanonicalCustomerTypeSurvivesBothFilterPasses(t *testing.T) {
+	items := []requestOutcome{
+		{ID: "external-no-order", Registered: "2026-01-01", Status: "Pendaftaran ditolak", CustomerType: "external"},
+		{ID: "external-processing", Registered: "2026-01-01", Status: "Selesai", CustomerType: "external"},
+		{ID: "internal-no-order", Registered: "2026-01-01", Status: "Pendaftaran ditolak", CustomerType: "internal"},
+		{ID: "unknown-explicit", Order: "E-26-1", Registered: "2026-01-01", Status: "Pendaftaran ditolak", CustomerType: "unknown"},
+		{ID: "other-lab-legacy", Order: "I-26-1", Registered: "2026-01-01", Status: "Pendaftaran ditolak"},
+	}
+	for _, fixture := range []struct {
+		choice              string
+		population, records int
+	}{{"external", 2, 1}, {"internal", 2, 2}, {"unknown", 1, 1}} {
+		q := url.Values{"view": {"services"}, "metric": {"request-outcomes"}, "customerType": {fixture.choice}}
+		data := buildRequestOutcomesForYears(selectOutcomeCustomerType(items, q), "", []int{2026}, "")
+		if err := filterTableCustomerType(data, q); err != nil || data.OutcomeContext.Population != fixture.population || len(data.Records) != fixture.records {
+			t.Fatal("canonical classification lost before aggregation or at the export filter", fixture, err, data.OutcomeContext, data.Records)
+		}
+	}
+}

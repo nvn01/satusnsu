@@ -49,12 +49,16 @@ func TestCIUnifiedCustomers(t *testing.T) {
 			internal = "1"
 		}
 		var raw int64
-		if err := db.QueryRow(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi',$2,$3::text,jsonb_build_object('id',$3::text,'is_internal',$4::text),'VALID') RETURNING id`, batch, i, key, internal).Scan(&raw); err != nil {
+		if err := db.QueryRow(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi',$2,$3::text,jsonb_build_object('id',$3::text,'is_internal',$4::text,'catatan_tambahan','Catatan umum, bukan alasan keputusan'),'VALID') RETURNING id`, batch, i, key, internal).Scan(&raw); err != nil {
 			t.Fatal(err)
 		}
 		exec(`INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,'kalibrasi_alat',$2,$3::text,jsonb_build_object('kalibrasi_id',$3::text,'nama_pemilik_alat',$4::text,'alamat_pemilik_alat','Alamat order di Jakarta'),'VALID')`, batch, i, key, owner)
 		exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,jenis_layanan,tabel_sumber,laboratorium_id,bidang_sumber,nomor_pesanan,nomor_sertifikat_sumber,tanggal_daftar,tanggal_pengesahan_sumber,batch_impor_id)
 		 SELECT $1::uuid,'SPARTA',$2::text,'kalibrasi','kalibrasi',id,'massa',CASE WHEN $3=32 THEN NULL ELSE 'ORDER-'||$2::text END,CASE WHEN $3<=13 THEN 'CERT-'||$2::text ELSE NULL END,'2026-10-30',CASE WHEN $3<=13 THEN '2026-11-06'::date ELSE NULL END,$4::uuid FROM laboratorium WHERE kode='SNSU-MASSA'`, id, key, i, base)
+		if i >= 30 {
+			code := map[int]string{30: "14", 31: "4", 32: "2"}[i]
+			exec(`UPDATE permohonan_layanan SET kode_status_sumber=$2,status_sumber='Status literal uji' WHERE id=$1::uuid`, id, code)
+		}
 		exec(`INSERT INTO sparta_proyeksi_order(publication_id,source_table,source_key,source_row_id,permohonan_id) VALUES($1::uuid,'kalibrasi',$2,$3,$4::uuid)`, pub, key, raw, id)
 		if i <= 2 {
 			exec(`INSERT INTO fakta_sertifikat(nomor_sertifikat,batch_impor_id,baris_impor_id,nomor_pesanan,bidang_pengukuran,kode_direktorat,tanggal_pengesahan,tanggal_data_sumber,permohonan_id,kode_relasi_pelanggan,harga_tagihan_rupiah)
@@ -162,4 +166,72 @@ func TestCIUnifiedCustomers(t *testing.T) {
 	feedbackExpect(t, feedbackTestCall(h, tk, "GET", "/api/table-view?"+baseQuery+"&metric=customer-orders", nil), 403)
 	feedbackExpect(t, feedbackTestCall(h, mrb, "GET", "/api/table-view?"+baseQuery+"&metric=customer-orders&customerType=invalid", nil), 400)
 	feedbackExpect(t, feedbackTestCall(h, mrb, "GET", "/api/table-view?view=services&field=panjang&year=2026&metric=customer-orders", nil), 400)
+	t.Run("outcome source notes and origin agree with customers", func(t *testing.T) {
+		query := "view=services&field=massa&year=2026&metric=request-outcomes&group=Status+sumber&pageSize=100&customerType=external"
+		response := feedbackTestCall(h, mrb, "GET", "/api/table-view?"+query, nil)
+		feedbackExpect(t, response, 200)
+		var outcomes tableData
+		if err := json.Unmarshal(response.Body.Bytes(), &outcomes); err != nil || outcomes.Total != 3 || outcomes.OutcomeContext == nil || outcomes.OutcomeContext.Population != 23 {
+			t.Fatal("outcome origin differs from canonical customer population", err, outcomes.Total, outcomes.OutcomeContext)
+		}
+		statuses := map[string]int{}
+		withoutOrder := 0
+		for _, row := range outcomes.Records {
+			details := map[string]string{}
+			for _, detail := range row.Details {
+				details[detail.Label] = detail.Value
+			}
+			statuses[details["Status sumber"]]++
+			if details["No. Order"] == "" {
+				withoutOrder++
+			}
+			if details["Catatan sumber"] != "Catatan umum, bukan alasan keputusan" || details["Alasan utama"] != outcomeReasonUnknown || details["Aktor keputusan"] != outcomeActorUnknown || details["Jenis Pelanggan"] != "Eksternal" {
+				t.Fatal("source note was lost or misrepresented as a decision reason", details)
+			}
+		}
+		if withoutOrder != 1 || statuses["Order dibatalkan Lab"] != 1 || statuses["Pendaftaran ditolak"] != 1 || statuses["Order dibatalkan Pelanggan"] != 1 {
+			t.Fatal("source status or numberless order lost", statuses, withoutOrder)
+		}
+		for _, format := range []string{"csv", "xlsx"} {
+			response := feedbackTestCall(h, mrb, "GET", "/api/table-view/export?"+query+"&exportScope=all&format="+format, nil)
+			feedbackExpect(t, response, 200)
+			var rows [][]string
+			var exportErr error
+			if format == "csv" {
+				rows, exportErr = csv.NewReader(strings.NewReader(strings.TrimPrefix(response.Body.String(), "\ufeff"))).ReadAll()
+			} else {
+				book, err := excelize.OpenReader(bytes.NewReader(response.Body.Bytes()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				rows, exportErr = book.GetRows("Data")
+				_ = book.Close()
+			}
+			if exportErr != nil || len(rows) != 4 {
+				t.Fatal("outcome export count differs", format, len(rows), exportErr)
+			}
+			noteCol := -1
+			for i, label := range rows[0] {
+				if label == "Catatan sumber" {
+					noteCol = i
+				}
+			}
+			if noteCol < 0 {
+				t.Fatal("source-note column omitted", format)
+			}
+			for _, row := range rows[1:] {
+				if row[noteCol] != "Catatan umum, bukan alasan keputusan" || row[5] != outcomeReasonUnknown {
+					t.Fatal("outcome export changed source-note meaning", format)
+				}
+			}
+		}
+		for _, choice := range []string{"internal", "unknown"} {
+			response := feedbackTestCall(h, mrb, "GET", "/api/table-view?"+strings.Replace(query, "customerType=external", "customerType="+choice, 1), nil)
+			feedbackExpect(t, response, 200)
+			var other tableData
+			if json.Unmarshal(response.Body.Bytes(), &other) != nil || other.Total != 0 {
+				t.Fatal("outcome leaked another customer origin", choice, other.Total)
+			}
+		}
+	})
 }

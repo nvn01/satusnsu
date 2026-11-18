@@ -112,7 +112,8 @@ export function sourceDataNote(source: Record<string, string | number>, group = 
       government: amount ? "Menjumlahkan tagihan layanan untuk instansi pemerintah dan perguruan tinggi negeri yang tercatat." : "Menghitung sertifikat untuk instansi pemerintah dan perguruan tinggi negeri yang tercatat.",
       customers: "Menampilkan pelanggan dengan nilai tagihan terbesar, berdasarkan nama pemilik pada sumber.",
     };
-    return (subjects[metric] ?? "Merangkum pelanggan dan tagihan sertifikat.") + " Data memakai sertifikat pelanggan eksternal pada versi data yang dipilih. Nilai tagihan belum berarti uangnya sudah diterima sebagai PNBP.";
+    const period = source.snapshot === "july" ? " Rekap Juli 2026 memakai sertifikat pelanggan eksternal; tahun mengikuti nomor sertifikat." : " Data memakai sertifikat pelanggan eksternal pada versi data yang dipilih.";
+    return (subjects[metric] ?? "Merangkum pelanggan dan tagihan sertifikat.") + period + " Nilai tagihan belum berarti uangnya sudah diterima sebagai PNBP.";
   }
   if (view === "mrq") return (id === "mrq-order-customers" || id === "mrq-paid-customers" ? "Peringkat pelanggan eksternal memakai penanda order E pada sumber. Order internal dan belum terklasifikasi tetap masuk total layanan, tetapi tidak masuk peringkat ini. " : "") + "Menunjukkan rincian layanan khusus Laboratorium Massa, sesuai jenis dan periode grafik. Sublingkup berasal dari katalog layanan yang sudah dipetakan. Rincian tagihan bertanggal bayar mengikuti catatan sumber dan belum menjadi laporan penerimaan PNBP resmi.";
   return "Grafik menunjukkan data yang sudah tersedia di aplikasi. Lihat data membuka rincian yang ikut dihitung; isian kosong berarti datanya belum tersedia.";

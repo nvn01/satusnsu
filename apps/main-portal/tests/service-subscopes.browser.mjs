@@ -383,8 +383,10 @@ try {
     await customers.waitForURL(url => url.searchParams.get("lab") === "massa" && url.searchParams.get("chart") === "recap-frequency-count");
     await customers.getByRole("link", { name: "Ringkasan Pelanggan & instansi", exact: true }).click();
     await readyCards(customers, 10);
-    await apiResponse(customers, { view: "recap", metric: "frequency", field: "panjang", year: "2026" },
-      () => control(customers, "Laboratorium SNSU MRB").selectOption("panjang"));
+    await Promise.all([
+      customers.waitForURL(url => url.searchParams.get("lab") === "panjang" && !url.searchParams.has("chart")),
+      control(customers, "Laboratorium SNSU MRB").selectOption("panjang"),
+    ]);
     await readyCards(customers, 10);
     assert.equal(await customers.getByRole("complementary", { name: "Sumber data pelanggan Massa" }).count(), 0);
     const lengthDetail = await apiResponse(customers, { view: "recap", metric: "frequency", field: "panjang", year: "2026" },

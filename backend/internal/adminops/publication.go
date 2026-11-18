@@ -517,6 +517,9 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if _, e = tx.Exec(ctx, `SELECT sparta_project_massa($1::uuid)`, publication); e != nil {
 			return e
 		}
+		if _, e = tx.Exec(ctx, `SELECT sparta_project_customers($1::uuid)`, publication); e != nil {
+			return e
+		}
 	}
 	if e = snapshotProjection(ctx, tx, publication); e != nil {
 		return e
@@ -586,9 +589,10 @@ func prepareRawSourceBatch(ctx context.Context, tx pgx.Tx, candidate, upload str
 		return "", e
 	}
 	var batch string
-	e = tx.QueryRow(ctx, `SELECT id::text FROM batch_impor WHERE sistem_sumber='SPARTA' AND lower(checksum_berkas)=$1 ORDER BY diterapkan_pada DESC NULLS LAST,id LIMIT 1`, checksum).Scan(&batch)
+	profile := rawSourceProfile(contracts, v2)
+	e = tx.QueryRow(ctx, `SELECT id::text FROM batch_impor WHERE sistem_sumber='SPARTA' AND lower(checksum_berkas)=$1 AND profil_ekstraksi=$2 ORDER BY diterapkan_pada DESC NULLS LAST,id LIMIT 1`, checksum, profile).Scan(&batch)
 	if errors.Is(e, pgx.ErrNoRows) {
-		e = tx.QueryRow(ctx, `INSERT INTO batch_impor(sistem_sumber,nama_berkas_asli,checksum_berkas,status,total_baris,baris_diterima,baris_ditolak,diunggah_oleh_pengguna_id,diterapkan_pada) VALUES('SPARTA',$1,$2,'APPLIED',$3,$3,0,$4::uuid,now()) RETURNING id::text`, filename, checksum, extracted.IncludedRows, actor).Scan(&batch)
+		e = tx.QueryRow(ctx, `INSERT INTO batch_impor(sistem_sumber,nama_berkas_asli,checksum_berkas,profil_ekstraksi,status,total_baris,baris_diterima,baris_ditolak,diunggah_oleh_pengguna_id,diterapkan_pada) VALUES('SPARTA',$1,$2,$5,'APPLIED',$3,$3,0,$4::uuid,now()) RETURNING id::text`, filename, checksum, extracted.IncludedRows, actor, profile).Scan(&batch)
 	}
 	if e != nil {
 		return "", e

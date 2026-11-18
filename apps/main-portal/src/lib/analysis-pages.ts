@@ -52,6 +52,7 @@ const activity = (kind: string, title: string, validated = true): AnalysisOption
 const massaOperationCharts: AnalysisOption[] = [["measurement-start", "Mulai pengukuran"], ["measurement-finish", "Selesai pengukuran"], ["report", "Selesai laporan"], ["supervision", "Penyeliaan"], ["authorization", "Pengesahan"], ["handover", "Serah alat"]].map(([phase, label]) => ({ id: "operations-massa-"+phase, title: label+" per bulan", source: {view:"services",metric:"operations",field:"massa",phase,chartType:"bar"}, group:"Bulan",labs:true,fixedLab:"massa",years:true,overview:false }));
 const revisionsByLab: AnalysisOption = { id: "validated-revisi-lab", title: "Revisi sertifikat menurut laboratorium", source: { view: "validated", kind: "revisi", quarter: 0, chartType: "bar" }, group: "Bidang", labs: true };
 export const customerProvinceMap: AnalysisOption = { ...service("locations", "Provinsi", "Sebaran permohonan pelanggan per provinsi"), id: "customer-province-map", overview: false, source: { view: "services", metric: "locations", year: 2026, chartType: "map" } };
+export const customerOrders: AnalysisOption = { id: "customer-orders", title: "Pemilik dengan permohonan terbanyak", source: { view: "services", metric: "customer-orders", field: "massa", year: 2026, chartType: "bar" }, group: "Nama Pemilik", labs: true, years: true, fixedLab: "massa", overview: false };
 const deadline = (group: string, title: string): AnalysisOption => ({ id: "deadlines-" + group, title, source: { view: "deadlines", year: 2026, kind: "target_selesai", chartType: "bar" }, group, labs: true, years: true });
 const postponed = (group: string, title: string): AnalysisOption => ({ ...deadline(group, title), id: "postponed-" + group, source: { view: "deadlines", year: 0, kind: "target_selesai", direction: "postponed", chartType: "bar" } });
 const delayed = (group: string, title: string): AnalysisOption => ({ id: "delays-" + group, title, source: { view: "delays", year: 0, chartType: group === "Bulan" ? "column" : "bar" }, group, labs: true, years: true });
@@ -131,7 +132,7 @@ export const analysisPages: AnalysisPage[] = [
   { section: "financial", slug: "pnbp", label: "PNBP", periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"], charts: [mrb("pnbp-quarterly", "PNBP MRB per triwulan", "grouped-column", false), mrb("pnbp-monthly", "PNBP MRB per bulan", "line", false), mrb("pnbp", "PNBP dilaporkan · target dan capaian", "grouped-column", false)], note: "Rekap ini mencakup Direktorat MRB. Capaian bulanan menjumlahkan Massa, Panjang, Akustik dan Vibrasi, Radiasi Pengion, serta Biologi. Tagihan SPARTA belum otomatis menjadi penerimaan kas." },
   { section: "financial", slug: "grant", label: "Grant", charts: [], pending: "Data hibah MRB belum tersedia dalam sumber yang diimpor." },
   { section: "financial", slug: "maintenance", label: "Maintenance", periodYears: ["2026", "2025"], charts: [mrb("maintenance", "Status pemeliharaan sarana dan prasarana", "stacked-column", false), mrb("maintenance-estimates", "Estimasi biaya pemeliharaan", "bar", false)] },
-].map(page => ({ ...page, note: pageDataNotes[page.slug] ?? page.note }));
+].map(page => ({ ...page, ...(page.section === "services" && page.slug === "customers" ? { charts: [customerOrders, ...page.charts] } : {}), note: pageDataNotes[page.slug] ?? page.note }));
 
 export const navigationGroups = [
   { label: "Scientific", section: "scientific", icon: "science" },
@@ -167,6 +168,16 @@ export function isCertificatePage(page: AnalysisPage) {
 }
 
 export function certificateAnalysisSource(page: AnalysisPage, source: Record<string, string | number>): Record<string, string | number> {
+  if (page.section === "services" && page.slug === "customers" && source.field === "massa" && source.customerArchive !== "1") {
+    const { view, metric } = source;
+    const base = { ...source };
+    for (const key of ["view", "metric", "chartId", "snapshot", "dimension"]) delete base[key];
+    // Old named links remain valid; every current Massa card uses the same
+    // canonical customers and authorization dates. Archived detail is explicit.
+    if (view === "history" || view === "sparta") return { ...base, view: "services", metric: "customer-certificates", ...(view === "sparta" ? { group: "Nama Pemilik", chartType: "bar" } : {}) };
+    if (view === "recap") return { ...base, view: "services", metric: "customer-" + (metric === "customers" ? "billing" : metric), ...(metric === "frequency" ? { chartType: "pie" } : {}) };
+    if (view === "services" && metric === "locations") return { ...source, metric: "customer-locations" };
+  }
   if (isCertificatePage(page) && source.field === "massa" && source.view === "history") {
     return { ...source, metric: serviceCertificateMetric };
   }
@@ -174,6 +185,11 @@ export function certificateAnalysisSource(page: AnalysisPage, source: Record<str
     return { ...source, metric: serviceRevisionMetric };
   }
   return source;
+}
+
+export function analysisChartTitle(page: AnalysisPage, chart: AnalysisOption, lab: string, archive = false) {
+  return page.slug === "customers" && lab === "massa" && !archive && chart.id === "sparta-customers"
+    ? "Pelanggan dengan sertifikat terbanyak" : chart.title;
 }
 
 export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = "") {
@@ -190,7 +206,8 @@ export function analysisGroups(page: AnalysisPage, lab = "") {
   for (const chart of page.charts) {
     const massaOperations = page.slug === "operations" && lab === "massa";
     if (massaOperations && chart.source.view !== "services") continue;
-    if (chart.overview === false && !(massaOperations && chart.source.metric === "operations")) continue;
+    const massaCustomers = page.slug === "customers" && lab === "massa" && ["customer-orders", "customer-province-map"].includes(chart.id);
+    if (chart.overview === false && !(massaOperations && chart.source.metric === "operations") && !massaCustomers) continue;
     if (lab && chart.combinedOnly) continue;
     if (lab && chart.fixedLab && chart.fixedLab !== lab) continue;
     const view = chart.source.view;

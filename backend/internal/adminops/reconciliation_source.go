@@ -17,8 +17,8 @@ import (
 )
 
 const reconciliationVersion = "sparta-v1-v2-reconciliation-v1"
-const combinedSourceVersion = "sparta-v1-v2-publication-v1"
-const v2UpdateVersion = "sparta-v2-update-v1"
+const combinedSourceVersion = "sparta-v1-v2-publication-v2"
+const v2UpdateVersion = "sparta-v2-update-v2"
 const v1RequestTable = "tb_pendaftarankalibrasi"
 const v1ExtraCertificateTable = "tb_pendaftarankalibrasi_sertifikat"
 const v2StagePrefix = "v2/"
@@ -53,6 +53,7 @@ var v2PreviewTables = map[string]previewTable{
 func v2PublicationTables() map[string]previewTable {
 	tables := maps.Clone(v2PreviewTables)
 	for name, columns := range map[string][]string{
+		"kalibrasi":             {"is_internal", "tempat_kalibrasi"},
 		"kalibrasi_pelaksanaan": {"tgl_konfirmasi_pendaftaran", "tgl_terima_upk", "tgl_target_selesai", "tgl_keluar_lab", "tgl_serah_alat"},
 		"kalibrasi_monitoring":  {"user_id", "created_at", "updated_at"},
 		"standar_layanan":       {"created_at", "updated_at"},
@@ -65,6 +66,15 @@ func v2PublicationTables() map[string]previewTable {
 	tables["kalibrasi_riwayat_ubah_target"] = previewTable{"id", []string{
 		"id", "kalibrasi_id", "tgl_perubahan", "tgl_lama", "tgl_baru", "ket_ubah", "status_persetujuan", "diproses_pada",
 	}}
+	for name, spec := range map[string]previewTable{
+		"kalibrasi_alat":      {"kalibrasi_id", []string{"kalibrasi_id", "master_pemilik_alat_id", "master_data_alat_id", "nama_pemilik_alat", "alamat_pemilik_alat", "jenis_instansi_pemilik", "propinsi_id", "kota_id"}},
+		"master_pemilik_alat": {"id", []string{"id", "nama_pemilik_alat", "alamat_pemilik_alat", "jenis_instansi_pemilik", "propinsi_id", "kota_id"}},
+		"master_data_alat":    {"id", []string{"id", "alat_id", "merk_alat", "tipe_alat", "nomor_seri"}},
+		"propinsi":            {"id", []string{"id", "propinsi", "map_id"}},
+		"kota":                {"id", []string{"id", "kota", "propinsi_id"}},
+	} {
+		tables[name] = spec
+	}
 	return tables
 }
 

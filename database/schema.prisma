@@ -920,6 +920,7 @@ model ImportBatch {
   sourceSystem     String       @map("sistem_sumber") @db.VarChar(32)
   originalFileName String?      @map("nama_berkas_asli")
   fileChecksum     String?      @map("checksum_berkas") @db.Char(64)
+  extractionProfile String     @default("legacy") @map("profil_ekstraksi") @db.VarChar(64)
   sourceAsOf       DateTime?    @map("tanggal_data_sumber") @db.Timestamptz(6)
   status           ImportStatus @default(UPLOADED)
   totalRows        Int          @default(0) @map("total_baris")
@@ -946,7 +947,7 @@ model ImportBatch {
   akipImport AkipImport?
   akipActions AkipAction[]
 
-  @@unique([sourceSystem, fileChecksum])
+  @@unique([sourceSystem, fileChecksum, extractionProfile],map:"batch_impor_sumber_checksum_profil_key")
   @@index([laboratoryId, uploadedAt])
   @@index([sourceSystem, status])
   @@map("batch_impor")
@@ -1046,6 +1047,7 @@ model SpartaPublication {
   projections SpartaProjectionVersion[]
   orderIdentities SpartaOrderIdentity[]
   orderProjections SpartaOrderProjection[]
+  customerOrders SpartaCustomerOrder[]
   monitoringObservations SpartaMonitoringObservation[]
   targetActions SpartaAction[] @relation("SpartaActionTarget")
   resultActions SpartaAction[] @relation("SpartaActionResult")
@@ -1066,6 +1068,28 @@ model SpartaOrderProjection {
   @@unique([publicationId,sourceRowId])
   @@index([sourceTable,sourceKey],map:"sparta_order_projection_identity_idx")
   @@map("sparta_proyeksi_order")
+}
+
+model SpartaCustomerOrder {
+  publicationId String @map("publication_id") @db.Uuid
+  requestId String @map("permohonan_id") @db.Uuid
+  registrationRowId BigInt @map("registration_row_id")
+  equipmentRowId BigInt? @map("equipment_row_id")
+  ownerRowId BigInt? @map("owner_row_id")
+  instrumentRowId BigInt? @map("instrument_row_id")
+  provinceRowId BigInt? @map("province_row_id")
+  cityRowId BigInt? @map("city_row_id")
+  publication SpartaPublication @relation(fields:[publicationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  request PermohonanLayanan @relation(fields:[requestId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  registration ImportRow @relation("CustomerRegistration",fields:[registrationRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  equipment ImportRow? @relation("CustomerEquipment",fields:[equipmentRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  owner ImportRow? @relation("CustomerOwner",fields:[ownerRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  instrument ImportRow? @relation("CustomerInstrument",fields:[instrumentRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  province ImportRow? @relation("CustomerProvince",fields:[provinceRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  city ImportRow? @relation("CustomerCity",fields:[cityRowId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([publicationId,requestId])
+  @@unique([publicationId,registrationRowId])
+  @@map("sparta_pelanggan_order")
 }
 
 model SpartaOrderIdentity {
@@ -1276,6 +1300,12 @@ model ImportRow {
   spartaMonitoringSources SpartaMonitoringObservation[] @relation("SpartaMonitoringSource")
   spartaMonitoringStandards SpartaMonitoringObservation[] @relation("SpartaMonitoringStandard")
   spartaOrderProjections SpartaOrderProjection[]
+  customerRegistrations SpartaCustomerOrder[] @relation("CustomerRegistration")
+  customerEquipment SpartaCustomerOrder[] @relation("CustomerEquipment")
+  customerOwners SpartaCustomerOrder[] @relation("CustomerOwner")
+  customerInstruments SpartaCustomerOrder[] @relation("CustomerInstrument")
+  customerProvinces SpartaCustomerOrder[] @relation("CustomerProvince")
+  customerCities SpartaCustomerOrder[] @relation("CustomerCity")
 
   akipVersions AkipRecordVersion[]
   akipCandidates AkipImportCandidate[]
@@ -1388,6 +1418,7 @@ model PermohonanLayanan {
   rincian        RincianLayanan[]
   spartaOrderIdentities SpartaOrderIdentity[]
   spartaOrderProjections SpartaOrderProjection[]
+  spartaCustomerOrders SpartaCustomerOrder[]
 
   @@unique([sumber, idSumber])
   @@index([laboratoriumId, tanggalDaftar])

@@ -312,6 +312,24 @@ jobs:
           docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE service_standards_test TEMPLATE satusnsu_ci'
           go test ./internal/portal -run '^TestCIServiceStandardsPublishedPilot$' -count=1
 
+      - name: Verify unified customer identities and rollback in a disposable database
+        working-directory: backend
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          ADMINOPS_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/admin_data_test_customers
+        run: |
+          docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE admin_data_test_customers TEMPLATE satusnsu_ci'
+          go test ./internal/adminops -run '^TestCISpartaCustomerProjection$' -count=1
+
+      - name: Verify unified customer charts, details and exports in a disposable database
+        working-directory: backend
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          CUSTOMER_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/customer_reader_test
+        run: |
+          docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE customer_reader_test TEMPLATE satusnsu_ci'
+          go test ./internal/portal -run '^TestCIUnifiedCustomers$' -count=1
+
       - name: Verify AKIP workflows against the migrated disposable CI database
         working-directory: backend
         env:

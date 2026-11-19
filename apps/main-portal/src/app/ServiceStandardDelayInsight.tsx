@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { directorPeriodSource } from "../lib/director-period";
+import { withServiceContext } from "../lib/service-subscopes";
 import { serviceStandardDate, serviceStandardHref, type ServiceStandardReview } from "../lib/service-standards";
 import InsightWidget from "./InsightWidget";
 import { MonitoringStagePlot } from "./PostponementCharts";
@@ -16,7 +17,7 @@ export default function ServiceStandardDelayInsight({ year, blocked }: { year: s
   const params = useSearchParams();
   const cohort = params.get("cohort") === "pilot" ? "pilot" : "year";
   const query = new URLSearchParams({ view: "services", metric: "service-standards", field: "massa", directorate: "mrb",
-    ...directorPeriodSource(year), cohort, pageSize: "5" }).toString();
+    ...directorPeriodSource(year), ...Object.fromEntries(["subscope","measurement"].flatMap(key=>params.get(key)?[[key,params.get(key)!]]:[])), cohort, pageSize: "5" }).toString();
   const [resource, setResource] = useState<{ key: string; review?: ServiceStandardReview; error?: string }>({ key: "" });
   const [revision, setRevision] = useState(0), [opened, setOpened] = useState<{ key: string; stage: string } | null>(null);
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function ServiceStandardDelayInsight({ year, blocked }: { year: s
   const open = (stage = "") => { if (available) setOpened({ key: query, stage }); };
   const count = (value: number) => value.toLocaleString("id-ID");
   return <>
-    <InsightWidget title="Tahap yang melewati target · Massa" chart="v2-stage-delays" href={serviceStandardHref(year, cohort)} interactive onOpen={() => open()} openDisabled={!available}>
+    <InsightWidget title="Tahap yang melewati target · Massa" chart="v2-stage-delays" href={withServiceContext(serviceStandardHref(year, cohort),Object.fromEntries(["subscope","measurement"].flatMap(key=>params.get(key)?[[key,params.get(key)!]]:[])))} interactive onOpen={() => open()} openDisabled={!available}>
       <div className={styles.content} data-stage-delay-summary={available ? review.orders : undefined}>
         {blocked ? <p className={styles.empty} role="status">{blocked}<span>Data pada grafik lain tetap mengikuti filter aktif.</span></p>
           : current?.error ? <p className={styles.empty} role="alert">{current.error}<button type="button" onClick={() => setRevision(value => value + 1)}>Muat ulang monitoring</button></p>

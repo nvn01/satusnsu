@@ -91,7 +91,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       <InsightWidget title={review ? monthlyInsight(review) : "Tren bulanan"} href={detail("Bulan")} chart="postponed-monthly">{review?.monthly?.length ? <MonthlyPlot review={review} /> : review?.events ? <p className={styles.empty}>Tanggal kejadian belum tersedia untuk grafik bulanan.</p> : empty}</InsightWidget>
       <InsightWidget title={review ? medianInsight(review) : "Besar pengunduran"} href={detail("Kelompok tambahan target")} chart="postponed-extension">{review?.extensionEvents ? <><ExtensionPlot review={review} /><p className={styles.axisCaption}>Tambahan hari kalender · kelompok rentang</p></> : review?.events ? <p className={styles.empty}>Selisih target positif yang valid belum tersedia.</p> : empty}</InsightWidget>
       {(!lab || lab === "massa") && page.charts.some(option => option.source.metric === "service-standards") && <ServiceStandardDelayInsight key={queryString} year={year}
-        blocked={hasPostponementSelection(applied) ? "Monitoring belum mendukung pilihan pengunduran atau pelaksana ini." : context.subscope || context.measurement || context.customerType ? "Monitoring belum memiliki pemetaan untuk filter sublingkup atau pelanggan ini." : ""} />}
+        blocked={hasPostponementSelection(applied) ? "Monitoring belum mendukung pilihan pengunduran atau pelaksana ini." : context.customerType ? "Monitoring belum mendukung filter pelanggan ini." : ""} />}
     </div>
   </section>;
 }

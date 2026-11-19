@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { analysisDetailPath, type AnalysisPage } from "../lib/analysis-pages";
 import { directorDetailPath, directorPeriodSource } from "../lib/director-period";
 import { apiFetch } from "../lib/portal-api";
+import { withServiceContext } from "../lib/service-subscopes";
 import { backlogAgeOption, backlogAgeScope, backlogAgeScopes, backlogStatusOption, backlogV2Metric, type BacklogMassaReview } from "../lib/service-backlog";
 import { serviceStandardDate as sourceDate } from "../lib/service-standards";
 import InsightWidget from "./InsightWidget";
@@ -11,9 +12,9 @@ import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID");
 
-export default function BacklogMassaInsight({ page, year, unifiedYear }: { page: AnalysisPage; year: string; unifiedYear: boolean }) {
+export default function BacklogMassaInsight({ page, year, unifiedYear, serviceContext }: { page: AnalysisPage; year: string; unifiedYear: boolean; serviceContext?: Record<string,string> }) {
   const query = new URLSearchParams({ view: "services", metric: backlogV2Metric, directorate: "mrb", field: "massa",
-    ...directorPeriodSource(year), pageSize: "5" }).toString();
+    ...directorPeriodSource(year), ...Object.fromEntries(Object.entries(serviceContext ?? {}).filter(([key])=>key === "subscope" || key === "measurement")), pageSize: "5" }).toString();
   const [result, setResult] = useState<{ key: string; data?: BacklogMassaReview; error?: string }>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -39,8 +40,8 @@ export default function BacklogMassaInsight({ page, year, unifiedYear }: { page:
         : !current?.data ? <p className={styles.cohortLabel} role="status">Memuat Backlog Massa…</p>
           : !current.data.source ? <p className={styles.cohortLabel} role="status">Publikasi SPARTA belum tersedia.</p>
             : !current.data.orders ? <p className={styles.cohortLabel} role="status">Tidak ada pendaftaran Massa dalam tahun yang dipilih.</p>
-              : <BacklogMassaCards review={current.data} statusHref={destination(page, backlogStatusOption, "massa", year)}
-                  ageHref={destination(page, backlogAgeOption, "massa", year)} />}
+              : <BacklogMassaCards review={current.data} statusHref={withServiceContext(destination(page, backlogStatusOption, "massa", year),serviceContext)}
+                  ageHref={withServiceContext(destination(page, backlogAgeOption, "massa", year),serviceContext)} />}
     </section>
   );
 }

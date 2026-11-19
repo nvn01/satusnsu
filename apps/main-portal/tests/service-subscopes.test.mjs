@@ -148,6 +148,16 @@ test("TAT source, drilldown and return retain scope and selected years for all e
   }
 });
 
+test("Massa monitoring, backlog and parameter details share canonical subscope attribution",()=>{
+  const context={subscope:"gaya-torsi",measurement:"torsi",customerType:"external"};
+  for(const metric of ["service-standards","backlog-v2","service-parameters"]){
+    const source={view:"services",metric};
+    assert.equal(serviceSubscopeSupported(source),true);
+    const expected=metric==="service-parameters"?context:{subscope:"gaya-torsi",measurement:"torsi"};
+    assert.deepEqual(analysisCohortContext(source,context),expected);
+  }
+});
+
 test("scope changes clear individual selections and paging while retaining cohort and form", () => {
   const before = new URLSearchParams({ year: "2025,2026", lab: "massa", subscope: "gaya-torsi", measurement: "torsi", customerType: "internal", chart: "postponed-Bulan", explore: "person-selection", p: "9", page: "9", cmc: "submission-id", form: "reasons" });
   const parent = serviceFilterQuery(before, "subscope", "tekanan");

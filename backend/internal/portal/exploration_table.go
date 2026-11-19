@@ -153,6 +153,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 	if metric == "operations" {
 		return api.serviceOperationTable(r, year, field)
 	}
+	if metric == "service-parameters" {
+		return api.serviceParameterTable(r, year, field)
+	}
 	if metric == "request-outcomes" {
 		if q.Get("value") == "amount" || q.Get("kind") != "" && q.Get("kind") != "kalibrasi" {
 			return nil, 400, errors.New("Analisis ini menghitung pendaftaran kalibrasi")

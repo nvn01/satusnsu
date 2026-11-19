@@ -125,6 +125,15 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	// Raw orders outside the active identity version cannot move the pilot
 	// window or enter either the detail table or export.
 	rawRow("kalibrasi", "900005", map[string]string{"id": "900005", "tgl_pendaftaran": "2030-12-31"})
+	// The empty migration database deliberately omits institutional mapping
+	// seeds. Give one published order an explicit canonical scope attribution.
+	groupID, measurementID, catalogueID, requestID := feedbackTestID(), feedbackTestID(), feedbackTestID(), feedbackTestID()
+	exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama,referensi_sumber) VALUES($1::uuid,$2::uuid,'gaya-torsi','Gaya & Torsi','Disposable CI fixture')`, groupID, massa)
+	exec(`INSERT INTO jenis_pengukuran_sublingkup(id,sub_lingkup_id,kode,nama) VALUES($1::uuid,$2::uuid,'torsi','Torsi')`, measurementID, groupID)
+	exec(`INSERT INTO katalog_layanan(id,sumber,id_sumber,laboratorium_id,nama,batch_impor_id) VALUES($1::uuid,'SPARTA','ci-torsi',$2::uuid,'CI torsi',$3::uuid)`, catalogueID, massa, v1Batch)
+	exec(`INSERT INTO pemetaan_katalog_sublingkup(katalog_id,laboratorium_id,sub_lingkup_id,jenis_pengukuran_id,status,dasar,referensi_sumber) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,'MAPPED','Disposable explicit attribution','Disposable CI fixture')`, catalogueID, massa, groupID, measurementID)
+	exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,tabel_sumber,jenis_layanan,bidang_sumber,laboratorium_id,katalog_layanan_id,tanggal_daftar,batch_impor_id) VALUES($1::uuid,'SPARTA','ci-torsi','kalibrasi','kalibrasi','massa',$2::uuid,$3::uuid,$4::date,$5::uuid)`, requestID, massa, catalogueID, fixture.Orders[0].Registered, v1Batch)
+	exec(`INSERT INTO sparta_proyeksi_order(publication_id,source_table,source_key,source_row_id,permohonan_id) SELECT publication_id,source_table,source_key,source_row_id,$1::uuid FROM sparta_identitas_versi WHERE publication_id=$2::uuid AND source_key=$3 AND schema_version='V2'`, requestID, publication, fixture.Orders[0].SourceID)
 	director := feedbackTestUser(t, db, "snsu_mrb_director", "", false)
 	tk := feedbackTestUser(t, db, "snsu_tk_director", "", false)
 	pic := feedbackTestUser(t, db, "lab_staff", massa, false)
@@ -229,7 +238,10 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 		call(session, "/api/table-view/export?"+query+"&format=csv", 403)
 	}
 	call(deputy, "/api/table-view?"+query, 200)
-	call(director, "/api/table-view?"+query+"&subscope=gaya-torsi", 400)
+	call(director, "/api/table-view?"+query+"&subscope=gaya-torsi", 200)
+	if scoped := decode("/api/table-view?" + query + "&subscope=gaya-torsi&measurement=torsi"); scoped.Total != 1 || scoped.Records[0].SourceID != fixture.Orders[0].SourceID {
+		t.Fatal("monitoring ignored canonical subscope", scoped.Total)
+	}
 	call(director, "/api/table-view/export?"+query+"&format=xlsx&measurement=torsi", 400)
 	const backlogQuery = "view=services&metric=backlog-v2&field=massa&year=2026"
 	backlog := decode("/api/table-view?" + backlogQuery + "&pageSize=5")
@@ -279,7 +291,10 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	}
 	call(tk, "/api/table-view?"+backlogQuery, 403)
 	call(pic, "/api/table-view?"+backlogQuery, 403)
-	call(director, "/api/table-view?"+backlogQuery+"&subscope=gaya-torsi", 400)
+	call(director, "/api/table-view?"+backlogQuery+"&subscope=gaya-torsi", 200)
+	if scoped := decode("/api/table-view?" + backlogQuery + "&subscope=gaya-torsi&measurement=torsi"); scoped.Total != 1 || scoped.Records[0].SourceID != fixture.Orders[0].SourceID {
+		t.Fatal("backlog ignored canonical subscope", scoped.Total)
+	}
 	call(director, "/api/table-view/export?"+backlogQuery+"&format=csv&backlogScope=unknown", 400)
 	rollback := feedbackTestID()
 	exec(`INSERT INTO sparta_publikasi(id,batch_id,v2_batch_id,evidence_origin_id,previous_id,action,revision,request_id,reason,adapter_version,manifest)

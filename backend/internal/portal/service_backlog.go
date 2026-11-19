@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 const (
@@ -97,14 +99,21 @@ func (api *spartaAPI) serviceBacklogTable(r *http.Request, year int, field strin
 	if field != "massa" || q.Get("value") == "amount" || q.Get("kind") != "" && q.Get("kind") != "kalibrasi" {
 		return nil, 400, errors.New("Backlog V2 memerlukan cakupan kalibrasi Massa")
 	}
-	if q.Get("subscope") != "" || q.Get("measurement") != "" || q.Get("customerType") != "" {
-		return nil, 400, errors.New("Backlog Massa V2 belum mendukung filter sublingkup, pengukuran atau jenis pelanggan")
+	if q.Get("customerType") != "" || q.Get("measurement") != "" && q.Get("subscope") == "" {
+		return nil, 400, errors.New("Pilih sublingkup untuk jenis pengukuran; backlog belum mendukung filter pelanggan")
 	}
 	scope := q.Get("backlogScope")
 	switch scope {
 	case "", "process", "signed", "process-signed":
 	default:
 		return nil, 400, errors.New("Cakupan umur Backlog Massa tidak valid")
+	}
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if err != nil {
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			return nil, 400, err
+		}
+		return nil, 503, errors.New("Pemetaan backlog belum dapat dimuat")
 	}
 	rows, err := api.db.Query(r.Context(), serviceBacklogSQL)
 	if err != nil {
@@ -124,7 +133,7 @@ func (api *spartaAPI) serviceBacklogTable(r *http.Request, year int, field strin
 		if source == nil {
 			source = &provenance
 		}
-		if order.id != "" {
+		if order.id != "" && (resolver == nil || resolver.Match("REQUEST", order.applicationID)) {
 			orders = append(orders, order)
 		}
 	}

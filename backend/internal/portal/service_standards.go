@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
 
 type serviceStandardDefinition struct {
@@ -97,8 +98,8 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	if directorateScope(r.Context()) == "SNSU_TK" {
 		return nil, 403, errors.New("Pilot Massa berada di luar cakupan TK")
 	}
-	if q.Get("subscope") != "" || q.Get("measurement") != "" || q.Get("customerType") != "" {
-		return nil, 400, errors.New("Monitoring belum mendukung filter sublingkup, pengukuran atau jenis pelanggan")
+	if q.Get("customerType") != "" || q.Get("measurement") != "" && q.Get("subscope") == "" {
+		return nil, 400, errors.New("Pilih sublingkup untuk jenis pengukuran; monitoring belum mendukung filter pelanggan")
 	}
 	cohort := q.Get("cohort")
 	if cohort == "" {
@@ -106,6 +107,13 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	}
 	if cohort != "pilot" && cohort != "year" {
 		return nil, 400, errors.New("Cakupan Standar Layanan tidak valid")
+	}
+	resolver, err := api.serviceSubscopeResolver(r, field)
+	if err != nil {
+		if errors.Is(err, subscope.ErrInvalidSelection) {
+			return nil, 400, err
+		}
+		return nil, 503, errors.New("Pemetaan monitoring belum dapat dimuat")
 	}
 	var source serviceStandardSource
 	err = api.db.QueryRow(r.Context(), `SELECT p.id::text,COALESCE(p.evidence_origin_id,p.id)::text,p.revision,
@@ -185,6 +193,9 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 		var raw, timing, observations, changes []byte
 		if err = rows.Scan(&order.SourceID, &order.ApplicationID, &raw, &timing, &order.Certificate, &order.SourceStatus, &observations, &changes); err != nil {
 			return nil, 503, errors.New("Monitoring Massa belum dapat dibaca")
+		}
+		if resolver != nil && !resolver.Match("REQUEST", order.ApplicationID) {
+			continue
 		}
 		var fields, timestamps map[string]json.RawMessage
 		if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(timing, &timestamps) != nil || json.Unmarshal(observations, &order.Monitoring) != nil || json.Unmarshal(changes, &order.TargetChanges) != nil {

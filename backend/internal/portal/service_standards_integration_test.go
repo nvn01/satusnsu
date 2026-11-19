@@ -128,10 +128,10 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	// The empty migration database deliberately omits institutional mapping
 	// seeds. Give one published order an explicit canonical scope attribution.
 	groupID, measurementID, catalogueID, requestID := feedbackTestID(), feedbackTestID(), feedbackTestID(), feedbackTestID()
-	exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama) VALUES($1::uuid,$2::uuid,'gaya-torsi','Gaya & Torsi')`, groupID, massa)
+	exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama,referensi_sumber) VALUES($1::uuid,$2::uuid,'gaya-torsi','Gaya & Torsi','Disposable CI fixture')`, groupID, massa)
 	exec(`INSERT INTO jenis_pengukuran_sublingkup(id,sub_lingkup_id,kode,nama) VALUES($1::uuid,$2::uuid,'torsi','Torsi')`, measurementID, groupID)
 	exec(`INSERT INTO katalog_layanan(id,sumber,id_sumber,laboratorium_id,nama,batch_impor_id) VALUES($1::uuid,'SPARTA','ci-torsi',$2::uuid,'CI torsi',$3::uuid)`, catalogueID, massa, v1Batch)
-	exec(`INSERT INTO pemetaan_katalog_sublingkup(katalog_id,laboratorium_id,sub_lingkup_id,jenis_pengukuran_id,status,dasar) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,'MAPPED','Disposable explicit attribution')`, catalogueID, massa, groupID, measurementID)
+	exec(`INSERT INTO pemetaan_katalog_sublingkup(katalog_id,laboratorium_id,sub_lingkup_id,jenis_pengukuran_id,status,dasar,referensi_sumber) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,'MAPPED','Disposable explicit attribution','Disposable CI fixture')`, catalogueID, massa, groupID, measurementID)
 	exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,tabel_sumber,jenis_layanan,laboratorium_id,katalog_layanan_id,tanggal_daftar,batch_impor_id) VALUES($1::uuid,'SPARTA','ci-torsi','kalibrasi','kalibrasi',$2::uuid,$3::uuid,$4::date,$5::uuid)`, requestID, massa, catalogueID, fixture.Orders[0].Registered, v1Batch)
 	exec(`UPDATE sparta_identitas_versi SET permohonan_id=$1::uuid,resolution='LINKED' WHERE publication_id=$2::uuid AND source_key=$3 AND schema_version='V2'`, requestID, publication, fixture.Orders[0].SourceID)
 	director := feedbackTestUser(t, db, "snsu_mrb_director", "", false)

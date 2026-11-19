@@ -23,7 +23,7 @@ func TestParameterSourcePreservesWideIdentityLiteralZerosAndContractVersion(t *t
 		}
 		return nil
 	}, nil)
-	if err != nil || parameter.key("id") != previewWideKey || parameter.key("qty") != "0" || parameter.key("harga") != "0" || parameter.text("satuan") != "per arah" || string(parameter["total"]) != "null" {
+	if err != nil || parameter.key("id") != previewWideKey || parameter.text("qty") != "0" || parameter.text("harga") != "0" || parameter.text("satuan") != "per arah" || string(parameter["total"]) != "null" {
 		t.Fatal("parameter identity, literal zero or NULL changed", err, parameter)
 	}
 	previous := v2PublicationTables()

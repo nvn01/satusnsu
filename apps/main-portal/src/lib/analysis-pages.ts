@@ -192,9 +192,10 @@ export function analysisChartTitle(page: AnalysisPage, chart: AnalysisOption, la
     ? "Pelanggan dengan sertifikat terbanyak" : chart.title;
 }
 
-export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = "") {
+export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = "", form = String(chart.source.form ?? "")) {
   const query = new URLSearchParams({ chart: chart.id });
   if (chart.source.directorate !== undefined) query.set("directorate", String(chart.source.directorate));
+  if (page.slug === "satisfaction-score" && ["p19", "p10", "p9"].includes(form)) query.set("form", form);
   const field = chart.fixedLab ?? lab;
   if (chart.years && /^(0|20\d{2})$/.test(year)) query.set("year", year);
   if (field && (mrbLaboratories.some(item => item.field === field) || ["pr", "kelistrikan", "waktu&frekuensi", "suhu", "metkim"].includes(field))) query.set("lab", field);

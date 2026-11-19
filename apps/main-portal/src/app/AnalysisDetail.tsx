@@ -46,10 +46,13 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const title = analysisPeriodTitle(analysisChartTitle(page,chart,lab,source.customerArchive === "1"), period, String(source.year ?? "0"));
   const overviewQuery = new URLSearchParams();
   const selection = readPostponementSelection(page.slug === "turnaround-time" && chart.source.direction === "postponed" && lab === initial.lab ? initial.explore : "");
-  if (unifiedYear || page.slug === "turnaround-time" || page.periodYears) overviewQuery.set("year", year);
+  if (unifiedYear || ["turnaround-time", "satisfaction-score"].includes(page.slug) || page.periodYears) overviewQuery.set("year", year);
   if (hasPostponementSelection(selection)) overviewQuery.set("explore", JSON.stringify(selection));
   if ((unifiedYear || page.labEntry || page.labFilter || subscopeFilter) && lab) overviewQuery.set("lab", lab);
-  if (unifiedYear && params.get("form")) overviewQuery.set("form", params.get("form")!);
+  if (page.slug === "satisfaction-score") {
+    const form = params.get("form");
+    overviewQuery.set("form", form && ["p19", "p10", "p9"].includes(form) ? form : String(chart.source.form ?? "p19"));
+  } else if (unifiedYear && params.get("form")) overviewQuery.set("form", params.get("form")!);
   if (unifiedYear && params.get("snapshot")) overviewQuery.set("snapshot", snapshot);
   if (standards) { overviewQuery.set("tat", "standards"); overviewQuery.set("cohort", cohort); }
   else if (params.get("tat")) overviewQuery.set("tat", params.get("tat")!);

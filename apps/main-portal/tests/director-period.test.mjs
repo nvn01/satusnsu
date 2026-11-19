@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 import { analysisPages, analysisGroups, analysisOverviewGroups, findAnalysisPage, analysisSource, certificateAnalysisSource } from "../src/lib/analysis-pages.ts";
 import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears } from "../src/lib/director-period.ts";
 
+test("survey score and supporting detail links preserve multiple years and the overview pattern", () => {
+  const page = findAnalysisPage("services", "satisfaction-score");
+  for (const form of ["p19", "p10", "p9"]) for (const year of ["2024,2026", "0"]) {
+    for (const chart of page.charts) {
+      const url = new URL(directorDetailPath(page, chart, "massa", year, form), "https://portal.test");
+      assert.equal(url.searchParams.get("year"), year, chart.id);
+      assert.equal(url.searchParams.get("form"), form, chart.id);
+      assert.equal(url.searchParams.get("lab"), "massa", chart.id);
+      const source = directorAnalysisSource(chart, "massa", url.searchParams.get("year"));
+      assert.equal(source.year, "0", chart.id);
+      if (year.includes(",")) assert.equal(source.years, year, chart.id);
+      assert.equal(source.form, chart.source.form, "navigation context keeps each detail's own source pattern");
+    }
+  }
+});
+
 test("director periods default to 2026, retain all-years, and list actual source years without filling gaps", () => {
   for (const invalid of [undefined,"","all","20261","-1"]) assert.equal(directorYear(invalid),"2026");
   assert.equal(directorYear("0"),"0"); assert.equal(directorYear("2025"),"2025");

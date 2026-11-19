@@ -204,6 +204,14 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     for (const key of ["p", "page", "explore"]) query.delete(key);
     router.replace(analysisPath(page) + "?" + query, { scroll: false });
   }
+  function chooseForm(value: string) {
+    setForm(value);
+    const query = new URLSearchParams(params);
+    query.set("year", year); query.set("form", value);
+    if (lab) query.set("lab", lab); else query.delete("lab");
+    for (const key of ["chart", "explore", "p", "page"]) query.delete(key);
+    router.replace(analysisPath(page) + "?" + query, { scroll: false });
+  }
   if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}><TurnaroundOverview page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} renderScopeFilters={renderScopeFilters} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
@@ -215,7 +223,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
           {page.labFilter && !subscopeFilter && <label>Laboratorium<select aria-label={"Laboratorium " + scopeLabel(scope)} value={lab} onChange={event => chooseLab(event.target.value)}><option value="">Semua laboratorium · {scopeLabel(scope)}</option>{mrbLaboratories.map(item => <option key={item.field} value={item.field}>{item.label}</option>)}</select></label>}
           {quickCustomerFilter && <QuickCustomerFilter />}
           {focused && !unifiedYear && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => chooseYear(event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
-          {page.slug === "satisfaction-score" && <label>Pola isian<select aria-label="Pola isian survei" value={form} onChange={event => { setForm(event.target.value); const query = new URLSearchParams({ year, form: event.target.value }); if (lab) query.set("lab", lab); router.replace(analysisPath(page) + "?" + query, { scroll: false }); }}><option value="p19">P1–P19</option><option value="p10">P1–P10</option><option value="p9">P1–P9</option></select></label>}
+          {page.slug === "satisfaction-score" && <label>Pola isian<select aria-label="Pola isian survei" value={form} onChange={event => chooseForm(event.target.value)}><option value="p19">P1–P19</option><option value="p10">P1–P10</option><option value="p9">P1–P9</option></select></label>}
         </div>}
         {page.slug === "satisfaction-score" && <Link className={styles.back} href={`/services/feedback-followup?${new URLSearchParams({ year, ...(lab ? { lab } : {}) })}`}>Lihat tindak lanjut masukan layanan<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
@@ -235,7 +243,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         {backlogAvailable && <BacklogMassaInsight key={year} page={page} year={year} unifiedYear={unifiedYear} />}
         {massaBacklog && !backlogAvailable && <p className={styles.focusNote}>Backlog Massa V2 tersedia pada pilihan seluruh sublingkup, detail pengukuran, dan jenis pelanggan.</p>}
         {page.slug === "customers" && lab === "massa" && <details className={styles.sourceDetails}><summary>Arsip rekap pelanggan dan ekspor sertifikat</summary><div>{page.charts.filter(chart => ["history", "sparta", "recap"].includes(String(chart.source.view))).map(chart => <Link key={chart.id} href={withServiceContext((unifiedYear ? directorDetailPath(page, chart, lab, year) : analysisDetailPath(page, chart, lab, year)) + "&customerArchive=1" + (chart.source.view === "recap" ? "&snapshot=july" : ""), serviceContext)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
-        {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei dan masukan pelanggan</summary><div>{page.charts.filter(chart => chart.overview === false && chart.source.metric !== "scores").map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
+        {page.slug === "satisfaction-score" && <details className={styles.sourceDetails}><summary>Rincian survei dan masukan pelanggan</summary><div>{page.charts.filter(chart => chart.overview === false && chart.source.metric !== "scores").map(chart => <Link key={chart.id} href={unifiedYear ? directorDetailPath(page, chart, lab, year, form) : analysisDetailPath(page, chart, lab, year, form)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.slug === "certificate-issued" && scopedSources.length > 0 && <details className={styles.sourceDetails}><summary>{lab === "massa" ? "Data pelaporan dan arsip ekspor 2026" : "Data pelaporan dan ekspor 2026"}</summary><div>{scopedSources.map(chart => <Link key={chart.id} href={withServiceContext(analysisDetailPath(page, chart, lab, chart.source.view === "mrb" ? "0" : "2026"), serviceContext)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.slug === "turnaround-time" && <details className={styles.sourceDetails}><summary>Rincian alasan dan indikator layanan lainnya</summary><div>{page.charts.filter(chart => chart.overview === false).map(chart => <Link key={chart.id} href={analysisDetailPath(page, chart, lab, year)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
       </>

@@ -39,7 +39,7 @@ func TestCIServiceParameters(t *testing.T) {
 	exec(`INSERT INTO sparta_publikasi(id,batch_id,v2_batch_id,action,revision,request_id,reason,adapter_version,manifest) VALUES($1::uuid,$2::uuid,$3::uuid,'BASELINE',1,$4::uuid,'Parameter reader CI','ci','{}')`, pub, base, batch, feedbackTestID())
 	for _, scope := range []struct{ code, name, detail string }{{"gaya-torsi", "Gaya & Torsi", "torsi"}, {"tekanan", "Tekanan", "tekanan"}} {
 		exec(`INSERT INTO sub_lingkup_laboratorium(laboratorium_id,kode,nama,referensi_sumber) SELECT id,$1,$2,'Disposable CI fixture' FROM laboratorium WHERE kode='SNSU-MASSA'`, scope.code, scope.name)
-		exec(`INSERT INTO jenis_pengukuran_sublingkup(sub_lingkup_id,kode,nama) SELECT s.id,$1,$1 FROM sub_lingkup_laboratorium s JOIN laboratorium l ON l.id=s.laboratorium_id AND l.kode='SNSU-MASSA' WHERE s.kode=$2`, scope.detail, scope.code)
+		exec(`INSERT INTO jenis_pengukuran_sublingkup(sub_lingkup_id,kode,nama) SELECT s.id,$1::text,$1::text FROM sub_lingkup_laboratorium s JOIN laboratorium l ON l.id=s.laboratorium_id AND l.kode='SNSU-MASSA' WHERE s.kode=$2`, scope.detail, scope.code)
 	}
 	var cat string
 	if err := db.QueryRow(ctx, `INSERT INTO katalog_layanan(sumber,id_sumber,tabel_sumber,jenis_layanan,nama,laboratorium_id,batch_impor_id) SELECT 'SPARTA','22','tb_alat_order','kalibrasi','Torque Transducer',id,$1::uuid FROM laboratorium WHERE kode='SNSU-MASSA' RETURNING id::text`, base).Scan(&cat); err != nil {

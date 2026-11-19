@@ -4,7 +4,7 @@ INSERT INTO sparta_aturan_katalog_massa(source_key,source_name,canonical_source_
  ('2','Dead Weight Tester (DWT)','2','Dead Weight Tester (DWT)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
  ('4','Dead Weight Tester (DWT) - Gas','4','Dead Weight Tester (DWT) - Gas','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
  ('5','Pressure Measuring Device (PMD)','5','Pressure Measuring Device (PMD)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
- ('6','Pressure Measuring Device (PMD) â€“ Gas','6','Pressure Measuring Device (PMD) Ã¢â‚¬â€œ Gas','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('6','Pressure Measuring Device (PMD) – Gas','6','Pressure Measuring Device (PMD) â€“ Gas','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
  ('7','Flowmeter media air','7','Flowmeter media air','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
  ('8','Gas Flowmeter','8','Gas Flowmeter','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
  ('15','Anak timbangan','15','Anak timbangan','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),

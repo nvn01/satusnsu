@@ -71,7 +71,11 @@ func TestCIServiceParameters(t *testing.T) {
 	h := New("main-portal", db)
 	mrb := feedbackTestUser(t, db, "snsu_mrb_director", "", false)
 	tk := feedbackTestUser(t, db, "snsu_tk_director", "", false)
-	pic := feedbackTestUser(t, db, "lab_staff", "SNSU-MASSA", true)
+	var massaID string
+	if err := db.QueryRow(ctx, `SELECT id::text FROM laboratorium WHERE kode='SNSU-MASSA'`).Scan(&massaID); err != nil {
+		t.Fatal(err)
+	}
+	pic := feedbackTestUser(t, db, "lab_staff", massaID, false)
 	query := "view=services&metric=service-parameters&field=massa&year=2026&group=Kaitan+tarif&pageSize=100"
 	read := func(q string) tableData {
 		t.Helper()

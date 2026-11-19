@@ -514,8 +514,8 @@ try {
     assert.equal(detailsHref.searchParams.get("year"), "2026");
     await rejections.getByText("Mengikuti tahun pendaftaran. Alasan dan catatan sumber ditampilkan terpisah; tanggal konfirmasi bukan tanggal keputusan.", { exact: true }).waitFor();
     await settled(rejections);
-    assert.equal(await rejections.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await rejections.screenshot({ path: evidence + `/rejections-origin-${width}.png`, fullPage: true, animations: "disabled" });
+    assert.equal(await rejections.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await apiResponse(rejections, { metric: "request-outcomes", group: "Alasan sumber" }, () => control(rejections, "Asal pelanggan").selectOption(""));
   }
   // Metadata failures remain visible and never masquerade as an empty scope.

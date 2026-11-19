@@ -95,3 +95,4 @@ button.horizontalBar:focus-visible{outline:2px solid #168bd2;outline-offset:3px;
 .outcomeContext p { margin: 0; }
 .outcomeContext p + p { margin-top: 7px; }
 @media (max-width: 600px) { .actions .exportMenu { left: 0; right: auto; } }
+.chartPreview { min-width: 0; container-type: inline-size; }

@@ -25,10 +25,10 @@ export function directorAnalysisSource(chart: AnalysisOption, lab = "", year = D
   const source = analysisSource({ ...chart, years: directorSupportsYear(chart) }, lab, directorYear(year), snapshot);
   return directorSupportsYear(chart) ? { ...source, ...directorPeriodSource(year), ...(year === "0" && chart.source.directorate !== undefined ? { years:"0",compareYears:"1" } : {}) } : source;
 }
-export function directorDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR) {
+export function directorDetailPath(page: AnalysisPage, chart: AnalysisOption, lab = "", year = DIRECTOR_DEFAULT_YEAR, form?: string) {
   // Keep the director's chosen period in navigation even for undated stock.
   // Only directorAnalysisSource decides whether the API can apply that year.
-  const url = new URL(analysisDetailPath(page, { ...chart, years: true }, lab, "0"), "https://portal.invalid");
+  const url = new URL(analysisDetailPath(page, { ...chart, years: true }, lab, "0", form), "https://portal.invalid");
   url.searchParams.set("year", directorYear(year));
   return url.pathname + url.search;
 }

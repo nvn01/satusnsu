@@ -3,6 +3,22 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { analysisPages, analysisGroups, analysisOverviewGroups, analysisSource, analysisDetailPath, analysisYears, dashboardDestination, findAnalysisPage, analysisRoutePage, mrbLaboratories } from "../src/lib/analysis-pages.ts";
 
+test("survey detail links retain the selected answer pattern for return navigation", () => {
+  const page = findAnalysisPage("services", "satisfaction-score");
+  for (const form of ["p19", "p10", "p9"]) for (const year of ["2025", "0"]) {
+    const chart = page.charts.find(item => item.source.metric === "scores" && item.source.form === form);
+    const url = new URL(analysisDetailPath(page, chart, "massa", year), "https://portal.test");
+    assert.equal(url.searchParams.get("form"), form);
+    assert.equal(url.searchParams.get("year"), year);
+    assert.equal(url.searchParams.get("lab"), "massa");
+    assert.equal(analysisSource(chart, "massa", year).form, form);
+  }
+  const responses = page.charts.find(item => item.source.metric === "responses");
+  const url = new URL(analysisDetailPath(page, responses, "massa", "0", "p9"), "https://portal.test");
+  assert.equal(url.searchParams.get("form"), "p9", "response detail returns to the chosen overview pattern");
+  assert.equal(analysisSource(responses, "massa", "0").form, undefined, "return context does not filter the response ledger");
+});
+
 test("ILC overview compares participation cells and source statuses without a duplicate lab total", () => {
   const page = findAnalysisPage("scientific", "key-comparison");
   const visible = analysisGroups(page).flatMap(group => group.charts);

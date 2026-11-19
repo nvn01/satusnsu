@@ -139,6 +139,28 @@ use its published normalized names, with its own explicitly selected snapshot.
 
 ## Service exploration
 
+The rejection/cancellation reader (`view=services&metric=request-outcomes`)
+uses canonical registration identities and registration years. Massa customer
+origin uses the same `sparta_pelanggan_aktif` classification as Customers:
+recorded certificate relation first, then an explicit registration internal
+flag, otherwise unknown. Both the population filter and the table/export
+filter use that classification. Other laboratories retain their existing
+order-prefix rule. Source status code 14 means cancellation by the laboratory;
+literal source status remains separately inspectable.
+
+The publication extraction profile retains `kalibrasi.catatan_tambahan` as
+literal evidence. The active publication's bound registration supplies
+`Catatan sumber` in details and exports. General notes are never classified
+as rejection reasons or parsed into decision dates/actors. Older immutable
+batches without this column remain valid and show no note; filling notes
+requires a newly inspected candidate and an explicit Admin Data publication,
+not an in-place edit. The richer extraction has a different profile checksum,
+so a byte-identical backup does not reuse an older incomplete raw batch.
+
+Confirmation dates are not decision dates. Missing reasons, event dates,
+actors and official source cutoff remain unknown. Status/reason charts,
+forming records and CSV/Excel share the same filtered registration cohort.
+
 `GET /api/analytics/services?year=0|2017..2026&field=...` uses one registration per
 durable request ID, excluding source-deleted requests. Calibration and reference
 material years use registration dates. UP and training use their supplied years

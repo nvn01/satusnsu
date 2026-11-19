@@ -53,7 +53,7 @@ var v2PreviewTables = map[string]previewTable{
 func v2PublicationTables() map[string]previewTable {
 	tables := maps.Clone(v2PreviewTables)
 	for name, columns := range map[string][]string{
-		"kalibrasi":             {"is_internal", "tempat_kalibrasi"},
+		"kalibrasi":             {"is_internal", "tempat_kalibrasi", "catatan_tambahan"},
 		"kalibrasi_pelaksanaan": {"tgl_konfirmasi_pendaftaran", "tgl_terima_upk", "tgl_target_selesai", "tgl_keluar_lab", "tgl_serah_alat"},
 		"kalibrasi_monitoring":  {"user_id", "created_at", "updated_at"},
 		"standar_layanan":       {"created_at", "updated_at"},

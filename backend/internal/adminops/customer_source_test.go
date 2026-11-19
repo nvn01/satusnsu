@@ -34,6 +34,14 @@ func TestCustomerExtractionProfileRetainsEarlierEvidence(t *testing.T) {
 	if err != nil || rawSourceProfile(legacy, true) == profile {
 		t.Fatal("a richer extraction would reuse the old raw batch", err)
 	}
+	withoutNotes := v2PublicationTables()
+	registration := withoutNotes["kalibrasi"]
+	registration.columns = slices.DeleteFunc(slices.Clone(registration.columns), func(column string) bool { return column == "catatan_tambahan" })
+	withoutNotes["kalibrasi"] = registration
+	previous, err := selectedV2Catalog(withoutNotes)
+	if err != nil || rawSourceProfile(previous, true) == profile {
+		t.Fatal("source notes would reuse an immutable batch that omitted them", err)
+	}
 	for i := range copy {
 		if copy[i].Decision == "included" {
 			copy[i].IdentityKind = "source_key"
@@ -55,7 +63,7 @@ func TestCustomerSourceKeepsOrderAndMasterEvidenceSeparate(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture := reconciliationFixture(contracts, map[string][]map[string]string{
-		"kalibrasi":           {{"id": previewWideKey, "is_internal": "1", "tempat_kalibrasi": "'INSITU'"}},
+		"kalibrasi":           {{"id": previewWideKey, "is_internal": "1", "tempat_kalibrasi": "'INSITU'", "catatan_tambahan": "'Catatan umum, bukan alasan keputusan\\nBaris kedua'"}},
 		"kalibrasi_alat":      {{"kalibrasi_id": previewWideKey, "master_pemilik_alat_id": "19", "nama_pemilik_alat": "'Nama pada order'", "alamat_pemilik_alat": "'Alamat pada order'"}},
 		"master_pemilik_alat": {{"id": "19", "nama_pemilik_alat": "'Nama master berbeda'", "alamat_pemilik_alat": "'Alamat master berbeda'", "no_kontak_pic": "'PRIVATE-CONTACT'"}},
 	})
@@ -77,5 +85,8 @@ func TestCustomerSourceKeepsOrderAndMasterEvidenceSeparate(t *testing.T) {
 	if values["kalibrasi"].key("id") != previewWideKey || values["kalibrasi"].key("is_internal") != "1" || values["kalibrasi_alat"].key("kalibrasi_id") != previewWideKey ||
 		values["kalibrasi_alat"].text("nama_pemilik_alat") != "Nama pada order" || values["master_pemilik_alat"].text("nama_pemilik_alat") != "Nama master berbeda" {
 		t.Fatal("literal order/master evidence lost")
+	}
+	if values["kalibrasi"].text("catatan_tambahan") != "Catatan umum, bukan alasan keputusan\nBaris kedua" {
+		t.Fatal("literal multiline source note was lost or classified")
 	}
 }

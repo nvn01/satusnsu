@@ -49,6 +49,18 @@ func TestCISpartaParameterProjection(t *testing.T) {
 	if err := db.QueryRow(ctx, `INSERT INTO katalog_layanan(sumber,id_sumber,tabel_sumber,jenis_layanan,nama,laboratorium_id,batch_impor_id) SELECT 'SPARTA','22','tb_alat_order','kalibrasi','Torque Transducer',id,$1::uuid FROM laboratorium WHERE kode='SNSU-MASSA' RETURNING id::text`, base).Scan(&catalogue); err != nil {
 		t.Fatal(err)
 	}
+	const pressureGas = "Pressure Measuring Device (PMD) \u2013 Gas"
+	var pressureCatalogue, resolved string
+	if err := db.QueryRow(ctx, `INSERT INTO katalog_layanan(sumber,id_sumber,tabel_sumber,jenis_layanan,nama,laboratorium_id,batch_impor_id) SELECT 'SPARTA','6','tb_alat_order','kalibrasi',$2,id,$1::uuid FROM laboratorium WHERE kode='SNSU-MASSA' RETURNING id::text`, base, pressureGas).Scan(&pressureCatalogue); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `SELECT sparta_massa_catalogue('6',$1)::text`, pressureGas).Scan(&resolved); err != nil || resolved != pressureCatalogue {
+		t.Fatal("reviewed Unicode catalogue identity did not bind", resolved, err)
+	}
+	var rejected bool
+	if err := db.QueryRow(ctx, `SELECT sparta_massa_catalogue('6',$1) IS NULL`, "Pressure Measuring Device (PMD) \u00e2\u20ac\u201c Gas").Scan(&rejected); err != nil || !rejected {
+		t.Fatal("a re-encoded source name reused the reviewed identity", err)
+	}
 	raw := func(table, key string, ordinal int, fields map[string]any) int64 {
 		t.Helper()
 		payload, _ := json.Marshal(fields)

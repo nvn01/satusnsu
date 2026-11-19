@@ -1,0 +1,33 @@
+-- Reviewed identity pairs, not a new classification or a technical capability claim.
+BEGIN;
+INSERT INTO sparta_aturan_katalog_massa(source_key,source_name,canonical_source_key,canonical_source_name,evidence) VALUES
+ ('2','Dead Weight Tester (DWT)','2','Dead Weight Tester (DWT)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('4','Dead Weight Tester (DWT) - Gas','4','Dead Weight Tester (DWT) - Gas','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('5','Pressure Measuring Device (PMD)','5','Pressure Measuring Device (PMD)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('6','Pressure Measuring Device (PMD) â€“ Gas','6','Pressure Measuring Device (PMD) Ã¢â‚¬â€œ Gas','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('7','Flowmeter media air','7','Flowmeter media air','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('8','Gas Flowmeter','8','Gas Flowmeter','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('15','Anak timbangan','15','Anak timbangan','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('16','Anak timbangan E2, F1, F2, M1','16','Anak timbangan E2, F1, F2, M1','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('17','Timbangan Elektronik','17','Timbangan Elektronik','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('18','Beban DWT','18','Beban DWT','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('19','Load Cell','19','Load Cell','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('20','Proving Ring','20','Proving Ring','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('21','Universal Testing Machine / UTM','21','Universal Testing Machine / UTM','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('22','Torque Transducer','22','Torque Transducer','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('23','Reference Torque Wrench','23','Reference Torque Wrench','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('24','Torque Wrench Tester','24','Torque Wrench Tester','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('26','Hand Torque Wrench','26','Hand Torque Wrench','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('27','Hidrometer (specific gravity, alcohol meter, API, density, soil hydrometer, dll.)','27','Hidrometer (specific gravity, alcohol meter, API, density, soil hydrometer, dll.)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('28','Solid density (anak timbangan)','28','Solid density (anak timbangan)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('30','Gelas Ukur','30','Gelas Ukur','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('31','Pipet ukur','31','Pipet ukur','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('32','Pipet Volume','32','Pipet Volume','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('33','Buret','33','Buret','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('35','Labu ukur','35','Labu ukur','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('213','Micropipet','214','Micropipet','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('227','Ventilator Tester','241','Ventilator Tester','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('232','Infusion Device Analyzer (IDA)','253','Infusion Device Analyzer (IDA)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('241','Flowmeter media Udara (Gas)','262','Flowmeter media Udara (Gas)','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained'),
+ ('245','Micropipet Multichanel','266','Micropipet Multichanel','SPARTA 6 November 2026; exact audited catalogue/name pair; existing PIC classification retained');
+COMMIT;

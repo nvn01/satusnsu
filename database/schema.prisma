@@ -1054,6 +1054,15 @@ model SpartaPublication {
   @@map("sparta_publikasi")
 }
 
+model SpartaMassaCatalogueRule {
+  sourceKey String @id @map("source_key") @db.VarChar(32)
+  sourceName String @map("source_name")
+  canonicalSourceKey String @map("canonical_source_key") @db.VarChar(128)
+  canonicalSourceName String @map("canonical_source_name")
+  evidence String
+  @@map("sparta_aturan_katalog_massa")
+}
+
 model SpartaOrderProjection {
   publicationId String @map("publication_id") @db.Uuid
   sourceTable String @map("source_table") @db.VarChar(96)

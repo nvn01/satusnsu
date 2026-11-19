@@ -113,7 +113,7 @@ const mock = createServer((request, response) => {
     calls.push(Object.fromEntries(q));
     if (q.get("metric") === "backlog-v2") {
       assert.equal(q.get("field"), "massa");
-      assert.equal(q.has("subscope"), false);
+      if (q.has("subscope")) assert.equal(q.get("subscope"), "gaya-torsi");
       if (q.get("backlogPublication") && q.get("backlogPublication") !== "ci-published-v2") return send({ error: "Publikasi Backlog Massa berubah." }, 409);
       if (path.endsWith("/export")) {
         const all = new URLSearchParams(q); all.set("pageSize", "100"); all.set("page", "1");
@@ -128,7 +128,7 @@ const mock = createServer((request, response) => {
     if (q.get("metric") === "service-standards") {
       if (failStandards) return send({ error: "Monitoring layanan belum dapat dimuat." }, 503);
       assert.equal(q.get("field"), "massa");
-      assert.equal(q.has("subscope"), false);
+      if (q.has("subscope")) assert.equal(q.get("subscope"), "gaya-torsi");
       const data = result(q);
       if (path.endsWith("/export")) {
         const all = new URLSearchParams(q); all.set("pageSize", "100"); all.set("page", "1");
@@ -248,8 +248,9 @@ try {
   await mobile.screenshot({ path: evidence + "/massa-order-delays-mobile.png", animations: "disabled" });
   await mobileModal.getByRole("button", { name: "Tutup rincian monitoring", exact: true }).click();
   const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
-  await filtered.getByText("Monitoring belum memiliki pemetaan untuk filter sublingkup atau pelanggan ini.", { exact: false }).waitFor();
-  assert.equal(await filtered.locator('[data-chart="v2-stage-delays"] [data-monitoring-stage]').count(), 0);
+  await loaded(filtered);
+  assert.equal(await filtered.locator('[data-chart="v2-stage-delays"] [data-monitoring-stage]').count(), 5);
+  assert.ok(calls.some(call => call.metric === "service-standards" && call.subscope === "gaya-torsi"));
   await filtered.getByRole("combobox", { name: "Sublingkup layanan", exact: true }).selectOption("");
   await loaded(filtered);
   await filtered.getByRole("combobox", { name: "Pelaksana individu", exact: true }).selectOption("ci-a");
@@ -305,8 +306,10 @@ try {
     await backlog.screenshot({ path: evidence + "/massa-backlog-detail-" + width + ".png", fullPage: true, animations: "disabled" });
   }
   const backlogFiltered = await open(390, "&subscope=gaya-torsi", backlogRoute);
-  await backlogFiltered.getByText("Backlog Massa V2 tersedia pada pilihan seluruh sublingkup, detail pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
-  assert.equal(await backlogFiltered.locator('[data-chart="backlog-massa-v2-status"]').count(), 0);
+  await backlogFiltered.locator('[data-chart="backlog-massa-v2-status"]').waitFor();
+  assert.ok(calls.some(call => call.metric === "backlog-v2" && call.subscope === "gaya-torsi"));
+  const scopedDetail = await backlogFiltered.locator('[data-chart="backlog-massa-v2-status"] a').last().getAttribute("href");
+  assert.equal(new URL(scopedDetail,appURL).searchParams.get("subscope"),"gaya-torsi");
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/verification.json", JSON.stringify({ source: fixture.source, pilot: fixture.expected, calls, errors, passed: true }, null, 2));
   console.log("Massa V2 standards and backlog: TAT grid, modal, registration cohort, age scope, detail provenance, CSV, keyboard, desktop/mobile and unavailable-scope states passed.");

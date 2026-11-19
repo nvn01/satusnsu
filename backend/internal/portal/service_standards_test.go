@@ -246,7 +246,7 @@ func TestServiceStandardZeroMissingUnknownStatusAndTextKeys(t *testing.T) {
 }
 
 func TestServiceStandardRejectsUnsupportedCohortsBeforeDatabaseReads(t *testing.T) {
-	for _, query := range []string{"field=panjang", "field=massa&cohort=invalid", "field=massa&subscope=gaya-torsi", "field=massa&measurement=torsi", "field=massa&customerType=external"} {
+	for _, query := range []string{"field=panjang", "field=massa&cohort=invalid", "field=massa&measurement=torsi", "field=massa&customerType=external"} {
 		api := &spartaAPI{}
 		_, status, err := api.serviceTable(httptest.NewRequest("GET", "/api/table-view?view=services&metric=service-standards&year=2026&"+query, nil))
 		if status != 400 || err == nil {

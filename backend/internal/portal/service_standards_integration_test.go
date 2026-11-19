@@ -229,7 +229,7 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 		call(session, "/api/table-view/export?"+query+"&format=csv", 403)
 	}
 	call(deputy, "/api/table-view?"+query, 200)
-	call(director, "/api/table-view?"+query+"&subscope=gaya-torsi", 400)
+	call(director, "/api/table-view?"+query+"&subscope=gaya-torsi", 200)
 	call(director, "/api/table-view/export?"+query+"&format=xlsx&measurement=torsi", 400)
 	const backlogQuery = "view=services&metric=backlog-v2&field=massa&year=2026"
 	backlog := decode("/api/table-view?" + backlogQuery + "&pageSize=5")
@@ -279,7 +279,7 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 	}
 	call(tk, "/api/table-view?"+backlogQuery, 403)
 	call(pic, "/api/table-view?"+backlogQuery, 403)
-	call(director, "/api/table-view?"+backlogQuery+"&subscope=gaya-torsi", 400)
+	call(director, "/api/table-view?"+backlogQuery+"&subscope=gaya-torsi", 200)
 	call(director, "/api/table-view/export?"+backlogQuery+"&format=csv&backlogScope=unknown", 400)
 	rollback := feedbackTestID()
 	exec(`INSERT INTO sparta_publikasi(id,batch_id,v2_batch_id,evidence_origin_id,previous_id,action,revision,request_id,reason,adapter_version,manifest)

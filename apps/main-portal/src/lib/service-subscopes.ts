@@ -1,5 +1,4 @@
 import { changeSubscopeFilter } from "./sistu-subscopes.ts";
-import { backlogV2Metric } from "./service-backlog.ts";
 
 export type SubscopePresentation = "combined" | "management" | "services";
 export const SERVICE_COMPARE_VALUE = "__compare";
@@ -12,7 +11,6 @@ export function serviceSubscopePage(section: string, slug: string): boolean {
 // Only sources with canonical request, certificate or CMC attribution receive this
 // filter. Workbook totals, survey answers and unrelated activities stay separate.
 export function serviceSubscopeSupported(source: Record<string, string | number>): boolean {
-  if (source.view === "services" && (source.metric === "service-standards" || source.metric === backlogV2Metric)) return false;
   return ["history", "deadlines", "delays"].includes(String(source.view))
     || source.view === "services" && source.metric !== "materials"
     || source.view === "validated" && source.kind === "revisi"

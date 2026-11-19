@@ -67,6 +67,12 @@ func v2PublicationTables() map[string]previewTable {
 		"id", "kalibrasi_id", "tgl_perubahan", "tgl_lama", "tgl_baru", "ket_ubah", "status_persetujuan", "diproses_pada",
 	}}
 	for name, spec := range map[string]previewTable{
+		"kalibrasi_parameter": {"id", []string{"id", "kalibrasi_id", "tarif_v4_id", "satuan", "harga", "qty", "total"}},
+		"tarif_v4":            {"id", []string{"id", "nama", "satuan", "tarif_v3_id"}},
+		"tarif_v3":            {"id", []string{"id", "nama", "tarif_v2_id"}},
+		"tarif_v2":            {"id", []string{"id", "nama", "tarif_v1_id"}},
+		"tarif_v1":            {"id", []string{"id", "nama"}},
+		"alat_tarif_v4":       {"id", []string{"id", "alat_id", "tarif_v4_id"}},
 		"kalibrasi_alat":      {"kalibrasi_id", []string{"kalibrasi_id", "master_pemilik_alat_id", "master_data_alat_id", "nama_pemilik_alat", "alamat_pemilik_alat", "jenis_instansi_pemilik", "propinsi_id", "kota_id"}},
 		"master_pemilik_alat": {"id", []string{"id", "nama_pemilik_alat", "alamat_pemilik_alat", "jenis_instansi_pemilik", "propinsi_id", "kota_id"}},
 		"master_data_alat":    {"id", []string{"id", "alat_id", "merk_alat", "tipe_alat", "nomor_seri"}},
@@ -75,6 +81,9 @@ func v2PublicationTables() map[string]previewTable {
 	} {
 		tables[name] = spec
 	}
+	instrument := tables["alat"]
+	instrument.columns = append(slices.Clone(instrument.columns), "nama")
+	tables["alat"] = instrument
 	return tables
 }
 

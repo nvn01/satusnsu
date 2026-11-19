@@ -60,7 +60,7 @@ func tableCustomerType(data *tableData, row tableRow, q url.Values) string {
 	if q.Get("view") == "recap" {
 		return "external"
 	}
-	if isOutcomeQuery(q) || q.Get("view") == "history" || q.Get("view") == "sparta" || q.Get("view") == "mrq" && q.Get("metric") == "certificates" {
+	if isOutcomeQuery(q) || q.Get("view") == "services" && q.Get("metric") == "service-parameters" || q.Get("view") == "history" || q.Get("view") == "sparta" || q.Get("view") == "mrq" && q.Get("metric") == "certificates" {
 		return customerRelationType(tableFacetValue(data, row, "Jenis Pelanggan"))
 	}
 	return orderCustomerType(tableFacetValue(data, row, "No. Order"))

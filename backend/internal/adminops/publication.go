@@ -520,6 +520,9 @@ func (h *Handler) applySourceAction(ctx context.Context, id, owner string) error
 		if _, e = tx.Exec(ctx, `SELECT sparta_project_customers($1::uuid)`, publication); e != nil {
 			return e
 		}
+		if _, e = tx.Exec(ctx, `SELECT sparta_project_parameters($1::uuid)`, publication); e != nil {
+			return e
+		}
 	}
 	if e = snapshotProjection(ctx, tx, publication); e != nil {
 		return e

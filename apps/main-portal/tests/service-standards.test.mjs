@@ -21,7 +21,7 @@ test("all standard drilldowns keep the Massa cohort and the selected reporting y
     const option = serviceStandardOptions.find(option => option.id === url.searchParams.get("chart"));
     assert.equal(option.fixedLab, "massa");
     assert.equal(option.source.metric, "service-standards");
-    assert.equal(serviceSubscopeSupported(option.source), false);
+    assert.equal(serviceSubscopeSupported(option.source), true);
     assert.equal(customerTypeSupported(option.source), false);
   }
 });

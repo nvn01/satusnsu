@@ -1,25 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { directorPeriodSource } from "../lib/director-period";
 import { withServiceContext } from "../lib/service-subscopes";
-import { serviceStandardDate, serviceStandardHref, type ServiceStandardReview } from "../lib/service-standards";
+import { mrbLaboratories } from "../lib/analysis-pages";
+import { serviceStandardHref, type ServiceStandardReview } from "../lib/service-standards";
 import InsightWidget from "./InsightWidget";
-import { MonitoringStagePlot } from "./PostponementCharts";
-import ServiceStandardDelays from "./ServiceStandardDelays";
 import styles from "./service-standard-delay-insight.module.css";
 
-export default function ServiceStandardDelayInsight({ year, blocked }: { year: string; blocked: string }) {
+export default function ServiceStandardDelayInsight({ year, lab, blocked }: { year: string; lab: string; blocked: string }) {
   const params = useSearchParams();
   const cohort = params.get("cohort") === "pilot" ? "pilot" : "year";
-  const query = new URLSearchParams({ view: "services", metric: "service-standards", field: "massa", directorate: "mrb",
-    ...directorPeriodSource(year), ...Object.fromEntries(["subscope","measurement"].flatMap(key=>params.get(key)?[[key,params.get(key)!]]:[])), cohort, pageSize: "5" }).toString();
+  const context = Object.fromEntries(["subscope", "measurement"].flatMap(key => params.get(key) ? [[key, params.get(key)!]] : []));
+  const query = new URLSearchParams({ view: "services", metric: "service-standards", field: lab, directorate: "mrb",
+    ...directorPeriodSource(year), ...context, cohort, pageSize: "5" }).toString();
   const [resource, setResource] = useState<{ key: string; review?: ServiceStandardReview; error?: string }>({ key: "" });
-  const [revision, setRevision] = useState(0), [opened, setOpened] = useState<{ key: string; stage: string } | null>(null);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (blocked) return;
     const controller = new AbortController();
@@ -32,45 +31,32 @@ export default function ServiceStandardDelayInsight({ year, blocked }: { year: s
     return () => controller.abort();
   }, [query, blocked, revision]);
   const current = resource.key === query ? resource : undefined, review = current?.review;
-  const available = !blocked && !!review?.source && review.orders > 0;
-  const open = (stage = "") => { if (available) setOpened({ key: query, stage }); };
   const count = (value: number) => value.toLocaleString("id-ID");
-  return <>
-    <InsightWidget title="Tahap yang melewati target · Massa" chart="v2-stage-delays" href={withServiceContext(serviceStandardHref(year, cohort),Object.fromEntries(["subscope","measurement"].flatMap(key=>params.get(key)?[[key,params.get(key)!]]:[])))} interactive onOpen={() => open()} openDisabled={!available}>
-      <div className={styles.content} data-stage-delay-summary={available ? review.orders : undefined}>
-        {blocked ? <p className={styles.empty} role="status">{blocked}<span>Data pada grafik lain tetap mengikuti filter aktif.</span></p>
-          : current?.error ? <p className={styles.empty} role="alert">{current.error}<button type="button" onClick={() => setRevision(value => value + 1)}>Muat ulang monitoring</button></p>
-            : !review ? <p className={styles.empty} role="status">Memuat monitoring…</p>
-              : !review.source ? <p className={styles.empty} role="status">Belum ada monitoring yang dipublikasikan.</p>
-                : !review.orders ? <p className={styles.empty} role="status">Tidak ada order Massa pada cakupan dan tahun ini.</p>
-                  : <>
-                    <MonitoringStagePlot stages={review.stages} onChoose={stage => open(stage)} />
-                    <p className={styles.summary}><strong>{count(review.delay?.lateOrders || 0)} order</strong> memiliki tahap terlambat.</p>
-                    <p className={styles.scope}>{cohort === "pilot" ? `Pilot · ${serviceStandardDate(review.source.pilotFrom)}–${serviceStandardDate(review.source.pilotThrough)}` : "Tahun pendaftaran terpilih"} · {count(review.orders)} order pada backup terbaru.</p>
-                    <p className={styles.note}>{review.noMonitoring > 0 && <>{count(review.noMonitoring)} order belum memiliki monitoring. </>}Satu order bisa muncul pada beberapa tahap. Status tahap belum menetapkan penyebab pengunduran atau petugas yang bertanggung jawab.</p>
-                  </>}
-      </div>
-    </InsightWidget>
-    {opened?.key === query && available && review && createPortal(<MonitoringDialog onClose={() => setOpened(null)}>
-      <ServiceStandardDelays key={query + opened.stage} query={query} review={review} initialStage={opened.stage} />
-    </MonitoringDialog>, document.body)}
-  </>;
-}
-
-function MonitoringDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null), close = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const node = dialog.current;
-    const active = document.activeElement;
-    const previous = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
-    const overflow = document.body.style.overflow;
-    node?.showModal(); close.current?.focus(); document.body.style.overflow = "hidden";
-    return () => { node?.close(); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus({ preventScroll: true }); };
-  }, []);
-  return <dialog ref={dialog} className={styles.dialog} aria-label="Rincian monitoring tahap Massa" onCancel={onClose} onKeyDownCapture={event => {
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
-  }}>
-    <header className={styles.dialogHeading}><div><span>SPARTA · LAB MASSA</span><h2>Rincian monitoring tahap</h2></div><button ref={close} type="button" aria-label="Tutup rincian monitoring" onClick={onClose}><X size={20} aria-hidden="true" /></button></header>
-    <div className={styles.dialogBody}>{children}</div>
-  </dialog>;
+  const href = (stage?: string) => withServiceContext(serviceStandardHref(year, cohort, stage, lab), context);
+  const scope = lab ? mrbLaboratories.find(item => item.field === lab)?.label || lab : "Seluruh lab MRB";
+  const maximum = Math.max(1, ...(review?.stages.map(stage => stage.late) || []));
+  return <InsightWidget title={"Tahap yang melewati target · " + scope} chart="v2-stage-delays" href={href()} interactive>
+    <div className={styles.content} data-stage-delay-summary={!blocked && review?.source ? review.orders : undefined}>
+      {blocked ? <p className={styles.empty} role="status">{blocked}<span>Grafik perubahan target tetap mengikuti pilihan aktif.</span></p>
+        : current?.error ? <p className={styles.empty} role="alert">{current.error}<button type="button" onClick={() => setRevision(value => value + 1)}>Muat ulang monitoring</button></p>
+          : !review ? <p className={styles.empty} role="status">Memuat monitoring…</p>
+            : !review.source ? <p className={styles.empty} role="status">Belum ada monitoring yang dipublikasikan.</p>
+              : !review.orders ? <p className={styles.empty} role="status">Belum tersedia monitoring untuk lab dan periode ini.</p>
+                : <>
+                  <p className={styles.scope}>{count(review.orders)} order · tahun pendaftaran terpilih · snapshot sumber</p>
+                  <div className={styles.stageHeading}><span>Tahap</span><span>Order terlambat</span></div>
+                  <div className={styles.stages} aria-label="Order melewati target per tahap">
+                    {review.stages.map(stage => <Link key={stage.id} className={styles.stage} href={href(stage.id)} data-monitoring-stage={stage.id}
+                      aria-label={`${stage.label}: ${count(stage.late)} order terlambat dari ${count(stage.covered)} dinilai; ${count(stage.missing)} belum tercatat`}>
+                      <span className={styles.stageName}>{stage.label === "Kalab" ? "Kepala laboratorium" : stage.label}</span>
+                      <span className={styles.stageValue}>{count(stage.late)}</span>
+                      <span className={styles.track} aria-hidden="true"><span style={{ width: `${stage.late / maximum * 100}%` }} /></span>
+                      <small>{count(stage.covered)} dinilai · {count(stage.missing)} belum tercatat{stage.other ? ` · ${count(stage.other)} status lain` : ""}</small>
+                    </Link>)}
+                  </div>
+                  <p className={styles.summary}><strong>{count(review.delay?.lateOrders || 0)} order unik</strong> memiliki minimal satu tahap terlambat.</p>
+                  <p className={styles.note}>Satu order dapat muncul pada beberapa tahap. Buka data untuk melihat standar, realisasi, tanggal proses, dan alasan perubahan target.</p>
+                </>}
+    </div>
+  </InsightWidget>;
 }

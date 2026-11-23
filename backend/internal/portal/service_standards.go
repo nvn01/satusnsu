@@ -28,6 +28,8 @@ type serviceStandardObservation struct {
 }
 
 type serviceStandardOrder struct {
+	Laboratory     string                        `json:"laboratory"`
+	LaboratoryCode string                        `json:"laboratoryCode"`
 	SourceID       string                        `json:"sourceId"`
 	Order          string                        `json:"order"`
 	Registered     string                        `json:"registered"`
@@ -92,11 +94,11 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	if err != nil {
 		return nil, 400, err
 	}
-	if field != "massa" {
-		return nil, 400, errors.New("Pilih Lab Massa untuk pilot Standar Layanan")
+	if field != "" && fieldDirectorate(field) != "SNSU_MRB" {
+		return nil, 400, errors.New("Monitoring tahap tersedia untuk laboratorium MRB")
 	}
 	if directorateScope(r.Context()) == "SNSU_TK" {
-		return nil, 403, errors.New("Pilot Massa berada di luar cakupan TK")
+		return nil, 403, errors.New("Monitoring MRB berada di luar cakupan TK")
 	}
 	if q.Get("customerType") != "" || q.Get("measurement") != "" && q.Get("subscope") == "" {
 		return nil, 400, errors.New("Pilih sublingkup untuk jenis pengukuran; monitoring belum mendukung filter pelanggan")
@@ -174,25 +176,30 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
  COALESCE((SELECT jsonb_agg(jsonb_build_object('sourceId',m.source_key,'stage',m.stage_source_key,
  'target',m.target,'realization',m.realization,'status',m.source_status) ORDER BY m.stage_source_key)
  FROM sparta_monitoring_aktif m WHERE m.order_source_key=i.source_key),'[]'::jsonb),
- COALESCE(history.events,'[]'::jsonb)
+ COALESCE(history.events,'[]'::jsonb),l.kode
  FROM sparta_identitas_aktif i JOIN baris_impor raw ON raw.id=i.source_row_id
  LEFT JOIN sparta_proyeksi_order binding ON binding.publication_id=i.publication_id AND binding.source_table=i.source_table AND binding.source_key=i.source_key
- JOIN laboratorium l ON l.id=i.laboratorium_id AND l.slug='lab-massa' AND l.kode_direktorat='SNSU_MRB'
+ JOIN laboratorium l ON l.id=i.laboratorium_id AND l.kode_direktorat='SNSU_MRB' AND ($2='' OR l.kode=$2)
  LEFT JOIN history ON history.order_key=i.source_key
  LEFT JOIN baris_impor t ON t.batch_impor_id=raw.batch_impor_id AND t.lembar_sumber='kalibrasi_pelaksanaan' AND t.id_sumber_teks=i.source_key
  LEFT JOIN baris_impor s ON s.batch_impor_id=raw.batch_impor_id AND s.lembar_sumber='kalibrasi_sertifikat' AND s.id_sumber_teks=i.source_key
  LEFT JOIN baris_impor st ON st.batch_impor_id=raw.batch_impor_id AND st.lembar_sumber='status_tracking' AND st.id_sumber_teks=raw.data_mentah->>'status_tracking_id'
- WHERE i.schema_version='V2' ORDER BY i.source_key`, source.BatchID)
+ WHERE i.schema_version='V2' ORDER BY i.source_key`, source.BatchID, serviceLaboratoryCodes[field])
 	if err != nil {
-		return nil, 503, errors.New("Monitoring Massa belum dapat dimuat")
+		return nil, 503, errors.New("Monitoring layanan belum dapat dimuat")
 	}
 	defer rows.Close()
 	orders := []serviceStandardOrder{}
 	for rows.Next() {
 		var order serviceStandardOrder
 		var raw, timing, observations, changes []byte
-		if err = rows.Scan(&order.SourceID, &order.ApplicationID, &raw, &timing, &order.Certificate, &order.SourceStatus, &observations, &changes); err != nil {
-			return nil, 503, errors.New("Monitoring Massa belum dapat dibaca")
+		if err = rows.Scan(&order.SourceID, &order.ApplicationID, &raw, &timing, &order.Certificate, &order.SourceStatus, &observations, &changes, &order.LaboratoryCode); err != nil {
+			return nil, 503, errors.New("Monitoring layanan belum dapat dibaca")
+		}
+		for candidate, code := range serviceLaboratoryCodes {
+			if code == order.LaboratoryCode {
+				order.Laboratory = explorationFieldNames[candidate]
+			}
 		}
 		if resolver != nil && !resolver.Match("REQUEST", order.ApplicationID) {
 			continue
@@ -232,7 +239,7 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 		orders = append(orders, order)
 	}
 	if rows.Err() != nil {
-		return nil, 503, errors.New("Monitoring Massa belum dapat dimuat")
+		return nil, 503, errors.New("Monitoring layanan belum dapat dimuat")
 	}
 	data := buildServiceStandardTable(orders, definitions, &source, cohort)
 	if err := filterServiceStandardDelays(data, q); err != nil {
@@ -261,7 +268,7 @@ func serviceStandardScalar(raw json.RawMessage) (string, error) {
 func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serviceStandardDefinition, source *serviceStandardSource, cohort string) *tableData {
 	columns := []tableColumn{{"No. Order", "text"}, {"ID kalibrasi sumber", "text"}, {"Bidang", "text"},
 		{"Tanggal Daftar", "date"}, {"No. Sertifikat", "text"}, {"Status SPARTA", "text"}, {"Kelengkapan monitoring review", "text"}}
-	groups := []string{"Kelengkapan monitoring review", "Status SPARTA", "Bulan"}
+	groups := []string{"Bidang", "Hasil target akhir", "Kelengkapan monitoring review", "Status SPARTA", "Bulan"}
 	for _, stage := range definitions {
 		columns = append(columns, tableColumn{"Status " + stage.Label, "text"}, tableColumn{stage.Label + " · target", "number"},
 			tableColumn{stage.Label + " · realisasi", "number"}, tableColumn{stage.Label + " · ID monitoring", "text"})
@@ -272,7 +279,7 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 	}
 	columns = append(columns, tableColumn{"Tahap terlambat", "text"}, tableColumn{"Hasil target akhir", "text"},
 		tableColumn{"Jumlah perubahan target", "number"}, tableColumn{"Riwayat target", "text"})
-	data := newExplorationTable("Standar Layanan · Massa · SPARTA", "Tanggal Daftar", columns, groups)
+	data := newExplorationTable("Monitoring tahap layanan · MRB · SPARTA", "Tanggal Daftar", columns, groups)
 	data.DateCol = 3
 	data.SourceLabel = "SPARTA · monitoring layanan yang dipublikasikan"
 	data.GrainNote = "Satu baris adalah satu ID kalibrasi sumber, termasuk order yang baru masuk ke aplikasi. Tahun dan rentang pilot mengikuti tanggal pendaftaran. Target, realisasi dan status mengikuti monitoring SPARTA. Monitoring yang belum tercatat tetap kosong, realisasi nol tetap nol. Satuan dan kalender perhitungan mengikuti sumber dan belum dikonfirmasi sebagai SLA resmi atau durasi per putaran revisi."
@@ -311,7 +318,14 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 				}
 			}
 		}
-		cells := []any{order.Order, order.SourceID, "Massa", order.Registered, order.Certificate, order.SourceStatus, quality}
+		if order.Laboratory == "" {
+			order.Laboratory = "Massa" // Historical Massa fixtures retain their original identity.
+		}
+		order.TargetChanges = append([]serviceStandardTargetChange(nil), order.TargetChanges...)
+		for i := range order.TargetChanges {
+			order.TargetChanges[i].TimingContext = serviceStandardChangeContext(order, order.TargetChanges[i].ChangedOn)
+		}
+		cells := []any{order.Order, order.SourceID, order.Laboratory, order.Registered, order.Certificate, order.SourceStatus, quality}
 		extras := map[string]string{"Kode status sumber": order.StatusCode, "Versi sumber": "SPARTA"}
 		if order.ApplicationID != "" {
 			extras["ID Permohonan tertaut"] = order.ApplicationID

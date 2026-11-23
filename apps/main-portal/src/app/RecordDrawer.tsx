@@ -5,8 +5,10 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import styles from "./record-drawer.module.css";
 import type { PostponementEvent } from "../lib/postponement-types";
+import type { ServiceStandardOrder } from "../lib/service-standards";
+import ServiceStandardRecord from "./ServiceStandardRecord";
 
-export type RecordRow = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string; postponement?: PostponementEvent };
+export type RecordRow = { id: string; cells: (string | number | null)[]; details: { label: string; value: string }[]; sourceTable: string; sourceId: string; postponement?: PostponementEvent; serviceStandards?: ServiceStandardOrder };
 
 export default function RecordDrawer({ row, personnelRecord = false, onClose }: { row: RecordRow; personnelRecord?: boolean; onClose: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -47,6 +49,11 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
     };
   }, [onClose]);
 
+  const fields = <dl>{row.details.map(field => {
+    const rawSource = (field.label.endsWith("(JSON)") || field.label === "Data sumber asli") && /^\s*[\[{]/.test(field.value);
+    const missing = hasSourceCertificate && field.label === "Tanggal Pengesahan Sumber" ? "Belum tercatat" : "–";
+    return <div key={field.label}><dt>{field.label}</dt><dd>{rawSource ? <details className={styles.sourceData}><summary>Buka data sumber</summary><pre>{field.value}</pre></details> : field.value || missing}</dd></div>;
+  })}</dl>;
   return createPortal(<div ref={rootRef} className={styles.overlay} data-chart-controls onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}>
     <section className={styles.drawer} id={`record-${row.id}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header className={styles.header}><div><span>RINCIAN DATA</span><h2 id={titleId}>{title}</h2></div><button ref={closeRef} type="button" aria-label="Tutup rincian baris" onClick={onClose}><X size={22} aria-hidden="true" /></button></header>
@@ -56,11 +63,8 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
           <p>{personnelNames?.value || "Nama pegawai belum dicantumkan pada sumber untuk jabatan ini."}</p>
           <small>{personnelNames ? `Catatan SDM · ${personnelNames.label.replace("Sel ", "")}. Penulisan nama mengikuti sumber.` : "Rekap ini berisi jumlah per jabatan, bukan daftar pegawai lengkap."}</small>
         </section>}
-        <dl>{row.details.map(field => {
-          const rawSource = (field.label.endsWith("(JSON)") || field.label === "Data sumber asli") && /^\s*[\[{]/.test(field.value);
-          const missing = hasSourceCertificate && field.label === "Tanggal Pengesahan Sumber" ? "Belum tercatat" : "–";
-          return <div key={field.label}><dt>{field.label}</dt><dd>{rawSource ? <details className={styles.sourceData}><summary>Buka data sumber</summary><pre>{field.value}</pre></details> : field.value || missing}</dd></div>;
-        })}</dl>
+        {row.serviceStandards && <ServiceStandardRecord order={row.serviceStandards} />}
+        {row.serviceStandards ? <details className={styles.allFields}><summary>Seluruh field dan bukti sumber</summary>{fields}</details> : fields}
         <footer><span>{row.sourceTable}</span><span>ID / baris {row.sourceId}</span></footer>
       </div>
     </section>

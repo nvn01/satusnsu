@@ -13,11 +13,11 @@ export type ServiceStandardReview = {
 };
 
 export type ServiceStandardOrder = {
-  applicationId?: string;
+  applicationId?: string; laboratory?: string; laboratoryCode?: string;
   sourceId: string; order: string; registered: string; sourceStatus: string; certificate: string;
   milestones: Record<string, string>;
   monitoring: { sourceId: string; stage: string; target: number; realization: number; status: string }[];
-  targetChanges: { sourceId: string; changedOn: string; oldTarget: string; newTarget: string; reason: string; approval: string; processedAt: string }[];
+  targetChanges: { sourceId: string; changedOn: string; oldTarget: string; newTarget: string; reason: string; approval: string; processedAt: string; timingContext?: string }[];
 };
 
 export function serviceStandardDate(value?: string) {
@@ -34,13 +34,19 @@ export function serviceStandardTargetDirection(oldTarget: string, newTarget: str
   return newTarget > oldTarget ? "Target mundur" : newTarget < oldTarget ? "Target maju" : "Target tetap";
 }
 
-export function serviceStandardHref(year: string, cohort: string, stage?: string) {
-  return "/services/turnaround-time?" + new URLSearchParams({ year, lab: "massa", tat: "standards", cohort,
-    chart: "standards-massa" + (stage ? "-" + stage : "") });
+export function serviceStandardHref(year: string, cohort: string, stage?: string, lab = "massa") {
+  return "/services/turnaround-time?" + new URLSearchParams({ year, ...(lab ? { lab } : {}), cohort,
+    chart: "standards-delays", delayView: "late", ...(stage ? { lateStage: stage } : {}) });
 }
 
-export const serviceStandardOptions = [
+const legacyStandardOptions = [
   { id: "standards-massa", title: "Kelengkapan monitoring review · Massa", group: "Kelengkapan monitoring review" },
   ...serviceStandardLabels.map((label, index) => ({ id: "standards-massa-" + (index + 1), title: "Status " + label + " menurut SPARTA · Massa", group: "Status " + label })),
 ].map(option => ({ ...option, source: { view: "services", metric: "service-standards", field: "massa", year: 0, cohort: "pilot", chartType: "bar" },
   fixedLab: "massa", years: true, overview: false }));
+
+export const serviceStandardOptions = [...legacyStandardOptions, {
+  id: "standards-delays", title: "Tahap yang melewati target", group: "Bidang",
+  source: { view: "services", metric: "service-standards", year: 0, cohort: "year", directorate: "mrb", chartType: "bar" },
+  labs: true, fixedLab: undefined, years: true, overview: false,
+}];

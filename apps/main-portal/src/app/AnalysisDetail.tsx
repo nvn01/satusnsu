@@ -34,13 +34,15 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   const unsupportedContext = (context.subscope || context.measurement) && !serviceSubscopeSupported(chart.source)
     || context.customerType && !customerTypeSupported(chart.source)
     || page.slug === "certificate-accuracy" && chart.combinedOnly && lab
-    || (chart.source.metric === "service-standards" || backlog) && initial.lab !== "massa";
+    || backlog && initial.lab !== "massa";
   const standards = chart.source.metric === "service-standards";
-  const cohort = serviceStandardCohort(params.get("cohort"));
+  const cohort = chart.id === "standards-delays" && params.get("cohort") !== "pilot" ? "year" : serviceStandardCohort(params.get("cohort"));
+  const delayView = params.get("delayView") || "late", lateStage = params.get("lateStage") || "";
   const backlogAge = chart.id === backlogAgeOption.id;
   const ageScope = backlogAgeScope(params.get("backlogScope"));
   const backlogPublication = backlog ? params.get("backlogPublication") : null;
   const source = certificateAnalysisSource(page, { ...(unifiedYear ? directorAnalysisSource(chart, lab, year, snapshot) : analysisSource(chart, lab, year, snapshot)), ...analysisCohortContext(chart.source, context), ...(standards ? { cohort } : {}),
+    ...(chart.id === "standards-delays" ? { delayView, ...(lateStage ? { lateStage } : {}) } : {}),
     ...(backlogAge ? { backlogScope: ageScope } : {}), ...(backlogPublication ? { backlogPublication } : {}),
     ...(page.slug === "customers" && params.get("customerArchive") === "1" ? { customerArchive: "1" } : {}) });
   const title = analysisPeriodTitle(analysisChartTitle(page,chart,lab,source.customerArchive === "1"), period, String(source.year ?? "0"));
@@ -76,6 +78,10 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
     </nav>}
     {controls && <div className={styles.controls}>
       {standards && <label>Cakupan data<select aria-label="Cakupan Standar Layanan" value={cohort} onChange={event => { const next = new URLSearchParams(params); next.set("cohort", event.target.value); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}><option value="pilot">Pilot terbaru</option><option value="year">Tahun terpilih</option></select></label>}
+      {chart.id === "standards-delays" && <>
+        <label>Tampilkan<select value={delayView} onChange={event => { const next = new URLSearchParams(params); next.set("delayView", event.target.value); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}><option value="late">Ada tahap terlambat</option><option value="all">Semua order</option><option value="final-late">Lewat target akhir</option><option value="missing">Monitoring belum lengkap</option></select></label>
+        <label>Tahap terlambat<select value={lateStage} onChange={event => { const next = new URLSearchParams(params); if (event.target.value) next.set("lateStage", event.target.value); else next.delete("lateStage"); router.replace(analysisPath(page) + "?" + next, { scroll: false }); }}><option value="">Semua tahap</option>{["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"].map((label, i) => <option key={label} value={i + 1}>{label}</option>)}</select></label>
+      </>}
       {backlogAge && <label>Cakupan umur<select value={ageScope} onChange={event => {
         const next = new URLSearchParams(params);
         next.set("backlogScope", event.target.value);

@@ -25,7 +25,7 @@ export function recordTableColumns(source: Record<string, string | number>, colu
   else if (view === "services" && metric.startsWith("customer-")) fields = [certificate, client, field("Jenis Pelanggan"), date, field("Nilai Tagihan", "Tagihan tercatat")];
   else if (view === "services" && metric === "request-outcomes") fields = [order, lab, tool, status, date, reason];
   else if (view === "services" && metric === "operations") fields = [order, tool, lab, status, field("Tanggal Tahap"), field("Tanggal Daftar", "Pendaftaran")];
-  else if (view === "services" && metric === "service-standards") fields = [order, field("ID kalibrasi sumber", "ID sumber", 1), field("Tanggal Daftar", "Pendaftaran"), field("Status Penyeliaan", "Penyeliaan"), field("Status Kalab", "Kalab"), field("Status Direktur", "Direktur")];
+  else if (view === "services" && metric === "service-standards") fields = [field("No. Order", "Order", 1.3, "ID kalibrasi sumber"), lab, field("Tanggal Daftar", "Pendaftaran"), field("Tahap terlambat", "Tahap terlambat", 2), field("Jumlah perubahan target", "Perubahan target", 1), field("Hasil target akhir", "Target akhir", 1.6)];
   else if (view === "services" && metric === "backlog-v2") fields = [order, field("ID Pendaftaran", "ID sumber", 1), status, field("Tanggal Daftar", "Pendaftaran"), field("Umur sejak daftar (hari)", "Umur (hari)")];
   else if (view === "services" && metric === "locations") fields = [order, client, lab, field("Provinsi"), date];
   else if (view === "services" && metric === "materials") fields = [order, tool, lab, field("Jumlah Satuan Sumber", "Jumlah"), field("Nilai Tagihan"), status];

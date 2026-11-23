@@ -145,9 +145,9 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 		}
 		if metric == "service-standards" {
 			review := summarizeServiceStandards(data)
-			add("Order V2", float64(review.Orders))
-			add("Monitoring review lengkap", float64(review.CompleteReview))
-			add("Monitoring review belum lengkap", float64(review.Orders-review.CompleteReview))
+			add("Order sesuai filter", float64(review.Orders))
+			add("Memiliki tahap terlambat", float64(review.Delay.LateOrders))
+			add("Memiliki perubahan target", float64(review.Delay.TargetChangedOrders))
 			return metrics
 		}
 		label := map[string]string{"queue": "Alat dalam antrean", "measurement": "Alat dengan tanggal pengukuran", "locations": "Permohonan kalibrasi", "up": "Pendaftaran uji profisiensi", "materials": "Rincian pesanan bahan acuan"}[metric]

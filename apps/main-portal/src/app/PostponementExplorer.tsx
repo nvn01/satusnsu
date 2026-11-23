@@ -9,9 +9,9 @@ import { analysisCohortContext } from "../lib/customer-type";
 import { withServiceContext } from "../lib/service-subscopes";
 import { apiFetch } from "../lib/portal-api";
 import { emptyPostponementSelection, hasPostponementSelection, postponementFilterChips, postponementQuery, readPostponementSelection, unrecordedExecutor, type PostponementSelection } from "../lib/postponement-selection";
-import { insightNumber as count, medianInsight, monthlyInsight, personInsight } from "../lib/postponement-insights";
+import { insightNumber as count, personInsight } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
-import { ExtensionPlot, MonthlyPlot, PeoplePlot } from "./PostponementCharts";
+import { PeoplePlot } from "./PostponementCharts";
 import InsightWidget from "./InsightWidget";
 import ServiceStandardDelayInsight from "./ServiceStandardDelayInsight";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
@@ -84,13 +84,10 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       <div><dt>Kejadian pengunduran</dt><dd>{review ? count(review.events) : "…"}</dd></div>
       <div><dt>Entri alat terdampak</dt><dd>{review ? count(review.instruments) : "…"}</dd></div>
       <div><dt>Entri berulang{repeatedPercent !== null && <span> · {count(repeatedPercent)}%</span>}</dt><dd>{review ? count(review.repeatedInstruments) : "…"}</dd></div>
-      <div><dt>Median tambahan target</dt><dd>{!review ? "…" : review.medianExtensionDays == null ? "—" : "+" + count(review.medianExtensionDays) + " hari"}</dd></div>
     </dl>
     <div className={styles.canvas}>
       <InsightWidget title={review ? personInsight(people) : "Pelaksana terkait"} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>{people.length ? <><PeoplePlot people={visiblePeople} selected={applied.person} onChoose={person => choose({ ...applied, person: applied.person === person ? "" : person, executor: "", name: "" })} /><div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div></> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}{!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}</InsightWidget>
-      <InsightWidget title={review ? monthlyInsight(review) : "Tren bulanan"} href={detail("Bulan")} chart="postponed-monthly">{review?.monthly?.length ? <MonthlyPlot review={review} /> : review?.events ? <p className={styles.empty}>Tanggal kejadian belum tersedia untuk grafik bulanan.</p> : empty}</InsightWidget>
-      <InsightWidget title={review ? medianInsight(review) : "Besar pengunduran"} href={detail("Kelompok tambahan target")} chart="postponed-extension">{review?.extensionEvents ? <><ExtensionPlot review={review} /><p className={styles.axisCaption}>Tambahan hari kalender · kelompok rentang</p></> : review?.events ? <p className={styles.empty}>Selisih target positif yang valid belum tersedia.</p> : empty}</InsightWidget>
-      {(!lab || lab === "massa") && page.charts.some(option => option.source.metric === "service-standards") && <ServiceStandardDelayInsight key={queryString} year={year}
+      {page.charts.some(option => option.source.metric === "service-standards") && <ServiceStandardDelayInsight key={queryString} year={year} lab={lab}
         blocked={hasPostponementSelection(applied) ? "Monitoring belum mendukung pilihan pengunduran atau pelaksana ini." : context.customerType ? "Monitoring belum mendukung filter pelanggan ini." : ""} />}
     </div>
   </section>;

@@ -18,6 +18,7 @@
 .body dd { margin: 0; color: #173d52; font-size: 14px; font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
 .body footer { display: grid; gap: 4px; margin-top: 26px; color: #71899a; font-size: 11px; overflow-wrap: anywhere; }
 .sourceData summary { cursor: pointer; color: #17618b; font-size: 13px; font-weight: 400; }
+.allFields:not([open])>summary{color:#17618b;font-size:13px;cursor:pointer}.allFields>summary{margin-bottom:20px;cursor:pointer}
 .sourceData pre { max-height: 240px; overflow: auto; padding: 8px; background: #f7fbfd; font-size: 11px; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
 @keyframes fadeIn { from { background: #16384e00; } }
 @keyframes slideIn { from { transform: translateX(100%); } }

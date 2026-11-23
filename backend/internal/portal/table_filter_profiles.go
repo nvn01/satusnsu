@@ -62,7 +62,7 @@ func configureTableFilters(data *tableData, q url.Values) {
 			labels = []string{backlogStatusGroup, "Kode Status", "Status SPARTA", backlogAgeGroup}
 			numeric = []string{backlogAgeColumn}
 		case "service-standards":
-			labels = []string{"Kelengkapan monitoring review", "Status SPARTA"}
+			labels = []string{"Bidang", "Tahap terlambat", "Hasil target akhir", "Kelengkapan monitoring review", "Status SPARTA"}
 			for _, label := range serviceStandardLabels {
 				labels = append(labels, "Status "+label)
 			}

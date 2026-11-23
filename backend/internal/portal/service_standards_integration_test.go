@@ -238,6 +238,23 @@ func TestCIServiceStandardsPublishedPilot(t *testing.T) {
 		call(session, "/api/table-view/export?"+query+"&format=csv", 403)
 	}
 	call(deputy, "/api/table-view?"+query, 200)
+	// The same published monitoring must support every MRB laboratory without
+	// including TK orders or requiring a second canonical request projection.
+	panjang := labID("SNSU-PANJANG")
+	seedOrder(serviceStandardOrder{SourceID: "900010", Registered: "2026-10-05", Monitoring: []serviceStandardObservation{{SourceID: "900011", Stage: "3", Target: 2, Realization: 3, Status: "Terlambat"}}}, panjang)
+	allMRB := decode("/api/table-view?view=services&metric=service-standards&field=&year=2026&cohort=year")
+	if allMRB.Total != 29 || allMRB.ServiceStandardReview.Delay.LateOrders != 7 {
+		t.Fatal("all-lab MRB cohort omitted Panjang or included TK", allMRB.Total, allMRB.ServiceStandardReview)
+	}
+	panjangData := decode("/api/table-view?view=services&metric=service-standards&field=panjang&year=2026&cohort=year&delayView=late")
+	if panjangData.Total != 1 || panjangData.Records[0].ServiceStandards.Laboratory != "Panjang" || panjangData.Records[0].SourceID != "900010" {
+		t.Fatal("lab filtering or identity attribution changed", panjangData)
+	}
+	if biologi := decode("/api/table-view?view=services&metric=service-standards&field=biologi&year=2026&cohort=year"); biologi.Total != 0 {
+		t.Fatal("missing Biologi evidence borrowed another laboratory")
+	}
+	call(tk, "/api/table-view?view=services&metric=service-standards&year=2026&cohort=year", 403)
+	call(pic, "/api/table-view?view=services&metric=service-standards&field=panjang&year=2026&cohort=year", 403)
 	call(director, "/api/table-view?"+query+"&subscope=gaya-torsi", 200)
 	if scoped := decode("/api/table-view?" + query + "&subscope=gaya-torsi&measurement=torsi"); scoped.Total != 1 || scoped.Records[0].SourceID != fixture.Orders[0].SourceID {
 		t.Fatal("monitoring ignored canonical subscope", scoped.Total)

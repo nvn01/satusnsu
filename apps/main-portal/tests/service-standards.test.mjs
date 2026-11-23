@@ -17,9 +17,11 @@ test("all standard drilldowns keep the Massa cohort and the selected reporting y
     assert.equal(url.searchParams.get("year"), "2025,2026");
     assert.equal(url.searchParams.get("lab"), "massa");
     assert.equal(url.searchParams.get("cohort"), "year");
-    assert.equal(url.searchParams.get("tat"), "standards");
+    assert.equal(url.searchParams.get("delayView"), "late");
+    assert.equal(url.searchParams.get("lateStage"), stage || null);
     const option = serviceStandardOptions.find(option => option.id === url.searchParams.get("chart"));
-    assert.equal(option.fixedLab, "massa");
+    assert.equal(option.fixedLab, undefined);
+    assert.equal(option.labs, true);
     assert.equal(option.source.metric, "service-standards");
     assert.equal(serviceSubscopeSupported(option.source), true);
     assert.equal(customerTypeSupported(option.source), false);
@@ -27,14 +29,19 @@ test("all standard drilldowns keep the Massa cohort and the selected reporting y
 });
 
 test("pilot monitoring remains in the Massa source scope of TAT", () => {
-  assert.equal(analysisPages.find(page => page.slug === "turnaround-time").charts.filter(chart => chart.source.metric === "service-standards").length, 6);
-  assert.ok(serviceStandardOptions.every(chart => chart.fixedLab === "massa" && chart.source.field === "massa"));
+  assert.equal(analysisPages.find(page => page.slug === "turnaround-time").charts.filter(chart => chart.source.metric === "service-standards").length, 7);
+  assert.ok(serviceStandardOptions.filter(chart => chart.id !== "standards-delays").every(chart => chart.fixedLab === "massa" && chart.source.field === "massa"));
+  for (const lab of ["", "massa", "panjang", "akustik", "radiasipengion", "biologi"]) {
+    const url = new URL(serviceStandardHref("2026", "year", "3", lab), "https://portal.invalid");
+    assert.equal(url.searchParams.get("lab"), lab || null);
+    assert.equal(url.searchParams.get("lateStage"), "3");
+  }
 });
 
 test("the compact monitoring table keeps all three review stages visible", () => {
-  const columns = ["No. Order", "ID kalibrasi sumber", "Bidang", "Tanggal Daftar", "No. Sertifikat", "Status SPARTA", "Status Penyeliaan", "Status Kalab", "Status Direktur"].map(label => ({ label, type: "text" }));
+  const columns = ["No. Order", "ID kalibrasi sumber", "Bidang", "Tanggal Daftar", "No. Sertifikat", "Tahap terlambat", "Jumlah perubahan target", "Hasil target akhir"].map(label => ({ label, type: "text" }));
   const visible = recordTableColumns({ view: "services", metric: "service-standards" }, columns);
-  assert.deepEqual(visible.map(item => columns[item.index].label), ["No. Order", "ID kalibrasi sumber", "Tanggal Daftar", "Status Penyeliaan", "Status Kalab", "Status Direktur"]);
+  assert.deepEqual(visible.map(item => columns[item.index].label), ["No. Order", "Bidang", "Tanggal Daftar", "Tahap terlambat", "Jumlah perubahan target", "Hasil target akhir"]);
 });
 
 test("V2 target history preserves literal direction and invalid dates", () => {

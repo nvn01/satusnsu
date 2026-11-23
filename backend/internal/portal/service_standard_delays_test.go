@@ -54,3 +54,21 @@ func TestServiceStandardDelayFiltersDoNotTreatUnknownAsOnTime(t *testing.T) {
 		t.Fatal("late stages became final-target violations", len(data.Records), err)
 	}
 }
+
+func TestServiceStandardChangeContextPreservesTemporalUncertainty(t *testing.T) {
+	order := serviceStandardOrder{Registered: "2026-10-01", Milestones: map[string]string{
+		"tgl_ukur_mulai": "2026-10-05", "tgl_ukur_selesai": "2026-10-10", "tgl_laporan_selesai": "2026-10-12",
+	}}
+	if got := serviceStandardChangeContext(order, "2026-10-07"); got != "Setelah Mulai pengukuran; sebelum Selesai pengukuran" {
+		t.Fatal("valid adjacent interval was lost", got)
+	}
+	for _, day := range []string{"2026-10-10", "2026-02-30", "2026-10-04", ""} {
+		if got := serviceStandardChangeContext(order, day); strings.HasPrefix(got, "Setelah ") {
+			t.Fatal("same-day, missing or invalid boundaries became a stage", day, got)
+		}
+	}
+	order.Milestones["tgl_persetujuan"], order.Milestones["tgl_pengesahan"] = "2026-10-06", "2026-10-09"
+	if got := serviceStandardChangeContext(order, "2026-10-07"); !strings.Contains(got, "bertentangan") {
+		t.Fatal("overlapping intervals became an exact stage", got)
+	}
+}

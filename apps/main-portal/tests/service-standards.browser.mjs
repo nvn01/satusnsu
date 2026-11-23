@@ -12,15 +12,18 @@ const history = JSON.parse(readFileSync("../../backend/internal/portal/testdata/
 for (const order of fixture.orders) {
   order.order = "CI-" + order.sourceId;
   order.sourceStatus = "Status sumber uji";
+  order.laboratory = "Massa";
   order.targetChanges = (history[order.sourceId] || []).map(change => ({ ...change, reason: "Alasan sumber uji <script> tidak dijalankan" }));
 }
 const labels = ["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"];
-const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }];
+const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }, { id: "10000000-0000-4000-8000-000000000003", code: "SNSU-PANJANG", field: "panjang", name: "Laboratorium SNSU Panjang" }];
 const calls = [], errors = [];
 let failStandards = false, unpublished = false;
 function result(q) {
   const final = order => !order.milestones.tgl_pengesahan || !order.milestones.tgl_target_selesai ? "Belum dapat dinilai" : order.milestones.tgl_pengesahan > order.milestones.tgl_target_selesai ? "Setelah target akhir" : "Sesuai target akhir";
-  const selected = fixture.orders.filter(order => (!q.get("year") || q.get("year") === "0" || order.registered.startsWith(q.get("year"))) && (!q.get("q") || JSON.stringify(order).includes(q.get("q"))))
+  const panjang = { ...fixture.orders.find(order => order.sourceId === "24270"), sourceId: "990001", laboratory: "Panjang" };
+  const pool = q.get("field") === "biologi" ? [] : q.get("field") === "panjang" ? [panjang] : q.get("metric") === "service-standards" && !q.get("field") ? [...fixture.orders, panjang] : fixture.orders;
+  const selected = pool.filter(order => (!q.get("year") || q.get("year") === "0" || order.registered.startsWith(q.get("year"))) && (!q.get("q") || JSON.stringify(order).includes(q.get("q"))))
     .filter(order => {
       const late = order.monitoring.filter(item => item.status === "Terlambat");
       return (!q.get("lateStage") || late.some(item => item.stage === q.get("lateStage"))) &&
@@ -33,10 +36,10 @@ function result(q) {
       within: records.filter(item => ["Lebih Cepat", "Tepat Waktu"].includes(item.status)).length,
       late: records.filter(item => item.status === "Terlambat").length, missing: selected.length - records.length, other: 0 };
   });
-  const columns = ["No. Order", "ID kalibrasi sumber", "Tanggal Daftar", ...labels.map(label => "Status " + label), "Hasil target akhir"].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : "text" }));
+  const columns = ["No. Order", "ID kalibrasi sumber", "Tanggal Daftar", ...labels.map(label => "Status " + label), "Hasil target akhir", "Bidang", "Tahap terlambat", "Jumlah perubahan target"].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : label === "Jumlah perubahan target" ? "number" : "text" }));
   const records = selected.map(order => {
     const byStage = Object.fromEntries(order.monitoring.map(item => [item.stage, item]));
-    const cells = ["CI-" + order.sourceId, order.sourceId, order.registered, ...stages.map(stage => byStage[stage.id]?.status || "Monitoring belum tercatat"), final(order)];
+    const cells = ["CI-" + order.sourceId, order.sourceId, order.registered, ...stages.map(stage => byStage[stage.id]?.status || "Monitoring belum tercatat"), final(order), order.laboratory, labels.filter((label, i) => byStage[String(i + 1)]?.status === "Terlambat").join("; "), order.targetChanges.length];
     const details = [...columns.map((column, index) => ({ label: column.label, value: cells[index] })),
       ...order.monitoring.flatMap(item => [
         { label: labels[Number(item.stage) - 1] + " · target", value: String(item.target) },
@@ -48,7 +51,7 @@ function result(q) {
   const size = Number(q.get("pageSize") || 10), page = Number(q.get("page") || 1), group = q.get("group") || "Kelengkapan monitoring review";
   return { title: "Standar Layanan · Massa · SPARTA", sourceLabel: "Sumber pilot tanpa identitas pribadi", dateLabel: "Tanggal Daftar",
     columns, records: records.slice((page - 1) * size, page * size), total: records.length, sourceTotal: records.length, page, pageSize: size,
-    groups: ["Kelengkapan monitoring review", ...labels.map(label => "Status " + label)], facets: [], numericFilters: [], metrics: [],
+    groups: ["Bidang", "Kelengkapan monitoring review", ...labels.map(label => "Status " + label)], facets: [], numericFilters: [], metrics: [],
     period: { label: "Tahun pendaftaran " + (q.get("year") || "2026"), basis: "Tanggal daftar V2", years: ["2025", "2026"] },
     chart: { title: "Monitoring review", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Order V2", points: records.length ? [{ label: "Monitoring", value: records.length }] : [] },
     serviceStandardReview: { source: unpublished ? null : { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredSourceDate: "" },
@@ -127,7 +130,7 @@ const mock = createServer((request, response) => {
     }
     if (q.get("metric") === "service-standards") {
       if (failStandards) return send({ error: "Monitoring layanan belum dapat dimuat." }, 503);
-      assert.equal(q.get("field"), "massa");
+      assert.ok(["", "massa", "panjang", "biologi"].includes(q.get("field") || ""));
       if (q.has("subscope")) assert.equal(q.get("subscope"), "gaya-torsi");
       const data = result(q);
       if (path.endsWith("/export")) {
@@ -184,69 +187,50 @@ try {
   await loaded(desktop);
   const card = desktop.locator('[data-chart="v2-stage-delays"]');
   assert.equal(await desktop.getByRole("navigation", { name: "Tampilan Turnaround Time", exact: true }).count(), 0);
-  assert.equal(await desktop.locator("[data-insight-widget]").count(), 4);
+  assert.equal(await desktop.locator("[data-insight-widget]").count(), 2);
+  assert.equal(await desktop.getByText(/Median tambahan target|Median target mundur|Puncak catatan/).count(), 0);
   assert.equal(await desktop.locator("[data-order-delays]").count(), 0);
   assert.equal(await card.locator("[data-monitoring-stage]").count(), 5);
   const controls = await Promise.all(["Laboratorium layanan", "Sublingkup layanan", "Pelaksana individu"].map(name => desktop.getByRole("combobox", { name, exact: true }).boundingBox()));
   assert.ok(controls.every(box => box && Math.abs(box.y - controls[0].y) < 2), "Lab, sublingkup and pelaksana must share one desktop row");
   await desktop.screenshot({ path: evidence + "/massa-standards-desktop.png", fullPage: true, animations: "disabled" });
   await card.screenshot({ path: evidence + "/massa-stage-widget-desktop.png", animations: "disabled" });
-  const originalURL = desktop.url();
-  const openData = card.getByRole("button", { name: "Lihat data Tahap yang melewati target · Massa", exact: true });
-  await openData.focus(); await desktop.keyboard.press("Enter");
-  const modal = desktop.getByRole("dialog", { name: "Rincian monitoring tahap Massa", exact: true });
-  const widget = modal.locator("[data-order-delays]");
-  await widget.getByText("6 order sesuai filter", { exact: true }).waitFor();
-  assert.equal(await widget.locator("details").count(), 5);
-  await widget.getByRole("button", { name: "Berikutnya", exact: true }).click();
-  await widget.getByText("Halaman 2 dari 2", { exact: true }).waitFor();
-  assert.equal(await widget.locator("details").count(), 1);
-  await widget.getByRole("combobox", { name: "Tahap terlambat", exact: true }).selectOption("3");
-  await widget.getByText("5 order sesuai filter", { exact: true }).waitFor();
-  await widget.getByRole("searchbox", { name: "Cari order", exact: true }).fill("24270");
-  await widget.getByText("1 order sesuai filter", { exact: true }).waitFor();
-  await widget.locator("summary").focus(); await desktop.keyboard.press("Enter");
-  await widget.getByText("Target 2 · realisasi 6 hari", { exact: true }).waitFor();
-  await widget.getByText("Target mundur", { exact: true }).waitFor();
-  await widget.getByText("Alasan sumber uji <script> tidak dijalankan", { exact: true }).waitFor();
-  assert.equal(new URL(desktop.url()).searchParams.has("chart"), false);
-  await desktop.screenshot({ path: evidence + "/massa-order-delays-desktop.png", animations: "disabled" });
-  await widget.getByRole("heading", { name: "Riwayat perubahan target", exact: true }).scrollIntoViewIfNeeded();
-  await desktop.screenshot({ path: evidence + "/massa-order-history-desktop.png", animations: "disabled" });
-  const delayDownload = desktop.waitForEvent("download");
-  await widget.getByRole("button", { name: "CSV", exact: true }).click();
-  const delayFile = await delayDownload;
-  assert.ok(readFileSync(await delayFile.path(), "utf8").includes("24270,2,6,Terlambat"));
-  await widget.getByRole("searchbox", { name: "Cari order", exact: true }).fill("no-such-order");
-  await widget.getByText("Tidak ada order sesuai filter ini. Pilih semua order atau kosongkan pencarian untuk melihat cakupan lainnya.", { exact: true }).waitFor();
-  await desktop.keyboard.press("Escape");
-  await modal.waitFor({ state: "detached" });
-  assert.equal(desktop.url(), originalURL);
-  assert.equal(await openData.evaluate(node => document.activeElement === node), true);
-  await card.getByRole("button", { name: "Penyeliaan: 5 order terlambat", exact: true }).focus();
-  await desktop.keyboard.press("Enter");
-  await modal.getByText("5 order sesuai filter", { exact: true }).waitFor();
-  assert.equal(await modal.getByRole("combobox", { name: "Tahap terlambat", exact: true }).inputValue(), "3");
-  await modal.getByRole("button", { name: "Tutup rincian monitoring", exact: true }).click();
-  await modal.waitFor({ state: "detached" });
-  assert.equal(await card.getByRole("button", { name: "Penyeliaan: 5 order terlambat", exact: true }).evaluate(node => document.activeElement === node), true);
+  async function inspectDetail(page, width) {
+    await page.locator('[data-monitoring-stage="3"]').focus(); await page.keyboard.press("Enter");
+    await page.waitForURL(/chart=standards-delays/);
+    assert.equal(new URL(page.url()).searchParams.get("lateStage"), "3");
+    await page.getByRole("searchbox", { name: "Cari di semua kolom dan rincian", exact: true }).fill("24270");
+    const openRow = page.getByRole("button", { name: /Rincian CI-24270/ });
+    await openRow.waitFor(); await openRow.click();
+    const drawer = page.getByRole("dialog", { name: "CI-24270", exact: true });
+    await drawer.getByText("Target 2 hari · realisasi 6 hari", { exact: true }).waitFor();
+    await drawer.getByText("Target mundur", { exact: true }).waitFor();
+    await drawer.getByText("Alasan sumber uji <script> tidak dijalankan", { exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth));
+    await page.screenshot({ path: evidence + `/massa-order-delays-${width}.png`, animations: "disabled" });
+    await page.keyboard.press("Escape"); await drawer.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Export data", exact: true }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "CSV (.csv)", exact: true }).click();
+    const file = await download;
+    assert.ok(readFileSync(await file.path(), "utf8").includes("24270,2,6,Terlambat"));
+    await page.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
+    await loaded(page);
+  }
+  await inspectDetail(desktop, 1440);
   const mobile = await open(390);
   await loaded(mobile);
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.screenshot({ path: evidence + "/massa-standards-mobile.png", fullPage: true, animations: "disabled" });
-  const mobileCard = mobile.locator('[data-chart="v2-stage-delays"]');
-  await mobileCard.getByRole("button", { name: "Lihat data Tahap yang melewati target · Massa", exact: true }).click();
-  const mobileModal = mobile.getByRole("dialog", { name: "Rincian monitoring tahap Massa", exact: true });
-  const mobileWidget = mobileModal.locator("[data-order-delays]");
-  await mobileWidget.getByText("6 order sesuai filter", { exact: true }).waitFor();
-  await mobileWidget.getByRole("searchbox", { name: "Cari order", exact: true }).fill("24270");
-  await mobileWidget.getByText("1 order sesuai filter", { exact: true }).waitFor();
-  await mobileWidget.locator("summary").click();
-  await mobileWidget.getByText("Target mundur", { exact: true }).waitFor();
-  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert.ok(await mobileModal.evaluate(node => node.scrollWidth <= node.clientWidth));
-  await mobile.screenshot({ path: evidence + "/massa-order-delays-mobile.png", animations: "disabled" });
-  await mobileModal.getByRole("button", { name: "Tutup rincian monitoring", exact: true }).click();
+  await inspectDetail(mobile, 390);
+  for (const [field, total] of [["", "28"], ["panjang", "1"]]) {
+    const other = await open(1440, "", "/services/turnaround-time?year=2026&cohort=year" + (field ? "&lab=" + field : ""));
+    await other.waitForFunction(total => document.querySelector('[data-stage-delay-summary]')?.getAttribute('data-stage-delay-summary') === total, total);
+    await other.locator('[data-chart="v2-stage-delays"]').getByRole("link", { name: /^Lihat data/ }).click();
+    await other.getByRole("table").waitFor();
+    assert.equal(new URL(other.url()).searchParams.get("lab"), field || null);
+  }
   const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
   await loaded(filtered);
   assert.equal(await filtered.locator('[data-chart="v2-stage-delays"] [data-monitoring-stage]').count(), 5);
@@ -258,7 +242,7 @@ try {
   const empty = await open(390, "&cohort=year");
   await loaded(empty);
   await empty.goto(appURL + "/services/turnaround-time?year=2025&lab=massa&tat=standards&cohort=year");
-  await empty.getByText("Tidak ada order Massa pada cakupan dan tahun ini.", { exact: true }).waitFor();
+  await empty.getByText("Belum tersedia monitoring untuk lab dan periode ini.", { exact: true }).waitFor();
   await empty.screenshot({ path: evidence + "/massa-standards-empty.png", fullPage: true });
   failStandards = true;
   const failure = await open(390);

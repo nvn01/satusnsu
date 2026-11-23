@@ -17,9 +17,13 @@
 .source{margin-top:28px;padding-top:17px;border-top:1px solid #dbe4e9;color:#617787;font-size:12px;line-height:1.65}.source>p{margin:0}
 .canvas .plot svg{max-width:none;max-height:none}
 .peopleCard .peopleList svg{width:14px;height:14px;margin:0}
+.peopleCard .metrics{margin-bottom:12px}.peopleCard .metrics dt{font-size:12px;min-height:38px;line-height:1.6}.metricNote{font-size:12px;color:#526b7b;line-height:1.7;margin:0 0 24px}.metricNote strong{font-weight:600;color:#173d52}.peopleHeading{align-items:baseline}.peopleHeading h4{font-size:13px;max-width:none}.peopleHeading>span{font-size:11px}
+:global([data-director-analysis=tat]) :global([aria-label="Pilihan layanan laboratorium"])>div>label{flex:1 1 180px;max-width:none}
+:global([data-director-analysis=tat]) :global([aria-label="Pilihan layanan laboratorium"]) select{width:100%}
 .controls .yearFilter{width:120px}.controls .labFilter{width:205px}.controls .personFilter{width:260px}
 .explorer button:focus-visible,.explorer a:focus-visible,.explorer select:focus-visible{outline:2px solid #168fdb;outline-offset:3px}
 @media(max-width:1150px){.canvas{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}.metrics>div{padding-inline:10px}.metrics dd{font-size:25px}}
 @media(max-width:1000px){.canvas{grid-template-columns:1fr;row-gap:20px}.heading h1{font-size:24px}}
 @media(max-width:600px){.explorer{padding:0}.heading{margin-bottom:18px}.heading h1{font-size:23px}.heading p{font-size:12px}.controls{gap:12px;margin-bottom:21px}.controls .yearFilter{width:90px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 0;margin-bottom:20px}.metrics>div{padding-inline:10px}.metrics dd{font-size:25px}.metrics dt{font-size:10px}.metrics dt span{font-size:9px}.canvas{padding-top:0}.peopleCard>h3{font-size:16px;padding:18px 16px 8px}.peopleCard>div{padding:0 16px 16px}.peopleCard>a:last-child{padding-inline:16px}.source{margin-top:23px}}
 @media(max-width:600px){.controls .labFilter{width:100%;flex:1 1 180px}.controls .personFilter{width:100%;flex:1 1 220px}}
+@media(max-width:600px){.peopleCard .metrics dt{font-size:11px;min-height:36px}.metricNote{font-size:12px}}

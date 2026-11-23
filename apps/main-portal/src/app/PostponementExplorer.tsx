@@ -9,7 +9,7 @@ import { analysisCohortContext } from "../lib/customer-type";
 import { withServiceContext } from "../lib/service-subscopes";
 import { apiFetch } from "../lib/portal-api";
 import { emptyPostponementSelection, hasPostponementSelection, postponementFilterChips, postponementQuery, readPostponementSelection, unrecordedExecutor, type PostponementSelection } from "../lib/postponement-selection";
-import { insightNumber as count, personInsight } from "../lib/postponement-insights";
+import { insightNumber as count } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import InsightWidget from "./InsightWidget";
 import ServiceStandardDelayInsight from "./ServiceStandardDelayInsight";
@@ -87,11 +87,12 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       <InsightWidget title="Riwayat perubahan target" href={detail("Pelaksana individu")} chart="postponed-executors" className={styles.peopleCard} interactive>
         <p className={styles.periodNote}>Menurut tahun perubahan{year !== "0" ? ` · ${year}` : " · semua tahun"}</p>
         <dl className={styles.metrics} aria-live="polite" aria-atomic="true">
-          <div><dt>Kejadian pengunduran</dt><dd>{review ? count(review.events) : "…"}</dd></div>
-          <div><dt>Entri alat terdampak</dt><dd>{review ? count(review.instruments) : "…"}</dd></div>
-          <div><dt>Entri berulang{repeatedPercent !== null && <span>{count(repeatedPercent)}% dari entri terdampak</span>}</dt><dd>{review ? count(review.repeatedInstruments) : "…"}</dd></div>
+          <div><dt>Kejadian<br />pengunduran</dt><dd>{review ? count(review.events) : "…"}</dd></div>
+          <div><dt>Entri alat<br />terdampak</dt><dd>{review ? count(review.instruments) : "…"}</dd></div>
+          <div><dt>Entri<br />berulang</dt><dd>{review ? count(review.repeatedInstruments) : "…"}</dd></div>
         </dl>
-        <div className={styles.peopleHeading}><h4>{review ? personInsight(people) : "Pelaksana terkait"}</h4><span>Kejadian</span></div>
+        {repeatedPercent !== null && <p className={styles.metricNote}><strong>{count(repeatedPercent)}%</strong> dari entri terdampak mengalami pengunduran berulang.</p>}
+        <div className={styles.peopleHeading}><h4>Pelaksana terkait</h4><span>Kejadian</span></div>
         {people.length ? <><div className={styles.peopleList}>{visiblePeople.map(person => <button type="button" key={person.id} aria-label={`${person.name}: ${count(person.events)} kejadian`} aria-pressed={applied.person === person.id} onClick={() => choose({ ...applied, person: applied.person === person.id ? "" : person.id, executor: "", name: "" })}>
           <span className={styles.personName}>{person.name}</span><strong>{count(person.events)}</strong><ChevronRight size={14} aria-hidden="true" />
           <span className={styles.personTrack} aria-hidden="true"><span style={{ width: `${person.events / peopleMaximum * 100}%` }} /></span>

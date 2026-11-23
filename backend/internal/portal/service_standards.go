@@ -162,29 +162,34 @@ func (api *spartaAPI) serviceStandardTable(r *http.Request) (*tableData, int, er
 	if err != nil || readErr != nil || len(definitions) != len(serviceStandardLabels) {
 		return nil, 503, errors.New("Standar sumber belum lengkap")
 	}
-	rows, err := api.db.Query(r.Context(), `WITH history AS MATERIALIZED (
+	rows, err := api.db.Query(r.Context(), `WITH identities AS MATERIALIZED (
+ SELECT * FROM sparta_identitas_aktif WHERE schema_version='V2'
+), history AS MATERIALIZED (
+ SELECT COALESCE(jsonb_object_agg(order_key,events),'{}'::jsonb) events FROM (
  SELECT h.data_mentah->>'kalibrasi_id' order_key,jsonb_agg(jsonb_build_object('sourceId',h.id_sumber_teks,
  'changedOn',h.data_mentah->>'tgl_perubahan','oldTarget',h.data_mentah->>'tgl_lama',
  'newTarget',h.data_mentah->>'tgl_baru','reason',h.data_mentah->>'ket_ubah',
  'approval',h.data_mentah->>'status_persetujuan','processedAt',h.data_mentah->>'diproses_pada')
  ORDER BY h.data_mentah->>'tgl_perubahan',length(h.id_sumber_teks),h.id_sumber_teks) events
  FROM baris_impor h WHERE h.batch_impor_id=$1::uuid AND h.lembar_sumber='kalibrasi_riwayat_ubah_target'
- GROUP BY h.data_mentah->>'kalibrasi_id')
+ AND h.data_mentah->>'kalibrasi_id' IS NOT NULL
+ GROUP BY h.data_mentah->>'kalibrasi_id') histories)
  SELECT i.source_key,COALESCE(binding.permohonan_id::text,i.permohonan_id::text,''),
  raw.data_mentah,COALESCE(t.data_mentah,'{}'::jsonb),COALESCE(s.data_mentah->>'no_sertifikat',''),
  COALESCE(NULLIF(st.data_mentah->>'status_kalab',''),st.data_mentah->>'status_upk',''),
  COALESCE((SELECT jsonb_agg(jsonb_build_object('sourceId',m.source_key,'stage',m.stage_source_key,
  'target',m.target,'realization',m.realization,'status',m.source_status) ORDER BY m.stage_source_key)
  FROM sparta_monitoring_aktif m WHERE m.order_source_key=i.source_key),'[]'::jsonb),
- COALESCE(history.events,'[]'::jsonb),l.kode
- FROM sparta_identitas_aktif i JOIN baris_impor raw ON raw.id=i.source_row_id
+ COALESCE(history.events->i.source_key,'[]'::jsonb),l.kode
+ FROM identities i JOIN baris_impor raw ON raw.id=i.source_row_id
  LEFT JOIN sparta_proyeksi_order binding ON binding.publication_id=i.publication_id AND binding.source_table=i.source_table AND binding.source_key=i.source_key
  JOIN laboratorium l ON l.id=i.laboratorium_id AND l.kode_direktorat='SNSU_MRB' AND ($2='' OR l.kode=$2)
- LEFT JOIN history ON history.order_key=i.source_key
+ CROSS JOIN history
  LEFT JOIN baris_impor t ON t.batch_impor_id=raw.batch_impor_id AND t.lembar_sumber='kalibrasi_pelaksanaan' AND t.id_sumber_teks=i.source_key
  LEFT JOIN baris_impor s ON s.batch_impor_id=raw.batch_impor_id AND s.lembar_sumber='kalibrasi_sertifikat' AND s.id_sumber_teks=i.source_key
  LEFT JOIN baris_impor st ON st.batch_impor_id=raw.batch_impor_id AND st.lembar_sumber='status_tracking' AND st.id_sumber_teks=raw.data_mentah->>'status_tracking_id'
- WHERE i.schema_version='V2' ORDER BY i.source_key`, source.BatchID, serviceLaboratoryCodes[field])
+ WHERE ($3::integer=0 OR left(raw.data_mentah->>'tgl_pendaftaran',4)=$3::text)
+ ORDER BY i.source_key`, source.BatchID, serviceLaboratoryCodes[field], year)
 	if err != nil {
 		return nil, 503, errors.New("Monitoring layanan belum dapat dimuat")
 	}

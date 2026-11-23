@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { serviceStandardCohort, serviceStandardHref, serviceStandardOptions, serviceStandardDate, serviceStandardTargetDirection } from "../src/lib/service-standards.ts";
+import { serviceStandardCohort, serviceStandardHref, serviceStandardOverviewHref, serviceStandardOptions, serviceStandardDate, serviceStandardTargetDirection } from "../src/lib/service-standards.ts";
 import { analysisPages } from "../src/lib/analysis-pages.ts";
 import { serviceSubscopeSupported } from "../src/lib/service-subscopes.ts";
 import { customerTypeSupported } from "../src/lib/customer-type.ts";
@@ -9,6 +9,20 @@ import { recordTableColumns } from "../src/lib/record-table-layout.ts";
 test("Massa monitoring preserves explicit pilot and year scopes", () => {
   assert.equal(serviceStandardCohort(null), "pilot");
   assert.equal(serviceStandardCohort("year"), "year");
+});
+
+test("the shared stage-detail back link retains scope without detail-only filters", () => {
+  const params = new URLSearchParams("year=2025,2026&lab=panjang&cohort=pilot&subscope=gaya-torsi&measurement=torsi&chart=standards-delays&lateStage=3&delayView=late&q=private-search");
+  const url = new URL(serviceStandardOverviewHref(params), "https://portal.invalid");
+  assert.equal(url.pathname, "/services/turnaround-time");
+  for (const key of ["year", "lab", "cohort", "subscope", "measurement"]) assert.equal(url.searchParams.get(key), params.get(key));
+  for (const key of ["chart", "lateStage", "delayView", "q"]) assert.equal(url.searchParams.has(key), false);
+  assert.equal(url.searchParams.get("directorate"), "mrb");
+  assert.equal(url.searchParams.get("tat"), "standards");
+  const all = new URL(serviceStandardOverviewHref(new URLSearchParams(), "0"), "https://portal.invalid");
+  assert.equal(all.searchParams.get("year"), "0");
+  assert.equal(all.searchParams.get("cohort"), "year");
+  assert.equal(all.searchParams.has("lab"), false);
 });
 
 test("all standard drilldowns keep the Massa cohort and the selected reporting year", () => {

@@ -56,6 +56,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
     const overviewOnScope = chart?.source.metric === backlogV2Metric ? "lab" : page.slug === "certificate-accuracy" && chart?.combinedOnly ? "lab"
       : page.slug === "cmc" && chart && !serviceSubscopeSupported(chart.source) ? "subscope" : undefined;
     return frame(<ServiceSubscopes key={key} path={analysisPath(page)} allowComparison={!!page.labEntry}
+      compact={chart?.id === "standards-delays"}
       filters={quickCustomerFilter ? <QuickCustomerFilter /> : undefined}
       inline={page.slug === "rejections" || page.slug === "turnaround-time" && !chart}
       overviewOnScope={overviewOnScope}

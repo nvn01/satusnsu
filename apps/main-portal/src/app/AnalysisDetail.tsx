@@ -36,6 +36,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
     || page.slug === "certificate-accuracy" && chart.combinedOnly && lab
     || backlog && initial.lab !== "massa";
   const standards = chart.source.metric === "service-standards";
+  const sharedStageHeading = unifiedYear && chart.id === "standards-delays";
   const cohort = chart.id === "standards-delays" && params.get("cohort") !== "pilot" ? "year" : serviceStandardCohort(params.get("cohort"));
   const delayView = params.get("delayView") || "late", lateStage = params.get("lateStage") || "";
   const backlogAge = chart.id === backlogAgeOption.id;
@@ -72,7 +73,7 @@ export default function AnalysisDetail({ page, initial, unifiedYear = false, qui
   }
   if (unsupportedContext) return <section className={styles.page}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><p role="alert">Rincian ini belum mendukung pilihan cakupan. Pilih diagram lain pada ringkasan.</p></section>;
   return <section className={`${styles.page} ${standards ? styles.standardsPage : ""}`} aria-label={title + " · " + scopeLabel(scope)}>
-    <div className={styles.detailHeading}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><h2>{title}</h2></div>
+    {!sharedStageHeading && <div className={styles.detailHeading}><Link href={overview} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Ringkasan {page.label}</Link><h2>{title}</h2></div>}
     {page.slug === "cmc" && <nav className={styles.controls} aria-label="Jenis data CMC">
       {page.charts.filter(option => !(context.subscope || context.measurement) || serviceSubscopeSupported(option.source)).map(option => <Link key={option.id} aria-current={option.id === chart.id ? "page" : undefined} href={withServiceContext(unifiedYear ? directorDetailPath(page,option,lab,year) : analysisDetailPath(page,option,lab,year), context)}>{option.id === "mrb-cmc-count" ? "Jumlah CMC" : option.id === "cmc-published" ? "ID terbit KCDB" : "Pengajuan"}</Link>)}
     </nav>}

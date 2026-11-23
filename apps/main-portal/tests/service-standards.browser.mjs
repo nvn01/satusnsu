@@ -299,6 +299,15 @@ try {
         await production.getByRole("button", { name: "Bentuk grafik " + option.label, exact: true }).waitFor();
         assert.deepEqual(await summary.locator('strong').allTextContents(), ["80", "80", "28"]);
         assert.ok(await production.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (option.value !== "bar") {
+          const clipped = await production.locator('[class*="chartContent"]').evaluateAll(nodes => nodes.some(node => node.scrollHeight > node.clientHeight + 1));
+          assert.equal(clipped, false, `${option.label} must render fully without a clipped chart viewport`);
+        }
+        if (["column", "doughnut"].includes(option.value)) {
+          const readable = await production.locator('[data-responsive-standard-chart] svg text').evaluateAll(nodes => nodes.every(node => parseFloat(getComputedStyle(node).fontSize) * Math.abs(node.getScreenCTM().a) >= 11.9));
+          assert.equal(readable, true, `${option.label} labels must retain native readable sizing`);
+        }
+        if (option.value === "bar") await production.locator('[data-chart-category="Massa"]').waitFor();
         await production.screenshot({ path: evidence + `/tat-production-${option.value}-390.png`, fullPage: true, animations: "disabled" });
       }
       await shapes.focus();

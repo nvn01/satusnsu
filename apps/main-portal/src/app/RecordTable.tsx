@@ -15,6 +15,7 @@ import RequestOutcomeChart from "./RequestOutcomeChart";
 import type { RequestOutcomeContext } from "../lib/request-outcomes";
 import RecordDrawer, { type RecordRow } from "./RecordDrawer";
 import ChartShapeSelect from "./ChartShapeSelect";
+import ServiceStandardChart from "./ServiceStandardChart";
 import SurveyScoreChart, { type QuestionScore } from "./SurveyScoreChart";
 import { apiFetch } from "../lib/portal-api";
 import ChartLabel, { chartLabelLines } from "./ChartLabel";
@@ -482,7 +483,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     </div>;
   }
   const serviceStandards = source.view === "services" && source.metric === "service-standards";
-  const singleStandardPoint = serviceStandards && visibleChart?.type === "bar" && !visibleChart.series?.length && visibleChart.points.length === 1 ? visibleChart.points[0] : undefined;
+  const singleStandardPoint = serviceStandards && !presentation && visibleChart?.type === "bar" && !visibleChart.series?.length && visibleChart.points.length === 1 ? visibleChart.points[0] : undefined;
   const shapeControl = explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);
       if (chartSelection) setChartContext(previous => ({ ...(previous ?? data!.chart), type: next || (maintenanceEstimates ? "bar" : data!.nativeChartType || data!.chart.type) }));
@@ -500,7 +501,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     {visibleChart && <section className={`${styles.chartPreview} ${singleStandardPoint ? styles.compactStandardChart : ""}`} aria-labelledby={chartTitleId} aria-busy={loading}>
       {serviceStandards ? <div className={styles.standardsChartHeading}>{chartHeading}{shapeControl && <div className={styles.presentationControl}>{shapeControl}</div>}</div> : chartHeading}
       {singleStandardPoint ? <button type="button" className={styles.singleStandardPoint} aria-label={`${singleStandardPoint.label}: ${count(singleStandardPoint.value)} order. Pilih kelompok`} aria-pressed={chartSelection?.category === singleStandardPoint.label} disabled={disabled} onClick={() => applyChartPoint(singleStandardPoint.label)}><span>{singleStandardPoint.label}</span><strong>{count(singleStandardPoint.value)}<small> order</small></strong><ChevronRight size={16} aria-hidden="true" /></button>
-        : <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>}
+        : <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}>{serviceStandards && ["column", "doughnut"].includes(visibleChart.type) && !visibleChart.series?.length ? <ServiceStandardChart chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /> : <Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} />}</div>}
     </section>}
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder={source.view === "mrb" ? "Kategori, laboratorium, judul, status, sumber…" : "Sertifikat, order, bidang, kantor, alat, petugas…"} onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>

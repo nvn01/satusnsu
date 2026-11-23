@@ -206,6 +206,11 @@ try {
     await drawer.getByText("Target 2 hari · realisasi 6 hari", { exact: true }).waitFor();
     await drawer.getByText("Target mundur", { exact: true }).waitFor();
     await drawer.getByText("Alasan sumber uji <script> tidak dijalankan", { exact: true }).waitFor();
+    await drawer.getByRole("button", { name: "Tutup rincian baris", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await drawer.locator('summary').first().evaluate(node => document.activeElement === node), true);
+    await page.keyboard.press("Enter");
+    assert.equal(await drawer.locator('details').first().getAttribute('open'), "");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth));
     await page.screenshot({ path: evidence + `/massa-order-delays-${width}.png`, animations: "disabled" });

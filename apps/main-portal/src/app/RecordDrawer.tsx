@@ -14,7 +14,7 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
   const rootRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const title = String(row.details.find(field => field.label === "Judul / Subjek")?.value || row.cells[0] || "Data sumber");
+  const title = String(row.details.find(field => field.label === "Judul / Subjek")?.value || row.cells[0] || (row.serviceStandards ? "ID sumber " + row.sourceId : "Data sumber"));
   const hasSourceCertificate = row.details.some(field => field.label === "No. Sertifikat Sumber" && field.value);
   const personnelNames = personnelRecord && row.sourceTable === "baris_impor · SDM" ? row.details.find(field => /^Sel E\d+$/.test(field.label)) : undefined;
 
@@ -34,8 +34,8 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
       } else if (event.key === "Tab") {
         // The parent table dialog must not trap keys while this drawer is open.
         event.stopImmediatePropagation();
-        const controls = rootRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex='0']");
-        const first = controls?.[0], last = controls?.[controls.length - 1];
+        const controls = [...(rootRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex='0']") ?? [])].filter(node => node.getClientRects().length > 0);
+        const first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }

@@ -10,7 +10,7 @@ const milestones = [
 
 export default function ServiceStandardRecord({ order }: { order: ServiceStandardOrder }) {
   return <div className={styles.record} data-service-standard-record>
-    <p className={styles.context}>{order.laboratory || "Massa"} · daftar {day(order.registered)} · {order.sourceStatus || "Status belum tercatat"}</p>
+    <p className={styles.context}>{order.laboratory || "Laboratorium belum terpetakan"} · daftar {day(order.registered)} · {order.sourceStatus || "Status belum tercatat"}</p>
     <section aria-label="Target dan realisasi per tahap"><h3>Target dan realisasi per tahap</h3>
       <div className={styles.stages}>{serviceStandardLabels.map((label, i) => {
         const observation = order.monitoring.find(item => item.stage === String(i + 1));

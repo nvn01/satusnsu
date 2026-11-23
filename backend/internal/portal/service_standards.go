@@ -319,7 +319,7 @@ func buildServiceStandardTable(orders []serviceStandardOrder, definitions []serv
 			}
 		}
 		if order.Laboratory == "" {
-			order.Laboratory = "Massa" // Historical Massa fixtures retain their original identity.
+			order.Laboratory = "Laboratorium belum terpetakan"
 		}
 		order.TargetChanges = append([]serviceStandardTargetChange(nil), order.TargetChanges...)
 		for i := range order.TargetChanges {

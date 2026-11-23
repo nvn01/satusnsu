@@ -111,7 +111,14 @@ test("MRB CRM remains empty and Massa-only details belong exclusively to its lab
   assert.match(crm.pending, /Certified Reference Material/);
   for (const page of analysisPages.filter(page => !page.labEntry)) {
     for (const chart of page.charts) {
-      if (["service-standards", "backlog-v2", "operations", "service-parameters"].includes(chart.source.metric)) {
+      if (chart.id === "standards-delays") {
+        assert.equal(page.slug, "turnaround-time");
+        assert.equal(chart.source.metric, "service-standards");
+        assert.equal(chart.source.directorate, "mrb");
+        assert.equal(chart.fixedLab, undefined);
+        assert.equal(chart.labs, true);
+        assert.equal(chart.overview, false);
+      } else if (["service-standards", "backlog-v2", "operations", "service-parameters"].includes(chart.source.metric)) {
         assert.equal(page.slug, ["operations","service-parameters"].includes(chart.source.metric) ? "operations" : chart.source.metric === "backlog-v2" ? "backlog-rate" : "turnaround-time");
         assert.equal(chart.fixedLab, "massa");
         assert.equal(chart.source.field, "massa");

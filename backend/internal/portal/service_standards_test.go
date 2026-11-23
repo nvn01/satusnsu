@@ -48,6 +48,8 @@ func serviceStandardFixture(t *testing.T) (serviceStandardPilotFixture, []servic
 		t.Fatal(err)
 	}
 	for i := range fixture.Orders {
+		fixture.Orders[i].Laboratory = "Massa"
+		fixture.Orders[i].LaboratoryCode = "SNSU-MASSA"
 		fixture.Orders[i].TargetChanges = history[fixture.Orders[i].SourceID]
 	}
 	definitions := []serviceStandardDefinition{}

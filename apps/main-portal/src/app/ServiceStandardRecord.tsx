@@ -1,4 +1,5 @@
 import { serviceStandardDate as day, serviceStandardLabels, serviceStandardTargetDirection, type ServiceStandardOrder } from "../lib/service-standards";
+import { ArrowRight, CalendarDays } from "lucide-react";
 import styles from "./service-standard-record.module.css";
 
 const milestones = [
@@ -10,13 +11,15 @@ const milestones = [
 
 export default function ServiceStandardRecord({ order }: { order: ServiceStandardOrder }) {
   return <div className={styles.record} data-service-standard-record>
-    <p className={styles.context}>{order.laboratory || "Laboratorium belum terpetakan"} · daftar {day(order.registered)} · {order.sourceStatus || "Status belum tercatat"}</p>
+    <div className={styles.context}><span className={styles.lab}>{order.laboratory || "Laboratorium belum terpetakan"}</span><span><CalendarDays size={13} aria-hidden="true" />Daftar {day(order.registered)}</span><p>{order.sourceStatus || "Status belum tercatat"}</p></div>
     <section aria-label="Target dan realisasi per tahap"><h3>Target dan realisasi per tahap</h3>
+      <div className={styles.stageHeading} aria-hidden="true"><span>Tahap layanan</span><span>Target<small>hari</small></span><span>Realisasi<small>hari</small></span></div>
       <div className={styles.stages}>{serviceStandardLabels.map((label, i) => {
         const observation = order.monitoring.find(item => item.stage === String(i + 1));
-        return <div key={label} className={styles.stage} data-late={observation?.status === "Terlambat"}>
-          <strong>{label === "Kalab" ? "Kepala laboratorium" : label}</strong><span>{observation?.status || "Monitoring belum tercatat"}</span>
-          <small>{observation ? `Target ${observation.target} hari · realisasi ${observation.realization} hari` : "Target dan realisasi belum tercatat"}</small>
+        return <div key={label} className={styles.stage} data-record-stage={i + 1} data-late={observation?.status === "Terlambat"}>
+          <div className={styles.stageIdentity}><strong>{label === "Kalab" ? "Kepala laboratorium" : label}</strong><span className={styles.status}>{observation?.status || "Monitoring belum tercatat"}</span></div>
+          <span className={styles.stageNumber} aria-label={observation ? `Target ${observation.target} hari` : "Target belum tercatat"}>{observation ? observation.target : "—"}</span>
+          <span className={styles.stageNumber} aria-label={observation ? `Realisasi ${observation.realization} hari` : "Realisasi belum tercatat"}>{observation ? observation.realization : "—"}</span>
         </div>;
       })}</div>
       <p className={styles.note}>Target dan status mengikuti monitoring SPARTA. Kalender perhitungan dan setiap putaran review belum dapat dipastikan dari angka ini.</p>
@@ -25,7 +28,8 @@ export default function ServiceStandardRecord({ order }: { order: ServiceStandar
       <p className={styles.note}>Tahap terlambat dan perubahan target pada order yang sama belum membuktikan hubungan sebab. Posisi tanggal di bawah bukan penetapan tahap pemicu atau petugas yang bertanggung jawab.</p>
       {order.targetChanges?.length ? <ol className={styles.history}>{order.targetChanges.map(change => <li key={change.sourceId}>
         <div className={styles.changeHeading}><strong>{day(change.changedOn)}</strong><span>{serviceStandardTargetDirection(change.oldTarget, change.newTarget)}</span></div>
-        <p>{day(change.oldTarget)} → {day(change.newTarget)}</p>
+        <div className={styles.targetDates}><div><small>Target sebelumnya</small><span>{day(change.oldTarget)}</span></div><ArrowRight size={16} aria-label="menjadi" /><div><small>Target perubahan</small><span>{day(change.newTarget)}</span></div></div>
+        <h4 className={styles.reasonLabel}>Alasan tercatat</h4>
         <p className={styles.reason}>{change.reason || "Alasan belum tercatat"}</p>
         <p className={styles.note}>Posisi tanggal: {change.timingContext || "Belum dapat dipastikan dari tanggal proses"}.</p>
         <small>{change.approval || "Persetujuan belum tercatat"} · ID perubahan {change.sourceId}{change.processedAt ? ` · diproses ${change.processedAt}` : ""}</small>

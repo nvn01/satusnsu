@@ -40,9 +40,9 @@ export default function DirectorAnalysisFrame({ page, year, children, deputy = f
     <YearFilter value={year} years={years} multiple={deputy} disabled={pending} label={beforeHistory ? "Tahun riwayat" : undefined} onChange={value => { const next = directorPeriodQuery(new URLSearchParams(params), value); transition(() => router.replace(pathname + "?" + next, { scroll: false })); }} />
     {current?.incomplete && <button type="button" onClick={() => setRevision(value => value + 1)}>Muat ulang tahun</button>}
   </div>;
-  return <div data-director-analysis>
+  return <div data-director-analysis={page.slug === "turnaround-time" ? "tat" : ""}>
     <header className={styles.header} data-director-period-header={beforeHistory ? undefined : ""}>
-      <div className={styles.title}><h1>{page.label}</h1><span>{page.section === "financial" && page.slug === "pnbp" ? "Sumber pelaporan · " + scopeLabel(scope) : scopeLabel(scope)}</span></div>
+      <div className={styles.title}><h1>{page.label}</h1><span>{page.section === "financial" && page.slug === "pnbp" ? "Sumber pelaporan · " + scopeLabel(scope) : scopeLabel(scope)}</span>{page.slug === "turnaround-time" && <p className={styles.tatDescription}>Monitoring tahapan dan riwayat perubahan target layanan.</p>}</div>
       {!beforeHistory && controls}
     </header>
     {beforeHistory && <>

@@ -55,7 +55,7 @@ export default function RecordDrawer({ row, personnelRecord = false, onClose }: 
     return <div key={field.label}><dt>{field.label}</dt><dd>{rawSource ? <details className={styles.sourceData}><summary>Buka data sumber</summary><pre>{field.value}</pre></details> : field.value || missing}</dd></div>;
   })}</dl>;
   return createPortal(<div ref={rootRef} className={styles.overlay} data-chart-controls onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}>
-    <section className={styles.drawer} id={`record-${row.id}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <section className={`${styles.drawer} ${row.serviceStandards ? styles.serviceDrawer : ""}`} id={`record-${row.id}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header className={styles.header}><div><span>RINCIAN DATA</span><h2 id={titleId}>{title}</h2></div><button ref={closeRef} type="button" aria-label="Tutup rincian baris" onClick={onClose}><X size={22} aria-hidden="true" /></button></header>
       <div className={styles.body}>
         {personnelRecord && <section className={styles.personnelSource} aria-label="Nama pegawai pada sumber">

@@ -508,11 +508,12 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
           setFilters(next); setBounds(nextBounds); changed(true);
         }} />
         <button type="button" className={styles.controlButton} disabled={!data || !!busy || !hasFilters && !chartSelection} onClick={resetFilters}><RotateCcw aria-hidden="true" />Reset filter</button>
+        {serviceStandards && exportControl("all")}
         <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={disabled || source.view === "recap" && ["frequency", "contribution", "customers"].includes(String(source.metric))} onApply={next => {
           if (next.from === range.from && next.to === range.to) return;
           setRange(next); changed(true);
         }} />
-        {exportControl("all")}
+        {!serviceStandards && exportControl("all")}
       </div>
     </div>
     {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${data?.facets.find(facet => facet.label === label)?.displayLabel ?? label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(executorName ? [`Nama pelaksana: ${executorName}`] : [], executorId ? [`Pelaksana: ${data?.postponementExecutors?.find(person => person.id === executorId)?.name ?? (executorId === "__unrecorded__" ? "Identitas belum tersedia" : "ID " + executorId)}`] : [], stage ? [`Indikasi tahap: ${data?.records[0]?.postponement?.stage.label ?? stage}`] : [], Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min === "" ? "tanpa batas" : limit.min} – ${limit.max === "" ? "tanpa batas" : limit.max}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}

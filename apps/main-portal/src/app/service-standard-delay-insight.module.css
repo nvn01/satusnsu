@@ -24,3 +24,5 @@
 .empty{min-height:220px}
 .stageName{font-size:14px}.stage small{font-size:12px}
 @media(max-width:600px){.stageName{font-size:13px}.stage small{font-size:11px}}
+.stage{gap:6px 12px;padding:12px 0;min-height:80px}.snapshot{font-size:11px}
+@media(max-width:600px){.stage{gap:6px 8px}.stage small{font-size:12px}}

@@ -27,3 +27,5 @@
 @media(max-width:600px){.explorer{padding:0}.heading{margin-bottom:18px}.heading h1{font-size:23px}.heading p{font-size:12px}.controls{gap:12px;margin-bottom:21px}.controls .yearFilter{width:90px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 0;margin-bottom:20px}.metrics>div{padding-inline:10px}.metrics dd{font-size:25px}.metrics dt{font-size:10px}.metrics dt span{font-size:9px}.canvas{padding-top:0}.peopleCard>h3{font-size:16px;padding:18px 16px 8px}.peopleCard>div{padding:0 16px 16px}.peopleCard>a:last-child{padding-inline:16px}.source{margin-top:23px}}
 @media(max-width:600px){.controls .labFilter{width:100%;flex:1 1 180px}.controls .personFilter{width:100%;flex:1 1 220px}}
 @media(max-width:600px){.peopleCard .metrics dt{font-size:11px;min-height:36px}.metricNote{font-size:12px}}
+.personName{font-size:13px}.peopleList strong{font-size:15px}
+@media(max-width:600px){.peopleCard .metrics dt{font-size:12px}}

@@ -496,7 +496,7 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
     })}</div>
     </div>
     {visibleChart && <section className={`${styles.chartPreview} ${singleStandardPoint ? styles.compactStandardChart : ""}`} aria-labelledby={chartTitleId} aria-busy={loading}>
-      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
+      <header><span>{singleStandardPoint ? "RINGKASAN HASIL FILTER" : "GRAFIK HASIL FILTER"}</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
       {singleStandardPoint ? <button type="button" className={styles.singleStandardPoint} aria-label={`${singleStandardPoint.label}: ${count(singleStandardPoint.value)} order. Pilih kelompok`} aria-pressed={chartSelection?.category === singleStandardPoint.label} disabled={disabled} onClick={() => applyChartPoint(singleStandardPoint.label)}><span>{singleStandardPoint.label}</span><strong>{count(singleStandardPoint.value)}<small> order</small></strong><ChevronRight size={16} aria-hidden="true" /></button>
         : <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>}
     </section>}

@@ -200,6 +200,7 @@ try {
     await page.waitForURL(/chart=standards-delays/);
     assert.equal(new URL(page.url()).searchParams.get("lateStage"), "3");
     await page.getByRole("table").waitFor();
+    await page.getByRole("table").locator("tbody tr").first().waitFor();
     if (width === 390) {
       const rowHeights = await page.getByRole("table").locator("tbody tr").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
       assert.ok(rowHeights.every(height => height < 240), "Mobile TAT records must stay compact without hiding values");

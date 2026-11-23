@@ -157,7 +157,7 @@ const mock = createServer((request, response) => {
     }
     const data = result(q);
     if (overviewSnapshot && q.get("view") === "deadlines") return send(structuredClone(overviewFixture.scopes[q.get("field") || "mrb"]));
-    const people = [{ id: "ci-a", name: "Pelaksana A", events: 3, instruments: 2 }, { id: "ci-b", name: "Pelaksana B", events: 1, instruments: 1 }];
+    const people = [{ id: "900101", name: "Pelaksana A", events: 3, instruments: 2 }, { id: "900102", name: "Pelaksana B", events: 1, instruments: 1 }];
     return send({ ...data, serviceStandardReview: undefined, postponementExecutors: people,
       postponementReview: { events: 4, instruments: 3, repeatedInstruments: 1, executors: people,
         monthly: [{ month: "2026-01", events: 1 }, { month: "2026-02", events: 2 }, { month: "2026-03", events: 1 }],
@@ -334,7 +334,7 @@ try {
   assert.ok(calls.some(call => call.metric === "service-standards" && call.subscope === "gaya-torsi"));
   await filtered.getByRole("combobox", { name: "Sublingkup layanan", exact: true }).selectOption("");
   await loaded(filtered);
-  await filtered.getByRole("combobox", { name: "Pelaksana individu", exact: true }).selectOption("ci-a");
+  await filtered.getByRole("combobox", { name: "Pelaksana individu", exact: true }).selectOption("900101");
   await filtered.getByText("Monitoring belum mendukung pilihan pengunduran atau pelaksana ini.", { exact: false }).waitFor();
   const empty = await open(390, "&cohort=year");
   await loaded(empty);
@@ -382,18 +382,20 @@ try {
       await executor.click();
       await overview.getByText("Monitoring belum mendukung pilihan pengunduran atau pelaksana ini.",{exact:false}).waitFor();
       assert.equal(JSON.parse(new URL(overview.url()).searchParams.get("explore")).person, expected.postponementExecutors[0].id);
-      assert.equal(await overview.locator('[data-chart="postponed-executors"] [data-chart-category]').first().getAttribute("aria-pressed"), "true");
+      await overview.waitForFunction(id => document.querySelector('[data-chart="postponed-executors"] [data-chart-id="' + id + '"]')?.getAttribute('aria-pressed') === 'true', expected.postponementExecutors[0].id);
     }
   }
   overviewSnapshot = false;
   zeroLate = true;
   const zero = await open(390);
   await loaded(zero);
+  assert.equal(await zero.locator('[data-chart="v2-stage-delays"] [data-chart-category]>strong').count(), 5);
   assert.ok((await zero.locator('[data-chart="v2-stage-delays"] [data-chart-category]>strong').allTextContents()).every(value => value === "0"));
   zeroLate = false;
   missingMonitoring = true;
   const missing = await open(390);
   await loaded(missing);
+  assert.equal(await missing.locator('[data-chart="v2-stage-delays"] [data-chart-category]>strong').count(), 5);
   assert.ok((await missing.locator('[data-chart="v2-stage-delays"] [data-chart-category]>strong').allTextContents()).every(value => value === "–"));
   assert.equal(await missing.locator('[data-chart="v2-stage-delays"] button[data-chart-category]').count(),0);
   missingMonitoring = false;

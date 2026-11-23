@@ -10,6 +10,7 @@ const appURL = "http://127.0.0.1:3402", apiURL = "http://127.0.0.1:8080", eviden
 const fixture = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standards-massa-pilot.json", "utf8"));
 const history = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standard-target-history-pilot.json", "utf8"));
 const productionFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-presentation.json", "utf8"));
+const overviewFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-overview.json", "utf8"));
 for (const order of fixture.orders) {
   order.order = "CI-" + order.sourceId;
   order.sourceStatus = "Status sumber uji";
@@ -19,8 +20,9 @@ for (const order of fixture.orders) {
 const labels = ["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"];
 const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }, { id: "10000000-0000-4000-8000-000000000003", code: "SNSU-PANJANG", field: "panjang", name: "Laboratorium SNSU Panjang" }];
 const calls = [], errors = [];
-let failStandards = false, unpublished = false, longSubscope = false, productionSnapshot = false;
+let failStandards = false, unpublished = false, longSubscope = false, productionSnapshot = false, overviewSnapshot = false, zeroLate = false, missingMonitoring = false;
 function result(q) {
+  if (overviewSnapshot && q.get("metric") === "service-standards") return structuredClone(overviewFixture.scopes[q.get("field") || "mrb"]);
   if (productionSnapshot) {
     const data = structuredClone(productionFixture.response);
     data.chart.type = q.get("presentation") || data.nativeChartType;
@@ -38,9 +40,9 @@ function result(q) {
     });
   const stages = fixture.standards.map((stage, index) => {
     const records = selected.flatMap(order => order.monitoring.filter(item => item.stage === stage.id));
-    return { id: stage.id, label: labels[index], masterLabel: stage.label, days: stage.days, covered: records.length,
+    return { id: stage.id, label: labels[index], masterLabel: stage.label, days: stage.days, covered: missingMonitoring ? 0 : records.length,
       within: records.filter(item => ["Lebih Cepat", "Tepat Waktu"].includes(item.status)).length,
-      late: records.filter(item => item.status === "Terlambat").length, missing: selected.length - records.length, other: 0 };
+      late: zeroLate || missingMonitoring ? 0 : records.filter(item => item.status === "Terlambat").length, missing: missingMonitoring ? selected.length : selected.length - records.length, other: 0 };
   });
   const columns = ["No. Order", "ID kalibrasi sumber", "Tanggal Daftar", ...labels.map(label => "Status " + label), "Hasil target akhir", "Bidang", "Tahap terlambat", "Jumlah perubahan target"].map(label => ({ label, type: label === "Tanggal Daftar" ? "date" : label === "Jumlah perubahan target" ? "number" : "text" }));
   const records = selected.map(order => {
@@ -65,8 +67,8 @@ function result(q) {
     serviceStandardReview: { source: unpublished ? null : { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredSourceDate: "" },
       cohort: q.get("cohort") || "pilot", orders: records.length,
       completeReview: selected.filter(order => ["3", "4", "5"].every(id => order.monitoring.some(item => item.stage === id))).length,
-      noMonitoring: selected.filter(order => !order.monitoring.length).length, stages,
-      delay: { lateOrders: selected.filter(order => order.monitoring.some(item => item.status === "Terlambat")).length,
+      noMonitoring: missingMonitoring ? selected.length : selected.filter(order => !order.monitoring.length).length, stages,
+      delay: { lateOrders: zeroLate || missingMonitoring ? 0 : selected.filter(order => order.monitoring.some(item => item.status === "Terlambat")).length,
         lateObservations: selected.flatMap(order => order.monitoring.filter(item => item.status === "Terlambat")).length,
         finalLateOrders: selected.filter(order => final(order) === "Setelah target akhir").length,
         finalWithinOrders: selected.filter(order => final(order) === "Sesuai target akhir").length,
@@ -154,6 +156,7 @@ const mock = createServer((request, response) => {
       return send(data);
     }
     const data = result(q);
+    if (overviewSnapshot && q.get("view") === "deadlines") return send(structuredClone(overviewFixture.scopes[q.get("field") || "mrb"]));
     const people = [{ id: "ci-a", name: "Pelaksana A", events: 3, instruments: 2 }, { id: "ci-b", name: "Pelaksana B", events: 1, instruments: 1 }];
     return send({ ...data, serviceStandardReview: undefined, postponementExecutors: people,
       postponementReview: { events: 4, instruments: 3, repeatedInstruments: 1, executors: people,
@@ -188,8 +191,8 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-stage-delay-summary]')?.getAttribute('data-stage-delay-summary') === "27");
     await page.waitForFunction(() => document.querySelector('[aria-label="Sublingkup layanan"]')?.disabled === false);
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(() => document.querySelector('[data-tat-executive] dl dd')?.textContent === "4");
-    await page.locator('[data-chart="v2-stage-delays"] [data-monitoring-stage]').last().waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-target-history-summary]')?.getAttribute('data-target-history-summary') === "4");
+    await page.locator('[data-chart="v2-stage-delays"] [data-chart-category]').last().waitFor();
   }
   const desktop = await open(1440);
   await loaded(desktop);
@@ -198,13 +201,13 @@ try {
   assert.equal(await desktop.locator("[data-insight-widget]").count(), 2);
   assert.equal(await desktop.getByText(/Median tambahan target|Median target mundur|Puncak catatan/).count(), 0);
   assert.equal(await desktop.locator("[data-order-delays]").count(), 0);
-  assert.equal(await card.locator("[data-monitoring-stage]").count(), 5);
+  assert.equal(await card.locator("[data-chart-category]").count(), 5);
   const controls = await Promise.all(["Laboratorium layanan", "Sublingkup layanan", "Pelaksana individu"].map(name => desktop.getByRole("combobox", { name, exact: true }).boundingBox()));
   assert.ok(controls.every(box => box && Math.abs(box.y - controls[0].y) < 2), "Lab, sublingkup and pelaksana must share one desktop row");
   await desktop.screenshot({ path: evidence + "/massa-standards-desktop.png", fullPage: true, animations: "disabled" });
   await card.screenshot({ path: evidence + "/massa-stage-widget-desktop.png", animations: "disabled" });
   async function inspectDetail(page, width) {
-    await page.locator('[data-monitoring-stage="3"]').focus(); await page.keyboard.press("Enter");
+    await page.locator('[data-chart="v2-stage-delays"] [data-chart-category="Penyeliaan"]').focus(); await page.keyboard.press("Enter");
     await page.waitForURL(/chart=standards-delays/);
     assert.equal(await page.getByRole("heading", { level: 1, name: "Tahap yang melewati target", exact: true }).count(), 1);
     assert.equal(new URL(page.url()).searchParams.get("lateStage"), "3");
@@ -252,7 +255,7 @@ try {
   await inspectDetail(mobile, 390);
   const scoped = await open(390, "&subscope=gaya-torsi&measurement=torsi");
   await loaded(scoped);
-  await scoped.locator('[data-monitoring-stage="3"]').click();
+  await scoped.locator('[data-chart="v2-stage-delays"] [data-chart-category="Penyeliaan"]').click();
   await scoped.getByRole("table").waitFor();
   const scopedBack = scoped.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true });
   const backURL = new URL(await scopedBack.getAttribute("href"), appURL);
@@ -327,7 +330,7 @@ try {
   }
   const filtered = await open(1440, "&tat=standards&subscope=gaya-torsi");
   await loaded(filtered);
-  assert.equal(await filtered.locator('[data-chart="v2-stage-delays"] [data-monitoring-stage]').count(), 5);
+  assert.equal(await filtered.locator('[data-chart="v2-stage-delays"] [data-chart-category]').count(), 5);
   assert.ok(calls.some(call => call.metric === "service-standards" && call.subscope === "gaya-torsi"));
   await filtered.getByRole("combobox", { name: "Sublingkup layanan", exact: true }).selectOption("");
   await loaded(filtered);
@@ -348,6 +351,50 @@ try {
   const absent = await open(390);
   await absent.getByText("Belum ada monitoring yang dipublikasikan.", { exact: true }).waitFor();
   unpublished = false;
+
+  // Same shared card structure as the other Services pages, with real production aggregates.
+  overviewSnapshot = true;
+  for (const field of ["", "massa"]) for (const width of [1440, 768, 390]) {
+    const overview = await open(width, "", "/services/turnaround-time?year=2026" + (field ? "&lab=" + field : ""));
+    const expected = overviewFixture.scopes[field || "mrb"];
+    await overview.waitForFunction(orders => document.querySelector('[data-stage-delay-summary]')?.getAttribute('data-stage-delay-summary') === String(orders), expected.serviceStandardReview.orders);
+    await overview.waitForFunction(events => document.querySelector('[data-target-history-summary]')?.getAttribute('data-target-history-summary') === String(events), expected.postponementReview.events);
+    await overview.evaluate(() => document.fonts.ready);
+    const cards = overview.locator("[data-insight-widget]");
+    assert.equal(await cards.count(), 2);
+    assert.equal(await cards.locator("dl").count(), 0, "Overview uses simple charts and notes, without KPI panels");
+    assert.equal(await cards.locator('[class*="horizontalBar"]').count(), 13);
+    const geometry = await cards.evaluateAll(nodes => nodes.map(node => {const r=node.getBoundingClientRect(), heading=node.querySelector("h3"), footer=node.lastElementChild;return {x:r.x,y:r.y,width:r.width,height:r.height,heading:getComputedStyle(heading).fontSize,footer:getComputedStyle(footer).justifyContent,icons:footer.querySelectorAll("svg").length};}));
+    assert.ok(geometry.every(card => card.heading === "16px" && card.footer === "center" && card.icons === 2));
+    if (width === 1440) assert.ok(Math.abs(geometry[0].width - geometry[1].width) < 1 && Math.abs(geometry[0].height - geometry[1].height) < 1);
+    else assert.ok(geometry[1].y > geometry[0].y);
+    assert.ok(await overview.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const namesFit = await overview.locator('[data-chart="postponed-executors"] [class*="barLabel"]').evaluateAll(nodes => nodes.every(node => node.scrollHeight <= node.clientHeight + 1 && getComputedStyle(node).webkitLineClamp === "none"));
+    assert.equal(namesFit, true, "Long executor names wrap without being clipped");
+    await overview.screenshot({path:evidence + `/tat-reference-${field || "mrb"}-${width}.png`,fullPage:true,animations:"disabled"});
+    if (field === "massa" && width === 390) {
+      await overview.getByText("Cakupan monitoring", {exact:true}).click();
+      await overview.getByText(/Tahun pendaftaran 2026.*Snapshot SPARTA/).waitFor();
+      assert.equal(await overview.locator('[data-chart="v2-stage-delays"] details li').count(), 5);
+      await overview.screenshot({path:evidence + "/tat-reference-coverage-390.png",fullPage:true,animations:"disabled"});
+      await overview.locator('[data-chart="postponed-executors"] [data-chart-category]').first().click();
+      await overview.getByText("Monitoring belum mendukung pilihan pengunduran atau pelaksana ini.",{exact:false}).waitFor();
+      assert.equal(JSON.parse(new URL(overview.url()).searchParams.get("explore")).person, expected.postponementExecutors[0].id);
+    }
+  }
+  overviewSnapshot = false;
+  zeroLate = true;
+  const zero = await open(390);
+  await loaded(zero);
+  assert.ok((await zero.locator('[data-chart="v2-stage-delays"] [class*="barValue"]').allTextContents()).every(value => value === "0"));
+  zeroLate = false;
+  missingMonitoring = true;
+  const missing = await open(390);
+  await loaded(missing);
+  assert.ok((await missing.locator('[data-chart="v2-stage-delays"] [class*="barValue"]').allTextContents()).every(value => value === "–"));
+  assert.equal(await missing.locator('[data-chart="v2-stage-delays"] button[data-chart-category]').count(),0);
+  missingMonitoring = false;
+
   const backlogRoute = "/services/backlog-rate?year=2026&lab=massa";
   for (const width of [1440, 390]) {
     const backlog = await open(width, "", backlogRoute);

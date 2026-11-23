@@ -1,0 +1,653 @@
+{
+  "source": "Read-only production snapshot, 23 November 2026; executor identities sanitized; no record rows",
+  "scopes": {
+    "mrb": {
+      "serviceStandardReview": {
+        "source": {
+          "publicationId": "31f6e783-22d6-4ca6-9362-79ea8f1f3a1d",
+          "evidencePublicationId": "31f6e783-22d6-4ca6-9362-79ea8f1f3a1d",
+          "revision": 5,
+          "batchId": "8c194e56-8c76-4c4c-8996-18e890367e95",
+          "file": "Spartav2Prod061126.sql",
+          "sha256": "4d6fc447df1a2ea7e28d194f10d8dd00aeda32aef5de74bd3214bcd33bcda9c3",
+          "declaredSourceDate": "",
+          "pilotFrom": "2026-10-01",
+          "pilotThrough": "2026-11-06"
+        },
+        "cohort": "year",
+        "orders": 1163,
+        "completeReview": 584,
+        "noMonitoring": 32,
+        "stages": [
+          {
+            "id": "1",
+            "label": "Respons pendaftaran",
+            "masterLabel": "Respon Pendaftaran",
+            "days": 2,
+            "covered": 1131,
+            "within": 990,
+            "late": 141,
+            "missing": 32,
+            "other": 0
+          },
+          {
+            "id": "2",
+            "label": "Pelaksanaan kalibrasi",
+            "masterLabel": "Pelaksanaan Kalibrasi",
+            "days": null,
+            "covered": 601,
+            "within": 583,
+            "late": 18,
+            "missing": 562,
+            "other": 0
+          },
+          {
+            "id": "3",
+            "label": "Penyeliaan",
+            "masterLabel": "Verifikasi Hasil Kalibrasi",
+            "days": 2,
+            "covered": 589,
+            "within": 465,
+            "late": 124,
+            "missing": 574,
+            "other": 0
+          },
+          {
+            "id": "4",
+            "label": "Kalab",
+            "masterLabel": "Validasi Laporan Kalibrasi",
+            "days": 1,
+            "covered": 999,
+            "within": 934,
+            "late": 65,
+            "missing": 164,
+            "other": 0
+          },
+          {
+            "id": "5",
+            "label": "Direktur",
+            "masterLabel": "Pengesahan Sertifikat Kalibrasi",
+            "days": 1,
+            "covered": 994,
+            "within": 945,
+            "late": 49,
+            "missing": 169,
+            "other": 0
+          }
+        ],
+        "delay": {
+          "lateOrders": 339,
+          "lateObservations": 397,
+          "finalLateOrders": 11,
+          "finalWithinOrders": 981,
+          "finalUnknownOrders": 171,
+          "finalInvalidOrders": 0,
+          "targetChangedOrders": 204
+        }
+      },
+      "sourceTotal": 485,
+      "postponementReview": {
+        "events": 485,
+        "instruments": 269,
+        "repeatedInstruments": 89,
+        "executors": [
+          {
+            "id": "qa-person-1",
+            "name": "Pelaksana Contoh Satu 1",
+            "events": 84,
+            "instruments": 30
+          },
+          {
+            "id": "qa-person-2",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 2",
+            "events": 66,
+            "instruments": 29
+          },
+          {
+            "id": "qa-person-3",
+            "name": "Pelaksana Contoh Tiga 3",
+            "events": 57,
+            "instruments": 7
+          },
+          {
+            "id": "qa-person-4",
+            "name": "Pelaksana Contoh Satu 4",
+            "events": 51,
+            "instruments": 20
+          },
+          {
+            "id": "qa-person-5",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 5",
+            "events": 44,
+            "instruments": 14
+          },
+          {
+            "id": "qa-person-6",
+            "name": "Pelaksana Contoh Tiga 6",
+            "events": 44,
+            "instruments": 37
+          },
+          {
+            "id": "qa-person-7",
+            "name": "Pelaksana Contoh Satu 7",
+            "events": 43,
+            "instruments": 13
+          },
+          {
+            "id": "qa-person-8",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 8",
+            "events": 41,
+            "instruments": 12
+          },
+          {
+            "id": "qa-person-9",
+            "name": "Pelaksana Contoh Tiga 9",
+            "events": 34,
+            "instruments": 28
+          },
+          {
+            "id": "qa-person-10",
+            "name": "Pelaksana Contoh Satu 10",
+            "events": 31,
+            "instruments": 25
+          },
+          {
+            "id": "qa-person-11",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 11",
+            "events": 31,
+            "instruments": 26
+          },
+          {
+            "id": "qa-person-12",
+            "name": "Pelaksana Contoh Tiga 12",
+            "events": 28,
+            "instruments": 20
+          },
+          {
+            "id": "qa-person-13",
+            "name": "Pelaksana Contoh Satu 13",
+            "events": 23,
+            "instruments": 14
+          },
+          {
+            "id": "qa-person-14",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 14",
+            "events": 13,
+            "instruments": 9
+          },
+          {
+            "id": "qa-person-15",
+            "name": "Pelaksana Contoh Tiga 15",
+            "events": 10,
+            "instruments": 9
+          },
+          {
+            "id": "qa-person-16",
+            "name": "Pelaksana Contoh Satu 16",
+            "events": 9,
+            "instruments": 9
+          },
+          {
+            "id": "qa-person-17",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 17",
+            "events": 7,
+            "instruments": 6
+          },
+          {
+            "id": "qa-person-18",
+            "name": "Pelaksana Contoh Tiga 18",
+            "events": 6,
+            "instruments": 6
+          },
+          {
+            "id": "qa-person-19",
+            "name": "Pelaksana Contoh Satu 19",
+            "events": 5,
+            "instruments": 3
+          },
+          {
+            "id": "qa-person-20",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 20",
+            "events": 5,
+            "instruments": 3
+          },
+          {
+            "id": "qa-person-21",
+            "name": "Pelaksana Contoh Tiga 21",
+            "events": 4,
+            "instruments": 3
+          },
+          {
+            "id": "qa-person-22",
+            "name": "Pelaksana Contoh Satu 22",
+            "events": 4,
+            "instruments": 4
+          },
+          {
+            "id": "qa-person-23",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 23",
+            "events": 3,
+            "instruments": 3
+          },
+          {
+            "id": "qa-person-24",
+            "name": "Pelaksana Contoh Tiga 24",
+            "events": 2,
+            "instruments": 2
+          },
+          {
+            "id": "qa-person-25",
+            "name": "Pelaksana Contoh Satu 25",
+            "events": 1,
+            "instruments": 1
+          },
+          {
+            "id": "qa-person-26",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 26",
+            "events": 1,
+            "instruments": 1
+          }
+        ],
+        "unidentifiedEvents": 0
+      },
+      "postponementExecutors": [
+        {
+          "id": "qa-person-1",
+          "name": "Pelaksana Contoh Satu 1",
+          "events": 84,
+          "instruments": 30
+        },
+        {
+          "id": "qa-person-2",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 2",
+          "events": 66,
+          "instruments": 29
+        },
+        {
+          "id": "qa-person-3",
+          "name": "Pelaksana Contoh Tiga 3",
+          "events": 57,
+          "instruments": 7
+        },
+        {
+          "id": "qa-person-4",
+          "name": "Pelaksana Contoh Satu 4",
+          "events": 51,
+          "instruments": 20
+        },
+        {
+          "id": "qa-person-5",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 5",
+          "events": 44,
+          "instruments": 14
+        },
+        {
+          "id": "qa-person-6",
+          "name": "Pelaksana Contoh Tiga 6",
+          "events": 44,
+          "instruments": 37
+        },
+        {
+          "id": "qa-person-7",
+          "name": "Pelaksana Contoh Satu 7",
+          "events": 43,
+          "instruments": 13
+        },
+        {
+          "id": "qa-person-8",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 8",
+          "events": 41,
+          "instruments": 12
+        },
+        {
+          "id": "qa-person-9",
+          "name": "Pelaksana Contoh Tiga 9",
+          "events": 34,
+          "instruments": 28
+        },
+        {
+          "id": "qa-person-10",
+          "name": "Pelaksana Contoh Satu 10",
+          "events": 31,
+          "instruments": 25
+        },
+        {
+          "id": "qa-person-11",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 11",
+          "events": 31,
+          "instruments": 26
+        },
+        {
+          "id": "qa-person-12",
+          "name": "Pelaksana Contoh Tiga 12",
+          "events": 28,
+          "instruments": 20
+        },
+        {
+          "id": "qa-person-13",
+          "name": "Pelaksana Contoh Satu 13",
+          "events": 23,
+          "instruments": 14
+        },
+        {
+          "id": "qa-person-14",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 14",
+          "events": 13,
+          "instruments": 9
+        },
+        {
+          "id": "qa-person-15",
+          "name": "Pelaksana Contoh Tiga 15",
+          "events": 10,
+          "instruments": 9
+        },
+        {
+          "id": "qa-person-16",
+          "name": "Pelaksana Contoh Satu 16",
+          "events": 9,
+          "instruments": 9
+        },
+        {
+          "id": "qa-person-17",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 17",
+          "events": 7,
+          "instruments": 6
+        },
+        {
+          "id": "qa-person-18",
+          "name": "Pelaksana Contoh Tiga 18",
+          "events": 6,
+          "instruments": 6
+        },
+        {
+          "id": "qa-person-19",
+          "name": "Pelaksana Contoh Satu 19",
+          "events": 5,
+          "instruments": 3
+        },
+        {
+          "id": "qa-person-20",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 20",
+          "events": 5,
+          "instruments": 3
+        },
+        {
+          "id": "qa-person-21",
+          "name": "Pelaksana Contoh Tiga 21",
+          "events": 4,
+          "instruments": 3
+        },
+        {
+          "id": "qa-person-22",
+          "name": "Pelaksana Contoh Satu 22",
+          "events": 4,
+          "instruments": 4
+        },
+        {
+          "id": "qa-person-23",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 23",
+          "events": 3,
+          "instruments": 3
+        },
+        {
+          "id": "qa-person-24",
+          "name": "Pelaksana Contoh Tiga 24",
+          "events": 2,
+          "instruments": 2
+        },
+        {
+          "id": "qa-person-25",
+          "name": "Pelaksana Contoh Satu 25",
+          "events": 1,
+          "instruments": 1
+        },
+        {
+          "id": "qa-person-26",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 26",
+          "events": 1,
+          "instruments": 1
+        }
+      ]
+    },
+    "massa": {
+      "serviceStandardReview": {
+        "source": {
+          "publicationId": "31f6e783-22d6-4ca6-9362-79ea8f1f3a1d",
+          "evidencePublicationId": "31f6e783-22d6-4ca6-9362-79ea8f1f3a1d",
+          "revision": 5,
+          "batchId": "8c194e56-8c76-4c4c-8996-18e890367e95",
+          "file": "Spartav2Prod061126.sql",
+          "sha256": "4d6fc447df1a2ea7e28d194f10d8dd00aeda32aef5de74bd3214bcd33bcda9c3",
+          "declaredSourceDate": "",
+          "pilotFrom": "2026-10-01",
+          "pilotThrough": "2026-11-06"
+        },
+        "cohort": "year",
+        "orders": 533,
+        "completeReview": 348,
+        "noMonitoring": 5,
+        "stages": [
+          {
+            "id": "1",
+            "label": "Respons pendaftaran",
+            "masterLabel": "Respon Pendaftaran",
+            "days": 2,
+            "covered": 528,
+            "within": 449,
+            "late": 79,
+            "missing": 5,
+            "other": 0
+          },
+          {
+            "id": "2",
+            "label": "Pelaksanaan kalibrasi",
+            "masterLabel": "Pelaksanaan Kalibrasi",
+            "days": null,
+            "covered": 353,
+            "within": 338,
+            "late": 15,
+            "missing": 180,
+            "other": 0
+          },
+          {
+            "id": "3",
+            "label": "Penyeliaan",
+            "masterLabel": "Verifikasi Hasil Kalibrasi",
+            "days": 2,
+            "covered": 348,
+            "within": 268,
+            "late": 80,
+            "missing": 185,
+            "other": 0
+          },
+          {
+            "id": "4",
+            "label": "Kalab",
+            "masterLabel": "Validasi Laporan Kalibrasi",
+            "days": 1,
+            "covered": 514,
+            "within": 471,
+            "late": 43,
+            "missing": 19,
+            "other": 0
+          },
+          {
+            "id": "5",
+            "label": "Direktur",
+            "masterLabel": "Pengesahan Sertifikat Kalibrasi",
+            "days": 1,
+            "covered": 514,
+            "within": 502,
+            "late": 12,
+            "missing": 19,
+            "other": 0
+          }
+        ],
+        "delay": {
+          "lateOrders": 203,
+          "lateObservations": 229,
+          "finalLateOrders": 8,
+          "finalWithinOrders": 505,
+          "finalUnknownOrders": 20,
+          "finalInvalidOrders": 0,
+          "targetChangedOrders": 129
+        }
+      },
+      "sourceTotal": 271,
+      "postponementReview": {
+        "events": 271,
+        "instruments": 157,
+        "repeatedInstruments": 62,
+        "executors": [
+          {
+            "id": "qa-person-1",
+            "name": "Pelaksana Contoh Satu 1",
+            "events": 84,
+            "instruments": 30
+          },
+          {
+            "id": "qa-person-2",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 2",
+            "events": 66,
+            "instruments": 29
+          },
+          {
+            "id": "qa-person-3",
+            "name": "Pelaksana Contoh Tiga 3",
+            "events": 34,
+            "instruments": 28
+          },
+          {
+            "id": "qa-person-4",
+            "name": "Pelaksana Contoh Satu 4",
+            "events": 31,
+            "instruments": 25
+          },
+          {
+            "id": "qa-person-5",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 5",
+            "events": 31,
+            "instruments": 26
+          },
+          {
+            "id": "qa-person-6",
+            "name": "Pelaksana Contoh Tiga 6",
+            "events": 28,
+            "instruments": 20
+          },
+          {
+            "id": "qa-person-7",
+            "name": "Pelaksana Contoh Satu 7",
+            "events": 23,
+            "instruments": 14
+          },
+          {
+            "id": "qa-person-8",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 8",
+            "events": 13,
+            "instruments": 9
+          },
+          {
+            "id": "qa-person-9",
+            "name": "Pelaksana Contoh Tiga 9",
+            "events": 7,
+            "instruments": 6
+          },
+          {
+            "id": "qa-person-10",
+            "name": "Pelaksana Contoh Satu 10",
+            "events": 5,
+            "instruments": 3
+          },
+          {
+            "id": "qa-person-11",
+            "name": "Pelaksana Dengan Nama yang Cukup Panjang 11",
+            "events": 5,
+            "instruments": 3
+          },
+          {
+            "id": "qa-person-12",
+            "name": "Pelaksana Contoh Tiga 12",
+            "events": 3,
+            "instruments": 3
+          }
+        ],
+        "unidentifiedEvents": 0
+      },
+      "postponementExecutors": [
+        {
+          "id": "qa-person-1",
+          "name": "Pelaksana Contoh Satu 1",
+          "events": 84,
+          "instruments": 30
+        },
+        {
+          "id": "qa-person-2",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 2",
+          "events": 66,
+          "instruments": 29
+        },
+        {
+          "id": "qa-person-3",
+          "name": "Pelaksana Contoh Tiga 3",
+          "events": 34,
+          "instruments": 28
+        },
+        {
+          "id": "qa-person-4",
+          "name": "Pelaksana Contoh Satu 4",
+          "events": 31,
+          "instruments": 25
+        },
+        {
+          "id": "qa-person-5",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 5",
+          "events": 31,
+          "instruments": 26
+        },
+        {
+          "id": "qa-person-6",
+          "name": "Pelaksana Contoh Tiga 6",
+          "events": 28,
+          "instruments": 20
+        },
+        {
+          "id": "qa-person-7",
+          "name": "Pelaksana Contoh Satu 7",
+          "events": 23,
+          "instruments": 14
+        },
+        {
+          "id": "qa-person-8",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 8",
+          "events": 13,
+          "instruments": 9
+        },
+        {
+          "id": "qa-person-9",
+          "name": "Pelaksana Contoh Tiga 9",
+          "events": 7,
+          "instruments": 6
+        },
+        {
+          "id": "qa-person-10",
+          "name": "Pelaksana Contoh Satu 10",
+          "events": 5,
+          "instruments": 3
+        },
+        {
+          "id": "qa-person-11",
+          "name": "Pelaksana Dengan Nama yang Cukup Panjang 11",
+          "events": 5,
+          "instruments": 3
+        },
+        {
+          "id": "qa-person-12",
+          "name": "Pelaksana Contoh Tiga 12",
+          "events": 3,
+          "instruments": 3
+        }
+      ]
+    }
+  }
+}

@@ -5,6 +5,7 @@
 .row select:disabled { opacity:.6; }
 .inlineRow > label { flex:1 1 160px; max-width:236px; }
 .inlineRow select { width:100%; }
+@media(max-width:600px){.compact .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.compact .row>label{max-width:none;min-width:0}.compact .row select{width:100%;font-size:12px;min-height:38px}.compact .row>label:nth-child(n+3){grid-column:1/-1}.compact[data-wide-selection=true] .row{grid-template-columns:1fr}}
 .error button { min-height:36px; padding:6px 0; border:0; background:transparent; color:#056992; font:inherit; font-size:13px; cursor:pointer; }
 .error { margin:8px 0; color:#a83131; font-size:13px; }
 .row select:focus-visible,.error button:focus-visible,.bar:focus-visible,.openData:focus-visible { outline:2px solid #168fdb; outline-offset:3px; }

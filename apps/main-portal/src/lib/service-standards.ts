@@ -39,6 +39,12 @@ export function serviceStandardHref(year: string, cohort: string, stage?: string
     chart: "standards-delays", delayView: "late", ...(stage ? { lateStage: stage } : {}) });
 }
 
+export function serviceStandardOverviewHref(params: Pick<URLSearchParams, "get">, year = params.get("year") || "2026") {
+  const query = new URLSearchParams({ year, tat: "standards", cohort: params.get("cohort") === "pilot" ? "pilot" : "year", directorate: "mrb" });
+  for (const key of ["lab", "subscope", "measurement"]) { const value = params.get(key); if (value) query.set(key, value); }
+  return "/services/turnaround-time?" + query;
+}
+
 const legacyStandardOptions = [
   { id: "standards-massa", title: "Kelengkapan monitoring review · Massa", group: "Kelengkapan monitoring review" },
   ...serviceStandardLabels.map((label, index) => ({ id: "standards-massa-" + (index + 1), title: "Status " + label + " menurut SPARTA · Massa", group: "Status " + label })),

@@ -481,7 +481,9 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
       {exportOpen === scope && <div className={styles.exportMenu} role="menu" aria-label={scope === "all" ? "Format ekspor seluruh data" : "Format ekspor terpilih"}><button type="button" role="menuitem" onClick={() => exportData("csv", scope)}><FileText size={17} aria-hidden="true" />CSV (.csv)</button><button type="button" role="menuitem" onClick={() => exportData("xlsx", scope)}><FileSpreadsheet size={17} aria-hidden="true" />Excel + diagram (.xlsx)</button><button type="button" role="menuitem" onClick={() => exportData("png", scope)}><ImageDown size={17} aria-hidden="true" />Diagram (.png)</button></div>}
     </div>;
   }
-  return <div className={styles.tableView}>
+  const serviceStandards = source.view === "services" && source.metric === "service-standards";
+  const singleStandardPoint = serviceStandards && visibleChart?.type === "bar" && !visibleChart.series?.length && visibleChart.points.length === 1 ? visibleChart.points[0] : undefined;
+  return <div className={`${styles.tableView} ${serviceStandards ? styles.standardsView : ""}`}>
     <div className={styles.chartToolbar}>
     {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);
@@ -493,9 +495,10 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : `${count(metric.value)}${metric.unit ? ` ${metric.unit}` : ""}`}</strong></article>;
     })}</div>
     </div>
-    {visibleChart && <section className={styles.chartPreview} aria-labelledby={chartTitleId} aria-busy={loading}>
-      <header><span>GRAFIK HASIL FILTER</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
-      <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>
+    {visibleChart && <section className={`${styles.chartPreview} ${singleStandardPoint ? styles.compactStandardChart : ""}`} aria-labelledby={chartTitleId} aria-busy={loading}>
+      <header><span>{singleStandardPoint ? "RINGKASAN HASIL FILTER" : "GRAFIK HASIL FILTER"}</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
+      {singleStandardPoint ? <button type="button" className={styles.singleStandardPoint} aria-label={`${singleStandardPoint.label}: ${count(singleStandardPoint.value)} order. Pilih kelompok`} aria-pressed={chartSelection?.category === singleStandardPoint.label} disabled={disabled} onClick={() => applyChartPoint(singleStandardPoint.label)}><span>{singleStandardPoint.label}</span><strong>{count(singleStandardPoint.value)}<small> order</small></strong><ChevronRight size={16} aria-hidden="true" /></button>
+        : <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>}
     </section>}
     <div className={styles.toolbar}>
       <label className={styles.search} htmlFor={searchId}><span>Cari di semua kolom dan rincian</span><input id={searchId} type="search" value={search} disabled={!!busy} placeholder={source.view === "mrb" ? "Kategori, laboratorium, judul, status, sumber…" : "Sertifikat, order, bidang, kantor, alat, petugas…"} onChange={event => { setSearch(event.target.value); if (event.target.value.trim() !== search.trim()) changed(true); }}/></label>
@@ -505,11 +508,12 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
           setFilters(next); setBounds(nextBounds); changed(true);
         }} />
         <button type="button" className={styles.controlButton} disabled={!data || !!busy || !hasFilters && !chartSelection} onClick={resetFilters}><RotateCcw aria-hidden="true" />Reset filter</button>
+        {serviceStandards && exportControl("all")}
         <DateRangePicker value={range} label={data?.dateLabel ?? "Tanggal"} disabled={disabled || source.view === "recap" && ["frequency", "contribution", "customers"].includes(String(source.metric))} onApply={next => {
           if (next.from === range.from && next.to === range.to) return;
           setRange(next); changed(true);
         }} />
-        {exportControl("all")}
+        {!serviceStandards && exportControl("all")}
       </div>
     </div>
     {hasFilters && <div className={styles.filterNote}><span>{Object.entries(filters).map(([label, values]) => `${data?.facets.find(facet => facet.label === label)?.displayLabel ?? label}: ${values.map(value => value || "Belum diisi").join(", ")}`).concat(executorName ? [`Nama pelaksana: ${executorName}`] : [], executorId ? [`Pelaksana: ${data?.postponementExecutors?.find(person => person.id === executorId)?.name ?? (executorId === "__unrecorded__" ? "Identitas belum tersedia" : "ID " + executorId)}`] : [], stage ? [`Indikasi tahap: ${data?.records[0]?.postponement?.stage.label ?? stage}`] : [], Object.entries(bounds).map(([label, limit]) => `${label}: ${limit.min === "" ? "tanpa batas" : limit.min} – ${limit.max === "" ? "tanpa batas" : limit.max}`), range.from || range.to ? [`Tanggal: ${rangeLabel(range)}`] : []).join(" · ")}</span></div>}
@@ -528,7 +532,8 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" className={styles.checkboxCell}><input ref={selectAllRef} type="checkbox" className={styles.rowCheckbox} checked={allSelected} disabled={disabled || !data?.total} aria-label={`Pilih semua ${count(data?.total ?? 0)} baris hasil filter`} title="Pilih semua hasil, termasuk halaman lain" aria-describedby={selectedCount > 0 || hasFilters ? selectionNoteId : undefined} onChange={event => { setSelection({ all: event.target.checked, ids: new Set() }); setExportOpen(null); }}/></th>{summaryColumns.map(column => <th key={column.index} scope="col" role="columnheader" data-column-type={column.type}>{column.label}</th>)}<th scope="col" role="columnheader">Aksi</th></tr></thead>
           <tbody role="rowgroup">{data?.records.map(row => <tr role="row" key={row.id} className={`${expanded === row.id ? styles.activeRow : ""} ${(selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)) ? styles.selectedRow : ""}`}><td role="cell" data-label="Pilih baris" className={styles.checkboxCell}><input type="checkbox" className={styles.rowCheckbox} checked={selection.all ? !selection.ids.has(row.id) : selection.ids.has(row.id)} disabled={disabled} aria-label={`Pilih baris ${row.cells[0] ?? ""} (${row.sourceTable} ${row.sourceId})`} onChange={event => toggleRow(row.id, event.target.checked)}/></td>{summaryColumns.map((column, position) => {
             const text = formatCell(row.cells[column.index] ?? null, column);
-            return <td role="cell" key={column.index} data-label={column.label} data-column-type={column.type}><span title={text} className={`${styles.cellText} ${position === 0 ? styles.primaryCell : ""} ${column.status ? styles.statusCell : ""}`}>{text}</span>{column.secondary !== undefined && <small className={styles.cellSecondary}>{formatCell(row.cells[column.secondary] ?? null, data.columns[column.secondary])}</small>}</td>;
+            const lateTags = serviceStandards && column.label === "Tahap terlambat" && text !== "–";
+            return <td role="cell" key={column.index} data-label={column.label} data-column-type={column.type}>{lateTags ? <span className={styles.stageTags}>{text.split(";").map(label => <span key={label}>{label.trim()}</span>)}</span> : <span title={text} data-service-outcome={serviceStandards && column.label === "Target akhir" ? text : undefined} className={`${styles.cellText} ${position === 0 ? styles.primaryCell : ""} ${column.status ? styles.statusCell : ""}`}>{text}</span>}{column.secondary !== undefined && <small className={styles.cellSecondary}>{serviceStandards && position === 0 ? "ID " : ""}{formatCell(row.cells[column.secondary] ?? null, data.columns[column.secondary])}</small>}</td>;
           })}<td role="cell" data-label="Aksi"><button type="button" className={styles.rowAction} disabled={loading} aria-label={`Rincian ${row.cells[summaryColumns[0]?.index ?? 0] ?? "data"} (${row.sourceTable} ${row.sourceId})`} aria-haspopup="dialog" aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `record-${row.id}` : undefined} onClick={() => setExpanded(row.id)}>Rincian <ChevronRight size={16} aria-hidden="true" /></button></td></tr>)}</tbody>
         </table>
         {!loading && data?.total === 0 && <p className={styles.message}>Tidak ada data yang cocok dengan filter ini.</p>}

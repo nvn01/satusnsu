@@ -20,6 +20,9 @@
 .sourceData summary { cursor: pointer; color: #17618b; font-size: 13px; font-weight: 400; }
 .allFields:not([open])>summary{color:#17618b;font-size:13px;cursor:pointer}.allFields>summary{margin-bottom:20px;cursor:pointer}
 .sourceData pre { max-height: 240px; overflow: auto; padding: 8px; background: #f7fbfd; font-size: 11px; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.serviceDrawer{width:min(640px,100%)}
+.serviceDrawer>.header{background:#fff;color:#173d52;border-bottom:1px solid #e3ebf0;padding:22px 28px;align-items:center}.serviceDrawer>.header span{font-size:10px;letter-spacing:.08em;font-weight:550;color:#526b7b;opacity:1}.serviceDrawer>.header h2{font-size:23px;font-weight:650;margin-top:6px;letter-spacing:-.02em}.serviceDrawer>.header button{background:#f5f8fb;border-color:#dfe8ee;color:#526b7b;width:36px;height:36px;border-radius:50%}.serviceDrawer>.header button:hover{background:#eaf3f8}.serviceDrawer>.header button:focus-visible{outline-color:#188dd9}.serviceDrawer .allFields{padding:16px;border:1px solid #dfe8ee;background:#f8fafc;border-radius:6px}.serviceDrawer .allFields>summary{font-size:12px;font-weight:550;color:#176f90;margin-bottom:0}.serviceDrawer .allFields[open]>summary{margin-bottom:20px}.serviceDrawer .allFields>summary:focus-visible{outline:2px solid #188dd9;outline-offset:5px}
+@media(max-width:540px){.serviceDrawer>.header{padding:18px 20px}.serviceDrawer>.header h2{font-size:21px}.serviceDrawer>.body{padding:20px 16px 28px}}
 @keyframes fadeIn { from { background: #16384e00; } }
 @keyframes slideIn { from { transform: translateX(100%); } }
 @media (max-width: 540px) { .header { padding: 20px; } .header h2 { font-size: 21px; } .body { padding: 22px 20px; } .body dl { grid-template-columns: 1fr; gap: 17px; } }

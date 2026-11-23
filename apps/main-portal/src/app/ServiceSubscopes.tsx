@@ -11,12 +11,13 @@ import ServiceSubscopeComparison from "./ServiceSubscopeComparison";
 
 export type RenderScopeFilters = (additional: ReactNode) => ReactNode;
 
-export default function ServiceSubscopes({ children, filters, path = "/services/laboratories", allowComparison = true, inline = false, overviewOnScope }: {
+export default function ServiceSubscopes({ children, filters, path = "/services/laboratories", allowComparison = true, inline = false, compact = false, overviewOnScope }: {
   children?: (field: string, renderFilters?: RenderScopeFilters) => ReactNode;
   filters?: ReactNode;
   path?: string;
   allowComparison?: boolean;
   inline?: boolean;
+  compact?: boolean;
   overviewOnScope?: "lab" | "subscope";
 } = {}) {
   const params = useSearchParams(), router = useRouter(), [pending, transition] = useTransition();
@@ -35,6 +36,7 @@ export default function ServiceSubscopes({ children, filters, path = "/services/
   const unavailableMeasurement = selected && measurement && !measurements.some(item => item.code === measurement);
   const compareRequested = allowComparison && !!params.get("lab") && params.get("compare") === "subscopes" && !params.get("chart");
   const comparing = !!selected && compareRequested;
+  const compactWide = compact && [selected?.name.replace(/^Laboratorium\s+SNSU\s+/i, "") || "Seluruh laboratorium", options.find(option => option.code === subscope)?.name || "Semua sublingkup"].some(label => label.length > 20);
   function filter(key: string, value: string) {
     const next = serviceFilterQuery(params.toString(), key, value);
     if (overviewOnScope && (next.has("subscope") || overviewOnScope === "lab" && (key === "lab" || next.has("lab")))) {
@@ -45,7 +47,7 @@ export default function ServiceSubscopes({ children, filters, path = "/services/
     transition(() => router.replace(path + (next.size ? "?" + next : ""), { scroll: false }));
   }
   const renderFilters = (additional?: ReactNode) => (
-    <section className={styles.controls} aria-label="Pilihan layanan laboratorium" aria-busy={pending}>
+    <section className={`${styles.controls} ${compact ? styles.compact : ""}`} data-wide-selection={compactWide} aria-label="Pilihan layanan laboratorium" aria-busy={pending}>
       {!query ? <div className={styles.error} role="alert">Pilihan laboratorium tidak dikenali. <button type="button" onClick={() => filter("lab", "")}>Seluruh laboratorium</button></div> : <>
         <div className={styles.row + (inline ? " " + styles.inlineRow : "")} inert={inline && pending}>
           <label htmlFor={filterID + "-lab"}>Laboratorium<select id={filterID + "-lab"} aria-label="Laboratorium layanan" aria-describedby={error ? errorID : undefined} value={selected?.code || params.get("lab") || ""} disabled={pending || !data} onChange={event => filter("lab", event.target.value)}>

@@ -2,6 +2,10 @@
 .title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; min-width:0; }
 .title h1 { margin:0; color:var(--navy); font-size:24px; font-weight:650; line-height:1.25; letter-spacing:-.02em; }
 .title span { color:var(--muted); font-size:12px; white-space:nowrap; }
+.title .tatDescription{flex-basis:100%;margin:7px 0 0;color:#526b7b;font-size:13px;line-height:1.6;font-weight:400}
+.headingGroup{min-width:0}.stageBack{display:inline-flex;align-items:center;gap:6px;color:#176f90;text-decoration:none;font-size:12px;line-height:1.6;margin-bottom:10px}.stageBack:hover{text-decoration:underline}.stageBack:focus-visible{outline:2px solid #188dd9;outline-offset:3px}
+@media(max-width:600px){.stageHeader .title h1{font-size:20px;line-height:1.35}.stageHeader .title{gap:6px}.stageHeader .period{align-self:flex-end}.stageBack{font-size:12px;margin-bottom:8px}}
+:global([data-director-analysis=tat])>.header{align-items:center;margin-bottom:20px;padding-bottom:20px}
 .historyHeader { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; margin:0 0 12px; }
 .historyHeader h2 { margin:0; color:var(--navy); font-size:17px; line-height:1.4; }
 .period { display:flex; align-items:flex-end; gap:8px; flex-shrink:0; }

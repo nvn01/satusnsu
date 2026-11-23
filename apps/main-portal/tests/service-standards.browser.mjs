@@ -18,7 +18,7 @@ for (const order of fixture.orders) {
 const labels = ["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"];
 const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }, { id: "10000000-0000-4000-8000-000000000003", code: "SNSU-PANJANG", field: "panjang", name: "Laboratorium SNSU Panjang" }];
 const calls = [], errors = [];
-let failStandards = false, unpublished = false;
+let failStandards = false, unpublished = false, longSubscope = false;
 function result(q) {
   const final = order => !order.milestones.tgl_pengesahan || !order.milestones.tgl_target_selesai ? "Belum dapat dinilai" : order.milestones.tgl_pengesahan > order.milestones.tgl_target_selesai ? "Setelah target akhir" : "Sesuai target akhir";
   const panjang = { ...fixture.orders.find(order => order.sourceId === "24270"), sourceId: "990001", laboratory: "Panjang" };
@@ -111,7 +111,7 @@ const mock = createServer((request, response) => {
   const url = new URL(request.url, apiURL), path = url.pathname.replace(/^\/main-portal/, ""), q = url.searchParams;
   function send(body, status = 200) { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); response.end(JSON.stringify(body)); }
   if (path === "/api/auth/me") return send({ username: "ci-standards", displayName: "Akun uji Standar Layanan", role: "snsu_mrb_director", profile: "mrb", sessionExpiresAt: "2099-12-31T00:00:00Z" });
-  if (path === "/api/sistu/summary") return send({ laboratories: labs, years: [2025, 2026], subscopes: { options: [{ laboratoryId: labs[0].id, code: "gaya-torsi", name: "Gaya dan Torsi", measurements: [] }] } });
+  if (path === "/api/sistu/summary") return send({ laboratories: labs, years: [2025, 2026], subscopes: { options: [{ laboratoryId: labs[0].id, code: "gaya-torsi", name: longSubscope ? "Sublingkup panjang untuk verifikasi tampilan" : "Gaya dan Torsi", measurements: [{ code: "torsi", name: "Torsi" }] }] } });
   if (path === "/api/table-view" || path === "/api/table-view/export") {
     calls.push(Object.fromEntries(q));
     if (q.get("metric") === "backlog-v2") {
@@ -198,14 +198,27 @@ try {
   async function inspectDetail(page, width) {
     await page.locator('[data-monitoring-stage="3"]').focus(); await page.keyboard.press("Enter");
     await page.waitForURL(/chart=standards-delays/);
+    assert.equal(await page.getByRole("heading", { level: 1, name: "Tahap yang melewati target", exact: true }).count(), 1);
     assert.equal(new URL(page.url()).searchParams.get("lateStage"), "3");
+    await page.getByRole("table").waitFor();
+    await page.getByRole("table").locator("tbody tr").first().waitFor();
+    if (width === 390) {
+      const rowHeights = await page.getByRole("table").locator("tbody tr").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+      assert.ok(rowHeights.every(height => height < 240), "Mobile TAT records must stay compact without hiding values");
+    }
+    await page.screenshot({ path: evidence + `/tat-table-${width}.png`, fullPage: true, animations: "disabled" });
     await page.getByRole("searchbox", { name: "Cari di semua kolom dan rincian", exact: true }).fill("24270");
     const openRow = page.getByRole("button", { name: /Rincian CI-24270/ });
     await openRow.waitFor(); await openRow.click();
     const drawer = page.getByRole("dialog", { name: "CI-24270", exact: true });
-    await drawer.getByText("Target 2 hari · realisasi 6 hari", { exact: true }).waitFor();
+    const supervision = drawer.locator('[data-record-stage="3"]');
+    assert.equal(await supervision.locator('[aria-label="Target 2 hari"]').textContent(), "2");
+    assert.equal(await supervision.locator('[aria-label="Realisasi 6 hari"]').textContent(), "6");
     await drawer.getByText("Target mundur", { exact: true }).waitFor();
     await drawer.getByText("Alasan sumber uji <script> tidak dijalankan", { exact: true }).waitFor();
+    await page.screenshot({ path: evidence + `/tat-record-${width}.png`, animations: "disabled" });
+    await drawer.evaluate(node => { const heading = [...node.querySelectorAll("h3")].find(item => item.textContent === "Perubahan target dan alasan"); node.scrollTop += heading.getBoundingClientRect().top - node.getBoundingClientRect().top - 110; });
+    await page.screenshot({ path: evidence + `/tat-history-${width}.png`, animations: "disabled" });
     await drawer.getByRole("button", { name: "Tutup rincian baris", exact: true }).focus();
     await page.keyboard.press("Tab");
     assert.equal(await drawer.locator('summary').first().evaluate(node => document.activeElement === node), true);
@@ -229,6 +242,29 @@ try {
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.screenshot({ path: evidence + "/massa-standards-mobile.png", fullPage: true, animations: "disabled" });
   await inspectDetail(mobile, 390);
+  const scoped = await open(390, "&subscope=gaya-torsi&measurement=torsi");
+  await loaded(scoped);
+  await scoped.locator('[data-monitoring-stage="3"]').click();
+  await scoped.getByRole("table").waitFor();
+  const scopedBack = scoped.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true });
+  const backURL = new URL(await scopedBack.getAttribute("href"), appURL);
+  for (const [key, value] of Object.entries({ year: "2026", lab: "massa", cohort: "pilot", subscope: "gaya-torsi", measurement: "torsi" })) assert.equal(backURL.searchParams.get(key), value);
+  for (const name of ["Laboratorium layanan", "Sublingkup layanan", "Tampilkan"]) {
+    const fits = await scoped.getByRole("combobox", { name, exact: true }).evaluate(node => { const style = getComputedStyle(node); const context = document.createElement("canvas").getContext("2d"); context.font = style.font; return context.measureText(node.options[node.selectedIndex].text).width <= node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); });
+    assert.equal(fits, true, `${name} must show its complete selected text`);
+  }
+  await scopedBack.click();
+  await loaded(scoped);
+  for (const key of ["subscope", "measurement"]) assert.equal(new URL(scoped.url()).searchParams.get(key), key === "subscope" ? "gaya-torsi" : "torsi");
+  longSubscope = true;
+  const longScope = await open(390, "", "/services/turnaround-time?year=2026&lab=massa&cohort=pilot&subscope=gaya-torsi&chart=standards-delays&delayView=late&lateStage=3");
+  await longScope.locator('[data-wide-selection="true"]').waitFor();
+  const longLabBox = await longScope.getByRole("combobox", { name: "Laboratorium layanan", exact: true }).boundingBox();
+  const longScopeBox = await longScope.getByRole("combobox", { name: "Sublingkup layanan", exact: true }).boundingBox();
+  assert.ok(longScopeBox.y > longLabBox.y + longLabBox.height, "Long scope labels use the stacked fallback");
+  assert.ok(await longScope.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await longScope.screenshot({ path: evidence + "/tat-long-scope-390.png", fullPage: true, animations: "disabled" });
+  longSubscope = false;
   for (const [field, total] of [["", "28"], ["panjang", "1"]]) {
     const other = await open(1440, "", "/services/turnaround-time?year=2026&cohort=year" + (field ? "&lab=" + field : ""));
     await other.waitForFunction(total => document.querySelector('[data-stage-delay-summary]')?.getAttribute('data-stage-delay-summary') === total, total);

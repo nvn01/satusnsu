@@ -1,0 +1,1471 @@
+{
+  "capturedOn": "2026-11-23",
+  "route": "/services/turnaround-time?year=2026&lab=massa&cohort=year&chart=standards-delays&delayView=late&lateStage=3",
+  "note": "Real aggregate/presentation/column structure and first page. Order/certificate/application/event identities and free-text reasons are sanitized. No synthetic business record is created.",
+  "response": {
+    "title": "Monitoring tahap layanan · MRB · SPARTA",
+    "columns": [
+      {
+        "label": "No. Order",
+        "type": "text"
+      },
+      {
+        "label": "ID kalibrasi sumber",
+        "type": "text"
+      },
+      {
+        "label": "Bidang",
+        "type": "text"
+      },
+      {
+        "label": "Tanggal Daftar",
+        "type": "date"
+      },
+      {
+        "label": "No. Sertifikat",
+        "type": "text"
+      },
+      {
+        "label": "Status SPARTA",
+        "type": "text"
+      },
+      {
+        "label": "Kelengkapan monitoring review",
+        "type": "text"
+      },
+      {
+        "label": "Status Respons pendaftaran",
+        "type": "text"
+      },
+      {
+        "label": "Respons pendaftaran · target",
+        "type": "number"
+      },
+      {
+        "label": "Respons pendaftaran · realisasi",
+        "type": "number"
+      },
+      {
+        "label": "Respons pendaftaran · ID monitoring",
+        "type": "text"
+      },
+      {
+        "label": "Status Pelaksanaan kalibrasi",
+        "type": "text"
+      },
+      {
+        "label": "Pelaksanaan kalibrasi · target",
+        "type": "number"
+      },
+      {
+        "label": "Pelaksanaan kalibrasi · realisasi",
+        "type": "number"
+      },
+      {
+        "label": "Pelaksanaan kalibrasi · ID monitoring",
+        "type": "text"
+      },
+      {
+        "label": "Status Penyeliaan",
+        "type": "text"
+      },
+      {
+        "label": "Penyeliaan · target",
+        "type": "number"
+      },
+      {
+        "label": "Penyeliaan · realisasi",
+        "type": "number"
+      },
+      {
+        "label": "Penyeliaan · ID monitoring",
+        "type": "text"
+      },
+      {
+        "label": "Status Kalab",
+        "type": "text"
+      },
+      {
+        "label": "Kalab · target",
+        "type": "number"
+      },
+      {
+        "label": "Kalab · realisasi",
+        "type": "number"
+      },
+      {
+        "label": "Kalab · ID monitoring",
+        "type": "text"
+      },
+      {
+        "label": "Status Direktur",
+        "type": "text"
+      },
+      {
+        "label": "Direktur · target",
+        "type": "number"
+      },
+      {
+        "label": "Direktur · realisasi",
+        "type": "number"
+      },
+      {
+        "label": "Direktur · ID monitoring",
+        "type": "text"
+      },
+      {
+        "label": "Tanggal Konfirmasi pendaftaran",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Penerimaan UPK",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Penerimaan lab",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Mulai pengukuran",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Selesai pengukuran",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Selesai laporan",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Penyeliaan",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Draf sertifikat",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Verifikasi",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Persetujuan",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Pengesahan",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Target selesai",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Keluar lab",
+        "type": "date"
+      },
+      {
+        "label": "Tanggal Serah alat",
+        "type": "date"
+      },
+      {
+        "label": "Tahap terlambat",
+        "type": "text"
+      },
+      {
+        "label": "Hasil target akhir",
+        "type": "text"
+      },
+      {
+        "label": "Jumlah perubahan target",
+        "type": "number"
+      },
+      {
+        "label": "Riwayat target",
+        "type": "text"
+      }
+    ],
+    "records": [
+      {
+        "id": "qa-production-1",
+        "cells": [
+          "QA-PROD-001",
+          "qa-1",
+          "Massa",
+          "2026-10-08",
+          "",
+          "Alat diserahkan ke pelanggan",
+          "Lengkap",
+          "Lebih Cepat",
+          2,
+          1,
+          "66557",
+          "Lebih Cepat",
+          11,
+          7,
+          "66602",
+          "Terlambat",
+          2,
+          6,
+          "66759",
+          "Terlambat",
+          1,
+          2,
+          "66760",
+          "Tepat Waktu",
+          1,
+          1,
+          "66791",
+          "2026-10-08",
+          "2026-10-08",
+          "2026-10-08",
+          "2026-10-12",
+          "2026-10-20",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-28",
+          "2026-10-28",
+          "2026-10-29",
+          "2026-10-29",
+          "2026-10-29",
+          "Penyeliaan; Kalab",
+          "Sesuai target akhir",
+          1,
+          "ID 5596 | 2026-10-27 | 2026-10-23 → 2026-10-29 | disetujui | 2026-10-27 22:38:33 | Penyelia menggunakan saparta versi lama, tidak terlihat di sparta versi lama | Bertepatan dengan tanggal proses; urutan dalam hari belum diketahui | Tahap pemicu tidak tercatat"
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-1",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-1",
+          "order": "QA-PROD-001",
+          "registered": "2026-10-08",
+          "statusCode": "16",
+          "sourceStatus": "Alat diserahkan ke pelanggan",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-10-20",
+            "tgl_keluar_lab": "2026-10-29",
+            "tgl_konfirmasi_pendaftaran": "2026-10-08",
+            "tgl_laporan_selesai": "2026-10-20",
+            "tgl_pengesahan": "2026-10-28",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-28",
+            "tgl_serah_alat": "2026-10-29",
+            "tgl_target_selesai": "2026-10-29",
+            "tgl_terima_lab": "2026-10-08",
+            "tgl_terima_upk": "2026-10-08",
+            "tgl_ukur_mulai": "2026-10-12",
+            "tgl_ukur_selesai": "2026-10-20",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-1-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-1-stage-2",
+              "stage": "2",
+              "target": 11,
+              "realization": 7,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-1-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 6,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-1-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-1-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": [
+            {
+              "sourceId": "qa-1-change-1",
+              "changedOn": "2026-10-27",
+              "oldTarget": "2026-10-23",
+              "newTarget": "2026-10-29",
+              "reason": "Alasan sumber uji production; identitas disamarkan.",
+              "approval": "disetujui",
+              "processedAt": "2026-10-27 22:38:33",
+              "timingContext": "Bertepatan dengan tanggal proses; urutan dalam hari belum diketahui"
+            }
+          ]
+        }
+      },
+      {
+        "id": "qa-production-2",
+        "cells": [
+          "QA-PROD-002",
+          "qa-2",
+          "Massa",
+          "2026-10-07",
+          "",
+          "Laporan disahkan direktur",
+          "Lengkap",
+          "Lebih Cepat",
+          2,
+          1,
+          "66556",
+          "Lebih Cepat",
+          20,
+          7,
+          "66674",
+          "Terlambat",
+          2,
+          6,
+          "66769",
+          "Tepat Waktu",
+          1,
+          1,
+          "66770",
+          "Tepat Waktu",
+          1,
+          1,
+          "66784",
+          "2026-10-07",
+          "2026-10-07",
+          "2026-10-07",
+          "2026-10-12",
+          "2026-10-20",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-27",
+          "2026-10-27",
+          "2026-11-10",
+          "",
+          "",
+          "Penyeliaan",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-2",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-2",
+          "order": "QA-PROD-002",
+          "registered": "2026-10-07",
+          "statusCode": "13",
+          "sourceStatus": "Laporan disahkan direktur",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-10-20",
+            "tgl_keluar_lab": "",
+            "tgl_konfirmasi_pendaftaran": "2026-10-07",
+            "tgl_laporan_selesai": "2026-10-20",
+            "tgl_pengesahan": "2026-10-27",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-27",
+            "tgl_serah_alat": "",
+            "tgl_target_selesai": "2026-11-10",
+            "tgl_terima_lab": "2026-10-07",
+            "tgl_terima_upk": "2026-10-07",
+            "tgl_ukur_mulai": "2026-10-12",
+            "tgl_ukur_selesai": "2026-10-20",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-2-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-2-stage-2",
+              "stage": "2",
+              "target": 20,
+              "realization": 7,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-2-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 6,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-2-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-2-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-3",
+        "cells": [
+          "QA-PROD-003",
+          "qa-3",
+          "Massa",
+          "2026-10-02",
+          "",
+          "Alat diserahkan ke pelanggan",
+          "Lengkap",
+          "Tepat Waktu",
+          2,
+          2,
+          "66496",
+          "Lebih Cepat",
+          20,
+          1,
+          "66708",
+          "Terlambat",
+          2,
+          5,
+          "66775",
+          "Tepat Waktu",
+          1,
+          1,
+          "66776",
+          "Tepat Waktu",
+          1,
+          1,
+          "66783",
+          "2026-10-05",
+          "2026-10-12",
+          "2026-10-13",
+          "2026-10-21",
+          "2026-10-21",
+          "2026-10-21",
+          "2026-10-27",
+          "2026-10-21",
+          "2026-10-27",
+          "2026-10-27",
+          "2026-10-27",
+          "2026-11-16",
+          "2026-11-02",
+          "2026-11-02",
+          "Penyeliaan",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-3",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-3",
+          "order": "QA-PROD-003",
+          "registered": "2026-10-02",
+          "statusCode": "16",
+          "sourceStatus": "Alat diserahkan ke pelanggan",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-10-21",
+            "tgl_keluar_lab": "2026-11-02",
+            "tgl_konfirmasi_pendaftaran": "2026-10-05",
+            "tgl_laporan_selesai": "2026-10-21",
+            "tgl_pengesahan": "2026-10-27",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-27",
+            "tgl_serah_alat": "2026-11-02",
+            "tgl_target_selesai": "2026-11-16",
+            "tgl_terima_lab": "2026-10-13",
+            "tgl_terima_upk": "2026-10-12",
+            "tgl_ukur_mulai": "2026-10-21",
+            "tgl_ukur_selesai": "2026-10-21",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-3-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 2,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-3-stage-2",
+              "stage": "2",
+              "target": 20,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-3-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 5,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-3-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-3-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-4",
+        "cells": [
+          "QA-PROD-004",
+          "qa-4",
+          "Massa",
+          "2026-10-02",
+          "",
+          "Alat diserahkan ke pelanggan",
+          "Lengkap",
+          "Tepat Waktu",
+          2,
+          2,
+          "66494",
+          "Lebih Cepat",
+          20,
+          1,
+          "66652",
+          "Terlambat",
+          2,
+          9,
+          "66763",
+          "Terlambat",
+          1,
+          2,
+          "66764",
+          "Terlambat",
+          1,
+          2,
+          "66805",
+          "2026-10-05",
+          "2026-10-12",
+          "2026-10-13",
+          "2026-10-15",
+          "2026-10-15",
+          "2026-10-15",
+          "2026-10-27",
+          "2026-10-15",
+          "2026-10-27",
+          "2026-10-28",
+          "2026-10-29",
+          "2026-11-16",
+          "2026-11-02",
+          "2026-11-02",
+          "Penyeliaan; Kalab; Direktur",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-4",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-4",
+          "order": "QA-PROD-004",
+          "registered": "2026-10-02",
+          "statusCode": "16",
+          "sourceStatus": "Alat diserahkan ke pelanggan",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-10-15",
+            "tgl_keluar_lab": "2026-11-02",
+            "tgl_konfirmasi_pendaftaran": "2026-10-05",
+            "tgl_laporan_selesai": "2026-10-15",
+            "tgl_pengesahan": "2026-10-29",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-28",
+            "tgl_serah_alat": "2026-11-02",
+            "tgl_target_selesai": "2026-11-16",
+            "tgl_terima_lab": "2026-10-13",
+            "tgl_terima_upk": "2026-10-12",
+            "tgl_ukur_mulai": "2026-10-15",
+            "tgl_ukur_selesai": "2026-10-15",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-4-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 2,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-4-stage-2",
+              "stage": "2",
+              "target": 20,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-4-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 9,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-4-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-4-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-5",
+        "cells": [
+          "QA-PROD-005",
+          "qa-5",
+          "Massa",
+          "2026-10-02",
+          "",
+          "Alat diserahkan ke pelanggan",
+          "Lengkap",
+          "Tepat Waktu",
+          2,
+          2,
+          "66493",
+          "Lebih Cepat",
+          20,
+          1,
+          "66695",
+          "Terlambat",
+          2,
+          6,
+          "66771",
+          "Terlambat",
+          1,
+          2,
+          "66772",
+          "Tepat Waktu",
+          1,
+          1,
+          "66792",
+          "2026-10-05",
+          "2026-10-12",
+          "2026-10-13",
+          "2026-10-20",
+          "2026-10-20",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-28",
+          "2026-10-28",
+          "2026-11-16",
+          "2026-11-02",
+          "2026-11-02",
+          "Penyeliaan; Kalab",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-5",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-5",
+          "order": "QA-PROD-005",
+          "registered": "2026-10-02",
+          "statusCode": "16",
+          "sourceStatus": "Alat diserahkan ke pelanggan",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-10-20",
+            "tgl_keluar_lab": "2026-11-02",
+            "tgl_konfirmasi_pendaftaran": "2026-10-05",
+            "tgl_laporan_selesai": "2026-10-20",
+            "tgl_pengesahan": "2026-10-28",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-28",
+            "tgl_serah_alat": "2026-11-02",
+            "tgl_target_selesai": "2026-11-16",
+            "tgl_terima_lab": "2026-10-13",
+            "tgl_terima_upk": "2026-10-12",
+            "tgl_ukur_mulai": "2026-10-20",
+            "tgl_ukur_selesai": "2026-10-20",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-5-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 2,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-5-stage-2",
+              "stage": "2",
+              "target": 20,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-5-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 6,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-5-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-5-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-6",
+        "cells": [
+          "QA-PROD-006",
+          "qa-6",
+          "Massa",
+          "2026-09-24",
+          "",
+          "Laporan disahkan direktur",
+          "Lengkap",
+          "Tepat Waktu",
+          2,
+          2,
+          "66409",
+          "Lebih Cepat",
+          9,
+          4,
+          "66647",
+          "Terlambat",
+          2,
+          6,
+          "66765",
+          "Terlambat",
+          1,
+          2,
+          "66766",
+          "Terlambat",
+          1,
+          2,
+          "66806",
+          "2026-09-25",
+          "2026-10-05",
+          "2026-10-06",
+          "2026-10-15",
+          "2026-10-20",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-20",
+          "2026-10-27",
+          "2026-10-28",
+          "2026-10-29",
+          "2026-10-23",
+          "",
+          "",
+          "Penyeliaan; Kalab; Direktur",
+          "Setelah target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-6",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-6",
+          "order": "QA-PROD-006",
+          "registered": "2026-09-24",
+          "statusCode": "13",
+          "sourceStatus": "Laporan disahkan direktur",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-10-20",
+            "tgl_keluar_lab": "",
+            "tgl_konfirmasi_pendaftaran": "2026-09-25",
+            "tgl_laporan_selesai": "2026-10-20",
+            "tgl_pengesahan": "2026-10-29",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-28",
+            "tgl_serah_alat": "",
+            "tgl_target_selesai": "2026-10-23",
+            "tgl_terima_lab": "2026-10-06",
+            "tgl_terima_upk": "2026-10-05",
+            "tgl_ukur_mulai": "2026-10-15",
+            "tgl_ukur_selesai": "2026-10-20",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-6-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 2,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-6-stage-2",
+              "stage": "2",
+              "target": 9,
+              "realization": 4,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-6-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 6,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-6-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-6-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-7",
+        "cells": [
+          "QA-PROD-007",
+          "qa-7",
+          "Massa",
+          "2026-09-21",
+          "",
+          "Laporan disahkan direktur",
+          "Lengkap",
+          "Tepat Waktu",
+          2,
+          2,
+          "66326",
+          "Lebih Cepat",
+          7,
+          1,
+          "66329",
+          "Terlambat",
+          2,
+          26,
+          "66761",
+          "Tepat Waktu",
+          1,
+          1,
+          "66762",
+          "Terlambat",
+          1,
+          2,
+          "66788",
+          "2026-09-22",
+          "2026-09-22",
+          "2026-09-22",
+          "2026-09-22",
+          "2026-09-22",
+          "2026-09-22",
+          "2026-10-27",
+          "2026-09-22",
+          "2026-10-27",
+          "2026-10-27",
+          "2026-10-28",
+          "2026-10-07",
+          "",
+          "",
+          "Penyeliaan; Direktur",
+          "Setelah target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-7",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-7",
+          "order": "QA-PROD-007",
+          "registered": "2026-09-21",
+          "statusCode": "13",
+          "sourceStatus": "Laporan disahkan direktur",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "2026-09-22",
+            "tgl_keluar_lab": "",
+            "tgl_konfirmasi_pendaftaran": "2026-09-22",
+            "tgl_laporan_selesai": "2026-09-22",
+            "tgl_pengesahan": "2026-10-28",
+            "tgl_penyeliaan": "2026-10-27",
+            "tgl_persetujuan": "2026-10-27",
+            "tgl_serah_alat": "",
+            "tgl_target_selesai": "2026-10-07",
+            "tgl_terima_lab": "2026-09-22",
+            "tgl_terima_upk": "2026-09-22",
+            "tgl_ukur_mulai": "2026-09-22",
+            "tgl_ukur_selesai": "2026-09-22",
+            "tgl_verifikasi": "2026-10-27"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-7-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 2,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-7-stage-2",
+              "stage": "2",
+              "target": 7,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-7-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 26,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-7-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-7-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 2,
+              "status": "Terlambat"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-8",
+        "cells": [
+          "QA-PROD-008",
+          "qa-8",
+          "Massa",
+          "2026-09-15",
+          "",
+          "Laporan disahkan direktur",
+          "Lengkap",
+          "Lebih Cepat",
+          2,
+          1,
+          "66335",
+          "Lebih Cepat",
+          7,
+          1,
+          "66348",
+          "Terlambat",
+          2,
+          4,
+          "66349",
+          "Tepat Waktu",
+          1,
+          1,
+          "66336",
+          "Tepat Waktu",
+          1,
+          1,
+          "66337",
+          "2026-09-15",
+          "2026-09-15",
+          "2026-09-15",
+          "2026-09-16",
+          "2026-09-16",
+          "2026-09-16",
+          "2026-09-21",
+          "",
+          "2026-09-21",
+          "2026-09-21",
+          "2026-09-21",
+          "2026-09-30",
+          "",
+          "",
+          "Penyeliaan",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-8",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-8",
+          "order": "QA-PROD-008",
+          "registered": "2026-09-15",
+          "statusCode": "13",
+          "sourceStatus": "Laporan disahkan direktur",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "",
+            "tgl_keluar_lab": "",
+            "tgl_konfirmasi_pendaftaran": "2026-09-15",
+            "tgl_laporan_selesai": "2026-09-16",
+            "tgl_pengesahan": "2026-09-21",
+            "tgl_penyeliaan": "2026-09-21",
+            "tgl_persetujuan": "2026-09-21",
+            "tgl_serah_alat": "",
+            "tgl_target_selesai": "2026-09-30",
+            "tgl_terima_lab": "2026-09-15",
+            "tgl_terima_upk": "2026-09-15",
+            "tgl_ukur_mulai": "2026-09-16",
+            "tgl_ukur_selesai": "2026-09-16",
+            "tgl_verifikasi": "2026-09-21"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-8-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-8-stage-2",
+              "stage": "2",
+              "target": 7,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-8-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 4,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-8-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-8-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-9",
+        "cells": [
+          "QA-PROD-009",
+          "qa-9",
+          "Massa",
+          "2026-09-15",
+          "",
+          "Laporan disahkan direktur",
+          "Lengkap",
+          "Lebih Cepat",
+          2,
+          1,
+          "66280",
+          "Lebih Cepat",
+          7,
+          3,
+          "66862",
+          "Terlambat",
+          2,
+          3,
+          "66863",
+          "Tepat Waktu",
+          1,
+          1,
+          "66281",
+          "Tepat Waktu",
+          1,
+          1,
+          "66282",
+          "2026-09-15",
+          "2026-09-15",
+          "2026-09-15",
+          "2026-09-15",
+          "2026-09-17",
+          "2026-09-17",
+          "2026-09-21",
+          "",
+          "2026-09-21",
+          "2026-09-21",
+          "2026-09-21",
+          "2026-09-30",
+          "",
+          "",
+          "Penyeliaan",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-9",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-9",
+          "order": "QA-PROD-009",
+          "registered": "2026-09-15",
+          "statusCode": "13",
+          "sourceStatus": "Laporan disahkan direktur",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "",
+            "tgl_keluar_lab": "",
+            "tgl_konfirmasi_pendaftaran": "2026-09-15",
+            "tgl_laporan_selesai": "2026-09-17",
+            "tgl_pengesahan": "2026-09-21",
+            "tgl_penyeliaan": "2026-09-21",
+            "tgl_persetujuan": "2026-09-21",
+            "tgl_serah_alat": "",
+            "tgl_target_selesai": "2026-09-30",
+            "tgl_terima_lab": "2026-09-15",
+            "tgl_terima_upk": "2026-09-15",
+            "tgl_ukur_mulai": "2026-09-15",
+            "tgl_ukur_selesai": "2026-09-17",
+            "tgl_verifikasi": "2026-09-21"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-9-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 1,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-9-stage-2",
+              "stage": "2",
+              "target": 7,
+              "realization": 3,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-9-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 3,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-9-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-9-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 1,
+              "status": "Tepat Waktu"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      },
+      {
+        "id": "qa-production-10",
+        "cells": [
+          "QA-PROD-010",
+          "qa-10",
+          "Massa",
+          "2026-07-07",
+          "",
+          "Alat diserahkan ke pelanggan",
+          "Lengkap",
+          "Tepat Waktu",
+          2,
+          2,
+          "27654",
+          "Lebih Cepat",
+          18,
+          6,
+          "27658",
+          "Terlambat",
+          2,
+          5,
+          "27655",
+          "Lebih Cepat",
+          1,
+          0,
+          "27656",
+          "Lebih Cepat",
+          1,
+          0,
+          "27657",
+          "2026-07-09",
+          "2026-07-30",
+          "2026-07-30",
+          "2026-08-04",
+          "2026-08-10",
+          "2026-08-11",
+          "2026-08-18",
+          "",
+          "2026-08-18",
+          "2026-08-18",
+          "2026-08-18",
+          "2026-08-31",
+          "2026-08-31",
+          "",
+          "Penyeliaan",
+          "Sesuai target akhir",
+          0,
+          ""
+        ],
+        "details": [],
+        "sourceTable": "kalibrasi",
+        "sourceId": "qa-10",
+        "serviceStandards": {
+          "laboratory": "Massa",
+          "laboratoryCode": "SNSU-MASSA",
+          "sourceId": "qa-10",
+          "order": "QA-PROD-010",
+          "registered": "2026-07-07",
+          "statusCode": "16",
+          "sourceStatus": "Alat diserahkan ke pelanggan",
+          "certificate": "",
+          "applicationId": "",
+          "milestones": {
+            "tgl_draft_sertifikat": "",
+            "tgl_keluar_lab": "2026-08-31",
+            "tgl_konfirmasi_pendaftaran": "2026-07-09",
+            "tgl_laporan_selesai": "2026-08-11",
+            "tgl_pengesahan": "2026-08-18",
+            "tgl_penyeliaan": "2026-08-18",
+            "tgl_persetujuan": "2026-08-18",
+            "tgl_serah_alat": "",
+            "tgl_target_selesai": "2026-08-31",
+            "tgl_terima_lab": "2026-07-30",
+            "tgl_terima_upk": "2026-07-30",
+            "tgl_ukur_mulai": "2026-08-04",
+            "tgl_ukur_selesai": "2026-08-10",
+            "tgl_verifikasi": "2026-08-18"
+          },
+          "monitoring": [
+            {
+              "sourceId": "qa-10-stage-1",
+              "stage": "1",
+              "target": 2,
+              "realization": 2,
+              "status": "Tepat Waktu"
+            },
+            {
+              "sourceId": "qa-10-stage-2",
+              "stage": "2",
+              "target": 18,
+              "realization": 6,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-10-stage-3",
+              "stage": "3",
+              "target": 2,
+              "realization": 5,
+              "status": "Terlambat"
+            },
+            {
+              "sourceId": "qa-10-stage-4",
+              "stage": "4",
+              "target": 1,
+              "realization": 0,
+              "status": "Lebih Cepat"
+            },
+            {
+              "sourceId": "qa-10-stage-5",
+              "stage": "5",
+              "target": 1,
+              "realization": 0,
+              "status": "Lebih Cepat"
+            }
+          ],
+          "hasCertificate": true,
+          "targetChanges": []
+        }
+      }
+    ],
+    "total": 80,
+    "sourceTotal": 80,
+    "page": 1,
+    "pageSize": 10,
+    "undated": 0,
+    "metrics": [
+      {
+        "label": "Order sesuai filter",
+        "value": 80
+      },
+      {
+        "label": "Memiliki tahap terlambat",
+        "value": 80
+      },
+      {
+        "label": "Memiliki perubahan target",
+        "value": 28
+      }
+    ],
+    "chart": {
+      "title": "Monitoring tahap layanan · MRB · SPARTA · Bidang",
+      "group": "Bidang",
+      "groupLabel": "Bidang",
+      "valueLabel": "Jumlah order",
+      "type": "bar",
+      "currency": false,
+      "points": [
+        {
+          "label": "Massa",
+          "value": 80,
+          "color": "056992"
+        }
+      ]
+    },
+    "nativeChartType": "bar",
+    "presentations": [
+      {
+        "value": "bar",
+        "label": "Batang horizontal"
+      },
+      {
+        "value": "column",
+        "label": "Kolom"
+      },
+      {
+        "value": "pie",
+        "label": "Pie"
+      },
+      {
+        "value": "doughnut",
+        "label": "Donat"
+      }
+    ],
+    "groups": [
+      "Bidang",
+      "Hasil target akhir",
+      "Kelengkapan monitoring review",
+      "Status SPARTA",
+      "Bulan",
+      "Status Respons pendaftaran",
+      "Status Pelaksanaan kalibrasi",
+      "Status Penyeliaan",
+      "Status Kalab",
+      "Status Direktur",
+      "Jenis Order"
+    ],
+    "period": {
+      "label": "Tahun pendaftaran 2026",
+      "basis": "Tanggal pendaftaran SPARTA; target, realisasi dan status monitoring pada publikasi aktif. Cutoff bisnis belum terverifikasi.",
+      "years": [
+        "2026"
+      ],
+      "firstDate": "2026-01-05",
+      "lastDate": "2026-10-08"
+    },
+    "sourceLabel": "Snapshot QA dari kondisi production; identitas dan alasan disamarkan",
+    "facets": [],
+    "numericFilters": []
+  }
+}

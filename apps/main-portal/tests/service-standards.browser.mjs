@@ -9,6 +9,7 @@ if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled Git
 const appURL = "http://127.0.0.1:3402", apiURL = "http://127.0.0.1:8080", evidence = "service-standards-browser-evidence";
 const fixture = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standards-massa-pilot.json", "utf8"));
 const history = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standard-target-history-pilot.json", "utf8"));
+const productionFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-presentation.json", "utf8"));
 for (const order of fixture.orders) {
   order.order = "CI-" + order.sourceId;
   order.sourceStatus = "Status sumber uji";
@@ -18,8 +19,13 @@ for (const order of fixture.orders) {
 const labels = ["Respons pendaftaran", "Pelaksanaan kalibrasi", "Penyeliaan", "Kalab", "Direktur"];
 const labs = [{ id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", field: "massa", name: "Laboratorium SNSU Massa" }, { id: "10000000-0000-4000-8000-000000000003", code: "SNSU-PANJANG", field: "panjang", name: "Laboratorium SNSU Panjang" }];
 const calls = [], errors = [];
-let failStandards = false, unpublished = false, longSubscope = false;
+let failStandards = false, unpublished = false, longSubscope = false, productionSnapshot = false;
 function result(q) {
+  if (productionSnapshot) {
+    const data = structuredClone(productionFixture.response);
+    data.chart.type = q.get("presentation") || data.nativeChartType;
+    return data;
+  }
   const final = order => !order.milestones.tgl_pengesahan || !order.milestones.tgl_target_selesai ? "Belum dapat dinilai" : order.milestones.tgl_pengesahan > order.milestones.tgl_target_selesai ? "Setelah target akhir" : "Sesuai target akhir";
   const panjang = { ...fixture.orders.find(order => order.sourceId === "24270"), sourceId: "990001", laboratory: "Panjang" };
   const pool = q.get("field") === "biologi" ? [] : q.get("field") === "panjang" ? [panjang] : q.get("metric") === "service-standards" && !q.get("field") ? [...fixture.orders, panjang] : fixture.orders;
@@ -51,9 +57,11 @@ function result(q) {
   const size = Number(q.get("pageSize") || 10), page = Number(q.get("page") || 1), group = q.get("group") || "Kelengkapan monitoring review";
   return { title: "Standar Layanan · Massa · SPARTA", sourceLabel: "Sumber pilot tanpa identitas pribadi", dateLabel: "Tanggal Daftar",
     columns, records: records.slice((page - 1) * size, page * size), total: records.length, sourceTotal: records.length, page, pageSize: size,
-    groups: ["Bidang", "Kelengkapan monitoring review", ...labels.map(label => "Status " + label)], facets: [], numericFilters: [], metrics: [],
+    groups: ["Bidang", "Kelengkapan monitoring review", ...labels.map(label => "Status " + label)], facets: [], numericFilters: [],
+    metrics: [{ label: "Order sesuai filter", value: selected.length }, { label: "Memiliki tahap terlambat", value: selected.filter(order => order.monitoring.some(item => item.status === "Terlambat")).length }, { label: "Memiliki perubahan target", value: selected.filter(order => order.targetChanges.length > 0).length }],
+    nativeChartType: "bar", presentations: productionFixture.response.presentations,
     period: { label: "Tahun pendaftaran " + (q.get("year") || "2026"), basis: "Tanggal daftar V2", years: ["2025", "2026"] },
-    chart: { title: "Monitoring review", group, groupLabel: group, type: "bar", currency: false, valueLabel: "Order V2", points: records.length ? [{ label: "Monitoring", value: records.length }] : [] },
+    chart: { title: "Monitoring review", group, groupLabel: group, type: q.get("presentation") || "bar", currency: false, valueLabel: "Order V2", points: records.length ? [{ label: "Monitoring", value: records.length }] : [] },
     serviceStandardReview: { source: unpublished ? null : { ...fixture.source, publicationId: "ci-published-v2", revision: 1, declaredSourceDate: "" },
       cohort: q.get("cohort") || "pilot", orders: records.length,
       completeReview: selected.filter(order => ["3", "4", "5"].every(id => order.monitoring.some(item => item.stage === id))).length,
@@ -265,6 +273,51 @@ try {
   assert.ok(await longScope.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await longScope.screenshot({ path: evidence + "/tat-long-scope-390.png", fullPage: true, animations: "disabled" });
   longSubscope = false;
+  productionSnapshot = true;
+  const productionRoute = productionFixture.route;
+  for (const width of [1440, 390]) {
+    const production = await open(width, "", productionRoute);
+    const summary = production.locator('[aria-label="Ringkasan hasil filter"]');
+    await production.waitForFunction(() => document.querySelector('[aria-label="Ringkasan hasil filter"] strong')?.textContent === "80");
+    assert.deepEqual(await summary.locator('article').allTextContents(), ["Order sesuai filter80", "Memiliki tahap terlambat80", "Memiliki perubahan target28"]);
+    assert.equal(await production.getByRole("table").locator("tbody tr").count(), 10);
+    if (width === 390) {
+      const boxes = await summary.locator('article').evaluateAll(nodes => nodes.map(node => { const rect = node.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width }; }));
+      assert.ok(boxes.every(box => Math.abs(box.x - boxes[0].x) < 1 && Math.abs(box.width - boxes[0].width) < 1));
+      assert.ok(boxes[1].y > boxes[0].y && boxes[2].y > boxes[1].y, "All three production metrics must form complete rows, not a 2+1 grid");
+    }
+    assert.ok(await production.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await production.screenshot({ path: evidence + `/tat-production-default-${width}.png`, fullPage: true, animations: "disabled" });
+    if (width === 390) {
+      const shapes = production.getByRole("button", { name: /^Bentuk grafik / });
+      for (const option of productionFixture.response.presentations) {
+        await shapes.click();
+        const requested = production.waitForResponse(response => response.url().includes('/api/table-view?') && new URL(response.url()).searchParams.get('presentation') === option.value && response.status() === 200);
+        await production.getByRole("option", { name: option.label, exact: true }).click();
+        await requested;
+        await production.waitForFunction(() => !document.querySelector('[aria-label="Ringkasan hasil filter"]')?.closest('[aria-busy="true"]') && document.querySelector('[role="table"]')?.closest('[aria-busy]')?.getAttribute('aria-busy') === 'false');
+        await production.getByRole("button", { name: "Bentuk grafik " + option.label, exact: true }).waitFor();
+        assert.deepEqual(await summary.locator('strong').allTextContents(), ["80", "80", "28"]);
+        assert.ok(await production.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (option.value !== "bar") {
+          const clipped = await production.locator('[class*="chartContent"]').evaluateAll(nodes => nodes.some(node => node.scrollHeight > node.clientHeight + 1));
+          assert.equal(clipped, false, `${option.label} must render fully without a clipped chart viewport`);
+        }
+        if (["column", "doughnut"].includes(option.value)) {
+          const readable = await production.locator('[data-responsive-standard-chart] svg text').evaluateAll(nodes => nodes.every(node => parseFloat(getComputedStyle(node).fontSize) * Math.abs(node.getScreenCTM().a) >= 11.9));
+          assert.equal(readable, true, `${option.label} labels must retain native readable sizing`);
+        }
+        if (option.value === "bar") await production.locator('[data-chart-category="Massa"]').waitFor();
+        await production.screenshot({ path: evidence + `/tat-production-${option.value}-390.png`, fullPage: true, animations: "disabled" });
+      }
+      await shapes.focus();
+      await production.keyboard.press("ArrowDown");
+      await production.getByRole("listbox", { name: "Bentuk grafik", exact: true }).waitFor();
+      await production.keyboard.press("Escape");
+      assert.equal(await shapes.evaluate(node => node === document.activeElement), true);
+    }
+  }
+  productionSnapshot = false;
   for (const [field, total] of [["", "28"], ["panjang", "1"]]) {
     const other = await open(1440, "", "/services/turnaround-time?year=2026&cohort=year" + (field ? "&lab=" + field : ""));
     await other.waitForFunction(total => document.querySelector('[data-stage-delay-summary]')?.getAttribute('data-stage-delay-summary') === total, total);

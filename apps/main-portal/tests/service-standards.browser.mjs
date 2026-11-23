@@ -377,9 +377,12 @@ try {
       await overview.getByText(/Tahun pendaftaran 2026.*Snapshot SPARTA/).waitFor();
       assert.equal(await overview.locator('[data-chart="v2-stage-delays"] details li').count(), 5);
       await overview.screenshot({path:evidence + "/tat-reference-coverage-390.png",fullPage:true,animations:"disabled"});
-      await overview.locator('[data-chart="postponed-executors"] [data-chart-category]').first().click();
+      const executor = overview.locator('[data-chart="postponed-executors"] [data-chart-category]').first();
+      assert.equal(await executor.getAttribute("aria-pressed"), "false");
+      await executor.click();
       await overview.getByText("Monitoring belum mendukung pilihan pengunduran atau pelaksana ini.",{exact:false}).waitFor();
       assert.equal(JSON.parse(new URL(overview.url()).searchParams.get("explore")).person, expected.postponementExecutors[0].id);
+      assert.equal(await overview.locator('[data-chart="postponed-executors"] [data-chart-category]').first().getAttribute("aria-pressed"), "true");
     }
   }
   overviewSnapshot = false;

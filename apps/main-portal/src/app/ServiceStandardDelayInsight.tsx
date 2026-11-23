@@ -48,6 +48,7 @@ export default function ServiceStandardDelayInsight({ year, lab, blocked }: { ye
                 : <>
                   <Diagram chart={chart} onPoint={label => { const stage = review.stages.find(item => item.label === label); if (stage) router.push(href(stage.id)); }} />
                   <p className={styles.note}><strong>{review.delay ? count(review.delay.lateOrders) : "—"} order</strong> memiliki tahap terlambat dari {count(review.orders)} order. Satu order dapat muncul pada beberapa tahap.</p>
+                  <p className={styles.note}>{cohort === "pilot" ? "Periode pilot terbaru" : year === "0" ? "Seluruh tahun pendaftaran" : `Tahun pendaftaran ${year}`} · Snapshot SPARTA.</p>
                   <details className={styles.coverage}><summary>Cakupan monitoring</summary>
                     <p>{scope} · {cohort === "pilot" ? "Periode pilot terbaru" : year === "0" ? "Seluruh tahun pendaftaran" : `Tahun pendaftaran ${year}`} · Snapshot SPARTA. Tanda – berarti monitoring belum tercatat.</p>
                     <ul>{review.stages.map(stage => <li key={stage.id}>{stage.label}: {count(stage.covered)} dinilai · {count(stage.missing)} belum tercatat{stage.other ? ` · ${count(stage.other)} status lain` : ""}.</li>)}</ul>

@@ -200,6 +200,10 @@ try {
     await page.waitForURL(/chart=standards-delays/);
     assert.equal(new URL(page.url()).searchParams.get("lateStage"), "3");
     await page.getByRole("table").waitFor();
+    if (width === 390) {
+      const rowHeights = await page.getByRole("table").locator("tbody tr").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+      assert.ok(rowHeights.every(height => height < 240), "Mobile TAT records must stay compact without hiding values");
+    }
     await page.screenshot({ path: evidence + `/tat-table-${width}.png`, fullPage: true, animations: "disabled" });
     await page.getByRole("searchbox", { name: "Cari di semua kolom dan rincian", exact: true }).fill("24270");
     const openRow = page.getByRole("button", { name: /Rincian CI-24270/ });
@@ -211,7 +215,7 @@ try {
     await drawer.getByText("Target mundur", { exact: true }).waitFor();
     await drawer.getByText("Alasan sumber uji <script> tidak dijalankan", { exact: true }).waitFor();
     await page.screenshot({ path: evidence + `/tat-record-${width}.png`, animations: "disabled" });
-    await drawer.getByRole("heading", { name: "Perubahan target dan alasan", exact: true }).scrollIntoViewIfNeeded();
+    await drawer.evaluate(node => { const heading = [...node.querySelectorAll("h3")].find(item => item.textContent === "Perubahan target dan alasan"); node.scrollTop += heading.getBoundingClientRect().top - node.getBoundingClientRect().top - 110; });
     await page.screenshot({ path: evidence + `/tat-history-${width}.png`, animations: "disabled" });
     await drawer.getByRole("button", { name: "Tutup rincian baris", exact: true }).focus();
     await page.keyboard.press("Tab");

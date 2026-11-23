@@ -12,7 +12,7 @@ import { emptyPostponementSelection, hasPostponementSelection, postponementFilte
 import { insightNumber as count } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import InsightWidget from "./InsightWidget";
-import { Diagram, type Chart } from "./RecordTable";
+import OverviewBars from "./OverviewBars";
 import shared from "./analysis-detail.module.css";
 import ServiceStandardDelayInsight from "./ServiceStandardDelayInsight";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
@@ -72,8 +72,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   const hasMonitoring = page.charts.some(option => option.source.metric === "service-standards");
   const peopleTitle = "Pengunduran menurut pelaksana · " + (year === "0" ? "Semua tahun" : year);
   const personLabel = (person: PostponementPersonCount) => people.filter(item => item.name === person.name).length > 1 ? `${person.name} (ID ${person.id})` : person.name;
-  const peopleChart: Chart = { title: peopleTitle, group: "Pelaksana", groupLabel: "Pelaksana", valueLabel: "Kejadian", type: "bar", currency: false,
-    points: visiblePeople.map(person => ({ label: personLabel(person), value: person.events })) };
+  const peoplePoints = visiblePeople.map(person => ({ id: person.id, label: personLabel(person), value: person.events }));
   const yearFilter = !unifiedYear && <label className={styles.yearFilter}>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>;
   const personFilter = <label className={styles.personFilter}>Pelaksana<select aria-label="Pelaksana individu" value={applied.person} disabled={!review} onChange={event => choose({ ...applied, person: event.target.value, executor: "", name: "" })}><option value="">Semua pelaksana</option>{peopleOptions.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}{applied.person && applied.person !== unrecordedExecutor && !selectedPerson && <option value={applied.person}>ID {applied.person}</option>}<option value={unrecordedExecutor}>Identitas belum tersedia</option></select></label>;
   return <section className={styles.explorer} data-tat-executive="widgets" aria-label="Insight pengunduran target layanan">
@@ -91,7 +90,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
       {hasMonitoring && <ServiceStandardDelayInsight key={queryString} year={year} lab={lab}
         blocked={hasPostponementSelection(applied) ? "Monitoring belum mendukung pilihan pengunduran atau pelaksana ini." : context.customerType ? "Monitoring belum mendukung filter pelanggan ini." : ""} />}
       <InsightWidget title={peopleTitle} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>
-        {people.length ? <><Diagram chart={peopleChart} selection={selectedPerson ? { category: personLabel(selectedPerson) } : null} onPoint={label => { const person = visiblePeople.find(item => personLabel(item) === label); if (person) choose({ ...applied, person: applied.person === person.id ? "" : person.id, executor: "", name: "" }); }} />
+        {people.length ? <><OverviewBars title={peopleTitle} points={peoplePoints} selected={applied.person} onChoose={id => choose({ ...applied, person: applied.person === id ? "" : id, executor: "", name: "" })} />
           <div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div>
         </> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}
         {review && <><p className={styles.note} data-target-history-summary={review.events}><strong>{count(review.events)} kejadian</strong> pada {count(review.instruments)} entri alat; {count(review.repeatedInstruments)} entri berulang. Menurut tahun perubahan{year === "0" ? " (semua tahun)" : ` ${year}`}.</p>

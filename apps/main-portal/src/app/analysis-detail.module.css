@@ -71,9 +71,12 @@
 .cardNote summary:focus-visible{outline:2px solid #168fdb;outline-offset:3px}
 .reasonCard .barList{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
 .barList{display:grid;gap:10px;padding-top:4px}
-.barList>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) max(50px,var(--bar-value-width,6ch));gap:12px;align-items:center;font-size:12px;line-height:1.4}
+.barList>div,.barList>button{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) max(50px,var(--bar-value-width,6ch));gap:12px;align-items:center;font-size:12px;line-height:1.4}
 .barList>div>span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.barList>div>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
+.barList>div>div,.barList>button>div{height:18px;background:#edf5fa;border-radius:3px;overflow:hidden}
+.barList>button{width:100%;min-height:32px;padding:0;border:0;background:none;font-family:inherit;color:inherit;text-align:left;cursor:pointer}
+.barList>button>span{overflow-wrap:anywhere}
+.barList>button:hover,.barList>button[aria-pressed=true]{background:#f5f9fc}
 .barList i{display:block;height:100%;border-radius:3px}
 .barList strong{text-align:right;white-space:nowrap;font-weight:600}
 .backlogMetrics{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 12px}

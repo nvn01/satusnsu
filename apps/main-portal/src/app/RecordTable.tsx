@@ -265,7 +265,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
 function HorizontalBar({ label, category, series, value, width, color, onPoint, selection }: { label: string; category: string; series?: string; value: string; width: number; color: string; onPoint?: (category: string, series?: string) => void; selection?: ChartSelection | null }) {
   const content = <><span className={styles.barLabel}>{label}</span><span className={styles.barTrack} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, width))}%`, background: color }} /></span><strong className={styles.barValue}>{value}</strong></>;
   const state = { "data-chart-category": category, "data-chart-series": series, "data-selected": selection ? selection.category === category && (!selection.series || !series || selection.series === series) : undefined };
-  return onPoint ? <button type="button" className={styles.horizontalBar} {...state} aria-pressed={selection === undefined ? undefined : !!selection && selection.category === category && (!selection.series || !series || selection.series === series)} aria-label={`${category}${series ? `, ${series}` : ""}: ${value}`} onClick={event => { event.stopPropagation(); onPoint(category, series); }}>{content}</button> : <div className={styles.horizontalBar} {...state}>{content}</div>;
+  return onPoint ? <button type="button" className={styles.horizontalBar} {...state} aria-label={`${category}${series ? `, ${series}` : ""}: ${value}`} onClick={event => { event.stopPropagation(); onPoint(category, series); }}>{content}</button> : <div className={styles.horizontalBar} {...state}>{content}</div>;
 }
 
 function downloadBlob(blob: Blob, filename: string) {

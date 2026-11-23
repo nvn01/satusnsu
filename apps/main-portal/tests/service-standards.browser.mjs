@@ -369,7 +369,7 @@ try {
     if (width === 1440) assert.ok(Math.abs(geometry[0].width - geometry[1].width) < 1 && Math.abs(geometry[0].height - geometry[1].height) < 1);
     else assert.ok(geometry[1].y > geometry[0].y);
     assert.ok(await overview.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    const namesFit = await overview.locator('[data-chart="postponed-executors"] [class*="barLabel"]').evaluateAll(nodes => nodes.every(node => node.scrollHeight <= node.clientHeight + 1 && getComputedStyle(node).webkitLineClamp === "none"));
+    const namesFit = await overview.locator('[data-chart="postponed-executors"] [data-chart-category]>span').evaluateAll(nodes => nodes.every(node => node.scrollHeight <= node.clientHeight + 1 && getComputedStyle(node).webkitLineClamp === "none"));
     assert.equal(namesFit, true, "Long executor names wrap without being clipped");
     await overview.screenshot({path:evidence + `/tat-reference-${field || "mrb"}-${width}.png`,fullPage:true,animations:"disabled"});
     if (field === "massa" && width === 390) {
@@ -389,12 +389,12 @@ try {
   zeroLate = true;
   const zero = await open(390);
   await loaded(zero);
-  assert.ok((await zero.locator('[data-chart="v2-stage-delays"] [class*="barValue"]').allTextContents()).every(value => value === "0"));
+  assert.ok((await zero.locator('[data-chart="v2-stage-delays"] [data-chart-category]>strong').allTextContents()).every(value => value === "0"));
   zeroLate = false;
   missingMonitoring = true;
   const missing = await open(390);
   await loaded(missing);
-  assert.ok((await missing.locator('[data-chart="v2-stage-delays"] [class*="barValue"]').allTextContents()).every(value => value === "–"));
+  assert.ok((await missing.locator('[data-chart="v2-stage-delays"] [data-chart-category]>strong').allTextContents()).every(value => value === "–"));
   assert.equal(await missing.locator('[data-chart="v2-stage-delays"] button[data-chart-category]').count(),0);
   missingMonitoring = false;
 

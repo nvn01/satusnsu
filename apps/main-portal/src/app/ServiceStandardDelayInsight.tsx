@@ -8,7 +8,7 @@ import { withServiceContext } from "../lib/service-subscopes";
 import { mrbLaboratories } from "../lib/analysis-pages";
 import { serviceStandardHref, type ServiceStandardReview } from "../lib/service-standards";
 import InsightWidget from "./InsightWidget";
-import { Diagram, type Chart } from "./RecordTable";
+import OverviewBars from "./OverviewBars";
 import styles from "./service-standard-delay-insight.module.css";
 
 export default function ServiceStandardDelayInsight({ year, lab, blocked }: { year: string; lab: string; blocked: string }) {
@@ -36,8 +36,7 @@ export default function ServiceStandardDelayInsight({ year, lab, blocked }: { ye
   const href = (stage?: string) => withServiceContext(serviceStandardHref(year, cohort, stage, lab), context);
   const scope = lab ? mrbLaboratories.find(item => item.field === lab)?.label || lab : "Seluruh lab MRB";
   const title = "Tahap yang melewati target · " + (year === "0" ? "Semua tahun" : year);
-  const chart: Chart = { title, group: "Tahap", groupLabel: "Tahap", valueLabel: "Order terlambat", type: "bar", currency: false,
-    points: review?.stages.map(stage => ({ label: stage.label, value: stage.late, missing: stage.covered === 0 })) || [] };
+  const points = review?.stages.map(stage => ({ id: stage.id, label: stage.label, value: stage.late, missing: stage.covered === 0 })) || [];
   return <InsightWidget title={title} chart="v2-stage-delays" href={href()} interactive>
     <div className={styles.content} data-stage-delay-summary={!blocked && review?.source ? review.orders : undefined}>
       {blocked ? <p className={styles.empty} role="status">{blocked}<span>Grafik perubahan target tetap mengikuti pilihan aktif.</span></p>
@@ -46,7 +45,7 @@ export default function ServiceStandardDelayInsight({ year, lab, blocked }: { ye
             : !review.source ? <p className={styles.empty} role="status">Belum ada monitoring yang dipublikasikan.</p>
               : !review.orders ? <p className={styles.empty} role="status">Belum tersedia monitoring untuk lab dan periode ini.</p>
                 : <>
-                  <Diagram chart={chart} onPoint={label => { const stage = review.stages.find(item => item.label === label); if (stage) router.push(href(stage.id)); }} />
+                  <OverviewBars title={title} points={points} onChoose={id => router.push(href(id))} />
                   <p className={styles.note}><strong>{review.delay ? count(review.delay.lateOrders) : "—"} order</strong> memiliki tahap terlambat dari {count(review.orders)} order. Satu order dapat muncul pada beberapa tahap.</p>
                   <p className={styles.note}>{cohort === "pilot" ? "Periode pilot terbaru" : year === "0" ? "Seluruh tahun pendaftaran" : `Tahun pendaftaran ${year}`} · Snapshot SPARTA.</p>
                   <details className={styles.coverage}><summary>Cakupan monitoring</summary>

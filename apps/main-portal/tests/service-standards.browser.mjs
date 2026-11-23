@@ -363,7 +363,7 @@ try {
     const cards = overview.locator("[data-insight-widget]");
     assert.equal(await cards.count(), 2);
     assert.equal(await cards.locator("dl").count(), 0, "Overview uses simple charts and notes, without KPI panels");
-    assert.equal(await cards.locator('[class*="horizontalBar"]').count(), 13);
+    assert.equal(await cards.locator('[data-chart-category]').count(), 13);
     const geometry = await cards.evaluateAll(nodes => nodes.map(node => {const r=node.getBoundingClientRect(), heading=node.querySelector("h3"), footer=node.lastElementChild;return {x:r.x,y:r.y,width:r.width,height:r.height,heading:getComputedStyle(heading).fontSize,footer:getComputedStyle(footer).justifyContent,icons:footer.querySelectorAll("svg").length};}));
     assert.ok(geometry.every(card => card.heading === "16px" && card.footer === "center" && card.icons === 2));
     if (width === 1440) assert.ok(Math.abs(geometry[0].width - geometry[1].width) < 1 && Math.abs(geometry[0].height - geometry[1].height) < 1);
@@ -374,7 +374,7 @@ try {
     await overview.screenshot({path:evidence + `/tat-reference-${field || "mrb"}-${width}.png`,fullPage:true,animations:"disabled"});
     if (field === "massa" && width === 390) {
       await overview.getByText("Cakupan monitoring", {exact:true}).click();
-      await overview.getByText(/Tahun pendaftaran 2026.*Snapshot SPARTA/).waitFor();
+      await overview.locator('[data-chart="v2-stage-delays"] details').getByText(/Tahun pendaftaran 2026.*Snapshot SPARTA/).waitFor();
       assert.equal(await overview.locator('[data-chart="v2-stage-delays"] details li').count(), 5);
       await overview.screenshot({path:evidence + "/tat-reference-coverage-390.png",fullPage:true,animations:"disabled"});
       const executor = overview.locator('[data-chart="postponed-executors"] [data-chart-category]').first();

@@ -252,7 +252,7 @@ try {
   await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => control(desktop, "Pelaksana individu").selectOption("8"));
   await desktop.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === "8");
   assert.equal(new URL(desktop.url()).searchParams.get("subscope"), "gaya-torsi");
-  await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => desktop.getByRole("link", { name: /Lihat data/ }).first().click());
+  await apiResponse(desktop, { view: "deadlines", measurement: "torsi", executorId: "8" }, () => desktop.locator('[data-chart="postponed-executors"]').getByRole("link", { name: /Lihat data/ }).click());
   await desktop.waitForURL(url => /^postponed-/.test(url.searchParams.get("chart") || ""));
   await desktop.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
   await desktop.waitForURL(url => !url.searchParams.has("chart"));

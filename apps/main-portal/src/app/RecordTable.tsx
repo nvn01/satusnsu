@@ -483,20 +483,22 @@ export default function RecordTable({ source, initialGroup, initialSelection, ex
   }
   const serviceStandards = source.view === "services" && source.metric === "service-standards";
   const singleStandardPoint = serviceStandards && visibleChart?.type === "bar" && !visibleChart.series?.length && visibleChart.points.length === 1 ? visibleChart.points[0] : undefined;
-  return <div className={`${styles.tableView} ${serviceStandards ? styles.standardsView : ""}`}>
-    <div className={styles.chartToolbar}>
-    {explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
+  const shapeControl = explorable && (data?.presentations?.length ?? 0) > 1 && <ChartShapeSelect value={presentation} options={data?.presentations ?? []} nativeType={maintenanceEstimates ? "bar" : reportedPnbp ? "grouped-column" : data?.nativeChartType ?? data?.chart.type} disabled={disabled} onChange={next => {
       setPresentation(next);
       if (chartSelection) setChartContext(previous => ({ ...(previous ?? data!.chart), type: next || (maintenanceEstimates ? "bar" : data!.nativeChartType || data!.chart.type) }));
       changed(false, chartSelection);
-    }} />}
+    }} />;
+  const chartHeading = visibleChart && <header><span>{singleStandardPoint ? "RINGKASAN HASIL FILTER" : "GRAFIK HASIL FILTER"}</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>;
+  return <div className={`${styles.tableView} ${serviceStandards ? styles.standardsView : ""}`}>
+    <div className={styles.chartToolbar}>
+    {!serviceStandards && shapeControl}
     <div className={styles.insights} aria-label="Ringkasan hasil filter">{data?.metrics.map(metric => {
       const MetricIcon = metric.unit === "IDR" ? Coins : /petugas|pelanggan|pemilik/i.test(metric.label) ? Users : /tanggal/i.test(metric.label) ? CalendarCheck : /order/i.test(metric.label) ? ListOrdered : FileCheck;
       return <article key={metric.label} className={metric.unit === "IDR" ? styles.insightCurrency : undefined}><div className={styles.insightLabel}><MetricIcon size={18} aria-hidden="true" /><span>{metric.label}</span></div><strong>{metric.unit === "IDR" ? money(metric.value) : `${count(metric.value)}${metric.unit ? ` ${metric.unit}` : ""}`}</strong></article>;
     })}</div>
     </div>
     {visibleChart && <section className={`${styles.chartPreview} ${singleStandardPoint ? styles.compactStandardChart : ""}`} aria-labelledby={chartTitleId} aria-busy={loading}>
-      <header><span>{singleStandardPoint ? "RINGKASAN HASIL FILTER" : "GRAFIK HASIL FILTER"}</span><h3 id={chartTitleId}>{visibleChart.title}</h3>{loading && <span className={styles.chartUpdating} role="status">Memperbarui…</span>}</header>
+      {serviceStandards ? <div className={styles.standardsChartHeading}>{chartHeading}{shapeControl && <div className={styles.presentationControl}>{shapeControl}</div>}</div> : chartHeading}
       {singleStandardPoint ? <button type="button" className={styles.singleStandardPoint} aria-label={`${singleStandardPoint.label}: ${count(singleStandardPoint.value)} order. Pilih kelompok`} aria-pressed={chartSelection?.category === singleStandardPoint.label} disabled={disabled} onClick={() => applyChartPoint(singleStandardPoint.label)}><span>{singleStandardPoint.label}</span><strong>{count(singleStandardPoint.value)}<small> order</small></strong><ChevronRight size={16} aria-hidden="true" /></button>
         : <div className={styles.chartContent} data-loading={loading} data-scroll={visibleChart.type === "dot" && visibleChart.points.length > 8 ? "true" : undefined}><Diagram chart={visibleChart} onPoint={applyChartPoint} selection={chartSelection} /></div>}
     </section>}

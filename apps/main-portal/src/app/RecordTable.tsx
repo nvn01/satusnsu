@@ -24,6 +24,7 @@ import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-pe
 import { chartPointSelection } from "../lib/chart-selection";
 import { completeRecordDetails, recordTableColumns, type RecordTableColumn } from "../lib/record-table-layout";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
+import { serviceStandardDate } from "../lib/service-standards";
 
 type Column = RecordTableColumn;
 type Row = RecordRow;
@@ -50,7 +51,7 @@ type Selection = { all: boolean; ids: Set<string> };
 type ExportScope = "all" | "selected";
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 const money = (value: number) => `Rp ${value.toLocaleString("id-ID", { maximumFractionDigits: 0 })}`;
-const dateLabel = (value: string) => value ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T12:00:00`)) : "";
+const dateLabel = (value: string) => value ? serviceStandardDate(value) : "";
 const dayKey = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 const rangeLabel = (range: Range) => range.from && range.to ? `${dateLabel(range.from)} – ${dateLabel(range.to)}` : range.from ? `mulai ${dateLabel(range.from)}` : range.to ? `sampai ${dateLabel(range.to)}` : "semua tanggal";
 const formatCell = (value: string | number | null, column: Column) => {

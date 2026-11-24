@@ -233,14 +233,14 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
 
 function CalendarMemberFields({ member, index, onChange, assets = [], assetLinksEnabled = false }: { member: RecalibrationMember; index: number; onChange: (value: RecalibrationMember) => void; assets?: LabAsset[]; assetLinksEnabled?: boolean }) {
   const sourceFields = <>
-    <label>{assetLinksEnabled ? "Nama pada sumber anggota" : "Nama"}<input required maxLength={500} value={member.name} onInvalid={e => e.currentTarget.closest("details")?.setAttribute("open", "")} onChange={e => onChange({ ...member, name: e.target.value })} /></label>
+    <label>{assetLinksEnabled ? "Nama pada sumber anggota" : "Nama"}<input required maxLength={500} value={member.name} onChange={e => onChange({ ...member, name: e.target.value })} /></label>
     <label>Spesifikasi<input maxLength={2000} value={member.specification || ""} onChange={e => onChange({ ...member, specification: e.target.value })} /></label>
     <label>Merek<input maxLength={2000} value={member.manufacturer || ""} onChange={e => onChange({ ...member, manufacturer: e.target.value })} /></label>
     <label>Nomor seri<input maxLength={2000} value={member.serial || ""} onChange={e => onChange({ ...member, serial: e.target.value })} /></label>
     <label>Interval (tahun)<input type="number" min={1} max={100} value={member.intervalYears || ""} onChange={e => onChange({ ...member, intervalYears: Number(e.target.value) })} /></label>
     <label>NMI / penyedia<input maxLength={2000} value={member.provider || ""} onChange={e => onChange({ ...member, provider: e.target.value })} /></label>
   </>;
-  return <fieldset className={assetLinksEnabled ? `${styles.fields} ${styles.formGrid} ${styles.workFieldset} ${styles.record}` : styles.formGrid}>
+  return <fieldset className={assetLinksEnabled ? `${styles.fields} ${styles.formGrid} ${styles.workFieldset} ${styles.record}` : styles.formGrid} onInvalidCapture={event => (event.target as HTMLElement).closest("details")?.setAttribute("open", "")}>
     <legend>Alat {index + 1}</legend>
     {assetLinksEnabled && <div className={styles.spanAll}><MaintenanceAssetPicker label={"Alat inventaris untuk anggota " + (index + 1)} assets={assets} value={member.assetId || ""} source={member} onChange={assetId => onChange({ ...member, assetId })} /></div>}
     {assetLinksEnabled ? <details className={`${styles.spanAll} ${styles.workSection}`}><summary>Data sumber anggota</summary><div className={styles.formGrid}>{sourceFields}</div></details> : sourceFields}

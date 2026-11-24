@@ -141,6 +141,23 @@ try {
     await sourceDetails.focus(); await page.keyboard.press("Enter");
     assert.equal(await group.getByLabel("Nama pada sumber anggota", { exact: true }).first().inputValue(), originalPlans[1].data.recalibration.members[0].name);
     await sourceDetails.click();
+    await group.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Periksa pemulihan validasi sumber anggota");
+    for (const [label, invalidValue, originalValue] of [
+      ["Nama pada sumber anggota", "", originalPlans[1].data.recalibration.members[0].name],
+      ["Interval (tahun)", "101", String(originalPlans[1].data.recalibration.members[0].intervalYears || "")],
+    ]) {
+      await sourceDetails.click();
+      const input = group.getByLabel(label, { exact: true }).first();
+      await input.fill(invalidValue);
+      await sourceDetails.click();
+      const beforeInvalid = mutations.length;
+      await group.getByRole("button", { name: "Simpan versi", exact: true }).click();
+      assert.equal(mutations.length, beforeInvalid, "Invalid source input cannot create a revision");
+      assert.equal(await input.evaluate(node => node.closest("details").open), true, "Invalid hidden source input reopens its disclosure");
+      assert.equal(await input.evaluate(node => document.activeElement === node), true, "Focus reaches the invalid source input");
+      await input.fill(originalValue);
+      await sourceDetails.click();
+    }
     await group.getByText("Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.", { exact: true }).waitFor();
     assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await group.evaluate(node => { node.scrollTop = 0; });

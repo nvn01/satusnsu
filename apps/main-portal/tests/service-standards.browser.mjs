@@ -4,6 +4,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
+import { productionServiceTimingResult, serviceTimingResult } from "./fixtures/service-timing.mjs";
+import { assertTimingCards } from "./service-timing.browser-helpers.mjs";
 
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
 const appURL = "http://127.0.0.1:3402", apiURL = "http://127.0.0.1:8080", evidence = "service-standards-browser-evidence";
@@ -11,6 +13,7 @@ const fixture = JSON.parse(readFileSync("../../backend/internal/portal/testdata/
 const history = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standard-target-history-pilot.json", "utf8"));
 const productionFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-presentation.json", "utf8"));
 const overviewFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-overview.json", "utf8"));
+const timingProductionFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-timing.json", "utf8"));
 for (const order of fixture.orders) {
   order.order = "CI-" + order.sourceId;
   order.sourceStatus = "Status sumber uji";
@@ -124,6 +127,13 @@ const mock = createServer((request, response) => {
   if (path === "/api/sistu/summary") return send({ laboratories: labs, years: [2025, 2026], subscopes: { options: [{ laboratoryId: labs[0].id, code: "gaya-torsi", name: longSubscope ? "Sublingkup panjang untuk verifikasi tampilan" : "Gaya dan Torsi", measurements: [{ code: "torsi", name: "Torsi" }] }] } });
   if (path === "/api/table-view" || path === "/api/table-view/export") {
     calls.push(Object.fromEntries(q));
+    if (q.get("metric") === "service-timing") {
+      assert.equal(q.get("view"), "services");
+      assert.equal(q.get("group"), q.get("timing") === "duration" ? "Rentang durasi" : "Bidang");
+      assert.equal(q.has("executorId"), false, "Timing observations are not executor assignments");
+      assert.equal(q.has("customerType"), false, "Unsupported origins cannot become timing totals");
+      return send(overviewSnapshot ? productionServiceTimingResult(q, timingProductionFixture) : serviceTimingResult(q));
+    }
     if (q.get("metric") === "backlog-v2") {
       assert.equal(q.get("field"), "massa");
       if (q.has("subscope")) assert.equal(q.get("subscope"), "gaya-torsi");
@@ -199,6 +209,7 @@ try {
   const card = desktop.locator('[data-chart="v2-stage-delays"]');
   assert.equal(await desktop.getByRole("navigation", { name: "Tampilan Turnaround Time", exact: true }).count(), 0);
   assert.equal(await desktop.locator("[data-insight-widget]").count(), 2);
+  await assertTimingCards(desktop, { field: "massa" });
   assert.equal(await desktop.getByText(/Median tambahan target|Median target mundur|Puncak catatan/).count(), 0);
   assert.equal(await desktop.locator("[data-order-delays]").count(), 0);
   assert.equal(await card.locator("[data-chart-category]").count(), 5);
@@ -250,6 +261,7 @@ try {
   await inspectDetail(desktop, 1440);
   const mobile = await open(390);
   await loaded(mobile);
+  await assertTimingCards(mobile, { field: "massa" });
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.screenshot({ path: evidence + "/massa-standards-mobile.png", fullPage: true, animations: "disabled" });
   await inspectDetail(mobile, 390);
@@ -364,6 +376,7 @@ try {
     assert.equal(await cards.count(), 2);
     assert.equal(await cards.locator("dl").count(), 0, "Overview uses simple charts and notes, without KPI panels");
     assert.equal(await cards.locator('[data-chart-category]').count(), 13);
+    await assertTimingCards(overview, { field }, query => productionServiceTimingResult(query, timingProductionFixture));
     const geometry = await cards.evaluateAll(nodes => nodes.map(node => {const r=node.getBoundingClientRect(), heading=node.querySelector("h3"), footer=node.lastElementChild;return {x:r.x,y:r.y,width:r.width,height:r.height,heading:getComputedStyle(heading).fontSize,footer:getComputedStyle(footer).justifyContent,icons:footer.querySelectorAll("svg").length};}));
     assert.ok(geometry.every(card => card.heading === "16px" && card.footer === "center" && card.icons === 2));
     if (width === 1440) assert.ok(Math.abs(geometry[0].width - geometry[1].width) < 1 && Math.abs(geometry[0].height - geometry[1].height) < 1);
@@ -384,9 +397,22 @@ try {
       await overview.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === expected.postponementExecutors[0].id);
       assert.equal(JSON.parse(new URL(overview.url()).searchParams.get("explore")).person, expected.postponementExecutors[0].id);
       await overview.waitForFunction(id => document.querySelector('[data-chart="postponed-executors"] [data-chart-id="' + id + '"]')?.getAttribute('aria-pressed') === 'true', expected.postponementExecutors[0].id);
+      await assertTimingCards(overview, { field }, query => productionServiceTimingResult(query, timingProductionFixture));
+      assert.ok(calls.filter(call => call.metric === "service-timing").every(call => !call.executorId && !call.explore));
     }
   }
   overviewSnapshot = false;
+  // Timing cards use their own current canonical cohorts, not legacy certificate counts.
+  for (const year of ["2025", "0", "2025,2026"]) {
+    const timingPage = await open(390, "", "/services/turnaround-time?lab=massa&year=" + encodeURIComponent(year));
+    const query = year.includes(",") ? { field: "massa", year: "0", years: year, compareYears: "1" } : { field: "massa", year };
+    await assertTimingCards(timingPage, query);
+    if (year !== "0") for (const timing of ["duration", "target", "measurement"]) {
+      assert.ok((await timingPage.locator(`[data-chart="timing-${timing}"] h3`).innerText()).includes(year.replaceAll(",", ", ")));
+    }
+    await timingPage.screenshot({ path: evidence + "/tat-timing-" + year.replaceAll(",", "-") + "-390.png", fullPage: true, animations: "disabled" });
+    await timingPage.context().close();
+  }
   zeroLate = true;
   const zero = await open(390);
   await loaded(zero);

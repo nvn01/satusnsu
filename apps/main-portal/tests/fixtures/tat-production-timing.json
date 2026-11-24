@@ -1,0 +1,32 @@
+{
+  "provenance": {
+    "kind": "Read-only production canonical-order aggregates",
+    "verifiedAt": "2026-11-24",
+    "period": "2026",
+    "containsPersonalData": false
+  },
+  "mrb-duration": {
+    "counts": { "requests": 1181, "valid": 1181, "missing": 0, "invalid": 0, "within": 0, "late": 0 },
+    "groups": { "0–30 hari": 211, "31–60 hari": 355, "61–90 hari": 145, "91–180 hari": 289, ">180 hari": 181 }
+  },
+  "mrb-target": {
+    "counts": { "requests": 1181, "valid": 1181, "missing": 0, "invalid": 0, "within": 1171, "late": 10 },
+    "groups": { "akustik": { "within": 110, "late": 1 }, "massa": { "within": 575, "late": 8 }, "panjang": { "within": 348, "late": 1 }, "radiasipengion": { "within": 138, "late": 0 } }
+  },
+  "mrb-measurement": {
+    "counts": { "requests": 1927, "valid": 1164, "missing": 763, "invalid": 0, "within": 0, "late": 0 },
+    "groups": { "akustik": 99, "massa": 590, "panjang": 337, "radiasipengion": 138 }
+  },
+  "massa-duration": {
+    "counts": { "requests": 583, "valid": 583, "missing": 0, "invalid": 0, "within": 0, "late": 0 },
+    "groups": { "0–30 hari": 93, "31–60 hari": 120, "61–90 hari": 72, "91–180 hari": 179, ">180 hari": 119 }
+  },
+  "massa-target": {
+    "counts": { "requests": 583, "valid": 583, "missing": 0, "invalid": 0, "within": 575, "late": 8 },
+    "groups": { "massa": { "within": 575, "late": 8 } }
+  },
+  "massa-measurement": {
+    "counts": { "requests": 995, "valid": 590, "missing": 405, "invalid": 0, "within": 0, "late": 0 },
+    "groups": { "massa": 590 }
+  }
+}

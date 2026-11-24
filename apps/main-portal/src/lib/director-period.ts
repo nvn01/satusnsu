@@ -53,7 +53,7 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = ""
   if (page.section === "sistu") return ["/api/sistu/summary?directorate=" + scope];
   if (page.slug === "feedback-followup") return ["/api/feedback-followup?directorate=" + scope + "&year=0&pageSize=5"];
   const seen = new Set<string>(), requests: string[] = [];
-  const charts = page.slug === "satisfaction-score" ? page.charts.filter(chart => chart.source.metric === "scores") : analysisGroups(page, page.slug === "customers" ? lab : "").flatMap(group => group.charts);
+  const charts = page.slug === "satisfaction-score" ? page.charts.filter(chart => chart.source.metric === "scores") : [...analysisGroups(page, page.slug === "customers" ? lab : "").flatMap(group => group.charts), ...(page.slug === "turnaround-time" ? page.charts.filter(chart => chart.source.metric === "service-timing") : [])];
   for (const chart of charts) {
     if (!directorSupportsYear(chart)) continue;
     const canonicalCertificates = isCertificatePage(page) && chart.source.view === "history";
@@ -62,7 +62,7 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = ""
     const field = (canonicalCertificates || canonicalRevisions || canonicalCustomers) && scope !== "tk" && ["massa", "SNSU-MASSA"].includes(lab) ? "massa" : "";
     const source = certificateAnalysisSource(page, directorAnalysisSource(chart, field, "0"));
       if (page.section === "financial" && page.slug === "pnbp") source.directorate = scope;
-    const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? ""]);
+    const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? "", source.timing ?? ""]);
     if (seen.has(key)) continue;
     seen.add(key);
     requests.push("/api/table-view?" + new URLSearchParams({ ...Object.fromEntries(Object.entries(source).map(([key,value]) => [key,String(value)])), group: String(source.group ?? chart.group), pageSize: "5" }));

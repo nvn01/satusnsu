@@ -4,6 +4,8 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
+import { serviceTimingResult, timingKinds } from "./fixtures/service-timing.mjs";
+import { assertTimingCards } from "./service-timing.browser-helpers.mjs";
 
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
 const appURL = "http://127.0.0.1:3401", apiURL = "http://127.0.0.1:8080";
@@ -57,6 +59,12 @@ const mock = createServer((request, response) => {
   }
   if (path !== "/api/table-view") return send({});
   calls.push(Object.fromEntries(q));
+  if (q.get("view") === "services" && q.get("metric") === "service-timing") {
+    assert.equal(q.get("group"), q.get("timing") === "duration" ? "Rentang durasi" : "Bidang");
+    assert.equal(q.has("executorId"), false, "Timing observations do not inherit the executor selection");
+    assert.equal(q.has("customerType"), false, "Unsupported origins cannot become timing totals");
+    return send(serviceTimingResult(q));
+  }
   if (q.get("view") === "validated" && q.get("metric") === "service-revisions") {
     const selected = Array.from({ length: 132 }, (_, index) => {
       const year = index < 20 ? "2026" : index < 37 ? "2025" : "2021";
@@ -234,6 +242,7 @@ try {
   }
   const desktop = await open(1440);
   await expectEvents(desktop, 4);
+  await assertTimingCards(desktop, { field: "massa" });
   assert.equal(await desktop.getByRole("combobox", { name: /Laboratorium/ }).count(), 1);
   await assertOneRow(desktop, ["Laboratorium layanan", "Sublingkup layanan", "Pelaksana individu"]);
   await apiResponse(desktop, { view: "deadlines", field: "massa", subscope: "gaya-torsi" }, () => control(desktop, "Sublingkup layanan").selectOption("gaya-torsi"));
@@ -273,19 +282,79 @@ try {
 
   const mobile = await open(390, "mrb", "/services/turnaround-time?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
   await expectEvents(mobile, 1);
+  await assertTimingCards(mobile, { field: "massa", subscope: "gaya-torsi", measurement: "torsi" });
   await settled(mobile);
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   await mobile.screenshot({ path: evidence + "/tat-mobile.png", fullPage: true, animations: "disabled" });
   await apiResponse(mobile, { view: "deadlines", subscope: "unmapped" }, () => control(mobile, "Sublingkup layanan").selectOption("unmapped"));
   await mobile.waitForURL(url => url.searchParams.get("subscope") === "unmapped");
   await expectEvents(mobile, 1);
+  await assertTimingCards(mobile, { field: "massa", subscope: "unmapped" });
   assert.equal(new URL(mobile.url()).searchParams.has("measurement"), false);
   const tk = await open(1280, "tk", "/services/turnaround-time?year=2026&lab=kelistrikan");
   await expectEvents(tk, 1);
+  await assertTimingCards(tk, { field: "kelistrikan", directorate: "tk" }, serviceTimingResult, 1);
   assert.equal(await control(tk, "Laboratorium layanan").locator("option").count(), 2);
   await apiResponse(tk, { view: "deadlines", field: "kelistrikan", subscope: "kelistrikan" }, () => control(tk, "Sublingkup layanan").selectOption("kelistrikan"));
   await tk.waitForURL(url => url.searchParams.get("subscope") === "kelistrikan");
   await expectEvents(tk, 1);
+  await assertTimingCards(tk, { field: "kelistrikan", directorate: "tk", subscope: "kelistrikan" }, serviceTimingResult, 1);
+
+  for (const width of [1440, 390]) {
+    const timingPage = await open(width, "mrb", "/services/turnaround-time?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
+    const query = { field: "massa", subscope: "gaya-torsi", measurement: "torsi" };
+    await expectEvents(timingPage, 1);
+    await assertTimingCards(timingPage, query);
+    // A person can filter target-change history without narrowing the timing cohort.
+    await apiResponse(timingPage, { view: "deadlines", executorId: "8" }, () => control(timingPage, "Pelaksana individu").selectOption("8"));
+    await timingPage.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === "8");
+    await assertTimingCards(timingPage, query);
+    for (const timing of timingKinds) {
+      const card = timingPage.locator(`[data-chart="timing-${timing}"]`);
+      const footer = card.getByRole("link", { name: /^Lihat data/ });
+      const destination = new URL(await footer.getAttribute("href"), appURL);
+      for (const [key, value] of Object.entries({ year: "2026", lab: "massa", subscope: "gaya-torsi", measurement: "torsi", chart: "timing-" + timing })) assert.equal(destination.searchParams.get(key), value);
+      assert.equal(destination.searchParams.has("explore"), false);
+      const data = await apiResponse(timingPage, { view: "services", metric: "service-timing", timing, ...query }, async () => {
+        await footer.focus();
+        await timingPage.keyboard.press("Enter");
+      });
+      assert.equal(data.serviceTimingReview.unit, "order");
+      await timingPage.waitForURL(url => url.searchParams.get("chart") === "timing-" + timing);
+      await timingPage.getByRole("columnheader", { name: "Order", exact: true, includeHidden: true }).waitFor({ state: "attached" });
+      await timingPage.getByRole("table").locator("tbody tr").first().waitFor();
+      assert.equal(await timingPage.locator('article[data-chart="postponed-executors"]').count(), 0);
+      await timingPage.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
+      await timingPage.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("subscope") === "gaya-torsi" && url.searchParams.get("measurement") === "torsi");
+      await assertTimingCards(timingPage, query);
+    }
+    const preview = timingPage.locator('[data-chart="timing-duration"] [data-dashboard-chart-preview]');
+    await apiResponse(timingPage, { view: "services", metric: "service-timing", timing: "duration", ...query }, async () => {
+      await preview.focus();
+      await timingPage.keyboard.press("Enter");
+    });
+    await timingPage.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
+    await assertTimingCards(timingPage, query);
+    await timingPage.screenshot({ path: evidence + "/tat-timing-scoped-" + width + ".png", fullPage: true, animations: "disabled" });
+    await timingPage.context().close();
+  }
+  const invalidTiming = await open(390, "mrb", "/services/turnaround-time?year=2026&lab=massa&subscope=tekanan");
+  await assertTimingCards(invalidTiming, { field: "massa", subscope: "tekanan" });
+  assert.equal(await invalidTiming.locator('[data-service-timing-review][data-timing-valid="0"][data-timing-invalid="1"]').count(), 3);
+  await invalidTiming.screenshot({ path: evidence + "/tat-timing-invalid-390.png", fullPage: true, animations: "disabled" });
+  await invalidTiming.context().close();
+  const beforeUnsupportedTiming = calls.length;
+  const unsupportedTiming = await open(390, "mrb", "/services/turnaround-time?year=2026&lab=massa&subscope=gaya-torsi&customerType=external");
+  for (const timing of timingKinds) {
+    const card = unsupportedTiming.locator(`[data-chart="timing-${timing}"]`);
+    await card.getByText("Analisis durasi belum mendukung filter asal pelanggan ini.", { exact: true }).waitFor();
+    assert.equal(await card.locator("[data-service-timing-review]").count(), 0, "Unsupported context never shows unfiltered timing coverage");
+    const href = new URL(await card.getByRole("link", { name: /^Lihat data/ }).getAttribute("href"), appURL);
+    assert.equal(href.searchParams.get("customerType"), "external", "Navigation must preserve the blocked context instead of silently removing it");
+  }
+  assert.equal(calls.slice(beforeUnsupportedTiming).filter(call => call.metric === "service-timing" && call.year === "2026").length, 0);
+  await unsupportedTiming.screenshot({ path: evidence + "/tat-timing-unsupported-origin-390.png", fullPage: true, animations: "disabled" });
+  await unsupportedTiming.context().close();
 
   for (const slug of ["backlog-rate", "operations", "certificate-accuracy"]) {
     const page = await open(1440, "mrb", "/services/" + slug + "?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");

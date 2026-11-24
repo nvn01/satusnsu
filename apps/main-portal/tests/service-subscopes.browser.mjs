@@ -213,7 +213,7 @@ try {
     assert.ok(boxes.every((box, i) => box && Math.abs(box.y - boxes[0].y) <= 1 && (i === 0 || box.x > boxes[i - 1].x)), JSON.stringify(boxes));
   }
   async function expectEvents(page, count) {
-    await page.waitForFunction(expected => document.querySelector('[data-tat-executive] dl dd')?.textContent === String(expected), count);
+    await page.waitForFunction(expected => document.querySelector('[data-target-history-summary]')?.getAttribute('data-target-history-summary') === String(expected), count);
   }
   async function settled(page) {
     await page.waitForFunction(() => !document.querySelector('[aria-label="Pilihan layanan laboratorium"][aria-busy="true"]') && !document.querySelector('[data-director-analysis] [inert]'));

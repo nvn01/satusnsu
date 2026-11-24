@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { directorAnalysisSource } from "../lib/director-period";
 import { analysisCohortContext } from "../lib/customer-type";
@@ -12,6 +12,8 @@ import { emptyPostponementSelection, hasPostponementSelection, postponementFilte
 import { insightNumber as count } from "../lib/postponement-insights";
 import type { PostponementPersonCount, PostponementReview } from "../lib/postponement-types";
 import InsightWidget from "./InsightWidget";
+import OverviewBars from "./OverviewBars";
+import shared from "./analysis-detail.module.css";
 import ServiceStandardDelayInsight from "./ServiceStandardDelayInsight";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
 import styles from "./postponement-explorer.module.css";
@@ -67,9 +69,10 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
   };
   const people = review?.executors ?? [], visiblePeople = showPeople ? people : people.slice(0, 8);
   const empty = <p className={styles.empty}>{current?.error ? "Grafik belum dapat dimuat." : review ? "Tidak ada kejadian sesuai filter." : "Memuat insight…"}</p>;
-  const repeatedPercent = review?.instruments ? review.repeatedInstruments / review.instruments * 100 : null;
   const hasMonitoring = page.charts.some(option => option.source.metric === "service-standards");
-  const peopleMaximum = Math.max(1, ...people.map(person => person.events));
+  const peopleTitle = "Pengunduran menurut pelaksana · " + (year === "0" ? "Semua tahun" : year);
+  const personLabel = (person: PostponementPersonCount) => people.filter(item => item.name === person.name).length > 1 ? `${person.name} (ID ${person.id})` : person.name;
+  const peoplePoints = visiblePeople.map(person => ({ id: person.id, label: personLabel(person), value: person.events }));
   const yearFilter = !unifiedYear && <label className={styles.yearFilter}>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => choose(applied, lab, event.target.value)}><option value="0">Semua tahun</option>{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>;
   const personFilter = <label className={styles.personFilter}>Pelaksana<select aria-label="Pelaksana individu" value={applied.person} disabled={!review} onChange={event => choose({ ...applied, person: event.target.value, executor: "", name: "" })}><option value="">Semua pelaksana</option>{peopleOptions.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}{applied.person && applied.person !== unrecordedExecutor && !selectedPerson && <option value={applied.person}>ID {applied.person}</option>}<option value={unrecordedExecutor}>Identitas belum tersedia</option></select></label>;
   return <section className={styles.explorer} data-tat-executive="widgets" aria-label="Insight pengunduran target layanan">
@@ -81,26 +84,20 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     </div>}
     {chips.length > 0 && <div className={styles.chips} aria-label="Pilihan aktif">{chips.map(chip => <button type="button" key={chip.key} aria-label={"Hapus " + chip.label} onClick={() => choose({ ...applied, [chip.key]: emptyPostponementSelection[chip.key] })}>{chip.label}<X size={14} aria-hidden="true" /></button>)}<button type="button" className={styles.reset} onClick={() => choose({ ...emptyPostponementSelection })}><RotateCcw size={14} aria-hidden="true" />Reset semua</button></div>}
     {current?.error && <p role="alert" className={styles.notice}>{current.error} <button type="button" onClick={() => setRevision(revision + 1)}>Coba lagi</button></p>}
-    <div className={styles.canvas} data-has-monitoring={hasMonitoring}>
+    <section className={shared.overviewGroup} aria-label="Monitoring dan perubahan target">
+    <h2>Monitoring dan perubahan target</h2>
+    <div className={`${shared.overviewGrid} ${shared.smallGrid}`}>
       {hasMonitoring && <ServiceStandardDelayInsight key={queryString} year={year} lab={lab}
         blocked={hasPostponementSelection(applied) ? "Monitoring belum mendukung pilihan pengunduran atau pelaksana ini." : context.customerType ? "Monitoring belum mendukung filter pelanggan ini." : ""} />}
-      <InsightWidget title="Riwayat perubahan target" href={detail("Pelaksana individu")} chart="postponed-executors" className={styles.peopleCard} interactive>
-        <p className={styles.periodNote}>Menurut tahun perubahan{year !== "0" ? ` · ${year}` : " · semua tahun"}</p>
-        <dl className={styles.metrics} aria-live="polite" aria-atomic="true">
-          <div><dt>Kejadian<br />pengunduran</dt><dd>{review ? count(review.events) : "…"}</dd></div>
-          <div><dt>Entri alat<br />terdampak</dt><dd>{review ? count(review.instruments) : "…"}</dd></div>
-          <div><dt>Entri<br />berulang</dt><dd>{review ? count(review.repeatedInstruments) : "…"}</dd></div>
-        </dl>
-        {repeatedPercent !== null && <p className={styles.metricNote}><strong>{count(repeatedPercent)}%</strong> dari entri terdampak mengalami pengunduran berulang.</p>}
-        <div className={styles.peopleHeading}><h4>Pelaksana terkait</h4><span>Kejadian</span></div>
-        {people.length ? <><div className={styles.peopleList}>{visiblePeople.map(person => <button type="button" key={person.id} aria-label={`${person.name}: ${count(person.events)} kejadian`} aria-pressed={applied.person === person.id} onClick={() => choose({ ...applied, person: applied.person === person.id ? "" : person.id, executor: "", name: "" })}>
-          <span className={styles.personName}>{person.name}</span><strong>{count(person.events)}</strong><ChevronRight size={14} aria-hidden="true" />
-          <span className={styles.personTrack} aria-hidden="true"><span style={{ width: `${person.events / peopleMaximum * 100}%` }} /></span>
-        </button>)}</div><div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div>
-          <p className={styles.note}>Satu kejadian dapat terkait beberapa pelaksana. Penugasan tidak menetapkan penyebab pengunduran.</p>
+      <InsightWidget title={peopleTitle} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>
+        {people.length ? <><OverviewBars title={peopleTitle} points={peoplePoints} selected={applied.person} onChoose={id => choose({ ...applied, person: applied.person === id ? "" : id, executor: "", name: "" })} />
+          <div className={styles.peopleFoot}><span>{count(visiblePeople.length)} dari {count(people.length)} pelaksana</span>{people.length > 8 && <button type="button" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>{showPeople ? "Tampilkan 8 teratas" : "Lihat semua " + count(people.length)}</button>}</div>
         </> : review?.events ? <p className={styles.empty}>Identitas pelaksana belum tersedia.</p> : empty}
+        {review && <><p className={styles.note} data-target-history-summary={review.events}><strong>{count(review.events)} kejadian</strong> pada {count(review.instruments)} entri alat; {count(review.repeatedInstruments)} entri berulang. Menurut tahun perubahan{year === "0" ? " (semua tahun)" : ` ${year}`}.</p>
+          <p className={styles.note}>Satu kejadian dapat terkait beberapa pelaksana. Penugasan tidak menetapkan penyebab pengunduran.</p></>}
         {!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}
       </InsightWidget>
     </div>
+    </section>
   </section>;
 }

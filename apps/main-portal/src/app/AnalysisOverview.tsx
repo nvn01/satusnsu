@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
@@ -10,6 +10,7 @@ import { apiFetch } from "../lib/portal-api";
 import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
+import OverviewBars from "./OverviewBars";
 import TurnaroundOverview from "./TurnaroundOverview";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
 import MaintenanceInsights from "./MaintenanceInsights";
@@ -74,9 +75,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
     <dd data-missing={series.missing?.[0] || undefined}>{series.missing?.[0] ? "Belum diisi" : value(series.values[0])}</dd>
   </div>)}</dl>;
   if (chart.type === "bar" || chart.type === "column" && chart.points.length > 6 && (chart.series?.length ?? 1) === 1) {
-    const max = Math.max(1, ...chart.points.map(point => point.value));
-    const valueWidth = { "--bar-value-width": Math.max(6, ...chart.points.map(point => value(point.value).length + 2)) + "ch" } as CSSProperties;
-    return <div className={styles.barList} style={valueWidth} role="img" aria-label={chart.title}>{chart.points.map(point => <div key={point.label} title={point.label + ": " + (point.missing ? "Belum tercatat" : value(point.value))}><span>{point.label}</span><div><i style={{ width: (point.missing ? 0 : point.value / max * 100) + "%", background: "#" + (point.color ?? colors[0]) }} /></div><strong>{point.missing ? "–" : value(point.value)}</strong></div>)}</div>;
+    return <OverviewBars title={chart.title} points={chart.points} formatValue={value} />;
   }
   if (chart.type === "doughnut") {
     const total = chart.points.reduce((sum, point) => sum + point.value, 0);

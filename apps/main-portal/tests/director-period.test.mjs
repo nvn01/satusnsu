@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analysisPages, analysisGroups, analysisOverviewGroups, findAnalysisPage, analysisSource, certificateAnalysisSource } from "../src/lib/analysis-pages.ts";
-import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears } from "../src/lib/director-period.ts";
+import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears, directorTimingYearResults } from "../src/lib/director-period.ts";
 
 test("survey score and supporting detail links preserve multiple years and the overview pattern", () => {
   const page = findAnalysisPage("services", "satisfaction-score");
@@ -63,13 +63,37 @@ test("source-year discovery includes different service metrics and survey forms"
   for(const form of ["p19","p10","p9"]) assert.deepEqual(directorOverviewGroups(findAnalysisPage("services","satisfaction-score"),"massa","2025",form).flatMap(group=>group.charts.map(chart=>chart.source.form)),[form]);
 });
 
-test("TAT year discovery retains all three timing variants sharing the canonical metric", () => {
+test("TAT year discovery shares authorization years and retains distinct registration years", () => {
   const requests = directorYearRequests(findAnalysisPage("services", "turnaround-time"), "mrb")
     .map(path => new URL(path, "https://portal.test").searchParams)
     .filter(params => params.get("metric") === "service-timing");
-  assert.deepEqual(requests.map(params => params.get("timing")), ["duration", "target", "measurement"]);
-  assert.deepEqual(requests.map(params => params.get("group")), ["Rentang durasi", "Bidang", "Bidang"]);
+  assert.deepEqual(requests.map(params => params.get("timing")), ["duration", "measurement"]);
+  assert.deepEqual(requests.map(params => params.get("group")), ["Rentang durasi", "Bidang"]);
   assert.ok(requests.every(params => params.get("view") === "services" && params.get("year") === "0"));
+});
+
+test("secondary TAT year reads stay bounded and preserve partial source failures", async () => {
+  const started = [], pending = new Map();
+  let active = 0, peak = 0;
+  const done = directorTimingYearResults(["a", "b", "c", "d"], url => new Promise((resolve, reject) => {
+    started.push(url); active++; peak = Math.max(peak, active);
+    pending.set(url, { resolve: value => { active--; resolve(value); }, reject: error => { active--; reject(error); } });
+  }));
+  assert.deepEqual(started, ["a", "b"]);
+  const unavailable = new Error("Source unavailable");
+  pending.get("a").resolve(["2025"]);
+  pending.get("b").reject(unavailable);
+  await Promise.resolve();
+  assert.deepEqual(started, ["a", "b", "c", "d"]);
+  assert.equal(active, 2);
+  pending.get("c").resolve(["2026"]);
+  pending.get("d").resolve(["2024"]);
+  const results = await done;
+  assert.equal(peak, 2);
+  assert.deepEqual(results, [
+    { status: "fulfilled", value: ["2025"] }, { status: "rejected", reason: unavailable },
+    { status: "fulfilled", value: ["2026"] }, { status: "fulfilled", value: ["2024"] },
+  ]);
 });
 test("PNBP year discovery follows the selected reporting directorate",()=>{
   const pnbp=findAnalysisPage("financial","pnbp");

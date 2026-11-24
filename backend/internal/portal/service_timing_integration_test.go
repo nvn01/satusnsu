@@ -181,4 +181,69 @@ func TestCIServiceTimingUnified(t *testing.T) {
 		t.Fatal("MRB scope included TK timing", data.Total)
 	}
 	call(deputy, "/api/table-view?view=services&metric=service-timing&timing=duration&year=2026&directorate=tk&field=kelistrikan", 200)
+
+	// Exercise SQL projection precedence itself. Every request starts with
+	// valid projected dates, so explicit null/empty/malformed source values
+	// would become false observations if SQL used COALESCE as a fallback.
+	projectionCases := []struct {
+		name, key                     string
+		legacy, registration, process map[string]any
+		want                          [5]string
+	}{
+		{name: "active empty literals", key: "910101", legacy: map[string]any{"attr_tanggal_daftar": "2025-01-01", "attr_pengesahan": "2025-01-02"},
+			registration: map[string]any{"id": 910101, "tgl_pendaftaran": ""}, process: map[string]any{"tgl_pengesahan": "", "tgl_target_selesai": "", "tgl_ukur_mulai": "", "tgl_ukur_selesai": ""}},
+		{name: "active null literals", key: "910102", legacy: map[string]any{},
+			registration: map[string]any{"id": 910102, "tgl_pendaftaran": nil}, process: map[string]any{"tgl_pengesahan": nil, "tgl_target_selesai": nil, "tgl_ukur_mulai": nil, "tgl_ukur_selesai": nil}},
+		{name: "active missing process and date keys", key: "910103", legacy: map[string]any{"attr_target": "2026-01-20"},
+			registration: map[string]any{"id": 910103}},
+		{name: "active malformed date types", key: "910104", legacy: map[string]any{},
+			registration: map[string]any{"id": 910104, "tgl_pendaftaran": "bad date"}, process: map[string]any{"tgl_pengesahan": true, "tgl_target_selesai": 123, "tgl_ukur_mulai": map[string]any{"bad": true}, "tgl_ukur_selesai": []any{1}},
+			want: [5]string{"bad date", "true", "123", `{"bad": true}`, "[1]"}},
+		{name: "historical explicit nulls", key: "910105", legacy: map[string]any{"attr_tanggal_daftar": nil, "attr_pengesahan": nil, "attr_target": nil, "attr_mulai_pengukuran": nil, "attr_selesai_pengukuran": nil}},
+		{name: "historical absent keys use projected dates", key: "910106", legacy: map[string]any{},
+			want: [5]string{"2026-01-01", "2026-01-10", "2026-01-20", "2026-01-01", "2026-01-02"}},
+		{name: "historical malformed date types", key: "910107", legacy: map[string]any{"attr_tanggal_daftar": "2026-02-30", "attr_pengesahan": false, "attr_target": 123, "attr_mulai_pengukuran": "0000-00-00", "attr_selesai_pengukuran": []any{}},
+			want: [5]string{"2026-02-30", "false", "123", "0000-00-00", "[]"}},
+		{name: "historical indexed row-number fallback", key: "910108", legacy: map[string]any{"id_pendaftarankalibrasi": "910108", "attr_tanggal_daftar": "2025-01-01", "attr_pengesahan": "2026-01-10"},
+			want: [5]string{"2025-01-01", "2026-01-10", "2026-01-20", "2026-01-01", "2026-01-02"}},
+	}
+	projectionIDs := map[string]string{}
+	for _, test := range projectionCases {
+		projectionIDs[test.key] = seed(test.key, massa, "massa", test.legacy, test.registration, test.process)
+	}
+	exec(`UPDATE baris_impor SET id_sumber_teks=NULL,nomor_baris_sumber=910108 WHERE batch_impor_id=$1::uuid AND lembar_sumber='tb_pendaftarankalibrasi' AND id_sumber_teks='910108'`, v1)
+	projectedRows, err := db.Query(ctx, serviceTimingSQL, "SNSU_MRB", "SNSU-MASSA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer projectedRows.Close()
+	projected := map[string]serviceTimingRequest{}
+	for projectedRows.Next() {
+		var item serviceTimingRequest
+		if err := projectedRows.Scan(&item.ID, &item.SourceID, &item.SourceTable, &item.Order, &item.Field, &item.Instrument,
+			&item.Customer, &item.Status, &item.Registered, &item.Authorized, &item.Target, &item.Started, &item.Finished,
+			&item.UpdatedAt, &item.PublicationID, &item.RegistrationRowID, &item.ProcessRowID); err != nil {
+			t.Fatal(err)
+		}
+		if _, duplicate := projected[item.SourceID]; duplicate {
+			t.Fatal("narrow projection duplicated a canonical source identity", item.SourceID)
+		}
+		projected[item.SourceID] = item
+	}
+	if projectedRows.Err() != nil {
+		t.Fatal(projectedRows.Err())
+	}
+	for _, test := range projectionCases {
+		item, exists := projected[test.key]
+		got := [5]string{item.Registered, item.Authorized, item.Target, item.Started, item.Finished}
+		if !exists || item.ID != projectionIDs[test.key] || got != test.want || item.RegistrationRowID == "" {
+			t.Errorf("%s: date precedence or canonical provenance changed: got=%q want=%q identity=%q row=%q", test.name, got, test.want, item.ID, item.RegistrationRowID)
+		}
+		if current := test.registration != nil; current != (item.PublicationID == publication) {
+			t.Errorf("%s: active/historical provenance changed", test.name)
+		}
+		if test.process != nil && item.ProcessRowID == "" {
+			t.Errorf("%s: active process provenance was lost", test.name)
+		}
+	}
 }

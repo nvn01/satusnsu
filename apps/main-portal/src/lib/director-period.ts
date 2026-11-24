@@ -62,7 +62,10 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = ""
     const field = (canonicalCertificates || canonicalRevisions || canonicalCustomers) && scope !== "tk" && ["massa", "SNSU-MASSA"].includes(lab) ? "massa" : "";
     const source = certificateAnalysisSource(page, directorAnalysisSource(chart, field, "0"));
       if (page.section === "financial" && page.slug === "pnbp") source.directorate = scope;
-    const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? "", source.timing ?? ""]);
+    // Duration and target use the same canonical authorization-year cohort.
+    // Measurement uses registration years and must keep its own discovery.
+    const timingBasis = source.metric === "service-timing" && ["duration", "target"].includes(String(source.timing)) ? "authorization" : source.timing ?? "";
+    const key = JSON.stringify([source.view, source.metric ?? "", source.kind ?? "", source.form ?? "", timingBasis]);
     if (seen.has(key)) continue;
     seen.add(key);
     requests.push("/api/table-view?" + new URLSearchParams({ ...Object.fromEntries(Object.entries(source).map(([key,value]) => [key,String(value)])), group: String(source.group ?? chart.group), pageSize: "5" }));
@@ -71,4 +74,20 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = ""
 }
 export function directorResponseYears(body: { period?: { years?: string[] }; years?: (number | string)[]; representationYears?: number[]; stock?: { year: number }[] }) {
   return [...(body.period?.years ?? []), ...(body.years ?? []), ...(body.representationYears ?? []), ...(body.stock?.map(row => row.year) ?? [])];
+}
+
+// Year discovery reads full source metadata. Bound TAT's secondary reads so
+// they do not compete with its five visible insights and laboratory choices.
+export async function directorTimingYearResults(urls: string[], load: (url: string) => Promise<(number | string)[]>) {
+  const results: PromiseSettledResult<(number | string)[]>[] = new Array(urls.length);
+  let next = 0;
+  async function worker() {
+    while (next < urls.length) {
+      const index = next++;
+      try { results[index] = { status: "fulfilled", value: await load(urls[index]) }; }
+      catch (reason) { results[index] = { status: "rejected", reason }; }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(2, urls.length) }, worker));
+  return results;
 }

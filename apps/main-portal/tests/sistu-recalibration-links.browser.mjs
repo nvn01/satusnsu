@@ -117,7 +117,8 @@ try {
       await paste(cost, "1,234,567");
     }
     assert.ok(await single.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-    await single.screenshot({ path: evidence + "/single-linked-" + width + ".png", animations: "disabled" });
+    await single.evaluate(node => { node.scrollTop = 0; });
+    await page.screenshot({ path: evidence + "/single-linked-" + width + ".png", animations: "disabled" });
     const savedSingle = await save(single, "Tautkan secara eksplisit berdasarkan bukti inventaris");
     assert.equal(savedSingle.data.assetId, inventoryAssets[0].id);
     assert.equal(savedSingle.data.costRupiah, 1234567);
@@ -130,7 +131,10 @@ try {
     for (let index = 1; index <= 4; index++) await group.getByRole("combobox", { name: "Alat inventaris untuk anggota " + index, exact: true }).selectOption(inventoryAssets[1].id);
     await group.getByText("Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.", { exact: true }).waitFor();
     assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-    await group.locator("[data-maintenance-asset-picker]").first().screenshot({ path: evidence + "/group-member-" + width + ".png", animations: "disabled" });
+    await group.evaluate(node => { node.scrollTop = 0; });
+    await page.screenshot({ path: evidence + "/group-plan-" + width + ".png", animations: "disabled" });
+    await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: evidence + "/group-member-" + width + ".png", animations: "disabled" });
     const savedGroup = await save(group, "Tautkan empat fungsi sumber pada alat inventaris yang dipilih");
     assert.equal(savedGroup.data.assetId, "");
     assert.deepEqual(savedGroup.data.recalibration.members.map(member => member.assetId), Array(4).fill(inventoryAssets[1].id));

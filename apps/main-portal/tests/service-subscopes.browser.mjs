@@ -217,7 +217,14 @@ try {
   };
   const control = (page, name) => page.getByRole("combobox", { name, exact: true });
   async function assertOneRow(page, names) {
-    const boxes = await Promise.all(names.map(name => control(page, name).boundingBox()));
+    // Measure one animation frame. Separate protocol reads can sample different
+    // points of the shared 160ms entry animation and falsely split one row.
+    const boxes = await page.evaluate(names => names.map(name => {
+      const element = document.querySelector('select[aria-label="' + CSS.escape(name) + '"]');
+      if (!element) return null;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }), names);
     assert.ok(boxes.every((box, i) => box && Math.abs(box.y - boxes[0].y) <= 1 && (i === 0 || box.x > boxes[i - 1].x)), JSON.stringify(boxes));
   }
   async function expectEvents(page, count) {

@@ -458,6 +458,7 @@ model AdminDataTelemetry {
 
 model LabAsset {
   maintenancePlanVersions LaboratoryMaintenanceVersion[]
+  recalibrationMemberLinks RecalibrationMemberAssetLink[]
   id                       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   laboratoryId             String      @map("laboratorium_id") @db.Uuid
   custodianUserId          String?     @map("pengguna_penanggung_jawab_id") @db.Uuid
@@ -2339,8 +2340,19 @@ model LaboratoryMaintenanceVersion {
   record LaboratoryMaintenancePlan @relation(fields:[recordId],references:[id],onDelete:Restrict)
   asset LabAsset? @relation(fields:[assetId],references:[id],onDelete:Restrict)
   actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  memberAssetLinks RecalibrationMemberAssetLink[]
   @@unique([recordId,sequence])
   @@map("versi_rencana_pemeliharaan_lab")
+}
+model RecalibrationMemberAssetLink {
+  versionId String @map("versi_id") @db.Uuid
+  memberOrdinal Int @map("urutan_anggota")
+  assetId String @map("alat_id") @db.Uuid
+  version LaboratoryMaintenanceVersion @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  asset LabAsset @relation(fields:[assetId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([versionId,memberOrdinal])
+  @@index([assetId,versionId],map:"tautan_anggota_rekalibrasi_alat_idx")
+  @@map("tautan_anggota_rekalibrasi")
 }
 model CustomerCmcCoverageReview {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

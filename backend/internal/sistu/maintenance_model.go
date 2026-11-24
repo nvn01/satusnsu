@@ -1,6 +1,7 @@
 package sistu
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -46,12 +47,44 @@ type recalibrationDetails struct {
 }
 
 type recalibrationMember struct {
-	Name          string `json:"name"`
-	Specification string `json:"specification,omitempty"`
-	Manufacturer  string `json:"manufacturer,omitempty"`
-	Serial        string `json:"serial,omitempty"`
-	IntervalYears int    `json:"intervalYears,omitempty"`
-	Provider      string `json:"provider,omitempty"`
+	AssetID          string `json:"assetId,omitempty"`
+	Name             string `json:"name"`
+	Specification    string `json:"specification,omitempty"`
+	Manufacturer     string `json:"manufacturer,omitempty"`
+	Serial           string `json:"serial,omitempty"`
+	IntervalYears    int    `json:"intervalYears,omitempty"`
+	Provider         string `json:"provider,omitempty"`
+	assetIDSpecified bool
+}
+
+func (v *recalibrationMember) UnmarshalJSON(raw []byte) error {
+	type member recalibrationMember
+	var value member
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return err
+	}
+	*v = recalibrationMember(value)
+	_, v.assetIDSpecified = fields["assetId"]
+	return nil
+}
+
+func (v recalibrationMember) MarshalJSON() ([]byte, error) {
+	type member recalibrationMember
+	if v.AssetID == "" && v.assetIDSpecified {
+		// Omission preserves a prior mapping; explicit empty unlinks it. Keep
+		// this distinction in request hashes and immutable version JSON too.
+		return json.Marshal(struct {
+			member
+			AssetID string `json:"assetId"`
+		}{member: member(v), AssetID: ""})
+	}
+	return json.Marshal(member(v))
 }
 
 type recalibrationSource struct {
@@ -73,6 +106,7 @@ type maintenanceInput struct {
 }
 type maintenanceRecord struct {
 	ID           string          `json:"id"`
+	VersionID    string          `json:"versionId"`
 	LaboratoryID string          `json:"laboratoryId"`
 	LabName      string          `json:"labName"`
 	Kind         string          `json:"kind"`
@@ -109,7 +143,7 @@ func (v maintenanceData) validate(kind string) error {
 			return fail(400, "Nomor seri, interval, atau kelompok alat tidak valid")
 		}
 		for _, member := range d.Members {
-			if !text(member.Name, 500, true) || !text(member.Serial, 2000, false) || !text(member.Specification, 2000, false) || !text(member.Manufacturer, 2000, false) || !text(member.Provider, 2000, false) || member.IntervalYears < 0 || member.IntervalYears > 100 {
+			if !validDocumentID(member.AssetID) || !text(member.Name, 500, true) || !text(member.Serial, 2000, false) || !text(member.Specification, 2000, false) || !text(member.Manufacturer, 2000, false) || !text(member.Provider, 2000, false) || member.IntervalYears < 0 || member.IntervalYears > 100 {
 				return fail(400, "Rincian anggota kelompok alat tidak valid")
 			}
 		}

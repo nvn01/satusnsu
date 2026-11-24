@@ -258,8 +258,13 @@ func (api *API) assetDetail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
+	plans, err := loadRows[maintenanceRecord](r.Context(), api.db, assetRelatedPlansSQL, item.LaboratoryID, id)
+	if err != nil {
+		respondError(w, err)
+		return
+	}
 	lab, _ := a.lab(item.LaboratoryID)
-	respond(w, 200, map[string]any{"item": item, "calibrations": calibrations, "documents": documents, "history": history, "canEdit": lab.CanEdit})
+	respond(w, 200, map[string]any{"item": item, "calibrations": calibrations, "documents": documents, "history": history, "relatedPlans": plans, "canEdit": lab.CanEdit})
 }
 func (api *API) documentDetail(w http.ResponseWriter, r *http.Request) {
 	a, ids, err := api.scope(r)

@@ -1,3 +1,5 @@
+import type { MaintenanceRecord } from "./sistu-maintenance.ts";
+
 export type SistuLab = { id: string; code: string; name: string; directorate: string; canEdit: boolean };
 export type RecordState = "DRAFT" | "RECORDED" | "ARCHIVED";
 export type Calibration = { function?: string; id: string; calibratedAt: string; calibratedYear: number; dueAt: string; dueYear: number; dueText: string; certificate: string; provider: string; result: string; source: string; notes: string; recordedAt: string };
@@ -6,7 +8,7 @@ export type DocumentVersion = { id: string; sequence: number; label: string; iss
 export type LabDocument = { id: string; laboratoryId: string; labName: string; title: string; code: string; kind: string; state: RecordState; revision: number; fields: string[]; notes: string; updatedAt: string; latest: DocumentVersion | null; assetCount: number };
 export type SistuEvent = { id: string; revision: number; kind: string; actor: string; recordedAt: string; snapshot: Record<string, unknown> };
 export type SistuCatalog = { laboratories: SistuLab[]; assets: LabAsset[]; documents: LabDocument[] };
-export type AssetDetail = { item: LabAsset; calibrations: Calibration[]; documents: LabDocument[]; history: SistuEvent[]; canEdit: boolean };
+export type AssetDetail = { item: LabAsset; calibrations: Calibration[]; documents: LabDocument[]; history: SistuEvent[]; relatedPlans?: MaintenanceRecord[]; canEdit: boolean };
 export type DocumentDetail = { item: LabDocument; versions: DocumentVersion[]; assets: LabAsset[]; history: SistuEvent[]; canEdit: boolean };
 export type SistuFilter = { q: string; state: string; field: string; kind: string; due: string };
 export const stateLabels: Record<string, string> = { DRAFT: "Draf", RECORDED: "Dicatat", ARCHIVED: "Diarsipkan" };

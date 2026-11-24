@@ -199,6 +199,10 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
   const differences = selected ? recalibrationIdentityDifferences(source, selected) : [];
   const facts = (entries: [string, string | undefined][]) => <dl className={styles.facts}>{entries.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text || "Belum tercatat"}</dd></div>)}</dl>;
   return <div className={styles.documentPicker} data-maintenance-asset-picker>
+    <div className={styles.assetLinkIdentity} data-source-identity>
+      <span>Sumber jadwal</span><strong>{source.name || "Nama belum tercatat"}</strong>
+      <span>{source.serial ? "SN " + source.serial : "Nomor seri belum tercatat"}{source.specification && " · " + source.specification}</span>
+    </div>
     <div className={styles.formGrid}>
       <label>Cari alat inventaris<input type="search" aria-label={"Cari " + label.toLocaleLowerCase("id-ID")} value={query} maxLength={200} placeholder="Nama, kode, model, seri, atau lokasi" onChange={event => setQuery(event.target.value)} /></label>
       <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>
@@ -207,30 +211,39 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
         {choices.map(asset => <option key={asset.id} value={asset.id}>{[asset.name, asset.assetCode, asset.model, asset.serial && "SN " + asset.serial, asset.location, asset.state === "ARCHIVED" && "Diarsipkan"].filter(Boolean).join(" · ")}</option>)}
       </select></label>
     </div>
-    <p className={styles.note}>Pencarian menyaring inventaris yang sudah ada. Pilih tautan secara eksplisit; identitas sumber tetap disimpan.</p>
     <div aria-live="polite">
       {!value ? <p className={styles.note} role="status">Belum ditautkan ke alat inventaris.</p> : !selected ? <p className={styles.note} role="status">Alat pada tautan tersimpan belum tersedia dalam inventaris ini. ID tautan: {value}. Pilih alat lain atau kosongkan tautan untuk mengubahnya.</p> : <>
-        <h4>Identitas alat inventaris terpilih</h4>
-        {facts([["Nama inventaris", selected.name], ["Kode alat", selected.assetCode], ["Pabrikan inventaris", selected.manufacturer], ["Model inventaris", selected.model], ["Nomor seri inventaris", selected.serial], ["Lokasi inventaris", selected.location], ["Rentang inventaris", [selected.range, selected.unit].filter(Boolean).join(" ")]])}
+        <div className={styles.assetLinkIdentity} data-selected-identity>
+          <span>Inventaris terpilih</span><strong>{selected.name}</strong>
+          <span>{[selected.assetCode, selected.serial && "SN " + selected.serial].filter(Boolean).join(" · ") || "Kode dan nomor seri belum tercatat"}</span>
+        </div>
         {selected.state === "ARCHIVED" && <p className={styles.note}>Alat terpilih diarsipkan. Tautan tersimpan tetap ditampilkan sebagai bukti.</p>}
         {differences.length > 0 && <p className={styles.note} role="status">Tulisan identitas berbeda pada {differences.join(", ")}. Cocokkan bukti sebelum menyimpan tautan; teks sumber tidak diganti.</p>}
       </>}
     </div>
-    <h4>Identitas pada sumber jadwal</h4>
-    {facts([["Nama sumber", source.name], ["Spesifikasi sumber", source.specification], ["Merek sumber", source.manufacturer], ["Nomor seri sumber", source.serial]])}
+    <details className={styles.workSection} data-identity-comparison>
+      <summary>Bandingkan identitas</summary>
+      {selected && <><h4>Identitas alat inventaris</h4>{facts([["Nama inventaris", selected.name], ["Kode alat", selected.assetCode], ["Pabrikan inventaris", selected.manufacturer], ["Model inventaris", selected.model], ["Nomor seri inventaris", selected.serial], ["Lokasi inventaris", selected.location], ["Rentang inventaris", [selected.range, selected.unit].filter(Boolean).join(" ")]])}</>}
+      <h4>Identitas pada sumber jadwal</h4>
+      {facts([["Nama sumber", source.name], ["Spesifikasi sumber", source.specification], ["Merek sumber", source.manufacturer], ["Nomor seri sumber", source.serial]])}
+      <p className={styles.note}>Tautan menggunakan inventaris yang sudah ada. Teks sumber tetap disimpan.</p>
+    </details>
   </div>;
 }
 
 function CalendarMemberFields({ member, index, onChange, assets = [], assetLinksEnabled = false }: { member: RecalibrationMember; index: number; onChange: (value: RecalibrationMember) => void; assets?: LabAsset[]; assetLinksEnabled?: boolean }) {
-  return <fieldset className={assetLinksEnabled ? `${styles.fields} ${styles.formGrid} ${styles.workFieldset} ${styles.record}` : styles.formGrid}>
-    <legend>Alat {index + 1}</legend>
-    {assetLinksEnabled && <div className={styles.spanAll}><MaintenanceAssetPicker label={"Alat inventaris untuk anggota " + (index + 1)} assets={assets} value={member.assetId || ""} source={member} onChange={assetId => onChange({ ...member, assetId })} /></div>}
+  const sourceFields = <>
     <label>{assetLinksEnabled ? "Nama pada sumber anggota" : "Nama"}<input required maxLength={500} value={member.name} onInvalid={e => e.currentTarget.closest("details")?.setAttribute("open", "")} onChange={e => onChange({ ...member, name: e.target.value })} /></label>
     <label>Spesifikasi<input maxLength={2000} value={member.specification || ""} onChange={e => onChange({ ...member, specification: e.target.value })} /></label>
     <label>Merek<input maxLength={2000} value={member.manufacturer || ""} onChange={e => onChange({ ...member, manufacturer: e.target.value })} /></label>
     <label>Nomor seri<input maxLength={2000} value={member.serial || ""} onChange={e => onChange({ ...member, serial: e.target.value })} /></label>
     <label>Interval (tahun)<input type="number" min={1} max={100} value={member.intervalYears || ""} onChange={e => onChange({ ...member, intervalYears: Number(e.target.value) })} /></label>
     <label>NMI / penyedia<input maxLength={2000} value={member.provider || ""} onChange={e => onChange({ ...member, provider: e.target.value })} /></label>
+  </>;
+  return <fieldset className={assetLinksEnabled ? `${styles.fields} ${styles.formGrid} ${styles.workFieldset} ${styles.record}` : styles.formGrid}>
+    <legend>Alat {index + 1}</legend>
+    {assetLinksEnabled && <div className={styles.spanAll}><MaintenanceAssetPicker label={"Alat inventaris untuk anggota " + (index + 1)} assets={assets} value={member.assetId || ""} source={member} onChange={assetId => onChange({ ...member, assetId })} /></div>}
+    {assetLinksEnabled ? <details className={`${styles.spanAll} ${styles.workSection}`}><summary>Data sumber anggota</summary><div className={styles.formGrid}>{sourceFields}</div></details> : sourceFields}
   </fieldset>;
 }
 function MaintenanceImport({ lab, kind, canSchedule, onClose, onSaved }: { lab: string; kind: string; canSchedule: boolean; onClose: () => void; onSaved: (message: string) => void }) {

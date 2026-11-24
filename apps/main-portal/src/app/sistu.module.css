@@ -14,6 +14,12 @@
 @media print { .labelPrint,.labelPrint * { visibility:visible!important; }.labelPrint { position:fixed; left:10mm; top:10mm; width:75mm; max-width:none; margin:0; } }
 .dialog { font-family:inherit; --sistu-ink:var(--ink); --sistu-muted:#596d79; --sistu-line:var(--border); }
 .documentPicker { display:grid; grid-column:1/-1; min-width:0; gap:7px; font-size:13px; color:var(--sistu-muted); }.documentPicker select,.documentPicker input { width:100%; }.documentPicker small { overflow-wrap:anywhere; }
+.assetLinkIdentity { display:grid; gap:3px; margin:3px 0 10px; overflow-wrap:anywhere; }
+.assetLinkIdentity strong { color:var(--sistu-ink); font-size:14px; font-weight:600; }
+.assetLinkIdentity>span:first-child { font-size:12px; }
+.documentPicker .workSection { margin:4px 0; }
+.documentPicker .workSection h4 { color:var(--sistu-ink); margin:12px 0; font-size:13px; }
+.documentPicker .workSection .facts { font-size:13px; gap:12px 20px; margin-bottom:16px; }
 .tabs a { padding:12px 4px; color:var(--sistu-muted); border-bottom:2px solid transparent; text-decoration:none; font-size:14px; white-space:nowrap; }
 .tabs a[aria-current="page"] { color:var(--blue-deep); border-color:var(--blue-deep); font-weight:600; }
 .preserve { white-space:pre-line; overflow-wrap:anywhere; }

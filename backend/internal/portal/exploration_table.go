@@ -150,6 +150,9 @@ func (api *spartaAPI) serviceTable(r *http.Request) (*tableData, int, error) {
 	if metric == "service-stages" {
 		return api.serviceStageTable(r)
 	}
+	if metric == serviceTimingMetric {
+		return api.serviceTimingTable(r)
+	}
 	if metric == "operations" {
 		return api.serviceOperationTable(r, year, field)
 	}
@@ -398,12 +401,20 @@ func (api *spartaAPI) loadExplorationTable(r *http.Request) (*tableData, int, er
 		data.PostponementReview = summarizePostponements(data)
 	}
 	data.Query = q
-	configureTableYearComparison(data, q)
+	if isServiceTiming(q) {
+		configureServiceTimingYearComparison(data, q)
+	} else {
+		configureTableYearComparison(data, q)
+	}
 	return data, 200, nil
 }
 
 func configureExplorationChart(data *tableData, q url.Values) {
 	configureTableMeaning(data, q)
+	if isServiceTiming(q) {
+		configureServiceTimingChart(data, q)
+		return
+	}
 	if isOutcomeQuery(q) {
 		configureOutcomeChart(data)
 		return

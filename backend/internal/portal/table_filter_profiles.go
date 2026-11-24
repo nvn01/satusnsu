@@ -69,6 +69,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 		case "service-stages":
 			labels = []string{"Jenis Order", "Bidang", "Kelengkapan tanggal", "Status SPARTA", "Pelanggan", "Alat"}
 			numeric = []string{"Durasi (hari kalender)"}
+		case serviceTimingMetric:
+			labels = []string{"Jenis Order", "Bidang", timingQualityGroup, timingDurationGroup, timingTargetGroup, "Status SPARTA", "Pelanggan", "Alat", "Cakupan pembaruan"}
+			numeric = []string{"Durasi (hari kalender)"}
 		case "request-outcomes":
 			labels = []string{"Bidang", outcomeStatusGroup, outcomeReasonGroup, "Alasan utama", "Kelengkapan alasan", "Konflik status", "Tahun Pendaftaran"}
 		case "queue":

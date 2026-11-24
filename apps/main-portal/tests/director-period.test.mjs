@@ -62,6 +62,15 @@ test("source-year discovery includes different service metrics and survey forms"
   assert.deepEqual(survey,["p19","p10","p9"]);
   for(const form of ["p19","p10","p9"]) assert.deepEqual(directorOverviewGroups(findAnalysisPage("services","satisfaction-score"),"massa","2025",form).flatMap(group=>group.charts.map(chart=>chart.source.form)),[form]);
 });
+
+test("TAT year discovery retains all three timing variants sharing the canonical metric", () => {
+  const requests = directorYearRequests(findAnalysisPage("services", "turnaround-time"), "mrb")
+    .map(path => new URL(path, "https://portal.test").searchParams)
+    .filter(params => params.get("metric") === "service-timing");
+  assert.deepEqual(requests.map(params => params.get("timing")), ["duration", "target", "measurement"]);
+  assert.deepEqual(requests.map(params => params.get("group")), ["Rentang durasi", "Bidang", "Bidang"]);
+  assert.ok(requests.every(params => params.get("view") === "services" && params.get("year") === "0"));
+});
 test("PNBP year discovery follows the selected reporting directorate",()=>{
   const pnbp=findAnalysisPage("financial","pnbp");
   assert.equal(directorYearRequests(pnbp,"tk").length,3);

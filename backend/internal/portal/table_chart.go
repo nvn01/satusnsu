@@ -21,6 +21,10 @@ func configureTableChart(data *tableData, query url.Values) error {
 		return errors.New("Analisis pendaftaran memakai batang atau kolom berdasarkan status atau alasan sumber")
 	}
 	switch kind {
+	case "target":
+		if !isServiceTiming(query) || query.Get("timing") != "target" {
+			return errors.New("Diagram target membutuhkan perbandingan tanggal pengesahan dan target selesai")
+		}
 	case "likert":
 		if query.Get("view") != "survey" || query.Get("metric") != "scores" || data.Chart.Group != "Pertanyaan" {
 			return errors.New("Skor survei membutuhkan jawaban per pertanyaan dalam satu pola isian")

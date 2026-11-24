@@ -1,0 +1,184 @@
+package portal
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Run only in the newly migrated, disposable Actions database. These fixtures
+// prove source identity, source-date precedence, scoped authorization and full
+// exports together; production data is never written by this test.
+func TestCIServiceTimingUnified(t *testing.T) {
+	dsn := os.Getenv("SERVICE_TIMING_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("disposable GitHub Actions database required")
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil || os.Getenv("GITHUB_ACTIONS") != "true" || cfg.ConnConfig.Database != "service_timing_test" || (cfg.ConnConfig.Host != "localhost" && cfg.ConnConfig.Host != "127.0.0.1") {
+		t.Fatal("refusing fixture writes outside the isolated CI database")
+	}
+	ctx := context.Background()
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var existing int
+	if err = db.QueryRow(ctx, `SELECT count(*) FROM sparta_aktif`).Scan(&existing); err != nil || existing != 0 {
+		t.Fatal("timing test requires a pristine migrated database", existing, err)
+	}
+	lab := func(code string) string {
+		t.Helper()
+		var id string
+		if err := db.QueryRow(ctx, `SELECT id::text FROM laboratorium WHERE kode=$1 AND aktif`, code).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	massa, tkLab := lab("SNSU-MASSA"), lab("SNSU-KELISTRIKAN")
+	v1, v2, baseline, publication := feedbackTestID(), feedbackTestID(), feedbackTestID(), feedbackTestID()
+	for index, batch := range []string{v1, v2} {
+		exec(`INSERT INTO batch_impor(id,sistem_sumber,status,nama_berkas_asli,checksum_berkas) VALUES($1::uuid,'SPARTA','APPLIED',$2,repeat($3,64))`, batch, fmt.Sprintf("ci-timing-%d.sql", index), []string{"a", "b"}[index])
+	}
+	exec(`INSERT INTO sparta_publikasi(id,batch_id,action,revision,request_id,reason,adapter_version,manifest) VALUES($1::uuid,$2::uuid,'BASELINE',0,$3::uuid,'Disposable timing baseline','ci','{}')`, baseline, v1, feedbackTestID())
+	exec(`INSERT INTO sparta_publikasi(id,batch_id,v2_batch_id,previous_id,action,revision,request_id,reason,adapter_version,manifest) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,'PUBLISH',1,$5::uuid,'Disposable timing publication','ci','{}')`, publication, v1, v2, baseline, feedbackTestID())
+	exec(`INSERT INTO sparta_aktif(publication_id,revision) VALUES($1::uuid,1)`, publication)
+	ordinal := map[string]int{}
+	raw := func(batch, table, key string, payload map[string]any) int64 {
+		t.Helper()
+		ordinal[batch+table]++
+		body, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var id int64
+		if err = db.QueryRow(ctx, `INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,id_sumber_teks,data_mentah,status_validasi) VALUES($1::uuid,$2,$3,$4,$5::jsonb,'VALID') RETURNING id`, batch, table, ordinal[batch+table], key, string(body)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	ids := []string{}
+	seed := func(key, laboratory, field string, legacy map[string]any, registration, process map[string]any) string {
+		t.Helper()
+		id := feedbackTestID()
+		ids = append(ids, id)
+		raw(v1, "tb_pendaftarankalibrasi", key, legacy)
+		// Deliberately stale projected dates prove active literal blank/invalid
+		// values cannot be repaired from p or an older imported source row.
+		exec(`INSERT INTO permohonan_layanan(id,sumber,id_sumber,tabel_sumber,jenis_layanan,bidang_sumber,laboratorium_id,nomor_pesanan,nama_alat,tanggal_daftar,tanggal_pengesahan_sumber,target_selesai,tanggal_mulai_pengukuran,tanggal_selesai_pengukuran,batch_impor_id)
+ VALUES($1::uuid,'SPARTA',$2,'tb_pendaftarankalibrasi','kalibrasi',$3,$4::uuid,'E-CI-SHARED','CI instrument','2026-01-01','2026-01-10','2026-01-20','2026-01-01','2026-01-02',$5::uuid)`, id, key, field, laboratory, v1)
+		if registration != nil {
+			rowID := raw(v2, "kalibrasi", key, registration)
+			exec(`INSERT INTO sparta_proyeksi_order(publication_id,source_table,source_key,source_row_id,permohonan_id) VALUES($1::uuid,'kalibrasi',$2,$3,$4::uuid)`, publication, key, rowID, id)
+			if process != nil {
+				raw(v2, "kalibrasi_pelaksanaan", key, process)
+			}
+		}
+		return id
+	}
+	valid := seed("910001", massa, "massa", map[string]any{"attr_tanggal_daftar": "2024-01-01", "attr_pengesahan": "2024-01-02"},
+		map[string]any{"id": 910001, "tgl_pendaftaran": "2025-12-30"}, map[string]any{"tgl_pengesahan": "2026-02-01", "tgl_target_selesai": "2026-02-01", "tgl_ukur_mulai": "2025-12-31", "tgl_ukur_selesai": "2026-01-01"})
+	seed("910002", massa, "massa", map[string]any{"attr_pengesahan": "2026-01-10"},
+		map[string]any{"id": 910002, "tgl_pendaftaran": "2026-01-01"}, map[string]any{"tgl_pengesahan": "", "tgl_target_selesai": ""})
+	seed("910003", massa, "massa", map[string]any{"attr_tanggal_daftar": "2025-01-01", "attr_pengesahan": "2026-01-01", "attr_target": "2026-01-02", "attr_mulai_pengukuran": "2025-01-01", "attr_selesai_pengukuran": "2025-01-01"}, nil, nil)
+	seed("910004", massa, "massa", map[string]any{"attr_tanggal_daftar": "2026-04-01", "attr_pengesahan": "2026-03-01", "attr_target": "2026-02-01", "attr_mulai_pengukuran": "2026-03-02", "attr_selesai_pengukuran": "2026-03-01"}, nil, nil)
+	seed("910005", massa, "massa", map[string]any{}, map[string]any{"id": 910005, "tgl_pendaftaran": "2026-01-01"}, map[string]any{"tgl_pengesahan": "2026-02-30", "tgl_target_selesai": 123})
+	seed("910006", massa, "massa", map[string]any{"attr_tanggal_daftar": "2026-01-01", "attr_pengesahan": "2026-01-01", "attr_target": "", "attr_mulai_pengukuran": "", "attr_selesai_pengukuran": ""}, nil, nil)
+	seed("910007", tkLab, "kelistrikan", map[string]any{"attr_tanggal_daftar": "2026-01-01", "attr_pengesahan": "2026-01-01"}, nil, nil)
+	group, measurement, catalogue := feedbackTestID(), feedbackTestID(), feedbackTestID()
+	exec(`INSERT INTO sub_lingkup_laboratorium(id,laboratorium_id,kode,nama,referensi_sumber) VALUES($1::uuid,$2::uuid,'ci-timing','CI timing','Disposable fixture')`, group, massa)
+	exec(`INSERT INTO jenis_pengukuran_sublingkup(id,sub_lingkup_id,kode,nama) VALUES($1::uuid,$2::uuid,'ci-torque','CI torque')`, measurement, group)
+	exec(`INSERT INTO katalog_layanan(id,sumber,id_sumber,laboratorium_id,bidang_sumber,nama,batch_impor_id) VALUES($1::uuid,'SPARTA','ci-timing',$2::uuid,'massa','CI timing',$3::uuid)`, catalogue, massa, v1)
+	exec(`INSERT INTO pemetaan_katalog_sublingkup(katalog_id,laboratorium_id,sub_lingkup_id,jenis_pengukuran_id,status,dasar,referensi_sumber) VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,'MAPPED','Explicit timing fixture','Disposable fixture')`, catalogue, massa, group, measurement)
+	exec(`UPDATE permohonan_layanan SET katalog_layanan_id=$1::uuid WHERE id=$2::uuid`, catalogue, valid)
+	director := feedbackTestUser(t, db, "snsu_mrb_director", "", false)
+	deputy := feedbackTestUser(t, db, "snsu_deputy", "", false)
+	pic := feedbackTestUser(t, db, "lab_staff", massa, false)
+	mux := http.NewServeMux()
+	registerSpartaRoutes(mux, "satusnsu-test", db)
+	call := func(session feedbackTestSession, path string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest("GET", path, nil)
+		if session.cookie != nil {
+			request.AddCookie(session.cookie)
+		}
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		feedbackExpect(t, response, status)
+		return response
+	}
+	decode := func(path string) tableData {
+		t.Helper()
+		var data tableData
+		if err := json.Unmarshal(call(director, path, 200).Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	const base = "/api/table-view?view=services&metric=service-timing&field=massa&directorate=mrb"
+	data := decode(base + "&timing=duration&year=2026&pageSize=5")
+	if data.Total != 4 || data.ServiceTimingReview.Requests != 4 || data.ServiceTimingReview.Valid != 3 || data.ServiceTimingReview.Invalid != 1 || data.Chart.Points[0].Value != 1 || data.Chart.Points[1].Value != 1 || data.Chart.Points[4].Value != 1 {
+		t.Fatal("authorization cohort, active dates or retained history changed", data.ServiceTimingReview, data.Chart)
+	}
+	for _, row := range data.Records {
+		if row.SourceID == "910001" && (row.Cells[5] != "2025-12-30" || row.Cells[10] != float64(33) || row.Groups["ID Permohonan"] != "") {
+			// Groups are internal and absent from JSON; provenance is asserted in
+			// details/export below instead of relying on transport-only fields.
+			t.Fatal("matched request used historical instead of active dates", row)
+		}
+	}
+	data = decode(base + "&timing=duration&year=0&pageSize=5")
+	if data.Total != 6 || len(data.Records) != 5 || data.ServiceTimingReview.Requests != 6 || data.ServiceTimingReview.Valid != 3 || data.ServiceTimingReview.Missing != 1 || data.ServiceTimingReview.Invalid != 2 {
+		t.Fatal("all-year quality coverage or pagination changed", data.Total, data.ServiceTimingReview)
+	}
+	data = decode(base + "&timing=target&year=2026&group=Bidang&chartType=target")
+	if data.Total != 4 || data.ServiceTimingReview.Valid != 3 || data.ServiceTimingReview.Within != 2 || data.ServiceTimingReview.Late != 1 || data.ServiceTimingReview.Missing != 1 || data.Chart.Points[0].Value != 3 || len(data.Chart.Series) != 2 {
+		t.Fatal("target denominator includes unknowns or dropped a V2-only authorization", data.ServiceTimingReview, data.Chart)
+	}
+	data = decode(base + "&timing=measurement&year=2025&group=Bidang")
+	if data.Total != 2 || data.ServiceTimingReview.Valid != 2 || data.ServiceTimingReview.Median == nil || *data.ServiceTimingReview.Median != 0.5 {
+		t.Fatal("measurement ignored registration cohort or same-day zero", data.ServiceTimingReview)
+	}
+	data = decode(base + "&timing=duration&year=2026&subscope=ci-timing&measurement=ci-torque")
+	if data.Total != 1 || data.Records[0].ID != "timing-request:"+valid || data.ServiceTimingReview.Valid != 1 {
+		t.Fatal("catalogue scope used an order number rather than canonical request identity", data)
+	}
+	data = decode(base + "&timing=duration&year=2026&filters=%7B%22Kelengkapan%20tanggal%22%3A%5B%22Urutan%20tanggal%20terbalik%22%5D%7D")
+	if data.Total != 1 || data.ServiceTimingReview.Valid != 0 || data.ServiceTimingReview.Invalid != 1 {
+		t.Fatal("date-quality facet retained stale chart coverage", data.ServiceTimingReview)
+	}
+	response := call(director, "/api/table-view/export?view=services&metric=service-timing&timing=duration&year=0&field=massa&format=csv&pageSize=5&page=2", 200)
+	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(response.Body.String(), "\ufeff"))).ReadAll()
+	if err != nil || len(rows) != 7 {
+		t.Fatal("export lost unknown dates or followed pagination", len(rows), err)
+	}
+	if !strings.Contains(response.Body.String(), "2026-02-30") || !strings.Contains(response.Body.String(), publication) || !strings.Contains(response.Body.String(), valid) {
+		t.Fatal("export omitted literal invalid dates or canonical/publication evidence")
+	}
+	call(director, base+"&timing=0&year=2026", 400)
+	call(director, base+"&timing=duration&year=2026&customerType=external", 400)
+	call(feedbackTestSession{}, base+"&timing=duration&year=2026", 401)
+	call(pic, base+"&timing=duration&year=2026", 403)
+	// A director cannot broaden the query through the same order number or a
+	// foreign laboratory field; a deputy can select its authorized directorate.
+	data = decode("/api/table-view?view=services&metric=service-timing&timing=duration&year=0&directorate=mrb")
+	if data.Total != 6 {
+		t.Fatal("MRB scope included TK timing", data.Total)
+	}
+	call(deputy, "/api/table-view?view=services&metric=service-timing&timing=duration&year=2026&directorate=tk&field=kelistrikan", 200)
+}

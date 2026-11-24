@@ -97,6 +97,13 @@ func configureTablePeriod(data *tableData, q url.Values) {
 			p.Label += " " + year
 		}
 	}
+	if isServiceTiming(q) {
+		p.Label = serviceTimingYearBasis(q.Get("timing"))
+		if year != "" && year != "0" {
+			p.Label += " " + year
+		}
+		p.Basis = serviceTimingYearBasis(q.Get("timing")) + "; tanggal literal layanan terpadu. Hari kalender, bukan SLA resmi. Cutoff bisnis belum terverifikasi; bukan data live atau tahun penuh."
+	}
 	if view == "services" && metric == backlogV2Metric {
 		p.Label = "Pendaftaran SPARTA"
 		if year != "" && year != "0" {
@@ -180,6 +187,8 @@ func configureTableMeaning(data *tableData, q url.Values) {
 	case "services":
 		label = "Jumlah permohonan layanan"
 		switch q.Get("metric") {
+		case serviceTimingMetric:
+			label = "Order"
 		case "service-standards":
 			label = "Jumlah order"
 		case backlogV2Metric:

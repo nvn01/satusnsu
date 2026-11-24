@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, servicesSubscopeHref, serviceOrderSource, customerRelationTotals, serviceInsightMonths, serviceAnalysisContext, serviceFilterQuery, SERVICE_COMPARE_VALUE, serviceComparisonSource, serviceComparisonHref, serviceSubscopePage, serviceSubscopeSupported, withServiceContext } from "../src/lib/service-subscopes.ts";
 import { analysisCohortContext } from "../src/lib/customer-type.ts";
 import { directorAnalysisSource } from "../src/lib/director-period.ts";
+import { serviceTimingOptions } from "../src/lib/service-timing.ts";
 const pagesSource = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
 const { pagesForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(pagesSource)).toString("base64"));
 
@@ -145,6 +146,27 @@ test("TAT source, drilldown and return retain scope and selected years for all e
     const query = new URL(href, "https://portal.invalid").searchParams;
     for (const [key, value] of [["year", "2025,2026"], ["lab", "massa"], ["subscope", "gaya-torsi"], ["measurement", "torsi"], ["explore", "person-selection"]]) assert.equal(query.get(key), value);
     assert.equal(query.has("document"), false);
+  }
+});
+
+test("timing cards remain in TAT for MRB, TK and deputy without adding cards to Certificates", () => {
+  const context = { subscope: "gaya-torsi", measurement: "torsi", customerType: "internal" };
+  for (const [profile, scope] of [["mrb", "mrb"], ["tk", "tk"], ["deputy", "mrb"]]) {
+    const pages = pagesForProfile(profile, scope);
+    const page = pages.find(page => page.slug === "turnaround-time");
+    const options = page.charts.filter(chart => chart.source.metric === "service-timing");
+    assert.deepEqual(options.map(chart => chart.id), serviceTimingOptions.map(chart => chart.id), profile);
+    for (const option of options) {
+      const source = { ...directorAnalysisSource(option, profile === "tk" ? "kelistrikan" : "massa", "2025,2026"), ...analysisCohortContext(option.source, context) };
+      assert.equal(source.directorate, scope);
+      assert.equal(source.year, "0");
+      assert.equal(source.years, "2025,2026");
+      for (const key of ["subscope", "measurement"]) assert.equal(source[key], context[key]);
+      assert.equal(source.customerType, undefined);
+    }
+    const certificates = pages.find(page => page.slug === "certificates" || page.slug === "certificate-issued");
+    assert.ok(certificates);
+    assert.equal(certificates.charts.some(chart => chart.source.metric === "service-timing"), false, profile);
   }
 });
 

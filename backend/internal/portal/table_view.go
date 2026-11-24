@@ -85,6 +85,7 @@ type tableChart struct {
 	Series          []tableSeries         `json:"series,omitempty"`
 	SeriesGroup     string                `json:"seriesGroup,omitempty"`
 	RecordCount     int                   `json:"recordCount,omitempty"`
+	RecordUnit      string                `json:"recordUnit,omitempty"`
 	Percentage      bool                  `json:"percentage,omitempty"`
 	MonthOfYear     bool                  `json:"-"`
 	RequestOutcomes bool                  `json:"requestOutcomes,omitempty"`
@@ -124,6 +125,7 @@ type tableData struct {
 	OutcomeContext          *requestOutcomeContext    `json:"outcomeContext,omitempty"`
 	PostponementReview      *postponementReview       `json:"postponementReview,omitempty"`
 	ServiceStageReview      *serviceStageReview       `json:"serviceStageReview,omitempty"`
+	ServiceTimingReview     *serviceTimingReview      `json:"serviceTimingReview,omitempty"`
 	ServiceStandardReview   *serviceStandardReview    `json:"serviceStandardReview,omitempty"`
 	ServiceBacklogReview    *serviceBacklogReview     `json:"serviceBacklogReview,omitempty"`
 	ServiceOperationsReview *serviceOperationsReview  `json:"serviceOperationsReview,omitempty"`

@@ -11,6 +11,8 @@ import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
 import OverviewBars from "./OverviewBars";
+import TargetProgress from "./TargetProgress";
+import type { ServiceTimingReview } from "../lib/service-timing";
 import TurnaroundOverview from "./TurnaroundOverview";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
 import MaintenanceInsights from "./MaintenanceInsights";
@@ -83,10 +85,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
     return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)} ({count(total ? point.value / total * 100 : 0)}%)</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
   }
   if (chart.type === "progress" || chart.type === "target") {
-    const series = chart.series ?? [];
-    const totals = series.map(item => item.values.reduce((sum, number) => sum + number, 0));
-    const total = totals.reduce((sum, number) => sum + number, 0);
-    return <div className={styles.progressPreview}><p><strong>{count(totals[0] ?? 0)}</strong> dari {count(total)} sertifikat</p><div className={styles.barList}>{chart.points.map((point, index) => <div key={point.label}><span>{point.label}</span><div>{series.map(item => <i key={item.label} title={`${item.label}: ${count(item.values[index])}`} style={{ width: item.values[index] / Math.max(point.value, 1) * 100 + "%", background: "#" + item.color }} />)}</div><strong>{count((series[0]?.values[index] ?? 0) / Math.max(point.value, 1) * 100)}%</strong></div>)}</div><ul className={styles.seriesLegend}>{series.map((item, index) => <li key={item.label}><i style={{ background: "#" + item.color }} /><span>{item.label}: {count(totals[index])}</span></li>)}</ul></div>;
+    return <TargetProgress chart={chart} />;
   }
   if (chart.type === "summary-table") {
     const total = chart.points.reduce((sum, point) => sum + point.value, 0);
@@ -101,7 +100,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(eager);
-  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; metrics?: { label: string; value: number }[]; customerReview?: { priceKnown: number; priceMissing: number; unmappedProvince: number }; error?: string }>({});
+  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; metrics?: { label: string; value: number }[]; customerReview?: { priceKnown: number; priceMissing: number; unmappedProvince: number }; serviceTimingReview?: ServiceTimingReview; error?: string }>({});
   const customerSummary = page.slug === "customers" && lab === "massa" && ["customer-orders", "history-customer-relations"].includes(option.id);
   const comments = option.source.view === "survey" && option.source.metric === "comments";
   const comparisonRegister = option.preview === "comparison-register";
@@ -109,12 +108,14 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
   const scores = option.source.metric === "scores";
   const scopeContext = analysisCohortContext(option.source, serviceContext);
   const source = certificateAnalysisSource(page, { ...(unifiedYear ? directorAnalysisSource(option, lab, year) : analysisSource(option, lab, year)), ...scopeContext });
+  const unsupportedTimingContext = source.metric === "service-timing" && !!serviceContext?.customerType;
   const query = new URLSearchParams(Object.entries(source).map(([key, value]) => [key, String(value)]));
   query.set("group", String(source.group ?? option.group));
   query.set("pageSize", comments || comparisonRegister ? "100" : "5");
   const queryString = query.toString();
   const destination = new URL(unifiedYear ? directorDetailPath(page, option, lab, year) : analysisDetailPath(page, option, lab, year), "https://portal.invalid");
   for (const [key, value] of Object.entries(scopeContext || {})) destination.searchParams.set(key, value);
+  if (unsupportedTimingContext && serviceContext?.customerType) destination.searchParams.set("customerType", serviceContext.customerType);
   const href = destination.pathname + destination.search;
   useEffect(() => {
     if (eager) return;
@@ -125,19 +126,19 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
     return () => observer.disconnect();
   }, [eager]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || unsupportedTimingContext) return;
     const controller = new AbortController();
     apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
-      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, customerReview: body.customerReview, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(scores || postponementRegister || customerSummary ? { metrics: body.metrics } : {}) }); })
+      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, customerReview: body.customerReview, serviceTimingReview: body.serviceTimingReview, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(scores || postponementRegister || customerSummary ? { metrics: body.metrics } : {}) }); })
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
-  }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary]);
+  }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary, unsupportedTimingContext]);
   useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? analysisChartTitle(page, option, lab), result.period, String(source.year ?? "0"));
   const maintenanceEstimates = option.source.view === "mrb" && option.source.metric === "maintenance-estimates";
-  const chart = result.chart ? { ...result.chart, title, maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
-  const empty = !!chart && (result.total === 0 || !chart.points.length);
+  const chart = result.chart ? { ...result.chart, title, ...(option.source.metric === "service-timing" ? { recordUnit: "order" } : {}), maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
+  const empty = !!chart && (result.total === 0 || !chart.points.length || !!result.serviceTimingReview && result.serviceTimingReview.valid === 0);
   const metric = !!chart && (singleValuePreview(chart) || incompletePeriodPreview(chart));
   const reason = option.source.view === "deadlines" && option.group === "Alasan";
   const heatmap = chart?.type === "heatmap" || option.source.chartType === "heatmap";
@@ -152,16 +153,19 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
     ? result.period?.lastDate
     : undefined;
   const wide = page.slug === "maintenance" || page.slug === "budget" || page.slug === "certificate-issued" && option.group === "Tahun" || pnbpReporting || customerOrders || scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
-  return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error}>
+  return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error && !unsupportedTimingContext}>
     <h3><Link href={href}>{title}</Link></h3>
     {latestRecordDate && <p className={styles.cardNote}>{source.metric === serviceRevisionMetric ? "Revisi" : customerOrders ? "Pendaftaran" : "Pengesahan"} terakhir tercatat · <time dateTime={latestRecordDate}>{new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(latestRecordDate + "T00:00:00Z"))}</time></p>}
     {source.value === "amount" && !!result.customerReview?.priceMissing && <p className={styles.cardNote}>Tagihan belum tercatat pada {count(result.customerReview.priceMissing)} sertifikat pembentuk.</p>}
     {source.metric === "customer-locations" && !!result.customerReview?.unmappedProvince && <p className={styles.cardNote}>{count(result.customerReview.unmappedProvince)} permohonan belum dapat dipetakan dari alamat.</p>}
     {result.metrics && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}
-    {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>Belum ada catatan sumber untuk pilihan ini.</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
+    {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>{result.serviceTimingReview?.requests ? "Belum ada pasangan tanggal valid yang dapat ditampilkan." : "Belum ada catatan sumber untuk pilihan ini."}</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
       <div><strong>{String(row.cells[1])}</strong><time dateTime={String(row.cells[0] ?? "")}>{row.cells[0] ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(String(row.cells[0]) + "T00:00:00Z")) : "Tanpa tanggal"}</time><span>{String(row.cells[2])}</span></div>
       <div><blockquote>{String(row.cells[3])}</blockquote><span className={styles.feedbackTopics}>{String(row.cells[4])}</span></div>
-    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : postponementRegister ? <PostponementRegister rows={result.records ?? []} total={result.total ?? 0} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? "Memuat diagram…"}</p>}
+    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : postponementRegister ? <PostponementRegister rows={result.records ?? []} total={result.total ?? 0} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? (unsupportedTimingContext ? "Analisis durasi belum mendukung filter asal pelanggan ini." : "Memuat diagram…")}</p>}
+    {result.serviceTimingReview && <p className={styles.cardNote} data-service-timing-review={String(source.timing)} data-timing-requests={result.serviceTimingReview.requests} data-timing-valid={result.serviceTimingReview.valid} data-timing-missing={result.serviceTimingReview.missing} data-timing-invalid={result.serviceTimingReview.invalid}>
+      {count(result.serviceTimingReview.valid)} dari {count(result.serviceTimingReview.requests)} order memiliki pasangan tanggal valid; {count(result.serviceTimingReview.missing)} belum lengkap, {count(result.serviceTimingReview.invalid)} perlu diperiksa. {result.serviceTimingReview.yearBasis} · hari kalender.{source.timing === "target" ? " Persentase memakai target selesai tersimpan dan pengesahan yang dapat dibandingkan; bukan SLA resmi." : source.timing === "measurement" ? " Batang menghitung order dengan tanggal mulai–selesai yang valid." : " Tanggal kosong atau terbalik tidak dihitung sebagai durasi nol."}
+    </p>}
     <Link href={href} className={styles.openDetail} aria-label={"Lihat data " + title}><Table2 size={15} aria-hidden="true" />{comments && result.total !== undefined ? `Lihat semua masukan (${count(result.total)} isian)` : comparisonRegister && result.total !== undefined ? `Lihat data ${count(result.total)} kegiatan` : "Lihat data"}<ArrowRight size={14} aria-hidden="true" /></Link>
   </article>;
 }
@@ -211,7 +215,13 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     for (const key of ["chart", "explore", "p", "page"]) query.delete(key);
     router.replace(analysisPath(page) + "?" + query, { scroll: false });
   }
-  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}><TurnaroundOverview page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} renderScopeFilters={renderScopeFilters} onScopeChange={(field, period) => { setLab(field); setYear(period); }} /></section>;
+  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}>
+    <TurnaroundOverview page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} renderScopeFilters={renderScopeFilters} onScopeChange={(field, period) => { setLab(field); setYear(period); }} />
+    <section className={styles.overviewGroup} aria-label="Durasi dan target penyelesaian"><h2>Durasi dan target penyelesaian</h2>
+      <p className={styles.focusNote}>Mengikuti laboratorium, sublingkup, dan tahun yang dipilih. Pilihan pelaksana berlaku pada riwayat perubahan target di atas.</p>
+      <div className={`${styles.overviewGrid} ${styles.smallGrid}`}>{page.charts.filter(option => option.source.metric === "service-timing").map(option => <OverviewChart key={option.id + lab + year + JSON.stringify(serviceContext)} page={page} option={option} lab={lab} year={year} eager unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div>
+    </section>
+  </section>;
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>

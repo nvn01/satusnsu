@@ -86,7 +86,7 @@
 .backlogSource{margin:12px 0 0;overflow-wrap:anywhere}
 .progressPreview>p{margin:0 0 18px;font-size:13px;line-height:1.6}
 .progressPreview>p strong{font-size:25px;margin-right:5px}
-.progressPreview .barList>div>div{display:flex}
+.progressPreview .barList>div>div,.progressPreview .barList>button>div{display:flex}
 .seriesLegend{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;line-height:1.5}
 .seriesLegend li{display:flex;align-items:center;gap:7px}
 .seriesLegend i{width:9px;height:9px;border-radius:2px;flex:0 0 auto}

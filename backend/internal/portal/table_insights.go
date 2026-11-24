@@ -7,6 +7,9 @@ import (
 )
 
 func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
+	if isServiceTiming(q) {
+		return serviceTimingMetrics(data, q)
+	}
 	if isCustomerMetric(q.Get("metric")) {
 		return customerTableMetrics(data, q)
 	}

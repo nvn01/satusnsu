@@ -2,6 +2,7 @@ import { pageDataNotes } from "./analysis-notes.ts";
 import { REQUEST_OUTCOME_CHART } from "./request-outcomes.ts";
 import { servicePhaseDefinitions } from "./service-stages.ts";
 import { serviceStandardOptions } from "./service-standards.ts";
+import { serviceTimingOptions } from "./service-timing.ts";
 import { backlogAgeOption, backlogStatusOption } from "./service-backlog.ts";
 
 export type AnalysisOption = {
@@ -95,6 +96,7 @@ export const analysisPages: AnalysisPage[] = [
   { section: "services", slug: "certificate-issued", label: "Sertifikat & penyelesaian", labFilter: true, periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"], charts: [quarterlyCertificates, issuedHistory("history-month-issued", "Sertifikat disahkan per bulan", "Bulan", { chartType: "line" }), issuedHistory("history-labs-issued", "Sertifikat menurut laboratorium", "Bidang", { chartType: "bar" }), issuedHistory("history-year-issued", "Riwayat sertifikat database", "Tahun", { chartId: "history-year", year: 0 }), { ...mrb("certificates", "Sertifikat yang dilaporkan MRB · 2021–2025", "grouped-column"), overview: false }, ...[sparta("sparta-months", "Sertifikat disahkan per bulan · ekspor 2026"), sparta("sparta-divisions", "Sertifikat menurut bidang MRB · ekspor 2026"), sparta("sparta-instruments", "Sertifikat menurut alat pelanggan · ekspor 2026"), sparta("sparta-status", "Status pada sertifikat · ekspor 2026")].map(chart => ({ ...chart, overview: false }))] },
   { section: "services", slug: "turnaround-time", label: "Turnaround Time", labFilter: true, charts: [
     ...serviceStandardOptions,
+    ...serviceTimingOptions,
     ...servicePhaseDefinitions.map(phase => ({ id: "stage-" + phase.code, title: phase.label, source: { view: "services", metric: "service-stages", phase: phase.code, chartType: "bar", year: 0 }, group: "Kelengkapan tanggal", labs: true, years: true, overview: phase.code === "lab-total" })),
     { ...postponed("Pelaksana individu", "Perubahan target pada penugasan tercatat"), overview: false },
     { ...postponed("Bidang", "Kejadian pengunduran target menurut laboratorium"), overview: false },
@@ -283,7 +285,7 @@ export function dashboardDestination(source: Record<string, string | number>, gr
     if (source.chartId) return chart.source.chartId === source.chartId;
     if (source.view === "mrb") return chart.source.metric === source.metric && chart.group === "Kategori";
     if (source.view === "activities" || source.view === "validated") return chart.source.kind === source.kind;
-    return chart.source.metric === source.metric && chart.group === group && (chart.source.value ?? "count") === (source.value ?? "count") && (chart.source.kind ?? "") === (source.kind ?? "") && (chart.source.phase ?? "") === (source.phase ?? "") && (chart.source.direction ?? "") === (source.direction ?? "") && (chart.source.form ?? "") === (source.form ?? "");
+    return chart.source.metric === source.metric && chart.group === group && (chart.source.value ?? "count") === (source.value ?? "count") && (chart.source.kind ?? "") === (source.kind ?? "") && (chart.source.phase ?? "") === (source.phase ?? "") && (chart.source.direction ?? "") === (source.direction ?? "") && (chart.source.form ?? "") === (source.form ?? "") && (chart.source.timing ?? "") === (source.timing ?? "");
   });
   if (!found) return undefined;
   const query = new URLSearchParams({ chart: found.chart.id });

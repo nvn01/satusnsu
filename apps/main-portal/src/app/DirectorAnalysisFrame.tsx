@@ -32,7 +32,7 @@ export default function DirectorAnalysisFrame({ page, year, children, deputy = f
   useEffect(() => {
     let active = true;
     const urls = JSON.parse(requests) as string[];
-    const loading = page.slug === "turnaround-time" ? directorTimingYearResults(urls, sourceYears) : Promise.allSettled(urls.map(sourceYears));
+    const loading = page.slug === "turnaround-time" ? directorTimingYearResults(urls, sourceYears, () => active) : Promise.allSettled(urls.map(sourceYears));
     void loading.then(results => {
       if (active) setState({ key: requests, years: results.flatMap(result => result.status === "fulfilled" ? result.value : []), incomplete: results.some(result => result.status === "rejected") });
     });

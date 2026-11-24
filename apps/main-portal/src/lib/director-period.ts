@@ -76,18 +76,14 @@ export function directorResponseYears(body: { period?: { years?: string[] }; yea
   return [...(body.period?.years ?? []), ...(body.years ?? []), ...(body.representationYears ?? []), ...(body.stock?.map(row => row.year) ?? [])];
 }
 
-// Year discovery reads full source metadata. Bound TAT's secondary reads so
-// they do not compete with its five visible insights and laboratory choices.
-export async function directorTimingYearResults(urls: string[], load: (url: string) => Promise<(number | string)[]>) {
-  const results: PromiseSettledResult<(number | string)[]>[] = new Array(urls.length);
-  let next = 0;
-  async function worker() {
-    while (next < urls.length) {
-      const index = next++;
-      try { results[index] = { status: "fulfilled", value: await load(urls[index]) }; }
-      catch (reason) { results[index] = { status: "rejected", reason }; }
-    }
+// Read secondary TAT year sources one at a time, leaving capacity for the
+// visible insights and laboratory choices. Do not launch queued stale scopes.
+export async function directorTimingYearResults(urls: string[], load: (url: string) => Promise<(number | string)[]>, shouldContinue: () => boolean = () => true) {
+  const results: PromiseSettledResult<(number | string)[]>[] = [];
+  for (const url of urls) {
+    if (!shouldContinue()) break;
+    try { results.push({ status: "fulfilled", value: await load(url) }); }
+    catch (reason) { results.push({ status: "rejected", reason }); }
   }
-  await Promise.all(Array.from({ length: Math.min(2, urls.length) }, worker));
   return results;
 }

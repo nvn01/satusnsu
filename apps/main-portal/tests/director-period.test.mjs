@@ -79,21 +79,39 @@ test("secondary TAT year reads stay bounded and preserve partial source failures
     started.push(url); active++; peak = Math.max(peak, active);
     pending.set(url, { resolve: value => { active--; resolve(value); }, reject: error => { active--; reject(error); } });
   }));
-  assert.deepEqual(started, ["a", "b"]);
+  assert.deepEqual(started, ["a"]);
   const unavailable = new Error("Source unavailable");
   pending.get("a").resolve(["2025"]);
+  await Promise.resolve();
+  assert.deepEqual(started, ["a", "b"]);
   pending.get("b").reject(unavailable);
   await Promise.resolve();
-  assert.deepEqual(started, ["a", "b", "c", "d"]);
-  assert.equal(active, 2);
+  assert.deepEqual(started, ["a", "b", "c"]);
+  assert.equal(active, 1);
   pending.get("c").resolve(["2026"]);
+  await Promise.resolve();
+  assert.deepEqual(started, ["a", "b", "c", "d"]);
   pending.get("d").resolve(["2024"]);
   const results = await done;
-  assert.equal(peak, 2);
+  assert.equal(peak, 1);
   assert.deepEqual(results, [
     { status: "fulfilled", value: ["2025"] }, { status: "rejected", reason: unavailable },
     { status: "fulfilled", value: ["2026"] }, { status: "fulfilled", value: ["2024"] },
   ]);
+});
+
+test("leaving a TAT scope stops queued metadata reads without aborting a shared cache entry", async () => {
+  const started = [];
+  let active = true, finish;
+  const done = directorTimingYearResults(["old-a", "old-b", "old-c"], url => {
+    started.push(url);
+    return new Promise(resolve => { finish = resolve; });
+  }, () => active);
+  assert.deepEqual(started, ["old-a"]);
+  active = false;
+  finish(["2025"]);
+  assert.deepEqual(await done, [{ status: "fulfilled", value: ["2025"] }]);
+  assert.deepEqual(started, ["old-a"]);
 });
 test("PNBP year discovery follows the selected reporting directorate",()=>{
   const pnbp=findAnalysisPage("financial","pnbp");

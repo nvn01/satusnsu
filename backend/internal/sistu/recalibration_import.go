@@ -378,6 +378,16 @@ func maintenanceSource(r *http.Request, db querier, input maintenanceImportInput
 	for _, item := range existing {
 		byKey[item.LaboratoryID+":"+item.Kind+":"+item.SourceKey] = item
 	}
+	originals := map[string]maintenanceData{}
+	if input.Kind == "RECALIBRATION_PLAN" && len(existing) > 0 {
+		rows, err := loadRows[maintenanceRecord](r.Context(), db, `SELECT jsonb_build_object('id',r.id,'data',v.data) FROM rencana_pemeliharaan_lab r JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=1 WHERE r.laboratorium_id=$1::uuid AND r.jenis='RECALIBRATION_PLAN' AND v.data->'recalibration'->'source' IS NOT NULL`, input.LaboratoryID)
+		if err != nil {
+			return nil, "", 0, err
+		}
+		for _, row := range rows {
+			originals[row.ID] = row.Data
+		}
+	}
 	for i := range candidates {
 		c := &candidates[i]
 		c.Data.SourceChecksum = checksum
@@ -390,6 +400,7 @@ func maintenanceSource(r *http.Request, db querier, input maintenanceImportInput
 				if c.Status == "NEW" {
 					c.Status = "SAME"
 					c.Issues = append(c.Issues, "Jadwal sudah tercatat. Koreksi melalui register tetap dipakai.")
+					c.Data = before.Data
 				}
 				continue
 			}
@@ -406,8 +417,18 @@ func maintenanceSource(r *http.Request, db querier, input maintenanceImportInput
 		if isCalendar && c.Status == "NEW" {
 			for _, prior := range existing {
 				if prior.Kind == c.Kind && calendarOverlap(c.Data, prior.Data) {
+					if original, ok := originals[prior.ID]; ok && unchangedCalendarSource(c.Data, original) {
+						c.ID, c.Revision, c.Status = prior.ID, prior.Revision, "SAME"
+						b := prior.Data
+						c.Before, c.Data = &b, prior.Data
+						c.Issues = append(c.Issues, "Sel dan rincian sumber tetap sama. Tautan serta koreksi PIC dipertahankan bersama provenans impor sebelumnya.")
+						break
+					}
 					c.Status = "CONFLICT"
 					c.Issues = append(c.Issues, fmt.Sprintf("Perlu rekonsiliasi dengan rekaman %q (revisi %d).", prior.Data.Name, prior.Revision))
+					if hasMaintenanceAssetLinks(prior.Data) {
+						c.Issues = append(c.Issues, "Sumber berubah; tautan alat yang ditinjau PIC tidak dipindahkan atau dilepaskan otomatis.")
+					}
 					break
 				}
 			}

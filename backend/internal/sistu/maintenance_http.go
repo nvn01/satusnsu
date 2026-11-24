@@ -24,7 +24,7 @@ func (api *API) RegisterMaintenanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sistu/recalibration-plans", api.maintenanceList)
 }
 
-const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
+const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
 
 func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 	_, ids, err := api.scope(r)
@@ -214,7 +214,7 @@ func (api *API) maintenanceDetail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, fail(404, "Rekaman tidak tersedia dalam lab Anda"))
 		return
 	}
-	history, err := loadRows[map[string]any](r.Context(), api.db, `SELECT jsonb_build_object('revision',v.urutan,'data',v.data,'reason',v.alasan,'recordedAt',v.dibuat_pada) FROM versi_rencana_pemeliharaan_lab v WHERE rekaman_id=$1::uuid ORDER BY urutan DESC`, id)
+	history, err := loadRows[map[string]any](r.Context(), api.db, `SELECT jsonb_build_object('versionId',v.id,'revision',v.urutan,'data',v.data,'reason',v.alasan,'recordedAt',v.dibuat_pada) FROM versi_rencana_pemeliharaan_lab v WHERE rekaman_id=$1::uuid ORDER BY urutan DESC`, id)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -332,6 +332,10 @@ func maintenanceStore(r *http.Request, tx pgx.Tx, a access, input maintenanceInp
 		} else if edited != nil && edited.Source != nil {
 			return "", 0, false, fail(400, "Sel sumber Excel hanya dapat ditetapkan melalui impor")
 		}
+		input.Data, err = preserveOmittedMemberLinks(prior, input.Data)
+		if err != nil {
+			return "", 0, false, err
+		}
 	}
 	if input.Data.Recalibration != nil {
 		lab, _ := a.lab(input.LaboratoryID)
@@ -339,18 +343,15 @@ func maintenanceStore(r *http.Request, tx pgx.Tx, a access, input maintenanceInp
 			return "", 0, false, fail(403, "Kalender rekalibrasi tersedia untuk lab MRB")
 		}
 	}
-	if input.Data.AssetID != "" {
-		var ok bool
-		err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM alat_laboratorium WHERE id=$1::uuid AND laboratorium_id=$2::uuid AND status_rekaman<>'ARCHIVED')`, input.Data.AssetID, input.LaboratoryID).Scan(&ok)
-		if err != nil {
-			return "", 0, false, err
-		}
-		if !ok {
-			return "", 0, false, fail(400, "Alat tidak tersedia pada lab yang sama")
-		}
+	if err = validateMaintenanceAssetLinks(r, tx, input.LaboratoryID, input.Data); err != nil {
+		return "", 0, false, err
 	}
 	raw, _ := json.Marshal(input.Data)
-	_, err = tx.Exec(r.Context(), `INSERT INTO versi_rencana_pemeliharaan_lab(rekaman_id,urutan,alat_id,data,hash_isi,alasan,aktor_id,id_permintaan,hash_permintaan) VALUES($1::uuid,$2,NULLIF($3,'')::uuid,$4::jsonb,$5,$6,$7::uuid,$8::uuid,$9)`, id, current+1, input.Data.AssetID, raw, maintenanceBusinessHash(input.Data), input.Reason, a.userID, input.RequestID, hash)
+	var versionID string
+	err = tx.QueryRow(r.Context(), `INSERT INTO versi_rencana_pemeliharaan_lab(rekaman_id,urutan,alat_id,data,hash_isi,alasan,aktor_id,id_permintaan,hash_permintaan) VALUES($1::uuid,$2,NULLIF($3,'')::uuid,$4::jsonb,$5,$6,$7::uuid,$8::uuid,$9) RETURNING id::text`, id, current+1, input.Data.AssetID, raw, maintenanceBusinessHash(input.Data), input.Reason, a.userID, input.RequestID, hash).Scan(&versionID)
+	if err == nil {
+		err = storeMaintenanceMemberLinks(r, tx, versionID, input.Data)
+	}
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `UPDATE rencana_pemeliharaan_lab SET revisi=$2 WHERE id=$1::uuid`, id, current+1)
 	}

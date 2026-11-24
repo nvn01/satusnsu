@@ -96,6 +96,7 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
   const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
   const attempt = useRef<Attempt>(null), manualKey = useRef("");
+  const memberHeading = useRef<HTMLHeadingElement>(null);
   const calendar = data.recalibration;
   const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceData; recordedAt: string }[] }>(item ? "/api/sistu/maintenance/" + item.id : null);
   function field<K extends keyof MaintenanceData>(key: K, value: MaintenanceData[K]) { setData(d => ({ ...d, [key]: value })); }
@@ -135,6 +136,10 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
     <label>Periode menurut sumber<input value={data.period} maxLength={2000} onChange={e => field("period", e.target.value)} /></label>
   </>;
   return <SistuModal title={item ? "Rincian dan koreksi rekaman" : "Tambah rekaman"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={save}>
+    {assetLinksEnabled && !!calendar?.members?.length && <div className={styles.memberLinkSummary}>
+      <div><strong>{calendar.members.length} anggota jadwal gabungan</strong><p className={styles.note}>{recalibrationLinkCoverage(data).linked} dari {recalibrationLinkCoverage(data).total} baris sumber ditautkan ke inventaris.</p></div>
+      <button type="button" className={styles.quiet} onClick={() => { memberHeading.current?.focus({ preventScroll: true }); memberHeading.current?.scrollIntoView({ block: "start" }); }}>Tinjau tautan anggota →</button>
+    </div>}
     {assetLinksEnabled && !calendar?.members?.length && <section className={styles.section} aria-label="Alat inventaris terkait">
       <h3>Alat inventaris terkait</h3>
       <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
@@ -174,7 +179,7 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
       </div>
     </details>}
     {!!calendar?.members?.length && (assetLinksEnabled ? <section className={styles.section} aria-label="Tautan anggota jadwal gabungan">
-      <h3>Anggota jadwal gabungan ({calendar.members.length})</h3>
+      <h3 ref={memberHeading} tabIndex={-1}>Anggota jadwal gabungan ({calendar.members.length})</h3>
       <p className={styles.note}>Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.</p>
       {calendar.members.map((member, i) => <CalendarMemberFields key={i} member={member} index={i} assets={assets} assetLinksEnabled onChange={next => calendarField("members", calendar.members?.map((entry, j) => j === i ? next : entry))} />)}
     </section> : <details className={styles.recalibrationEvidence}><summary>Anggota jadwal gabungan ({calendar.members.length})</summary>

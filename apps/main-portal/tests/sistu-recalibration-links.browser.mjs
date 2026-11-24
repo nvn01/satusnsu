@@ -132,6 +132,10 @@ try {
     assert.ok(savedSingle.requestId);
 
     const group = await openPlan(groupPlanId);
+    const memberJump = group.getByRole("button", { name: "Tinjau tautan anggota →", exact: true });
+    assert.ok(await memberJump.evaluate(node => { const bounds = node.getBoundingClientRect(); return bounds.top >= 0 && bounds.bottom <= innerHeight; }), "Grouped plan exposes its member task in the first viewport");
+    await memberJump.focus(); await page.keyboard.press("Enter");
+    assert.equal(await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => document.activeElement === node), true, "Member jump transfers keyboard focus to the section");
     assert.equal(await group.locator("[data-maintenance-asset-picker]").count(), 4);
     assert.equal(await group.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).count(), 0);
     for (let index = 1; index <= 4; index++) await group.getByRole("combobox", { name: "Alat inventaris untuk anggota " + index, exact: true }).selectOption(inventoryAssets[1].id);
@@ -162,8 +166,10 @@ try {
     assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await group.evaluate(node => { node.scrollTop = 0; });
     await page.screenshot({ path: evidence + "/group-plan-" + width + ".png", animations: "disabled" });
-    await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).scrollIntoViewIfNeeded();
+    await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => node.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: evidence + "/group-member-" + width + ".png", animations: "disabled" });
+    await group.getByRole("button", { name: "Simpan versi", exact: true }).evaluate(node => node.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: evidence + "/group-footer-" + width + ".png", animations: "disabled" });
     const savedGroup = await save(group, "Tautkan empat fungsi sumber pada alat inventaris yang dipilih");
     assert.equal(savedGroup.data.assetId, "");
     assert.deepEqual(savedGroup.data.recalibration.members.map(member => member.assetId), Array(4).fill(inventoryAssets[1].id));

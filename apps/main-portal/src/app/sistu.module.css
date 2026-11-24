@@ -20,6 +20,9 @@
 .documentPicker .workSection { margin:4px 0; }
 .documentPicker .workSection h4 { color:var(--sistu-ink); margin:12px 0; font-size:13px; }
 .documentPicker .workSection .facts { font-size:13px; gap:12px 20px; margin-bottom:16px; }
+.memberLinkSummary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 18px; border-bottom:1px solid var(--sistu-line); padding-bottom:14px; margin-bottom:20px; font-size:14px; }
+.memberLinkSummary .note { margin:4px 0 0; }
+.memberLinkSummary .quiet { min-height:40px; }
 .tabs a { padding:12px 4px; color:var(--sistu-muted); border-bottom:2px solid transparent; text-decoration:none; font-size:14px; white-space:nowrap; }
 .tabs a[aria-current="page"] { color:var(--blue-deep); border-color:var(--blue-deep); font-weight:600; }
 .preserve { white-space:pre-line; overflow-wrap:anywhere; }

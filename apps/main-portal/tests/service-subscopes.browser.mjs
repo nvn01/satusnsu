@@ -321,7 +321,8 @@ try {
       });
       assert.equal(data.serviceTimingReview.unit, "order");
       await timingPage.waitForURL(url => url.searchParams.get("chart") === "timing-" + timing);
-      await timingPage.getByRole("columnheader", { name: "No. Order", exact: true }).waitFor();
+      await timingPage.getByRole("columnheader", { name: "No. Order", exact: true, includeHidden: true }).waitFor({ state: "attached" });
+      await timingPage.getByRole("table").locator("tbody tr").first().waitFor();
       assert.equal(await timingPage.locator('article[data-chart="postponed-executors"]').count(), 0);
       await timingPage.getByRole("link", { name: "Ringkasan Turnaround Time", exact: true }).click();
       await timingPage.waitForURL(url => !url.searchParams.has("chart") && url.searchParams.get("subscope") === "gaya-torsi" && url.searchParams.get("measurement") === "torsi");

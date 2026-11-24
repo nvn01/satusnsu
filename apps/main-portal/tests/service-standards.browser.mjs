@@ -381,6 +381,7 @@ try {
       assert.equal(await executor.getAttribute("aria-pressed"), "false");
       await executor.click();
       await overview.getByText("Monitoring belum mendukung pilihan pengunduran atau pelaksana ini.",{exact:false}).waitFor();
+      await overview.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === expected.postponementExecutors[0].id);
       assert.equal(JSON.parse(new URL(overview.url()).searchParams.get("explore")).person, expected.postponementExecutors[0].id);
       await overview.waitForFunction(id => document.querySelector('[data-chart="postponed-executors"] [data-chart-id="' + id + '"]')?.getAttribute('aria-pressed') === 'true', expected.postponementExecutors[0].id);
     }

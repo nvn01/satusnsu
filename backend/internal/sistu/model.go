@@ -57,7 +57,8 @@ type AssetInput struct {
 	Notes        string   `json:"notes"`
 }
 type CalibrationInput struct {
-	Function string `json:"function"`
+	Function        string `json:"function"`
+	CalibrationType string `json:"calibrationType,omitempty"`
 	Common
 	CalibratedAt   string `json:"calibratedAt"`
 	CalibratedYear int    `json:"calibratedYear"`
@@ -92,19 +93,20 @@ type LinkInput struct {
 	DocumentID string `json:"documentId"`
 }
 type Calibration struct {
-	Function       string `json:"function"`
-	ID             string `json:"id"`
-	CalibratedAt   string `json:"calibratedAt"`
-	CalibratedYear int    `json:"calibratedYear"`
-	DueAt          string `json:"dueAt"`
-	DueYear        int    `json:"dueYear"`
-	DueText        string `json:"dueText"`
-	Certificate    string `json:"certificate"`
-	Provider       string `json:"provider"`
-	Result         string `json:"result"`
-	Source         string `json:"source"`
-	Notes          string `json:"notes"`
-	RecordedAt     string `json:"recordedAt"`
+	Function        string `json:"function"`
+	CalibrationType string `json:"calibrationType"`
+	ID              string `json:"id"`
+	CalibratedAt    string `json:"calibratedAt"`
+	CalibratedYear  int    `json:"calibratedYear"`
+	DueAt           string `json:"dueAt"`
+	DueYear         int    `json:"dueYear"`
+	DueText         string `json:"dueText"`
+	Certificate     string `json:"certificate"`
+	Provider        string `json:"provider"`
+	Result          string `json:"result"`
+	Source          string `json:"source"`
+	Notes           string `json:"notes"`
+	RecordedAt      string `json:"recordedAt"`
 }
 type Asset struct {
 	Schedules          []Calibration `json:"schedules"`
@@ -223,6 +225,9 @@ func (v *AssetInput) validate() error {
 	return nil
 }
 func (v CalibrationInput) validate() error {
+	if !slices.Contains([]string{"", "UNKNOWN", "INTERNAL", "EXTERNAL"}, v.CalibrationType) {
+		return fail(400, "Jenis kalibrasi harus internal, eksternal, atau belum diketahui")
+	}
 	if !text(v.Function, 240, false) {
 		return fail(400, "Fungsi kalibrasi terlalu panjang")
 	}

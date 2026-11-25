@@ -11,6 +11,9 @@ import type { LabAsset } from "../lib/sistu";
 import SistuModal from "./SistuModal";
 import SistuInfo from "./SistuInfo";
 import SistuRupiahInput from "./SistuRupiahInput";
+import SistuExternalCalibration from "./SistuExternalCalibration";
+import SistuExternalCalibrationHistory from "./SistuExternalCalibrationHistory";
+import { externalCalibrationStageLabel, type WorkflowEvidence } from "../lib/sistu-calibration-workflow";
 import styles from "./sistu.module.css";
 import { WorkspaceRegister } from "./WorkspaceLayout";
 import layout from "./workspace-layout.module.css";
@@ -78,8 +81,8 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
         <tbody>{data.items.map(item => <tr key={item.id}>
           <td><strong>{item.data.name}</strong>{item.data.recalibration?.members?.length ? <small>{item.data.recalibration.members.length} baris alat</small> : item.data.manufacturer && <small>{item.data.manufacturer}</small>}{assetLinksEnabled && kind === "RECALIBRATION_PLAN" && <small>{recalibrationLinkCoverage(item.data).linked} dari {recalibrationLinkCoverage(item.data).total} baris sumber ditautkan ke inventaris</small>}</td>
           <td data-label={kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}>{maintenancePeriod(item.data)}</td>
-          <td data-label="Status">{maintenanceStatus(item.data)}</td>
-          <td data-label="Biaya tercatat">{recordedCost(item.data)}<small>{maintenanceCostKinds[item.data.costKind]}</small></td>
+          <td data-label="Status">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? externalCalibrationStageLabel(item.data.externalCalibration?.stage) : maintenanceStatus(item.data)}</td>
+          <td data-label="Biaya tercatat">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? <>{scheduleCost(item.externalTotals?.actual ?? null)}<small>Total aktual kalibrasi dan pengiriman</small><small>Biaya sumber: {recordedCost(item.data)} · {maintenanceCostKinds[item.data.costKind]}</small></> : <>{recordedCost(item.data)}<small>{maintenanceCostKinds[item.data.costKind]}</small></>}</td>
           <td><button type="button" className={styles.button} onClick={() => setEditor(item)}>Rincian</button></td>
         </tr>)}</tbody>
       </table> : <p className={styles.empty}>Belum ada rekaman pada pilihan ini. Sumber tersimpan dapat diperiksa lewat Impor dan review.</p>}
@@ -93,12 +96,13 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
 type Precision = "none" | "year" | "month" | "date";
 function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, assets, onClose, onSaved }: { item: MaintenanceRecord | null; lab: string; kind: string; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: () => void }) {
   const [data, setData] = useState<MaintenanceData>(() => item?.data ?? { ...emptyMaintenance(), ...(canSchedule ? { recalibration: {} } : {}) });
-  const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [proofBusy, setProofBusy] = useState(false), [error, setError] = useState("");
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
   const attempt = useRef<Attempt>(null), manualKey = useRef("");
   const memberHeading = useRef<HTMLHeadingElement>(null);
   const calendar = data.recalibration;
-  const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceData; recordedAt: string }[] }>(item ? "/api/sistu/maintenance/" + item.id : null);
+  const externalPlan = assetLinksEnabled && kind === "RECALIBRATION_PLAN";
+  const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceData; recordedAt: string; workflowEvidence?: WorkflowEvidence[] }[] }>(item ? "/api/sistu/maintenance/" + item.id : null);
   function field<K extends keyof MaintenanceData>(key: K, value: MaintenanceData[K]) { setData(d => ({ ...d, [key]: value })); }
   function calendarField<K extends keyof RecalibrationDetails>(key: K, value: RecalibrationDetails[K]) {
     setData(d => ({ ...d, recalibration: { ...d.recalibration, [key]: value } }));
@@ -114,7 +118,7 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
   }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || proofBusy) return;
     setBusy(true);
     setError("");
     try {
@@ -135,15 +139,25 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
     <label>Tahun sumber<input type="number" min={1900} max={2200} value={data.year || ""} onChange={e => field("year", Number(e.target.value))} /></label>
     <label>Periode menurut sumber<input value={data.period} maxLength={2000} onChange={e => field("period", e.target.value)} /></label>
   </>;
-  return <SistuModal title={item ? "Rincian dan koreksi rekaman" : "Tambah rekaman"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={save}>
+  const sourceStateAndCost = <>
+    <label>{externalPlan ? "Status pada sumber lama" : "Status"}<select value={data.state} onChange={event => field("state", event.target.value)}>{Object.keys(maintenanceStates).map(key => <option key={key} value={key}>{maintenanceStatus({ ...data, state: key })}</option>)}</select></label>
+    <label>{calendar ? "Tanggal realisasi pada sumber, jika diketahui" : "Tanggal pelaksanaan, jika pasti"}<input type="date" value={data.at} onChange={event => field("at", event.target.value)} /></label>
+    <label>{externalPlan ? "Jenis biaya pada sumber lama" : "Jenis biaya"}<select value={data.costKind} onChange={event => field("costKind", event.target.value)}>{Object.entries(maintenanceCostKinds).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
+    <label>Biaya rupiah · kosong bila belum diketahui<SistuRupiahInput aria-label="Biaya rupiah · kosong bila belum diketahui" value={data.costRupiah} onChange={value => field("costRupiah", value)} /></label>
+  </>;
+  return <SistuModal title={item ? "Rincian dan koreksi rekaman" : "Tambah rekaman"} busy={busy || proofBusy} onClose={onClose}><form className={styles.form} onSubmit={save} onInvalidCapture={event => {
+    let ancestor = (event.target as HTMLElement).parentElement;
+    while (ancestor) { if (ancestor instanceof HTMLDetailsElement) ancestor.open = true; ancestor = ancestor.parentElement; }
+  }}>
     {assetLinksEnabled && !!calendar?.members?.length && <div className={styles.memberLinkSummary}>
-      <div><strong>{calendar.members.length} anggota jadwal gabungan</strong><p className={styles.note}>{recalibrationLinkCoverage(data).linked} dari {recalibrationLinkCoverage(data).total} baris sumber ditautkan ke inventaris.</p></div>
+      <div><strong>{data.name}</strong><p className={styles.note}>{calendar.members.length} anggota jadwal gabungan · {recalibrationLinkCoverage(data).linked} dari {recalibrationLinkCoverage(data).total} baris sumber ditautkan ke inventaris.</p></div>
       <button type="button" className={styles.quiet} onClick={() => { memberHeading.current?.focus({ preventScroll: true }); memberHeading.current?.scrollIntoView({ block: "start" }); }}>Tinjau tautan anggota →</button>
     </div>}
     {assetLinksEnabled && !calendar?.members?.length && <section className={styles.section} aria-label="Alat inventaris terkait">
       <h3>Alat inventaris terkait</h3>
       <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
     </section>}
+    {externalPlan && <SistuExternalCalibration lab={lab} value={data.externalCalibration} evidence={item?.workflowEvidence} disabled={busy} onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} />}
     <div className={styles.formGrid}>
     <label>{assetLinksEnabled ? "Nama pada sumber jadwal" : calendar ? "Nama alat / standar" : "Nama pemeliharaan / standar"}<input required maxLength={500} value={data.name} onChange={e => field("name", e.target.value)} /></label>
     {!calendar && <>{!assetLinksEnabled && assetField}{sourcePeriodFields}</>}
@@ -158,13 +172,11 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
         <option value="">Pilih bulan</option>{scheduleMonths.map((month, i) => <option key={month} value={i + 1}>{month}</option>)}
       </select></label>}
     </> : <><label>Jatuh tempo tanggal pasti<input type="date" value={data.dueAt} disabled={!!data.dueYear} onChange={e => field("dueAt", e.target.value)} /></label><label>Atau hanya tahun jatuh tempo<input type="number" min={1900} max={2200} value={data.dueYear || ""} disabled={!!data.dueAt} onChange={e => field("dueYear", Number(e.target.value))} /></label></>}
-    <label>Status<select value={data.state} onChange={e => field("state", e.target.value)}>{Object.keys(maintenanceStates).map(key => <option key={key} value={key}>{maintenanceStatus({ ...data, state: key })}</option>)}</select></label>
-    <label>{calendar ? "Tanggal realisasi, jika diketahui" : "Tanggal pelaksanaan, jika pasti"}<input type="date" value={data.at} onChange={e => field("at", e.target.value)} /></label>
+    {!externalPlan && sourceStateAndCost}
     <label>Penyedia / NMI<input value={data.provider} maxLength={2000} onChange={e => field("provider", e.target.value)} /></label>
-    <label>Jenis biaya<select value={data.costKind} onChange={e => field("costKind", e.target.value)}>{Object.entries(maintenanceCostKinds).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></label>
-    <label>Biaya rupiah · kosong bila belum diketahui<SistuRupiahInput aria-label="Biaya rupiah · kosong bila belum diketahui" value={data.costRupiah} onChange={value => field("costRupiah", value)} /></label>
     <label>Sumber / bukti<input required value={data.source} maxLength={2000} onChange={e => field("source", e.target.value)} /></label><label>Alasan pencatatan / koreksi<input required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>
     <label>Catatan<textarea rows={4} maxLength={6000} value={data.notes} onChange={e => field("notes", e.target.value)} /></label></div>
+    {externalPlan && <details className={styles.recalibrationEvidence} data-historical-plan-fields><summary>Status dan biaya pada sumber lama</summary><div className={styles.formGrid}>{sourceStateAndCost}</div><p className={styles.note}>Nilai sumber dipertahankan terpisah. Angka ini tidak dijumlahkan atau dipindahkan ke rincian biaya aktual.</p></details>}
     {calendar && <p className={styles.note}>Jadwal yang disimpan tampil pada kalender Direktur MRB. Nomor seri, sumber, dan riwayat tersedia di register lab.</p>}
     {calendar && <details className={styles.recalibrationEvidence}><summary>{calendar.members?.length ? "Periode menurut sumber" : "Identitas alat dan periode sumber"}</summary>
       <div className={styles.formGrid}>
@@ -193,8 +205,12 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
       <small>SHA256 {data.sourceChecksum}</small>
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}<div className={styles.actions}><button type="button" className={styles.button} disabled={busy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy}>{busy ? "Menyimpan…" : "Simpan versi"}</button></div>
-    {history.data && <SistuInfo label="Riwayat versi">{history.data.history.map(h => <article className={styles.record} key={h.revision}><strong>Versi {h.revision} · {maintenanceStatus(h.data)}</strong><p>{h.reason}</p><p>{maintenancePeriod(h.data)} · {recordedCost(h.data)} · {maintenanceCostKinds[h.data.costKind]}</p><p className={styles.note}>{h.data.source}</p></article>)}</SistuInfo>}
+    {error && <p role="alert" className={styles.error}>{error}</p>}<div className={styles.actions}><button type="button" className={styles.button} disabled={busy || proofBusy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy || proofBusy}>{busy ? "Menyimpan…" : "Simpan versi"}</button></div>
+    {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
+      <strong>Versi {h.revision} · {externalPlan ? externalCalibrationStageLabel(h.data.externalCalibration?.stage) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
+      {externalPlan && <SistuExternalCalibrationHistory lab={lab} value={h.data.externalCalibration} evidence={h.workflowEvidence} />}
+      <p>{maintenancePeriod(h.data)} · {externalPlan && "Sumber lama: " + maintenanceStatus(h.data) + " · "}{recordedCost(h.data)} · {maintenanceCostKinds[h.data.costKind]}</p><p className={styles.note}>{h.data.source}</p>
+    </article>)}</div></SistuInfo>}
   </form></SistuModal>;
 }
 function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { label: string; assets: LabAsset[]; value: string; source: Pick<RecalibrationMember, "name" | "specification" | "manufacturer" | "serial">; onChange: (id: string) => void }) {

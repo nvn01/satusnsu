@@ -206,7 +206,7 @@ func (api *API) addCalibration(w http.ResponseWriter, r *http.Request) {
 		respondError(w, fail(409, "Buka kembali rekaman alat sebelum menambah kalibrasi"))
 		return
 	}
-	_, err = tx.Exec(r.Context(), `INSERT INTO kalibrasi_alat(alat_laboratorium_id,dikalibrasi_pada,tahun_kalibrasi,jatuh_tempo_berikutnya,tahun_jatuh_tempo,teks_jadwal_sumber,nomor_sertifikat,penyedia,ringkasan_hasil,referensi_sumber,catatan,fungsi_pengukuran) VALUES($1::uuid,$2::date,$3,$4::date,$5,$6,$7,$8,$9,$10,$11,$12)`, id, nullable(v.CalibratedAt), yearValue(v.CalibratedYear), nullable(v.DueAt), yearValue(v.DueYear), nullable(v.DueText), nullable(v.Certificate), nullable(v.Provider), nullable(v.Result), v.Source, nullable(v.Notes), nullable(v.Function))
+	_, err = tx.Exec(r.Context(), `INSERT INTO kalibrasi_alat(alat_laboratorium_id,dikalibrasi_pada,tahun_kalibrasi,jatuh_tempo_berikutnya,tahun_jatuh_tempo,teks_jadwal_sumber,nomor_sertifikat,penyedia,ringkasan_hasil,referensi_sumber,catatan,fungsi_pengukuran,jenis_kalibrasi) VALUES($1::uuid,$2::date,$3,$4::date,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, id, nullable(v.CalibratedAt), yearValue(v.CalibratedYear), nullable(v.DueAt), yearValue(v.DueYear), nullable(v.DueText), nullable(v.Certificate), nullable(v.Provider), nullable(v.Result), v.Source, nullable(v.Notes), nullable(v.Function), nullable(v.CalibrationType))
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `UPDATE alat_laboratorium SET revisi=revisi+1,diperbarui_pada=now() WHERE id=$1::uuid`, id)
 	}

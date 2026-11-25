@@ -24,7 +24,7 @@ func (api *API) RegisterMaintenanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sistu/recalibration-plans", api.maintenanceList)
 }
 
-const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
+const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada,'workflowEvidence',` + externalCalibrationEvidenceJSON + `) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
 
 func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 	_, ids, err := api.scope(r)
@@ -43,11 +43,12 @@ func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	rows, detail := [][]string{}, [][]string{}
+	rows, detail, evidenceRows := [][]string{}, [][]string{}, [][]string{}
 	detailHeaders := []string{"ID", "Jenis", "Revisi", "Nama", "Tahun sumber", "Periode sumber", "Jatuh tempo tanggal", "Jatuh tempo tahun", "Status", "Jenis biaya", "Biaya Rp", "Penyedia", "ID alat", "Sumber", "Catatan"}
 	recalibration := r.URL.Query().Get("kind") == "RECALIBRATION_PLAN"
 	if recalibration {
 		detailHeaders = append(detailHeaders, "Bulan jadwal", "Tanggal realisasi", "Spesifikasi", "Merek", "Nomor seri", "Interval (tahun)", "Jumlah baris alat", "Sel sumber")
+		detailHeaders = append(detailHeaders, externalCalibrationExportHeaders...)
 	}
 	yearText := func(y int) string {
 		if y == 0 {
@@ -76,10 +77,18 @@ func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			line = append(line, month, v.At, v.Specification, v.Manufacturer, serial, interval, members, cell)
+			line = append(line, externalCalibrationExport(v)...)
+			for _, proof := range item.WorkflowEvidence {
+				evidenceRows = append(evidenceRows, []string{item.ID, item.VersionID, strconv.Itoa(item.Revision), proof.Purpose, proof.DocumentVersionID, proof.Target.ParentID, proof.Target.Title, proof.Target.Label, proof.Target.Checksum, proof.Target.Source, proof.Target.SourceURL, strconv.FormatBool(proof.Target.HasFile), proof.Section})
+			}
 		}
 		detail = append(detail, line)
 	}
-	if err = exportBook(w, "Pemeliharaan dan rencana rekalibrasi; biaya kosong, nol, estimasi dan realisasi dipertahankan sesuai sumber.", "pemeliharaan-rekalibrasi-sistu.xlsx", []string{"No", "Lab", "Pemeliharaan / standar", "Biaya (Rp)"}, rows, exportSheet{"Rincian", detailHeaders, detail}); err != nil {
+	sheets := []exportSheet{{"Rincian", detailHeaders, detail}}
+	if recalibration {
+		sheets = append(sheets, exportSheet{"Bukti proses", []string{"ID rencana", "ID versi rencana", "Revisi", "Kegunaan", "ID versi dokumen", "ID dokumen", "Judul saat ditautkan", "Label versi", "SHA256", "Sumber", "URL sumber", "Berkas tersimpan", "Bagian"}, evidenceRows})
+	}
+	if err = exportBook(w, "Pemeliharaan dan rencana rekalibrasi; nilai sumber dipertahankan. Biaya proses terpisah; total pengiriman/aktual hanya dihitung jika komponennya lengkap. Tahap dan tanggal kosong tidak disimpulkan dari sumber atau penyedia. Bukti dipatok ke versi dokumen, bukan pernyataan keabsahan sertifikat.", "pemeliharaan-rekalibrasi-sistu.xlsx", []string{"No", "Lab", "Pemeliharaan / standar", "Biaya (Rp)"}, rows, sheets...); err != nil {
 		respondError(w, err)
 	}
 }
@@ -214,7 +223,7 @@ func (api *API) maintenanceDetail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, fail(404, "Rekaman tidak tersedia dalam lab Anda"))
 		return
 	}
-	history, err := loadRows[map[string]any](r.Context(), api.db, `SELECT jsonb_build_object('versionId',v.id,'revision',v.urutan,'data',v.data,'reason',v.alasan,'recordedAt',v.dibuat_pada) FROM versi_rencana_pemeliharaan_lab v WHERE rekaman_id=$1::uuid ORDER BY urutan DESC`, id)
+	history, err := loadRows[map[string]any](r.Context(), api.db, `SELECT jsonb_build_object('versionId',v.id,'revision',v.urutan,'data',v.data,'reason',v.alasan,'recordedAt',v.dibuat_pada,'workflowEvidence',`+externalCalibrationEvidenceJSON+`) FROM versi_rencana_pemeliharaan_lab v WHERE rekaman_id=$1::uuid ORDER BY urutan DESC`, id)
 	if err != nil {
 		respondError(w, err)
 		return
@@ -336,6 +345,15 @@ func maintenanceStore(r *http.Request, tx pgx.Tx, a access, input maintenanceInp
 		if err != nil {
 			return "", 0, false, err
 		}
+		if input.Data.ExternalCalibration == nil {
+			input.Data.ExternalCalibration = prior.ExternalCalibration
+		}
+	}
+	if input.Data.ExternalCalibration != nil {
+		lab, _ := a.lab(input.LaboratoryID)
+		if lab.Code != "SNSU-MASSA" {
+			return "", 0, false, fail(403, "Proses kalibrasi eksternal tersedia untuk pilot Lab Massa")
+		}
 	}
 	if input.Data.Recalibration != nil {
 		lab, _ := a.lab(input.LaboratoryID)
@@ -346,11 +364,18 @@ func maintenanceStore(r *http.Request, tx pgx.Tx, a access, input maintenanceInp
 	if err = validateMaintenanceAssetLinks(r, tx, input.LaboratoryID, input.Data); err != nil {
 		return "", 0, false, err
 	}
+	evidence, err := resolveExternalCalibrationEvidence(r, tx, input.LaboratoryID, id, current, input.Data.ExternalCalibration)
+	if err != nil {
+		return "", 0, false, err
+	}
 	raw, _ := json.Marshal(input.Data)
 	var versionID string
 	err = tx.QueryRow(r.Context(), `INSERT INTO versi_rencana_pemeliharaan_lab(rekaman_id,urutan,alat_id,data,hash_isi,alasan,aktor_id,id_permintaan,hash_permintaan) VALUES($1::uuid,$2,NULLIF($3,'')::uuid,$4::jsonb,$5,$6,$7::uuid,$8::uuid,$9) RETURNING id::text`, id, current+1, input.Data.AssetID, raw, maintenanceBusinessHash(input.Data), input.Reason, a.userID, input.RequestID, hash).Scan(&versionID)
 	if err == nil {
 		err = storeMaintenanceMemberLinks(r, tx, versionID, input.Data)
+	}
+	if err == nil {
+		err = storeExternalCalibrationEvidence(r, tx, versionID, evidence)
 	}
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `UPDATE rencana_pemeliharaan_lab SET revisi=$2 WHERE id=$1::uuid`, id, current+1)

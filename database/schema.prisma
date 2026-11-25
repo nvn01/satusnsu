@@ -512,6 +512,7 @@ model AssetCalibration {
   sourceReference   String?   @map("referensi_sumber")
   notes             String?   @map("catatan")
   measurementFunction String? @map("fungsi_pengukuran")
+  calibrationType String? @map("jenis_kalibrasi") @db.VarChar(8)
   certificateNumber String?   @map("nomor_sertifikat")
   provider          String? @map("penyedia")
   resultSummary     String?   @map("ringkasan_hasil")
@@ -599,6 +600,7 @@ model LabDocument {
 }
 
 model LabDocumentVersion {
+  externalRecalibrationProofs ExternalRecalibrationProof[]
   sourceFiles SistuSourceFile[]
   sourceCaptures SistuSourceCapture[]
   sourceIngestions SistuDocumentIngestion[]
@@ -2326,6 +2328,7 @@ model LaboratoryMaintenancePlan {
   @@map("rencana_pemeliharaan_lab")
 }
 model LaboratoryMaintenanceVersion {
+  externalProofs ExternalRecalibrationProof[]
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   recordId String @map("rekaman_id") @db.Uuid
   sequence Int @map("urutan")
@@ -2353,6 +2356,17 @@ model RecalibrationMemberAssetLink {
   @@id([versionId,memberOrdinal])
   @@index([assetId,versionId],map:"tautan_anggota_rekalibrasi_alat_idx")
   @@map("tautan_anggota_rekalibrasi")
+}
+model ExternalRecalibrationProof {
+  versionId String @map("versi_id") @db.Uuid
+  purpose String @map("kegunaan") @db.VarChar(24)
+  documentVersionId String @map("versi_dokumen_id") @db.Uuid
+  section String @map("referensi_bagian")
+  sourceSnapshot Json @map("cuplikan_sumber")
+  version LaboratoryMaintenanceVersion @relation(fields:[versionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  documentVersion LabDocumentVersion @relation(fields:[documentVersionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([versionId,purpose,documentVersionId])
+  @@map("bukti_rekalibrasi_eksternal")
 }
 model CustomerCmcCoverageReview {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

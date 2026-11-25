@@ -76,6 +76,10 @@ try {
       await page.evaluate(() => document.fonts.ready);
       return dialog;
     }
+    async function openHistoricalFields(dialog) {
+      const fields = dialog.locator('[data-historical-plan-fields]');
+      if (await fields.getAttribute("open") === null) await fields.locator(':scope > summary').click();
+    }
     async function save(dialog, reason) {
       await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill(reason);
       const response = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
@@ -104,6 +108,7 @@ try {
     await comparison.getByText("VG-100", { exact: true }).waitFor();
     await comparison.getByText("Bandingkan identitas", { exact: true }).click();
     assert.equal(await comparison.getAttribute("open"), null);
+    await openHistoricalFields(single);
     const cost = single.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
     await cost.fill(""); await cost.pressSequentially("1234567", { delay: 20 });
     assert.equal(await cost.inputValue(), "1,234,567");
@@ -116,6 +121,13 @@ try {
     assert.equal(await cost.inputValue(), "1,234,567");
     await paste(cost, "Rp 1.234.567");
     assert.equal(await cost.inputValue(), "1,234,567");
+    for (let repeat = 0; repeat < 3; repeat++) {
+      await cost.press("End");
+      await cost.pressSequentially("0");
+      await cost.press("Backspace");
+      await paste(cost, "1,234,567");
+      assert.equal(await cost.inputValue(), "1,234,567", "A rapid edit followed by select-all paste replaces the full amount");
+    }
     for (const invalid of ["1,5", "-10", "USD 10"]) {
       await paste(cost, invalid);
       assert.equal(await cost.getAttribute("aria-invalid"), "true");
@@ -123,6 +135,7 @@ try {
       await paste(cost, "1,234,567");
     }
     assert.ok(await single.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await single.locator('[data-historical-plan-fields] > summary').click();
     await single.evaluate(node => { node.scrollTop = 0; });
     await page.screenshot({ path: evidence + "/single-linked-" + width + ".png", animations: "disabled" });
     const savedSingle = await save(single, "Tautkan secara eksplisit berdasarkan bukti inventaris");
@@ -133,7 +146,16 @@ try {
 
     const group = await openPlan(groupPlanId);
     const memberJump = group.getByRole("button", { name: "Tinjau tautan anggota →", exact: true });
-    assert.ok(await memberJump.evaluate(node => { const bounds = node.getBoundingClientRect(); return bounds.top >= 0 && bounds.bottom <= innerHeight; }), "Grouped plan exposes its member task in the first viewport");
+    const entry = await memberJump.evaluate(node => {
+      const bounds = node.getBoundingClientRect(), dialog = node.closest("dialog"), active = document.activeElement;
+      return { rect: { top: bounds.top, bottom: bounds.bottom, left: bounds.left, right: bounds.right, width: bounds.width, height: bounds.height },
+        viewport: { width: innerWidth, height: innerHeight }, dialogScrollTop: dialog.scrollTop, dialogScrollHeight: dialog.scrollHeight, dialogClientHeight: dialog.clientHeight,
+        focus: { tag: active?.tagName, text: active?.textContent?.slice(0, 200), label: active?.getAttribute("aria-label") },
+        openDetails: Array.from(dialog.querySelectorAll("details[open] > summary")).map(summary => summary.textContent) };
+    });
+    writeFileSync(evidence + "/group-entry-" + width + ".json", JSON.stringify(entry, null, 2));
+    await page.screenshot({ path: evidence + "/group-entry-" + width + ".png", animations: "disabled" });
+    assert.ok(entry.rect.top >= 0 && entry.rect.bottom <= entry.viewport.height, "Grouped plan exposes its member task in the first viewport: " + JSON.stringify(entry));
     await memberJump.focus(); await page.keyboard.press("Enter");
     assert.equal(await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => document.activeElement === node), true, "Member jump transfers keyboard focus to the section");
     assert.equal(await group.locator("[data-maintenance-asset-picker]").count(), 4);
@@ -193,11 +215,13 @@ try {
     await page.keyboard.press("Escape"); await reopened.waitFor({ state: "hidden" });
 
     let maximum = await openPlan(singlePlanId);
+    await openHistoricalFields(maximum);
     let maximumCost = maximum.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
     await paste(maximumCost, "1,000,000,000,000,000");
     assert.equal(await maximumCost.inputValue(), "1,000,000,000,000,000");
     assert.equal((await save(maximum, "Nominal maksimal dicatat utuh")).data.costRupiah, 1000000000000000);
     maximum = await openPlan(singlePlanId);
+    await openHistoricalFields(maximum);
     maximumCost = maximum.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
     await paste(maximumCost, "1,000,000,000,000,001");
     assert.equal(await maximumCost.getAttribute("aria-invalid"), "true");
@@ -209,6 +233,7 @@ try {
     assert.equal(await maximumCost.inputValue(), "0");
     assert.equal((await save(maximum, "Nol dicatat secara eksplisit")).data.costRupiah, 0);
     const unknown = await openPlan(singlePlanId);
+    await openHistoricalFields(unknown);
     await unknown.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).fill("");
     assert.equal((await save(unknown, "Biaya belum diketahui")).data.costRupiah, null);
     const clear = await openPlan(singlePlanId);

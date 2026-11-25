@@ -15,7 +15,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-const calibrationJSON = `jsonb_build_object('id',c.id,'function',COALESCE(c.fungsi_pengukuran,''),'calibratedAt',COALESCE(c.dikalibrasi_pada::text,''),'calibratedYear',COALESCE(c.tahun_kalibrasi,0),'dueAt',COALESCE(c.jatuh_tempo_berikutnya::text,''),'dueYear',COALESCE(c.tahun_jatuh_tempo,0),'dueText',COALESCE(c.teks_jadwal_sumber,''),'certificate',COALESCE(c.nomor_sertifikat,''),'provider',COALESCE(c.penyedia,''),'result',COALESCE(c.ringkasan_hasil,''),'source',COALESCE(c.referensi_sumber,''),'notes',COALESCE(c.catatan,''),'recordedAt',c.dibuat_pada)`
+const calibrationJSON = `jsonb_build_object('id',c.id,'function',COALESCE(c.fungsi_pengukuran,''),'calibrationType',COALESCE(c.jenis_kalibrasi,'UNKNOWN'),'calibratedAt',COALESCE(c.dikalibrasi_pada::text,''),'calibratedYear',COALESCE(c.tahun_kalibrasi,0),'dueAt',COALESCE(c.jatuh_tempo_berikutnya::text,''),'dueYear',COALESCE(c.tahun_jatuh_tempo,0),'dueText',COALESCE(c.teks_jadwal_sumber,''),'certificate',COALESCE(c.nomor_sertifikat,''),'provider',COALESCE(c.penyedia,''),'result',COALESCE(c.ringkasan_hasil,''),'source',COALESCE(c.referensi_sumber,''),'notes',COALESCE(c.catatan,''),'recordedAt',c.dibuat_pada)`
 const versionJSON = `jsonb_build_object('id',v.id,'sequence',v.urutan,'label',COALESCE(v.label_versi,''),'issuedAt',COALESCE(v.tanggal_dokumen::text,''),'issuedYear',COALESCE(v.tahun_dokumen,0),'sourceUrl',COALESCE(v.url_sumber,''),'source',v.referensi_sumber,'checksum',COALESCE(v.checksum_sha256,''),'fileName',COALESCE(v.nama_berkas,''),'hasFile',v.lampiran_id IS NOT NULL,'recordedAt',v.dibuat_pada)`
 const assetsQuery = `SELECT jsonb_build_object('id',a.id,'laboratoryId',a.laboratorium_id,'labName',l.nama,'assetCode',a.kode_alat,'name',a.nama,'manufacturer',COALESCE(a.pabrikan,''),'model',COALESCE(a.model,''),'serial',COALESCE(a.nomor_seri,''),'category',COALESCE(a.kategori,''),'range',COALESCE(a.rentang_pengukuran,''),'unit',COALESCE(a.satuan,''),'location',COALESCE(a.lokasi,''),'condition',COALESCE(a.status::text,''),'state',a.status_rekaman,'revision',a.revisi,'fields',a.lingkup_penggunaan,'source',COALESCE(a.referensi_sumber,''),'sourceScheduleText',COALESCE(a.metadata->>'jadwalSumber',''),'notes',COALESCE(a.catatan,''),'updatedAt',a.diperbarui_pada,'schedules',COALESCE((SELECT jsonb_agg(` + calibrationJSON + ` ORDER BY COALESCE(c.fungsi_pengukuran,'')) FROM (SELECT DISTINCT ON (COALESCE(fungsi_pengukuran,'')) * FROM kalibrasi_alat WHERE alat_laboratorium_id=a.id ORDER BY COALESCE(fungsi_pengukuran,''),dibuat_pada DESC,id DESC) c),'[]'::jsonb),'latest',(SELECT ` + calibrationJSON + ` FROM kalibrasi_alat c WHERE c.alat_laboratorium_id=a.id ORDER BY c.dibuat_pada DESC,c.id DESC LIMIT 1)) FROM alat_laboratorium a JOIN laboratorium l ON l.id=a.laboratorium_id WHERE a.laboratorium_id=ANY($1::uuid[]) ORDER BY a.nama,a.kode_alat`
 const documentsQuery = `SELECT jsonb_build_object('id',d.id,'laboratoryId',d.laboratorium_id,'labName',l.nama,'title',d.judul,'code',COALESCE(d.kode_dokumen,''),'kind',d.jenis,'state',d.status_rekaman,'revision',d.revisi,'fields',d.lingkup_penggunaan,'notes',COALESCE(d.catatan,''),'updatedAt',d.diperbarui_pada,'assetCount',(SELECT count(*) FROM dokumen_alat ad WHERE ad.dokumen_id=d.id),'latest',(SELECT ` + versionJSON + ` FROM versi_dokumen_laboratorium v WHERE v.dokumen_id=d.id ORDER BY v.urutan DESC LIMIT 1)) FROM dokumen_laboratorium d JOIN laboratorium l ON l.id=d.laboratorium_id WHERE d.laboratorium_id=ANY($1::uuid[]) ORDER BY d.judul,d.id`
@@ -425,7 +425,7 @@ func (api *API) exportAssets(w http.ResponseWriter, r *http.Request) {
 	rows := [][]string{}
 	for _, a := range items {
 		due, calibration, certificate := "Belum tercatat", "Belum tercatat", ""
-		dueParts, calParts, certParts := []string{}, []string{}, []string{}
+		dueParts, calParts, certParts, typeParts := []string{}, []string{}, []string{}, []string{}
 		for _, c := range assetSchedules(a) {
 			prefix := ""
 			if c.Function != "" {
@@ -437,6 +437,7 @@ func (api *API) exportAssets(w http.ResponseWriter, r *http.Request) {
 			}
 			dueParts = append(dueParts, prefix+d)
 			calParts = append(calParts, prefix+describeDate(c.CalibratedAt, c.CalibratedYear))
+			typeParts = append(typeParts, prefix+c.CalibrationType)
 			if c.Certificate != "" {
 				certParts = append(certParts, prefix+c.Certificate)
 			}
@@ -448,9 +449,9 @@ func (api *API) exportAssets(w http.ResponseWriter, r *http.Request) {
 		} else if a.SourceScheduleText != "" {
 			due = a.SourceScheduleText
 		}
-		rows = append(rows, []string{a.AssetCode, a.Name, a.Manufacturer, a.Model, a.Serial, a.Range, a.Unit, a.Location, strings.Join(a.Fields, "; "), a.Condition, a.State, calibration, due, certificate, a.Source, a.Notes, a.LabName})
+		rows = append(rows, []string{a.AssetCode, a.Name, a.Manufacturer, a.Model, a.Serial, a.Range, a.Unit, a.Location, strings.Join(a.Fields, "; "), a.Condition, a.State, calibration, due, certificate, a.Source, a.Notes, a.LabName, strings.Join(typeParts, "\n")})
 	}
-	if err = exportBook(w, "Peralatan laboratorium", "peralatan-sistu.xlsx", []string{"Kode alat", "Nama", "Pabrikan", "Model", "Serial", "Rentang", "Satuan", "Lokasi", "Lingkup", "Kondisi tercatat", "Status rekaman", "Kalibrasi terakhir dicatat", "Jadwal berikutnya", "Sertifikat", "Sumber", "Catatan", "Laboratorium"}, rows); err != nil {
+	if err = exportBook(w, "Peralatan laboratorium; jenis kalibrasi UNKNOWN tidak disimpulkan dari nama penyedia atau sumber.", "peralatan-sistu.xlsx", []string{"Kode alat", "Nama", "Pabrikan", "Model", "Serial", "Rentang", "Satuan", "Lokasi", "Lingkup", "Kondisi tercatat", "Status rekaman", "Kalibrasi terakhir dicatat", "Jadwal berikutnya", "Sertifikat", "Sumber", "Catatan", "Laboratorium", "Jenis kalibrasi terakhir dicatat"}, rows); err != nil {
 		return
 	}
 }

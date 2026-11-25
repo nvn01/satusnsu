@@ -1,0 +1,79 @@
+name: Verify Production Read Only
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Full source SHA already deployed to production"
+        required: true
+        type: string
+      version:
+        description: "Deployed immutable semantic version"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+concurrency:
+  group: satusnsu-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The audit implementation belongs to this reviewed workflow ref, which
+      # may be newer than the application release it is verifying.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate target and Tailnet boundary
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VERSION: ${{ inputs.version }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$SSH_HOST" = 100.100.20.2
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: 100.100.20.2
+      - name: Trust Oracle host through Tailnet
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+        run: |
+          set -euo pipefail
+          test "$SSH_HOST" = 100.100.20.2
+          install -m 700 -d ~/.ssh
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+      - name: Verify runtime, source guards and release receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          VERSION: ${{ inputs.version }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-production.py \
+            --source-sha "$SOURCE_SHA" --version "$VERSION" \
+            --host "$SSH_HOST" --user "$SSH_USER" \
+            --output production-audit.json
+      - name: Retain aggregate verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-readonly-audit-${{ inputs.version }}-${{ github.run_id }}
+          path: production-audit.json
+          if-no-files-found: ignore
+          retention-days: 7

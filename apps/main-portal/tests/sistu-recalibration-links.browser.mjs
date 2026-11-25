@@ -121,6 +121,13 @@ try {
     assert.equal(await cost.inputValue(), "1,234,567");
     await paste(cost, "Rp 1.234.567");
     assert.equal(await cost.inputValue(), "1,234,567");
+    for (let repeat = 0; repeat < 3; repeat++) {
+      await cost.press("End");
+      await cost.pressSequentially("0");
+      await cost.press("Backspace");
+      await paste(cost, "1,234,567");
+      assert.equal(await cost.inputValue(), "1,234,567", "A rapid edit followed by select-all paste replaces the full amount");
+    }
     for (const invalid of ["1,5", "-10", "USD 10"]) {
       await paste(cost, invalid);
       assert.equal(await cost.getAttribute("aria-invalid"), "true");

@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, type ChangeEvent, type ClipboardEvent, type InputHTMLAttributes } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type InputHTMLAttributes } from "react";
 import { formatSistuRupiah, parseSistuRupiah } from "../lib/sistu-rupiah";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "max" | "min" | "step"> & {
@@ -9,12 +9,20 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
 export default function SistuRupiahInput({ value, onChange, ...props }: Props) {
   const errorId = useId();
   const [error, setError] = useState("");
+  const caret = useRef<{ input: HTMLInputElement; position: number } | null>(null);
+  const [selectionVersion, setSelectionVersion] = useState(0);
+  useLayoutEffect(() => {
+    const pending = caret.current;
+    caret.current = null;
+    if (pending?.input.isConnected && document.activeElement === pending.input) {
+      pending.input.setSelectionRange(pending.position, pending.position);
+    }
+  }, [value, selectionVersion]);
   function apply(input: HTMLInputElement, text: string, digitsBeforeCaret?: number) {
     const parsed = parseSistuRupiah(text);
     input.setCustomValidity(parsed.error || "");
     setError(parsed.error || "");
     if (parsed.error) return;
-    onChange(parsed.value);
     if (digitsBeforeCaret !== undefined) {
       const formatted = formatSistuRupiah(parsed.value);
       let position = 0, digits = 0;
@@ -22,8 +30,12 @@ export default function SistuRupiahInput({ value, onChange, ...props }: Props) {
         if (/\d/.test(formatted[position])) digits++;
         position++;
       }
-      requestAnimationFrame(() => { if (input.isConnected && document.activeElement === input) input.setSelectionRange(position, position); });
+      // Restore during the controlled render, before a following select-all or
+      // paste event. A delayed animation frame can overwrite that new selection.
+      caret.current = { input, position };
+      setSelectionVersion(version => version + 1);
     }
+    onChange(parsed.value);
   }
   function edit(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;

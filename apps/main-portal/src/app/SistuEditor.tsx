@@ -6,16 +6,15 @@ import { apiFetch } from "../lib/portal-api";
 import { conditionLabels, documentKinds, massaFields, stateLabels, type LabAsset, type LabDocument, type SistuLab } from "../lib/sistu";
 import styles from "./sistu.module.css";
 import SistuDocumentPicker from "./SistuDocumentPicker";
+import SistuDocumentUpload, { SistuDatePart as DatePart } from "./SistuDocumentUpload";
+import { sistuDocumentEvidence } from "../lib/sistu-documents";
+import { calibrationTypes } from "../lib/sistu-calibration-workflow";
 
 export type SistuForm = { type: "asset" | "document" | "calibration" | "version" | "link"; asset?: LabAsset; document?: LabDocument; assetId?: string; linked?: string[] };
 type Props = { form: SistuForm; lab: SistuLab; documents: LabDocument[]; onClose: () => void; onSaved: (id: string) => void };
 const str = (data: FormData, name: string) => String(data.get(name) || "").trim();
 const number = (data: FormData, name: string) => Number(str(data, name)) || 0;
 
-function DatePart({ label, name }: { label: string; name: string }) {
-  const [precision, setPrecision] = useState("unknown");
-  return <div className={styles.formGrid}><label>{label} · ketelitian<select value={precision} onChange={e => setPrecision(e.target.value)}><option value="unknown">Belum diketahui / tidak dicantumkan</option><option value="date">Tanggal lengkap</option><option value="year">Tahun saja</option></select></label>{precision === "date" ? <label>{label}<input type="date" name={name + "At"} min="1900-01-01" max="2200-12-31" required /></label> : precision === "year" ? <label>Tahun<input type="number" inputMode="numeric" name={name + "Year"} min="1900" max="2200" required placeholder="2026" /></label> : <span className={styles.note}>Nilai kosong tetap tidak diketahui.</span>}</div>;
-}
 function Fields({ lab, initial = [] }: { lab: SistuLab; initial?: string[] }) {
   const choices = [...new Set([...(lab.code === "SNSU-MASSA" ? massaFields : [lab.name.replace(/^Laboratorium SNSU /, "")]), ...initial])];
   return <fieldset className={styles.fields}><legend>Lingkup penggunaan</legend><div className={styles.checkboxes}>{choices.map(field => <label key={field}><input type="checkbox" name="fields" value={field} defaultChecked={initial.includes(field)} />{field}</label>)}</div></fieldset>;
@@ -37,11 +36,9 @@ function MetadataFields({ form, lab, state, onState }: { form: SistuForm; lab: S
     <p className={styles.note}>“Dicatat” adalah status rekaman. Kelayakan, kompetensi dan pengesahan teknis tetap mengikuti buktinya. Pengarsipan mempertahankan riwayat.</p>
   </>;
 }
-function EvidenceFields() {
-  return <><h3>Berkas dan versi dokumen</h3><div className={styles.formGrid}><label className={styles.spanAll}>Unggah berkas<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx" onChange={event => { const file=event.target.files?.[0],title=event.currentTarget.form?.elements.namedItem("title"); if(file && title instanceof HTMLInputElement && !title.value) title.value=file.name.replace(/\.[^.]+$/,"").slice(0,240); }} /><span className={styles.note}>Berkas tersimpan di aplikasi. PDF, gambar, Word atau Excel · maksimal 8 MB.</span></label><label>Label versi / edisi<input name="versionLabel" maxLength={120} placeholder="Jika tercantum pada dokumen" /></label><label className={styles.spanAll}>Keterangan sumber / bagian yang digunakan<input name="source" required maxLength={2000} defaultValue="Pencatatan langsung di Satu SNSU" placeholder="Nama dokumen, versi, bagian atau halaman" /></label></div><details className={styles.source}><summary>Tautan eksternal tambahan (opsional)</summary><label>Tautan HTTPS<input name="sourceUrl" type="url" maxLength={2000} placeholder="Alamat dokumen pada sumber eksternal" /></label></details><p className={styles.note}>Untuk memperbarui berkas, simpan versi baru. Berkas dan riwayat sebelumnya tetap tersedia.</p><DatePart label="Tanggal dokumen" name="issued" /></>;
-}
 
 export default function SistuEditor({ form, lab, documents, onClose, onSaved }: Props) {
+  const massaPilot = lab.code === "SNSU-MASSA";
   const dialog = useRef<HTMLDialogElement>(null);
   const titleID = useId();
   const [requestID] = useState(() => crypto.randomUUID());
@@ -65,6 +62,7 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
       } else if (form.type === "calibration") {
         path += "assets/" + form.asset!.id + "/calibrations";
         for (const field of ["function", "calibratedAt", "dueAt", "dueText", "certificate", "provider", "result", "source", "notes"]) payload[field] = str(data, field);
+        if (massaPilot) payload.calibrationType = str(data, "calibrationType") || "UNKNOWN";
         payload.calibratedYear = number(data, "calibratedYear"); payload.dueYear = number(data, "dueYear");
       } else if (form.type === "link") { path += "assets/" + form.asset!.id + "/documents"; payload.documentId = str(data, "documentId"); }
       else {
@@ -73,13 +71,7 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
         method = form.document && !version ? "PUT" : "POST";
         payload = { ...payload, title: version ? form.document!.title : str(data, "title"), code: version ? form.document!.code : str(data, "code"), kind: version ? form.document!.kind : str(data, "kind"), state: version ? "DRAFT" : str(data, "state"), notes: str(data, "notes"), fields: version ? form.document!.fields : data.getAll("fields").map(String) };
         if (!form.document || version) {
-          for (const field of ["versionLabel", "issuedAt", "sourceUrl", "source"]) payload[field] = str(data, field);
-          payload.issuedYear = number(data, "issuedYear"); if (form.assetId) payload.assetId = form.assetId;
-          const file = data.get("file"); if (file instanceof File && file.size > 0) {
-            if (file.size > 8 * 1024 * 1024) throw new Error("Berkas paling banyak 8 MB. Gunakan tautan sumber untuk berkas yang lebih besar.");
-            payload.fileName = file.name;
-            payload.content = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = () => reject(new Error("Berkas belum dapat dibaca.")); reader.readAsDataURL(file); });
-          }
+          payload = { ...payload, ...await sistuDocumentEvidence(data) }; if (form.assetId) payload.assetId = form.assetId;
         }
       }
       const response = await apiFetch(path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-SatuSNSU-Request": "sistu" }, body: JSON.stringify(payload) });
@@ -90,9 +82,9 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
   }
   return createPortal(<dialog ref={dialog} className={styles.dialog} aria-labelledby={titleID} onCancel={e => { if (busy) e.preventDefault(); else onClose(); }}><header className={styles.dialogHeading}><h2 id={titleID}>{title}</h2><button type="button" disabled={busy} onClick={onClose} aria-label="Tutup formulir">Tutup</button></header><form className={styles.form} onSubmit={submit}>
     {form.type === "asset" || form.type === "document" ? <MetadataFields form={form} lab={lab} state={state} onState={setState} /> : null}
-    {form.type === "document" && !form.document && <EvidenceFields />}
-    {form.type === "version" && <><p>{form.document?.title}</p><p className={styles.sourceNote}>Bukti lama dipertahankan. Versi baru dimulai sebagai draf untuk ditinjau.</p><EvidenceFields /><div className={styles.formGrid} style={{ marginTop: 18 }}><label className={styles.spanAll}>Catatan versi<textarea name="notes" maxLength={4000} /></label></div></>}
-    {form.type === "calibration" && <><p>{form.asset?.name} · {form.asset?.serial || form.asset?.assetCode}</p><div className={styles.formGrid}><label className={styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" maxLength={240} placeholder="Misalnya barometer; kosong jika seluruh alat" /></label></div><DatePart label="Kalibrasi" name="calibrated" /><h3>Jadwal berikutnya</h3><DatePart label="Jadwal" name="due" /><div className={styles.formGrid} style={{ marginTop: 18 }}><label className={styles.spanAll}>Keterangan jadwal sumber<input name="dueText" maxLength={240} placeholder="Misalnya tanda –, CNR, atau keterangan pada sumber" /></label><label>Nomor sertifikat<input name="certificate" maxLength={240} /></label><label>Penyedia<input name="provider" maxLength={240} /></label><label className={styles.spanAll}>Hasil yang dilaporkan<textarea name="result" maxLength={4000} /></label><label className={styles.spanAll}>Referensi sumber<input name="source" maxLength={2000} required placeholder="Sertifikat atau rekaman kalibrasi terkait" /></label><label className={styles.spanAll}>Catatan<textarea name="notes" maxLength={4000} /></label></div><p className={styles.note}>Isi tanggal/tahun kalibrasi atau nomor sertifikat yang diketahui. Tanggal, interval dan hasil tidak dihitung otomatis.</p></>}
+    {form.type === "document" && !form.document && <SistuDocumentUpload />}
+    {form.type === "version" && <><p>{form.document?.title}</p><p className={styles.sourceNote}>Bukti lama dipertahankan. Versi baru dimulai sebagai draf untuk ditinjau.</p><SistuDocumentUpload /><div className={styles.formGrid} style={{ marginTop: 18 }}><label className={styles.spanAll}>Catatan versi<textarea name="notes" maxLength={4000} /></label></div></>}
+    {form.type === "calibration" && <><p>{form.asset?.name} · {form.asset?.serial || form.asset?.assetCode}</p><div className={styles.formGrid}>{massaPilot && <label>Jenis pelaksanaan kalibrasi<select name="calibrationType" defaultValue="UNKNOWN">{Object.entries(calibrationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<label className={styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" maxLength={240} placeholder="Misalnya barometer; kosong jika seluruh alat" /></label></div><DatePart label="Kalibrasi" name="calibrated" /><h3>Jadwal berikutnya</h3><DatePart label="Jadwal" name="due" /><div className={styles.formGrid} style={{ marginTop: 18 }}><label className={styles.spanAll}>Keterangan jadwal sumber<input name="dueText" maxLength={240} placeholder="Misalnya tanda –, CNR, atau keterangan pada sumber" /></label><label>Nomor sertifikat<input name="certificate" maxLength={240} /></label><label>Penyedia<input name="provider" maxLength={240} /></label><label className={styles.spanAll}>Hasil yang dilaporkan<textarea name="result" maxLength={4000} /></label><label className={styles.spanAll}>{massaPilot ? "Referensi sumber / SPARTA (jika ada)" : "Referensi sumber"}<input name="source" maxLength={2000} required placeholder={massaPilot ? "Nomor referensi, sertifikat, atau rekaman kalibrasi" : "Sertifikat atau rekaman kalibrasi terkait"} /></label><label className={styles.spanAll}>Catatan<textarea name="notes" maxLength={4000} /></label></div><p className={styles.note}>{massaPilot ? "Referensi dicatat sebagai teks sumber. Isi tanggal/tahun atau nomor sertifikat yang diketahui; jadwal dan hasil tidak dihitung otomatis." : "Isi tanggal/tahun kalibrasi atau nomor sertifikat yang diketahui. Tanggal, interval dan hasil tidak dihitung otomatis."}</p></>}
     {form.type === "link" && <><p>Pilih bukti dari katalog laboratorium yang sama. Berkas tidak diunggah ulang.</p><div className={styles.formGrid}><SistuDocumentPicker label="Dokumen" documents={documents.filter(d => d.laboratoryId === lab.id && d.state !== "ARCHIVED" && !form.linked?.includes(d.id))} required /></div></>}
     {error && <p className={styles.error} role="alert">{error}{existing && <><br /><a href={(form.type === "asset" ? "/sistu/equipment?asset=" : "/sistu/documents?document=") + encodeURIComponent(existing) + "&lab=" + encodeURIComponent(lab.id)}>Buka rekaman yang sudah ada →</a></>}</p>}
     <div className={styles.formFooter}><button type="button" className={styles.button} disabled={busy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy}>{busy ? "Menyimpan…" : submitLabel}</button></div>

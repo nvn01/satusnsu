@@ -1,8 +1,9 @@
 import type { MaintenanceRecord } from "./sistu-maintenance.ts";
+import type { CalibrationType } from "./sistu-calibration-workflow.ts";
 
 export type SistuLab = { id: string; code: string; name: string; directorate: string; canEdit: boolean };
 export type RecordState = "DRAFT" | "RECORDED" | "ARCHIVED";
-export type Calibration = { function?: string; id: string; calibratedAt: string; calibratedYear: number; dueAt: string; dueYear: number; dueText: string; certificate: string; provider: string; result: string; source: string; notes: string; recordedAt: string };
+export type Calibration = { function?: string; calibrationType?: CalibrationType; id: string; calibratedAt: string; calibratedYear: number; dueAt: string; dueYear: number; dueText: string; certificate: string; provider: string; result: string; source: string; notes: string; recordedAt: string };
 export type LabAsset = { schedules?: Calibration[]; id: string; laboratoryId: string; labName: string; assetCode: string; name: string; manufacturer: string; model: string; serial: string; category: string; range: string; unit: string; location: string; condition: string; state: RecordState; revision: number; fields: string[]; source: string; sourceScheduleText?: string; notes: string; updatedAt: string; latest: Calibration | null };
 export type DocumentVersion = { id: string; sequence: number; label: string; issuedAt: string; issuedYear: number; sourceUrl: string; source: string; checksum: string; fileName: string; hasFile: boolean; recordedAt: string };
 export type LabDocument = { id: string; laboratoryId: string; labName: string; title: string; code: string; kind: string; state: RecordState; revision: number; fields: string[]; notes: string; updatedAt: string; latest: DocumentVersion | null; assetCount: number };

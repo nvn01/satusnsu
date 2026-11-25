@@ -74,6 +74,7 @@ try {
       const dialog = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
       await dialog.waitFor();
       await page.evaluate(() => document.fonts.ready);
+      await dialog.locator('[data-historical-plan-fields] > summary').click();
       return dialog;
     }
     async function save(dialog, reason) {
@@ -123,6 +124,7 @@ try {
       await paste(cost, "1,234,567");
     }
     assert.ok(await single.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await single.locator('[data-historical-plan-fields] > summary').click();
     await single.evaluate(node => { node.scrollTop = 0; });
     await page.screenshot({ path: evidence + "/single-linked-" + width + ".png", animations: "disabled" });
     const savedSingle = await save(single, "Tautkan secara eksplisit berdasarkan bukti inventaris");
@@ -164,6 +166,7 @@ try {
     }
     await group.getByText("Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.", { exact: true }).waitFor();
     assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await group.locator('[data-historical-plan-fields] > summary').click();
     await group.evaluate(node => { node.scrollTop = 0; });
     await page.screenshot({ path: evidence + "/group-plan-" + width + ".png", animations: "disabled" });
     await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => node.scrollIntoView({ block: "start" }));

@@ -709,9 +709,15 @@ func sourceDocumentByDriveID(r *http.Request, tx pgx.Tx, lab, id string) (string
 // Call before serving a source-controlled immutable document version. An
 // inactive/revoked/out-of-root source does not grant indefinite cached access.
 func (api *API) sourceVersionAccessible(ctx context.Context, versionID string) error {
+	return sourceVersionAccessibleFrom(ctx, api.db, versionID)
+}
+
+// Reuse the caller's transaction when source access guards an audited write;
+// acquiring a second pool connection while writers await its lock can stall.
+func sourceVersionAccessibleFrom(ctx context.Context, db querier, versionID string) error {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	rows, err := api.db.Query(ctx, `SELECT s.id::text,s.jenis,s.laboratorium_id::text,COALESCE(s.folder_induk,''),s.aktif,s.status_pemeriksaan,f.status,f.id_berkas_sumber FROM versi_berkas_sumber_sistu v JOIN berkas_sumber_sistu f ON f.id=v.berkas_id JOIN sumber_dokumen_sistu s ON s.id=f.sumber_id WHERE v.versi_dokumen_id=$1::uuid`, versionID)
+	rows, err := db.Query(ctx, `SELECT s.id::text,s.jenis,s.laboratorium_id::text,COALESCE(s.folder_induk,''),s.aktif,s.status_pemeriksaan,f.status,f.id_berkas_sumber FROM versi_berkas_sumber_sistu v JOIN berkas_sumber_sistu f ON f.id=v.berkas_id JOIN sumber_dokumen_sistu s ON s.id=f.sumber_id WHERE v.versi_dokumen_id=$1::uuid`, versionID)
 	if err != nil {
 		return err
 	}
@@ -769,7 +775,7 @@ func (api *API) sourceVersionAccessible(ctx context.Context, versionID string) e
 		// Re-read local control after external checks: source disabling or an
 		// inventory change during the remote request must also fail closed.
 		var stillAllowed bool
-		err = api.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sumber_dokumen_sistu s JOIN berkas_sumber_sistu f ON f.sumber_id=s.id WHERE s.id=$1::uuid AND s.laboratorium_id=$2::uuid AND s.aktif AND s.status_pemeriksaan<>'ACCESS_DENIED' AND f.id_berkas_sumber=$3 AND f.status='AVAILABLE')`, link.id, link.lab, link.fileID).Scan(&stillAllowed)
+		err = db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sumber_dokumen_sistu s JOIN berkas_sumber_sistu f ON f.sumber_id=s.id WHERE s.id=$1::uuid AND s.laboratorium_id=$2::uuid AND s.aktif AND s.status_pemeriksaan<>'ACCESS_DENIED' AND f.id_berkas_sumber=$3 AND f.status='AVAILABLE')`, link.id, link.lab, link.fileID).Scan(&stillAllowed)
 		if err != nil {
 			return err
 		}

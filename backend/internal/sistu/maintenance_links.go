@@ -124,7 +124,7 @@ func storeMaintenanceMemberLinks(r *http.Request, tx pgx.Tx, versionID string, d
 	return nil
 }
 
-const assetRelatedPlansSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada)
+const assetRelatedPlansSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada,'workflowEvidence',` + externalCalibrationEvidenceJSON + `)
  FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id
  JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi
  WHERE r.laboratorium_id=$1::uuid AND r.jenis='RECALIBRATION_PLAN' AND v.data->>'state'<>'ARCHIVED'

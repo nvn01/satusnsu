@@ -15,27 +15,28 @@ import (
 // The record can concern a facility or several devices. Linking an individual
 // asset is optional; an import never manufactures an asset to satisfy a FK.
 type maintenanceData struct {
-	Name           string                `json:"name"`
-	AssetID        string                `json:"assetId"`
-	Year           int                   `json:"year"`
-	At             string                `json:"at"`
-	Period         string                `json:"period"`
-	DueAt          string                `json:"dueAt"`
-	DueYear        int                   `json:"dueYear"`
-	Manufacturer   string                `json:"manufacturer"`
-	Specification  string                `json:"specification"`
-	Provider       string                `json:"provider"`
-	State          string                `json:"state"`
-	CostKind       string                `json:"costKind"`
-	CostRupiah     *int64                `json:"costRupiah"`
-	CurrencyText   string                `json:"currencyText"`
-	ForeignFeeText string                `json:"foreignFeeText"`
-	Source         string                `json:"source"`
-	SourceChecksum string                `json:"sourceChecksum"`
-	SourceSheet    string                `json:"sourceSheet"`
-	SourceRow      int                   `json:"sourceRow"`
-	Notes          string                `json:"notes"`
-	Recalibration  *recalibrationDetails `json:"recalibration,omitempty"`
+	Name                string                `json:"name"`
+	AssetID             string                `json:"assetId"`
+	Year                int                   `json:"year"`
+	At                  string                `json:"at"`
+	Period              string                `json:"period"`
+	DueAt               string                `json:"dueAt"`
+	DueYear             int                   `json:"dueYear"`
+	Manufacturer        string                `json:"manufacturer"`
+	Specification       string                `json:"specification"`
+	Provider            string                `json:"provider"`
+	State               string                `json:"state"`
+	CostKind            string                `json:"costKind"`
+	CostRupiah          *int64                `json:"costRupiah"`
+	CurrencyText        string                `json:"currencyText"`
+	ForeignFeeText      string                `json:"foreignFeeText"`
+	Source              string                `json:"source"`
+	SourceChecksum      string                `json:"sourceChecksum"`
+	SourceSheet         string                `json:"sourceSheet"`
+	SourceRow           int                   `json:"sourceRow"`
+	Notes               string                `json:"notes"`
+	Recalibration       *recalibrationDetails `json:"recalibration,omitempty"`
+	ExternalCalibration *externalCalibration  `json:"externalCalibration,omitempty"`
 }
 
 type recalibrationDetails struct {
@@ -105,19 +106,28 @@ type maintenanceInput struct {
 	Data      maintenanceData `json:"data"`
 }
 type maintenanceRecord struct {
-	ID           string          `json:"id"`
-	VersionID    string          `json:"versionId"`
-	LaboratoryID string          `json:"laboratoryId"`
-	LabName      string          `json:"labName"`
-	Kind         string          `json:"kind"`
-	SourceKey    string          `json:"sourceKey"`
-	Revision     int             `json:"revision"`
-	Data         maintenanceData `json:"data"`
-	RecordedAt   string          `json:"recordedAt"`
-	Hash         string          `json:"hash"`
+	ID               string                        `json:"id"`
+	VersionID        string                        `json:"versionId"`
+	LaboratoryID     string                        `json:"laboratoryId"`
+	LabName          string                        `json:"labName"`
+	Kind             string                        `json:"kind"`
+	SourceKey        string                        `json:"sourceKey"`
+	Revision         int                           `json:"revision"`
+	Data             maintenanceData               `json:"data"`
+	RecordedAt       string                        `json:"recordedAt"`
+	Hash             string                        `json:"hash"`
+	WorkflowEvidence []externalCalibrationEvidence `json:"workflowEvidence,omitempty"`
 }
 
 func (v maintenanceData) validate(kind string) error {
+	if v.ExternalCalibration != nil {
+		if kind != "RECALIBRATION_PLAN" {
+			return fail(400, "Proses kalibrasi eksternal hanya berlaku untuk rencana rekalibrasi")
+		}
+		if err := v.ExternalCalibration.validate(); err != nil {
+			return err
+		}
+	}
 	if !slices.Contains([]string{"MAINTENANCE", "RECALIBRATION_PLAN"}, kind) || !text(v.Name, 500, true) || !validDocumentID(v.AssetID) || !dateValid(v.At, 0) || !dateValid(v.DueAt, v.DueYear) || (v.Year != 0 && (v.Year < 1900 || v.Year > 2200)) {
 		return fail(400, "Nama, jenis atau periode rekaman belum sesuai sumber")
 	}

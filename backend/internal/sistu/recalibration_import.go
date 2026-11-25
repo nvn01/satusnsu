@@ -406,6 +406,7 @@ func maintenanceSource(r *http.Request, db querier, input maintenanceImportInput
 			}
 			c.Data.AssetID = before.Data.AssetID
 			c.Data.State = before.Data.State
+			c.Data.ExternalCalibration = before.Data.ExternalCalibration
 			if c.Status == "NEW" {
 				if maintenanceBusinessHash(c.Data) == before.Hash {
 					c.Status = "SAME"

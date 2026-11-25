@@ -152,6 +152,7 @@ jobs:
         run: npm run check
 
       - name: Build frontend
+        id: frontend_build
         working-directory: apps/${{ matrix.application }}
         env:
           API_INTERNAL_URL: ${{ inputs.verify_only && 'http://127.0.0.1:8080' || 'http://localhost:8080' }}
@@ -193,7 +194,7 @@ jobs:
 
       - name: Verify internal and external recalibration workflow in the compiled portal
         id: recalibration_workflow_browser
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/sistu-recalibration-workflow.browser.mjs
 

@@ -23,6 +23,7 @@
 .memberLinkSummary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 18px; border-bottom:1px solid var(--sistu-line); padding-bottom:14px; margin-bottom:20px; font-size:14px; }
 .memberLinkSummary .note { margin:4px 0 0; }
 .memberLinkSummary .quiet { min-height:40px; }
+.externalCostTotals { margin-top:18px; }
 .tabs a { padding:12px 4px; color:var(--sistu-muted); border-bottom:2px solid transparent; text-decoration:none; font-size:14px; white-space:nowrap; }
 .tabs a[aria-current="page"] { color:var(--blue-deep); border-color:var(--blue-deep); font-weight:600; }
 .preserve { white-space:pre-line; overflow-wrap:anywhere; }

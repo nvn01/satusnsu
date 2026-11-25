@@ -31,7 +31,7 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
         {costField("Estimasi biaya rekalibrasi", "estimate")}{costField("Biaya pada penawaran", "quotation")}
         {costField("Biaya kalibrasi aktual", "calibration")}{costField("Biaya pengiriman keluar aktual", "outboundShipping")}{costField("Biaya pengiriman kembali aktual", "returnShipping")}
       </div>
-      <dl className={styles.facts} aria-live="polite"><div><dt>Total pengiriman aktual</dt><dd data-external-total="shipping">{scheduleCost(totals.shipping)}</dd></div><div><dt>Total aktual · kalibrasi dan pengiriman</dt><dd data-external-total="actual">{scheduleCost(totals.actual)}</dd></div></dl>
+      <dl className={`${styles.facts} ${styles.externalCostTotals}`} aria-live="polite"><div><dt>Total pengiriman aktual</dt><dd data-external-total="shipping">{scheduleCost(totals.shipping)}</dd></div><div><dt>Total aktual · kalibrasi dan pengiriman</dt><dd data-external-total="actual">{scheduleCost(totals.actual)}</dd></div></dl>
       <p className={styles.note}>Total tersedia bila semua biaya penyusunnya diketahui. Nol perlu dicatat sebagai 0. Estimasi, penawaran, dan biaya sumber tidak masuk total aktual.</p>
     </details>
     </fieldset>

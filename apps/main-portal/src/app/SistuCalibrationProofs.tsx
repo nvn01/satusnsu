@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
 import type { DocumentDetail } from "../lib/sistu";
 import { sistuDocumentEvidence } from "../lib/sistu-documents";
@@ -16,6 +16,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
   const prefix = "calibration-proof-" + useId() + "-";
   const upload = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const attempt = useRef<{ key: string; requestId: string; documentId?: string } | null>(null);
   const [adding, setAdding] = useState(false), [mode, setMode] = useState("upload"), [purpose, setPurpose] = useState<RecalibrationProof["purpose"]>("QUOTATION");
   const [query, setQuery] = useState(""), [selected, setSelected] = useState(""), [section, setSection] = useState("");
@@ -23,7 +24,15 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
   const locked = busy || disabled;
   const options = useSistuRequest<{ items: EvidenceOption[]; more: boolean }>(adding && mode === "existing" ? "/api/sistu/evidence/options?" + new URLSearchParams({ lab, kind: "DOCUMENT", q: query }) : null);
   const purposeLabel = (value: string) => value === "QUOTATION" ? "Penawaran" : "Sertifikat";
-  function closeAdding() { setAdding(false); requestAnimationFrame(() => addButton.current?.focus()); }
+  useEffect(() => {
+    if (!returnFocus.current || adding || locked) return;
+    const button = addButton.current;
+    if (button?.isConnected && !button.disabled) {
+      button.focus({ preventScroll: true });
+      if (document.activeElement === button) returnFocus.current = false;
+    }
+  }, [adding, locked, proofs.length]);
+  function closeAdding() { returnFocus.current = true; setAdding(false); }
   function append(target: EvidenceOption) {
     if (disabled) return;
     if (proofs.length >= 20) throw new Error("Maksimal 20 versi bukti pada satu rencana.");

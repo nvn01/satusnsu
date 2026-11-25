@@ -202,7 +202,18 @@ try {
     await viewport("proof-upload", dialog, dialog.getByRole("combobox", { name: "Kegunaan bukti", exact: true }));
     await dialog.getByRole("button", { name: "Simpan berkas dan pilih versi", exact: true }).click();
     await dialog.getByText("Penawaran · Penawaran NMI", { exact: true }).waitFor();
-    await page.waitForFunction(() => document.activeElement?.textContent === "Tambah bukti");
+    try { await page.waitForFunction(() => document.activeElement?.textContent === "Tambah bukti"); }
+    catch (cause) {
+      const focus = await dialog.evaluate(node => {
+        const active = document.activeElement;
+        return { focus: { tag: active?.tagName, text: active?.textContent?.slice(0, 300), label: active?.getAttribute("aria-label") },
+          dialogScrollTop: node.scrollTop, proofDraftCount: node.querySelectorAll('fieldset legend').length,
+          addButtons: Array.from(node.querySelectorAll("button")).filter(button => button.textContent === "Tambah bukti").map(button => ({ disabled: button.disabled, connected: button.isConnected, expanded: button.getAttribute("aria-expanded"), focused: active === button })) };
+      });
+      writeFileSync(evidenceDir + "/proof-focus-failure-" + width + ".json", JSON.stringify(focus, null, 2));
+      await page.screenshot({ path: evidenceDir + "/proof-focus-failure-" + width + ".png", animations: "disabled" });
+      throw cause;
+    }
     assert.equal(await dialog.locator('a[href*="version=' + quoteVersionId + '"]').count(), 1, "Identical-file409 pins the matching historical checksum, not latest");
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click(); await purpose(dialog).selectOption("CERTIFICATE");
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "sertifikat-kedua.pdf", mimeType: "application/pdf", buffer: certificateFile });

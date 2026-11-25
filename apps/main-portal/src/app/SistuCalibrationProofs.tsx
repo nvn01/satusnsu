@@ -82,8 +82,10 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
       const target = evidence.find(item => item.purpose === proof.purpose && item.documentVersionId === proof.documentVersionId)?.target;
       return <li key={proof.purpose + ":" + proof.documentVersionId}><div><strong>{purposeLabel(proof.purpose)} · {target?.title || "Versi bukti tersimpan"}</strong>
         <p>{target?.label || proof.documentVersionId}{proof.section && " · " + proof.section}</p>
+        <div className={`${styles.actions} ${styles.calibrationProofActions}`}>
         {target && <Link href={evidenceDestination(target, lab)} target="_blank" rel="noopener noreferrer">Buka versi bukti ↗</Link>}
         <button type="button" className={styles.quiet} disabled={locked} aria-label={"Lepas " + purposeLabel(proof.purpose) + " " + (target?.title || proof.documentVersionId)} onClick={() => onChange(proofs.filter(item => item !== proof))}>Lepas tautan</button>
+        </div>
       </div></li>;
     })}</ul> : <p className={styles.note}>Belum ada versi bukti yang ditautkan.</p>}
     <button ref={addButton} type="button" className={styles.button} disabled={locked || proofs.length >= 20} aria-expanded={adding} onClick={() => { setAdding(!adding); setError(""); }}>Tambah bukti</button>

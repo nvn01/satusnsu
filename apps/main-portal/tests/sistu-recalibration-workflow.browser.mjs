@@ -176,6 +176,7 @@ try {
     await dialog.getByRole("button", { name: "Riwayat versi", exact: true }).click();
     let historyPanel = page.getByRole("dialog", { name: "Riwayat versi", exact: true });
     const planningRevision = historyPanel.locator('[data-history-stage="PLANNING"]');
+    if (width < 500) assert.ok(await planningRevision.locator("strong").first().evaluate(node => node.getBoundingClientRect().left >= 14), "Mobile history keeps its text inset from the viewport edge");
     await planningRevision.locator("summary").click();
     assert.match(await planningRevision.innerText(), /Perencanaan/);
     assert.match(await planningRevision.locator('[data-history-date="planning"]').innerText(), /2026/);
@@ -237,6 +238,11 @@ try {
     assert.equal(await chooser.locator('option').filter({ hasText: "Bukti lab lain" }).count(), 0);
     await chooser.selectOption(existingCertificateVersionId); await dialog.getByRole("button", { name: "Pilih versi bukti", exact: true }).click();
     assert.equal(await dialog.locator('a[href*="version="]').count(), 3, "Grouped plan can pin distinct certificate versions without duplicating costs");
+    const proofActions = dialog.locator('a[href*="version="]').first().locator("..");
+    const actionBounds = await proofActions.evaluate(node => [...node.querySelectorAll("a,button")].map(control => { const box = control.getBoundingClientRect(); return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,height:box.height}; }));
+    assert.equal(actionBounds.length, 2);
+    assert.ok(actionBounds.every(box => box.height >= 40), "Proof actions have distinct usable touch targets");
+    assert.ok(actionBounds[1].left >= actionBounds[0].right + 12 || actionBounds[1].top >= actionBounds[0].bottom + 4, "Opening and unlinking proof cannot render as one joined action");
     assert.equal(await dialog.locator("form form").count(), 0);
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await viewport("proof-list", dialog, dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }));

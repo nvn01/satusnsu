@@ -12,7 +12,8 @@ import SistuModal from "./SistuModal";
 import SistuInfo from "./SistuInfo";
 import SistuRupiahInput from "./SistuRupiahInput";
 import SistuExternalCalibration from "./SistuExternalCalibration";
-import { externalCalibrationStageLabel } from "../lib/sistu-calibration-workflow";
+import SistuExternalCalibrationHistory from "./SistuExternalCalibrationHistory";
+import { externalCalibrationStageLabel, type WorkflowEvidence } from "../lib/sistu-calibration-workflow";
 import styles from "./sistu.module.css";
 import { WorkspaceRegister } from "./WorkspaceLayout";
 import layout from "./workspace-layout.module.css";
@@ -101,7 +102,7 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
   const memberHeading = useRef<HTMLHeadingElement>(null);
   const calendar = data.recalibration;
   const externalPlan = assetLinksEnabled && kind === "RECALIBRATION_PLAN";
-  const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceData; recordedAt: string }[] }>(item ? "/api/sistu/maintenance/" + item.id : null);
+  const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceData; recordedAt: string; workflowEvidence?: WorkflowEvidence[] }[] }>(item ? "/api/sistu/maintenance/" + item.id : null);
   function field<K extends keyof MaintenanceData>(key: K, value: MaintenanceData[K]) { setData(d => ({ ...d, [key]: value })); }
   function calendarField<K extends keyof RecalibrationDetails>(key: K, value: RecalibrationDetails[K]) {
     setData(d => ({ ...d, recalibration: { ...d.recalibration, [key]: value } }));
@@ -156,7 +157,7 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
       <h3>Alat inventaris terkait</h3>
       <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
     </section>}
-    {externalPlan && <SistuExternalCalibration lab={lab} value={data.externalCalibration} evidence={item?.workflowEvidence} onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} />}
+    {externalPlan && <SistuExternalCalibration lab={lab} value={data.externalCalibration} evidence={item?.workflowEvidence} disabled={busy} onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} />}
     <div className={styles.formGrid}>
     <label>{assetLinksEnabled ? "Nama pada sumber jadwal" : calendar ? "Nama alat / standar" : "Nama pemeliharaan / standar"}<input required maxLength={500} value={data.name} onChange={e => field("name", e.target.value)} /></label>
     {!calendar && <>{!assetLinksEnabled && assetField}{sourcePeriodFields}</>}
@@ -205,7 +206,11 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}<div className={styles.actions}><button type="button" className={styles.button} disabled={busy || proofBusy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy || proofBusy}>{busy ? "Menyimpan…" : "Simpan versi"}</button></div>
-    {history.data && <SistuInfo label="Riwayat versi">{history.data.history.map(h => <article className={styles.record} key={h.revision}><strong>Versi {h.revision} · {maintenanceStatus(h.data)}</strong><p>{h.reason}</p><p>{maintenancePeriod(h.data)} · {recordedCost(h.data)} · {maintenanceCostKinds[h.data.costKind]}</p><p className={styles.note}>{h.data.source}</p></article>)}</SistuInfo>}
+    {history.data && <SistuInfo label="Riwayat versi">{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
+      <strong>Versi {h.revision} · {externalPlan ? externalCalibrationStageLabel(h.data.externalCalibration?.stage) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
+      {externalPlan && <SistuExternalCalibrationHistory lab={lab} value={h.data.externalCalibration} evidence={h.workflowEvidence} />}
+      <p>{maintenancePeriod(h.data)} · {externalPlan && "Sumber lama: " + maintenanceStatus(h.data) + " · "}{recordedCost(h.data)} · {maintenanceCostKinds[h.data.costKind]}</p><p className={styles.note}>{h.data.source}</p>
+    </article>)}</SistuInfo>}
   </form></SistuModal>;
 }
 function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { label: string; assets: LabAsset[]; value: string; source: Pick<RecalibrationMember, "name" | "specification" | "manufacturer" | "serial">; onChange: (id: string) => void }) {

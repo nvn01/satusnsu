@@ -11,8 +11,11 @@ import { certificateFile, evidenceOption, existingCertificateVersionId, groupPla
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
 const appURL = "http://127.0.0.1:3404", apiURL = "http://127.0.0.1:8080", evidenceDir = "sistu-recalibration-workflow-browser-evidence";
 const mutations = [], uploads = [], calibrations = [], errors = [];
-let plans, documents, failUploadedRead = false;
-function reset() { plans = structuredClone(sourcePlans); documents = workflowDocuments(); }
+let plans, documents, histories, failUploadedRead = false, holdNextPlanSave = false, pendingPlanSave = null, signalPlanSave;
+function reset() {
+  plans = structuredClone(sourcePlans); documents = workflowDocuments(); failUploadedRead = false; holdNextPlanSave = false; pendingPlanSave = null;
+  histories = new Map(plans.map(plan => [plan.id, [{ revision: plan.revision, data: structuredClone(plan.data), reason: "Catatan sumber tetap", recordedAt: plan.recordedAt, workflowEvidence: [] }]]));
+}
 reset();
 function summary(plan) {
   const costs = plan.data.externalCalibration?.costs;
@@ -55,8 +58,20 @@ const mock = createServer((request, response) => {
   if (path.startsWith("/api/sistu/maintenance/")) {
     const plan = plans.find(plan => plan.id === path.split("/").at(-1));
     if (!plan) return send({ error: "Rencana tidak tersedia." }, 404);
-    if (request.method === "PUT") { readBody(body => { mutations.push({ id: plan.id, ...body }); const next = { ...plan, data: body.data, revision: plan.revision + 1 }; plans = plans.map(item => item.id === plan.id ? next : item); send(summary(next)); }); return; }
-    return send({ item: summary(plan), history: [{ revision: plan.revision, data: plan.data, reason: "Catatan sumber tetap", recordedAt: plan.recordedAt }] });
+    if (request.method === "PUT") {
+      readBody(body => {
+        const finish = () => {
+          mutations.push({ id: plan.id, ...body });
+          const next = { ...plan, data: body.data, revision: plan.revision + 1 };
+          plans = plans.map(item => item.id === plan.id ? next : item);
+          histories.get(plan.id).unshift({ revision: next.revision, data: structuredClone(next.data), reason: body.reason, recordedAt: "2026-11-25T00:00:00Z", workflowEvidence: structuredClone(summary(next).workflowEvidence) });
+          send(summary(next));
+        };
+        if (holdNextPlanSave) { holdNextPlanSave = false; pendingPlanSave = finish; signalPlanSave?.(); }
+        else finish();
+      }); return;
+    }
+    return send({ item: summary(plan), history: histories.get(plan.id) });
   }
   if (path.startsWith("/api/sistu/assets/")) {
     const parts = path.split("/"), asset = inventoryAssets.find(asset => asset.id === parts[4]);
@@ -90,6 +105,13 @@ try {
       await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id }));
       const dialog = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true }); await dialog.waitFor(); return dialog;
     }
+    async function viewport(name, dialog, anchor) {
+      await page.evaluate(() => document.fonts.ready);
+      if (anchor) await anchor.evaluate(node => node.scrollIntoView({ block: "start" }));
+      else await dialog.evaluate(node => { node.scrollTop = 0; });
+      assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), name + " does not overflow the dialog");
+      await page.screenshot({ path: evidenceDir + "/" + name + "-" + width + ".png", animations: "disabled" });
+    }
     async function save(dialog, reason) {
       await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill(reason);
       const waiting = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
@@ -100,7 +122,7 @@ try {
     let dialog = await openPlan(singlePlanId);
     assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "UNKNOWN");
     assert.equal(await dialog.locator("[data-historical-plan-fields]").getAttribute("open"), null);
-    await dialog.screenshot({ path: evidenceDir + "/historical-unknown-" + width + ".png", animations: "disabled" });
+    await viewport("historical-unknown", dialog);
     // An unused, blank attachment draft imposes no file/title/date requirement on a plan.
     const proofSummary = dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ });
     await proofSummary.click();
@@ -122,6 +144,7 @@ try {
 
     for (let index = 0; index < workflowStages.length; index++) {
       dialog = await openPlan(groupPlanId);
+      if (index === 0) await viewport("group-entry", dialog);
       const stage = dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true });
       if (index === 0) { await stage.focus(); await page.keyboard.press("ArrowDown"); assert.equal(await stage.inputValue(), "PLANNING"); }
       else await stage.selectOption(workflowStages[index]);
@@ -146,6 +169,18 @@ try {
       assert.ok(workflowDateKeys.slice(index + 1).every(key => changed.data.externalCalibration.dates[key] === ""), "Later stages are not inferred from a selected stage");
     }
     dialog = await openPlan(groupPlanId);
+    await dialog.getByRole("button", { name: "Riwayat versi", exact: true }).click();
+    let historyPanel = page.getByRole("dialog", { name: "Riwayat versi", exact: true });
+    const planningRevision = historyPanel.locator('[data-history-stage="PLANNING"]');
+    await planningRevision.locator("summary").click();
+    assert.match(await planningRevision.innerText(), /Perencanaan/);
+    assert.match(await planningRevision.locator('[data-history-date="planning"]').innerText(), /2026/);
+    for (const key of workflowDateKeys.slice(1)) assert.equal(await planningRevision.locator('[data-history-date="' + key + '"]').innerText(), "Belum tercatat", "Earlier revision retains its own blank date: " + key);
+    assert.equal(await planningRevision.locator('[data-history-cost]').count(), 5);
+    assert.equal(await planningRevision.locator('[data-history-total="actual"]').innerText(), "Belum tercatat");
+    await viewport("history-planning", historyPanel, planningRevision);
+    await historyPanel.getByRole("button", { name: "Tutup rincian", exact: true }).click();
+    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RECEIVED_LAB");
     await dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah$/ }).click();
     const fillMoney = (name, value) => dialog.getByRole("textbox", { name, exact: true }).fill(value);
     await fillMoney("Estimasi biaya rekalibrasi", "99,999,999"); await fillMoney("Biaya pada penawaran", "88,888,888");
@@ -154,14 +189,17 @@ try {
     await fillMoney("Biaya pengiriman kembali aktual", "0");
     assert.match(await dialog.locator('[data-external-total="actual"]').innerText(), /5\.250\.000/);
     assert.match(await dialog.locator('[data-external-total="shipping"]').innerText(), /250\.000/);
+    await viewport("process-costs", dialog, dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah$/ }));
     await dialog.locator('summary').filter({ hasText: /^Status dan biaya pada sumber lama$/ }).click();
     assert.equal(await dialog.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).inputValue(), "100,958,000");
-    assert.equal(await dialog.getByLabel("Jenis biaya pada sumber lama", { exact: true }).inputValue(), "UNKNOWN");
-    assert.equal(await dialog.getByLabel("Status pada sumber lama", { exact: true }).inputValue(), "REPORTED");
+    assert.equal(await dialog.getByRole("combobox", { name: "Jenis biaya pada sumber lama", exact: true }).inputValue(), "UNKNOWN");
+    assert.equal(await dialog.getByRole("combobox", { name: "Status pada sumber lama", exact: true }).inputValue(), "REPORTED");
+    await dialog.locator('summary').filter({ hasText: /^Status dan biaya pada sumber lama$/ }).click();
     await dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }).click();
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "penawaran-asli.pdf", mimeType: "application/pdf", buffer: quoteFile });
     await dialog.getByLabel("Label versi / edisi", { exact: true }).fill("Penawaran asli");
+    await viewport("proof-upload", dialog, dialog.getByRole("combobox", { name: "Kegunaan bukti", exact: true }));
     await dialog.getByRole("button", { name: "Simpan berkas dan pilih versi", exact: true }).click();
     await dialog.getByText("Penawaran · Penawaran NMI", { exact: true }).waitFor();
     await page.waitForFunction(() => document.activeElement?.textContent === "Tambah bukti");
@@ -186,8 +224,32 @@ try {
     assert.equal(await dialog.locator('a[href*="version="]').count(), 3, "Grouped plan can pin distinct certificate versions without duplicating costs");
     assert.equal(await dialog.locator("form form").count(), 0);
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-    await dialog.locator('[data-external-calibration-stage]').screenshot({ path: evidenceDir + "/external-process-" + width + ".png", animations: "disabled" });
-    const complete = await save(dialog, "Rincian biaya dan tiga versi bukti diperiksa");
+    await viewport("proof-list", dialog, dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }));
+    await viewport("process-footer", dialog, dialog.getByRole("button", { name: "Simpan versi", exact: true }));
+    // A pending plan save cannot start a document upload or change the submitted process.
+    await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
+    await dialog.getByRole("combobox", { name: "Sumber bukti", exact: true }).selectOption("upload");
+    await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "unused-during-save.pdf", mimeType: "application/pdf", buffer: quoteFile });
+    await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Rincian biaya dan tiga versi bukti diperiksa");
+    const saveStarted = new Promise(resolve => { signalPlanSave = resolve; });
+    const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
+    const uploadsBeforePlanSave = uploads.length;
+    holdNextPlanSave = true;
+    await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
+    await Promise.race([saveStarted, pause(10000).then(() => { throw new Error("The delayed plan PUT did not start."); })]);
+    await page.waitForFunction(() => document.querySelector('[data-external-calibration-stage] select')?.matches(":disabled"));
+    assert.equal(await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).isDisabled(), true);
+    assert.equal(await dialog.getByRole("combobox", { name: "Sumber bukti", exact: true }).isDisabled(), true);
+    assert.equal(await dialog.getByLabel("Unggah berkas", { exact: true }).isDisabled(), true);
+    assert.ok((await dialog.getByRole("button", { name: /^Lepas / }).all()).length > 0);
+    for (const button of await dialog.getByRole("button", { name: /^Lepas / }).all()) assert.equal(await button.isDisabled(), true);
+    const uploadAction = dialog.getByRole("button", { name: "Simpan berkas dan pilih versi", exact: true });
+    assert.equal(await uploadAction.isDisabled(), true);
+    await uploadAction.evaluate(node => node.click());
+    assert.equal(uploads.length, uploadsBeforePlanSave, "No document POST starts while the plan PUT is pending");
+    pendingPlanSave(); pendingPlanSave = null; signalPlanSave = undefined;
+    assert.equal((await saved).status(), 200); await dialog.waitFor({ state: "hidden" });
+    const complete = mutations.at(-1);
     assert.deepEqual(complete.data.externalCalibration.proofs.map(proof => proof.documentVersionId), [quoteVersionId, uploadedCertificateVersionId, existingCertificateVersionId]);
     assert.deepEqual(complete.data.externalCalibration.costs, { estimate: 99999999, quotation: 88888888, calibration: 5000000, outboundShipping: 250000, returnShipping: 0 });
     assert.deepEqual(literal(complete.data), sourcePlans[1].data);
@@ -198,6 +260,15 @@ try {
     dialog = await openPlan(groupPlanId); await dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }).click();
     assert.equal(await dialog.locator('a[href*="version=' + quoteVersionId + '"]').count(), 1);
     assert.equal(await dialog.locator('a[href*="version=51000000-0000-4000-8000-000000000002"]').count(), 0);
+    await dialog.getByRole("button", { name: "Riwayat versi", exact: true }).click();
+    historyPanel = page.getByRole("dialog", { name: "Riwayat versi", exact: true });
+    const proofRevision = historyPanel.locator('[data-history-revision="' + plans.find(plan => plan.id === groupPlanId).revision + '"]');
+    await proofRevision.locator("summary").click();
+    assert.equal(await proofRevision.locator('a[href*="version=' + quoteVersionId + '"]').count(), 1);
+    assert.equal(await proofRevision.locator('[data-history-cost="returnShipping"]').innerText(), "Rp0");
+    assert.match(await proofRevision.locator('[data-history-total="actual"]').innerText(), /5\.250\.000/);
+    await viewport("history-evidence", historyPanel, proofRevision.locator('a[href*="version=' + quoteVersionId + '"]'));
+    await historyPanel.getByRole("button", { name: "Tutup rincian", exact: true }).click();
     await save(dialog, "Tinjau tautan bukti lama tanpa mengganti versi");
     await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: inventoryAssets[0].id, tab: "calibration" }));
     await page.getByRole("tabpanel", { name: "Kalibrasi", exact: true }).getByText("Belum diketahui", { exact: true }).waitFor();
@@ -220,7 +291,8 @@ try {
         await actual.getByLabel("Jadwal", { exact: true }).fill("2027-11-25");
       }
       assert.equal(await actual.locator('[data-external-calibration-stage]').count(), 0);
-      await actual.screenshot({ path: evidenceDir + "/actual-calibration-" + type.toLowerCase() + "-" + width + ".png", animations: "disabled" });
+      await viewport("actual-calibration-" + type.toLowerCase(), actual);
+      if (type === "EXTERNAL") await viewport("actual-calibration-footer", actual, actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }));
       const waiting = page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/calibrations"));
       await actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click(); assert.equal((await waiting).status(), 201);
       await actual.waitFor({ state: "hidden" });

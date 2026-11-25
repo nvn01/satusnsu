@@ -11,8 +11,8 @@ import { useSistuRequest } from "../lib/use-sistu";
 import SistuDocumentUpload from "./SistuDocumentUpload";
 import styles from "./sistu.module.css";
 
-type Props = { lab: string; proofs: RecalibrationProof[]; evidence: WorkflowEvidence[]; onChange: (proofs: RecalibrationProof[], added?: WorkflowEvidence) => void; onBusy: (busy: boolean) => void };
-export default function SistuCalibrationProofs({ lab, proofs, evidence, onChange, onBusy }: Props) {
+type Props = { lab: string; proofs: RecalibrationProof[]; evidence: WorkflowEvidence[]; disabled?: boolean; onChange: (proofs: RecalibrationProof[], added?: WorkflowEvidence) => void; onBusy: (busy: boolean) => void };
+export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled = false, onChange, onBusy }: Props) {
   const prefix = "calibration-proof-" + useId() + "-";
   const upload = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -20,10 +20,12 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, onChange
   const [adding, setAdding] = useState(false), [mode, setMode] = useState("upload"), [purpose, setPurpose] = useState<RecalibrationProof["purpose"]>("QUOTATION");
   const [query, setQuery] = useState(""), [selected, setSelected] = useState(""), [section, setSection] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const locked = busy || disabled;
   const options = useSistuRequest<{ items: EvidenceOption[]; more: boolean }>(adding && mode === "existing" ? "/api/sistu/evidence/options?" + new URLSearchParams({ lab, kind: "DOCUMENT", q: query }) : null);
   const purposeLabel = (value: string) => value === "QUOTATION" ? "Penawaran" : "Sertifikat";
   function closeAdding() { setAdding(false); requestAnimationFrame(() => addButton.current?.focus()); }
   function append(target: EvidenceOption) {
+    if (disabled) return;
     if (proofs.length >= 20) throw new Error("Maksimal 20 versi bukti pada satu rencana.");
     if (proofs.some(proof => proof.purpose === purpose && proof.documentVersionId === target.id)) throw new Error("Versi bukti ini sudah ditautkan untuk kegunaan yang sama.");
     const proof: RecalibrationProof = { purpose, documentVersionId: target.id, ...(section.trim() ? { section: section.trim() } : {}) };
@@ -31,7 +33,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, onChange
     setNotice("Versi bukti dipilih. Simpan versi rencana untuk mencatat tautannya."); closeAdding(); setSelected(""); setSection("");
   }
   async function storeFile() {
-    if (busy || !upload.current) return;
+    if (locked || !upload.current) return;
     setError(""); setNotice(""); setBusy(true); onBusy(true);
     try {
       const form = upload.current.closest("form");
@@ -72,11 +74,11 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, onChange
       return <li key={proof.purpose + ":" + proof.documentVersionId}><div><strong>{purposeLabel(proof.purpose)} · {target?.title || "Versi bukti tersimpan"}</strong>
         <p>{target?.label || proof.documentVersionId}{proof.section && " · " + proof.section}</p>
         {target && <Link href={evidenceDestination(target, lab)} target="_blank" rel="noopener noreferrer">Buka versi bukti ↗</Link>}
-        <button type="button" className={styles.quiet} disabled={busy} aria-label={"Lepas " + purposeLabel(proof.purpose) + " " + (target?.title || proof.documentVersionId)} onClick={() => onChange(proofs.filter(item => item !== proof))}>Lepas tautan</button>
+        <button type="button" className={styles.quiet} disabled={locked} aria-label={"Lepas " + purposeLabel(proof.purpose) + " " + (target?.title || proof.documentVersionId)} onClick={() => onChange(proofs.filter(item => item !== proof))}>Lepas tautan</button>
       </div></li>;
     })}</ul> : <p className={styles.note}>Belum ada versi bukti yang ditautkan.</p>}
-    <button ref={addButton} type="button" className={styles.button} disabled={busy || proofs.length >= 20} aria-expanded={adding} onClick={() => { setAdding(!adding); setError(""); }}>Tambah bukti</button>
-    {adding && <fieldset ref={upload} className={`${styles.fields} ${styles.record}`} disabled={busy}>
+    <button ref={addButton} type="button" className={styles.button} disabled={locked || proofs.length >= 20} aria-expanded={adding} onClick={() => { setAdding(!adding); setError(""); }}>Tambah bukti</button>
+    {adding && <fieldset ref={upload} className={`${styles.fields} ${styles.record}`} disabled={locked}>
       <legend>Tambahkan versi bukti</legend><div className={styles.formGrid}>
         <label>Kegunaan bukti<select value={purpose} onChange={event => setPurpose(event.target.value as RecalibrationProof["purpose"])}><option value="QUOTATION">Penawaran</option><option value="CERTIFICATE">Sertifikat</option></select></label>
         <label>Sumber bukti<select value={mode} onChange={event => { setMode(event.target.value); setError(""); }}><option value="upload">Unggah berkas</option><option value="existing">Pilih versi tersimpan</option></select></label>
@@ -92,11 +94,11 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, onChange
       </div>}
       <div className={styles.formGrid}><label className={styles.spanAll}>Bagian / halaman bukti (opsional)<input maxLength={2000} value={section} onChange={event => setSection(event.target.value)} /></label></div>
       <p className={styles.note}>Berkas disimpan pada Dokumen lab. Tautan memakai versi yang dipilih; versi lain tidak menggantikannya.</p>
-      <div className={styles.actions}><button type="button" className={styles.primary} disabled={busy || mode === "existing" && !selected} onClick={() => {
+      <div className={styles.actions}><button type="button" className={styles.primary} disabled={locked || mode === "existing" && !selected} onClick={() => {
         if (mode === "upload") { void storeFile(); return; }
         try { const target = options.data?.items.find(item => item.id === selected && item.hasFile && item.state !== "ARCHIVED"); if (!target) throw new Error("Pilih versi bukti dengan berkas tersimpan terlebih dahulu."); append(target); setError(""); }
         catch (cause) { setError(cause instanceof Error ? cause.message : "Bukti belum dapat ditautkan."); }
-      }}>{busy ? "Menyimpan berkas…" : mode === "upload" ? "Simpan berkas dan pilih versi" : "Pilih versi bukti"}</button><button type="button" className={styles.button} disabled={busy} onClick={closeAdding}>Batal tambah bukti</button></div>
+      }}>{busy ? "Menyimpan berkas…" : mode === "upload" ? "Simpan berkas dan pilih versi" : "Pilih versi bukti"}</button><button type="button" className={styles.button} disabled={locked} onClick={closeAdding}>Batal tambah bukti</button></div>
     </fieldset>}
     {error && <p className={styles.error} role="alert">{error}</p>}{notice && <p className={styles.notice} role="status">{notice}</p>}
   </div>;

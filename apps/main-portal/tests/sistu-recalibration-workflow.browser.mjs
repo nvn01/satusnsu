@@ -144,7 +144,11 @@ try {
 
     for (let index = 0; index < workflowStages.length; index++) {
       dialog = await openPlan(groupPlanId);
-      if (index === 0) await viewport("group-entry", dialog);
+      if (index === 0) {
+        const title = dialog.getByText(sourcePlans[1].data.name, { exact: true });
+        assert.ok(await title.evaluate(node => { const rect = node.getBoundingClientRect(); return rect.top >= 0 && rect.bottom <= innerHeight; }), "Plan identity is visible before editing the grouped process");
+        await viewport("group-entry", dialog);
+      }
       const stage = dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true });
       if (index === 0) { await stage.focus(); await page.keyboard.press("ArrowDown"); assert.equal(await stage.inputValue(), "PLANNING"); }
       else await stage.selectOption(workflowStages[index]);

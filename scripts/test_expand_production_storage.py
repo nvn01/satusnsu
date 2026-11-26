@@ -2,6 +2,7 @@
 import copy
 from contextlib import nullcontext
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -159,8 +160,11 @@ class StorageGuards(unittest.TestCase):
             root=Path(folder); (root/'releases').mkdir(); (root/'backups').mkdir()
             def run(args,**kwargs):
                 if 'pg_restore' in args:
-                    self.assertEqual(kwargs['stdin'].read(),content)
-                    return SimpleNamespace(returncode=0,stdout=b'; PostgreSQL archive\n1; TABLE DATA public inventory\n')
+                    # Emulate inheritance of the OS descriptor, not a Python
+                    # buffered read that could hide a stale underlying offset.
+                    self.assertEqual(os.lseek(kwargs['stdin'].fileno(),0,os.SEEK_CUR),0)
+                    self.assertEqual(os.read(kwargs['stdin'].fileno(),5),b'PGDMP')
+                    return SimpleNamespace(returncode=0,stdout=b'; PostgreSQL archive\n1; TABLE DATA public inventory\n',stderr=b'')
                 self.assertEqual(args[:4],['docker','exec',storage.CONTAINERS[0],'sh'])
                 kwargs['stdout'].write(content)
                 return SimpleNamespace(returncode=0,stderr=b'')
@@ -182,6 +186,20 @@ class StorageGuards(unittest.TestCase):
                 self.assertTrue(Path(result['backup']).exists())
                 self.assertTrue((Path(result['receipt'])/'failure.json').exists())
                 self.assertFalse(Path(result['backup']).with_suffix('.dump.sha256').exists())
+
+    def test_existing_backup_filename_cannot_escape_backup_directory(self):
+        for name in ['../outside.dump','before-inventory-links-20261126T031854076833Z.dump/extra','unrelated.dump']:
+            args=context('verify-backup'); args['backupFile']=name
+            with self.subTest(name=name),self.assertRaises(storage.StorageError): storage.validate_context(args)
+
+    def test_archive_failure_preserves_bounded_diagnostics(self):
+        with tempfile.TemporaryDirectory() as folder:
+            backup=Path(folder)/'test.dump'; backup.write_bytes(b'PGDMP'+b'x'*1000001)
+            with patch.object(storage.subprocess,'run',return_value=SimpleNamespace(returncode=1,stdout=b'',stderr=b'archive check failed')):
+                verified=storage.verify_database_archive(backup)
+                self.assertFalse(verified['passed'])
+                self.assertEqual(verified['archiveCheck']['stderr'],'archive check failed')
+                self.assertTrue(backup.exists())
 
 class LockGuards(unittest.TestCase):
     def test_existing_lock_inode_is_used_without_creating_or_truncating(self):

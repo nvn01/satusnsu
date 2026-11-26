@@ -10,7 +10,7 @@ on:
       mode:
         description: "Inspect, expand after FULL/AVAILABLE snapshot, or add a database backup without retention cleanup"
         type: choice
-        options: [inspect, expand, backup]
+        options: [inspect, expand, backup, verify-backup]
         default: inspect
         required: true
       expected_instance_ocid:
@@ -23,6 +23,10 @@ on:
         type: string
       verified_backup_ocid:
         description: "Operator-verified FULL/AVAILABLE snapshot of that exact boot volume"
+        required: false
+        type: string
+      backup_file:
+        description: "Exact existing inventory dump filename; only used for read-only verify-backup"
         required: false
         type: string
       expected_partition_start:
@@ -89,13 +93,14 @@ jobs:
           INSTANCE: ${{ inputs.expected_instance_ocid }}
           VOLUME: ${{ inputs.boot_volume_ocid }}
           BACKUP: ${{ inputs.verified_backup_ocid }}
+          BACKUP_FILE: ${{ inputs.backup_file }}
           START: ${{ inputs.expected_partition_start }}
           TARGET_BYTES: ${{ inputs.target_disk_bytes }}
           SOURCE: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           python3 scripts/expand-production-storage.py --mode "$MODE" \
-            --expected-instance "$INSTANCE" --boot-volume "$VOLUME" --verified-backup "$BACKUP" \
+            --expected-instance "$INSTANCE" --boot-volume "$VOLUME" --verified-backup "$BACKUP" --backup-file "$BACKUP_FILE" \
             --partition-start "$START" --target-bytes "$TARGET_BYTES" --source-sha "$SOURCE" \
             --host "$SSH_HOST" --user "$SSH_USER" --output storage-expansion.json
       - name: Retain private capacity evidence

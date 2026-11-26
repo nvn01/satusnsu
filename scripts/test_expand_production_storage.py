@@ -2,6 +2,7 @@
 import copy
 from contextlib import nullcontext
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -159,7 +160,10 @@ class StorageGuards(unittest.TestCase):
             root=Path(folder); (root/'releases').mkdir(); (root/'backups').mkdir()
             def run(args,**kwargs):
                 if 'pg_restore' in args:
-                    self.assertEqual(kwargs['stdin'].read(),content)
+                    # Emulate inheritance of the OS descriptor, not a Python
+                    # buffered read that could hide a stale underlying offset.
+                    self.assertEqual(os.lseek(kwargs['stdin'].fileno(),0,os.SEEK_CUR),0)
+                    self.assertEqual(os.read(kwargs['stdin'].fileno(),5),b'PGDMP')
                     return SimpleNamespace(returncode=0,stdout=b'; PostgreSQL archive\n1; TABLE DATA public inventory\n',stderr=b'')
                 self.assertEqual(args[:4],['docker','exec',storage.CONTAINERS[0],'sh'])
                 kwargs['stdout'].write(content)

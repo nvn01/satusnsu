@@ -136,7 +136,9 @@ def verify_database_archive(backup):
     require(not backup.is_symlink() and stat.S_ISREG(backup.stat().st_mode) and backup.stat().st_size>1000000,'Expected regular database dump is unavailable')
     with backup.open('rb') as source:
         require(source.read(5)==b'PGDMP','Backup is not a PostgreSQL custom dump')
-        source.seek(0)
+    # subprocess inherits the raw descriptor, not the BufferedReader position.
+    # Reopen after checking the header so pg_restore starts at raw offset zero.
+    with backup.open('rb') as source:
         listed=subprocess.run(['docker','exec','-i',CONTAINERS[0],'pg_restore','--list'],stdin=source,capture_output=True,timeout=60,check=False)
     digest=hashlib.sha256()
     with backup.open('rb') as stream:

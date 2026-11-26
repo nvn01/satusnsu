@@ -10,6 +10,7 @@ import { inventoryReviewQuery, type WorkList } from "../lib/sistu-works";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { usePortalAccount } from "./PortalAccount";
 import SistuRecap from "./SistuRecap";
+import SistuCalibrationOverview from "./SistuCalibrationOverview";
 import SistuInfo from "./SistuInfo";
 import { SubscopeFilters } from "./SistuSubscopes";
 import { WorkspaceHeading } from "./WorkspaceLayout";
@@ -41,11 +42,11 @@ export default function SistuOverview() {
     {workspaces.error ? <p className={styles.error} role="alert">{workspaces.error}</p> :
       !workspaces.data ? <p role="status">Memuat ruang kerja…</p> :
       !selected ? <p className={styles.empty}>{labs.length ? <>Laboratorium pada tautan ini tidak tersedia. <Link href={"/sistu/overview?" + new URLSearchParams({ lab: labs[0].id })}>Buka {labs[0].name} →</Link></> : "Belum ada ruang kerja lab yang dapat dikelola oleh akun ini."}</p> :
-      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} />}
+      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} calibrationPilot={selected.code === "SNSU-MASSA"} />}
   </section>;
 }
 
-function LabHome({ lab, query }: { lab: string; query: string }) {
+function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string; calibrationPilot: boolean }) {
   const params = useSearchParams(), router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const bench = useSistuRequest<Workbench>(query ? null : "/api/sistu/workbench?" + new URLSearchParams({ lab }));
@@ -82,6 +83,7 @@ function LabHome({ lab, query }: { lab: string; query: string }) {
           </Link>)}
         </div>
       </section>
+      {calibrationPilot && <SistuCalibrationOverview lab={lab} />}
       <div className={styles.homeLower}>
         <section className={styles.homePanel} aria-labelledby="sistu-work-queue">
           <div className={styles.sectionHead}><div>

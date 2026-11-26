@@ -1,0 +1,75 @@
+name: Verify Sistu Real Browser
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: sistu-real-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  real-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/satusnsu_ci?schema=public
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: satusnsu_ci
+          POSTGRES_USER: satusnsu
+          POSTGRES_PASSWORD: satusnsu
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U satusnsu -d satusnsu_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.15.0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.1
+          cache-dependency-path: backend/go.sum
+      - name: Migrate a new disposable database
+        working-directory: database
+        run: |
+          npm ci
+          node scripts/ci-migrations.mjs
+      - name: Seed explicitly synthetic browser fixtures
+        working-directory: backend
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          SISTU_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/p02_test_completion_browser
+          SISTU_BROWSER_FIXTURE: ${{ runner.temp }}/sistu-browser-fixture.json
+        run: |
+          docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE p02_test_completion_browser TEMPLATE satusnsu_ci'
+          go test ./internal/sistu -run '^TestCICompletionBrowserFixture$' -count=1
+          test -s "$SISTU_BROWSER_FIXTURE"
+          go build -o "$RUNNER_TEMP/satusnsu-api" ./cmd/api
+      - name: Build the portal against the real local API
+        working-directory: apps/main-portal
+        env:
+          API_INTERNAL_URL: http://127.0.0.1:8080
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Exercise real internal and external workflows through the compiled portal
+        working-directory: apps/main-portal
+        env:
+          DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/p02_test_completion_browser
+          SISTU_BROWSER_FIXTURE: ${{ runner.temp }}/sistu-browser-fixture.json
+          SISTU_API_BINARY: ${{ runner.temp }}/satusnsu-api
+        run: node tests/sistu-completion-real.browser.mjs
+      - name: Retain screenshots and sanitized checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-real-browser-evidence
+          path: apps/main-portal/sistu-completion-real-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

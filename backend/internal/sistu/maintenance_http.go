@@ -19,12 +19,14 @@ func (api *API) RegisterMaintenanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sistu/maintenance/{id}", api.maintenanceDetail)
 	mux.HandleFunc("POST /api/sistu/maintenance", api.maintenanceSave)
 	mux.HandleFunc("PUT /api/sistu/maintenance/{id}", api.maintenanceSave)
+	mux.HandleFunc("POST /api/sistu/maintenance/{id}/complete", api.completeRecalibration)
+	mux.HandleFunc("GET /api/sistu/recalibration/overview", api.recalibrationOverview)
 	mux.HandleFunc("POST /api/sistu/maintenance/import/preview", api.maintenanceImportPreview)
 	mux.HandleFunc("POST /api/sistu/maintenance/import/apply", api.maintenanceImportApply)
 	mux.HandleFunc("GET /api/sistu/recalibration-plans", api.maintenanceList)
 }
 
-const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada,'workflowEvidence',` + externalCalibrationEvidenceJSON + `) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
+const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada,'workflowEvidence',` + externalCalibrationEvidenceJSON + `,'completion',` + recalibrationCompletionJSON + `) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
 
 func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 	_, ids, err := api.scope(r)
@@ -322,6 +324,15 @@ func maintenanceStore(r *http.Request, tx pgx.Tx, a access, input maintenanceInp
 	}
 	if current != input.Revision {
 		return "", 0, false, fail(409, "Rekaman telah berubah. Muat ulang preview sebelum menyimpan.")
+	}
+	if current > 0 {
+		var completed bool
+		if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM penyelesaian_rekalibrasi WHERE rencana_id=$1::uuid)`, id).Scan(&completed); err != nil {
+			return "", 0, false, err
+		}
+		if completed {
+			return "", 0, false, fail(409, "Rencana telah diselesaikan dan dipatok ke riwayat kalibrasi. Riwayat ini tidak dapat diubah.")
+		}
 	}
 	if input.Kind == "RECALIBRATION_PLAN" && current > 0 {
 		var prior maintenanceData

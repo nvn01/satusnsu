@@ -132,6 +132,7 @@ enum LabRecordStatus {
 }
 
 model Laboratory {
+  recalibrationCompletions RecalibrationCompletion[]
   manualUPRecords ManualUPRecord[]
   documentSources SistuDocumentSource[]
   documentSourceFiles SistuSourceFile[]
@@ -178,6 +179,7 @@ model Laboratory {
 }
 
 model User {
+  recalibrationCompletions RecalibrationCompletion[]
   manualUPVersions ManualUPVersion[]
   manualUPReviews ManualUPReview[]
   manualUPActions ManualUPAction[]
@@ -457,6 +459,7 @@ model AdminDataTelemetry {
 
 
 model LabAsset {
+  recalibrationCompletionRows RecalibrationCompletionRow[]
   maintenancePlanVersions LaboratoryMaintenanceVersion[]
   recalibrationMemberLinks RecalibrationMemberAssetLink[]
   id                       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -502,6 +505,7 @@ model LabAsset {
 }
 
 model AssetCalibration {
+  recalibrationCompletionRow RecalibrationCompletionRow?
   id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   labAssetId        String    @map("alat_laboratorium_id") @db.Uuid
   calibratedAt      DateTime? @map("dikalibrasi_pada") @db.Date
@@ -600,6 +604,7 @@ model LabDocument {
 }
 
 model LabDocumentVersion {
+  recalibrationCompletionRows RecalibrationCompletionRow[]
   externalRecalibrationProofs ExternalRecalibrationProof[]
   sourceFiles SistuSourceFile[]
   sourceCaptures SistuSourceCapture[]
@@ -2315,6 +2320,7 @@ model SistuSourceEvent {
 }
 
 model LaboratoryMaintenancePlan {
+  completion RecalibrationCompletion?
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   laboratoryId String @map("laboratorium_id") @db.Uuid
   kind String @map("jenis") @db.VarChar(24)
@@ -2328,6 +2334,7 @@ model LaboratoryMaintenancePlan {
   @@map("rencana_pemeliharaan_lab")
 }
 model LaboratoryMaintenanceVersion {
+  completion RecalibrationCompletion?
   externalProofs ExternalRecalibrationProof[]
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   recordId String @map("rekaman_id") @db.Uuid
@@ -2367,6 +2374,43 @@ model ExternalRecalibrationProof {
   documentVersion LabDocumentVersion @relation(fields:[documentVersionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
   @@id([versionId,purpose,documentVersionId])
   @@map("bukti_rekalibrasi_eksternal")
+}
+model RecalibrationCompletion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId String @unique @map("rencana_id") @db.Uuid
+  planVersionId String @unique @map("versi_rencana_id") @db.Uuid
+  laboratoryId String @map("laboratorium_id") @db.Uuid
+  planRevision Int @map("revisi_rencana")
+  receivedLab DateTime @map("diterima_lab") @db.Date
+  actorId String @map("aktor_id") @db.Uuid
+  actorName String @map("nama_aktor")
+  reason String @map("alasan")
+  requestId String @unique @map("id_permintaan") @db.Uuid
+  requestHash String @map("hash_permintaan") @db.Char(64)
+  recordedAt DateTime @default(now()) @map("dicatat_pada") @db.Timestamptz(6)
+  plan LaboratoryMaintenancePlan @relation(fields:[planId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  planVersion LaboratoryMaintenanceVersion @relation(fields:[planVersionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  laboratory Laboratory @relation(fields:[laboratoryId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  records RecalibrationCompletionRow[]
+  @@index([laboratoryId,recordedAt],map:"penyelesaian_rekalibrasi_scope_idx")
+  @@map("penyelesaian_rekalibrasi")
+}
+model RecalibrationCompletionRow {
+  completionId String @map("penyelesaian_id") @db.Uuid
+  ordinal Int @map("urutan")
+  assetId String @map("alat_id") @db.Uuid
+  assetRevision Int @map("revisi_alat")
+  calibrationId String @unique @map("kalibrasi_id") @db.Uuid
+  documentVersionId String @map("versi_dokumen_id") @db.Uuid
+  proofSnapshot Json @map("cuplikan_bukti")
+  completion RecalibrationCompletion @relation(fields:[completionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  asset LabAsset @relation(fields:[assetId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  calibration AssetCalibration @relation(fields:[calibrationId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  documentVersion LabDocumentVersion @relation(fields:[documentVersionId],references:[id],onDelete:Restrict,onUpdate:NoAction)
+  @@id([completionId,ordinal])
+  @@index([assetId,completionId],map:"hasil_penyelesaian_rekalibrasi_alat_idx")
+  @@map("hasil_penyelesaian_rekalibrasi")
 }
 model CustomerCmcCoverageReview {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

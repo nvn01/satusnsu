@@ -201,6 +201,21 @@ jobs:
           path: apps/main-portal/sistu-recalibration-workflow-browser-evidence/
           if-no-files-found: error
 
+      - name: Verify completion form, errors and retries in the compiled portal
+        # Completion UI fixtures exercise deterministic errors and retries;
+        # the separate real-stack job below verifies Go/PostgreSQL persistence.
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: node tests/sistu-completion.browser.mjs
+
+      - name: Save completion workflow browser evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-completion-screenshots
+          path: apps/main-portal/sistu-completion-browser-evidence/
+          if-no-files-found: error
+
       - name: Verify service subscope filters in the compiled portal
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
@@ -270,6 +285,12 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
+  verify-real-sistu:
+    name: Verify real Sistu staff workflows
+    needs: changes
+    if: needs.changes.outputs.database_changed == 'true' || needs.changes.outputs.backend_changed == 'true' || needs.changes.outputs.has_apps == 'true'
+    uses: ./.github/workflows/sistu-real-browser.yml
+
   verify-database:
     name: Verify Prisma schema and migrations
     needs: changes
@@ -330,6 +351,36 @@ jobs:
         run: |
           docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE admin_data_test_combined TEMPLATE satusnsu_ci'
           go test ./internal/adminops -run '^TestCISpartaCombinedPublication$' -count=1
+
+      - name: Verify recalibration completion is atomic and idempotent
+        working-directory: backend
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          SISTU_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/p02_test_recalibration_completion
+        run: |
+          docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE p02_test_recalibration_completion TEMPLATE satusnsu_ci'
+          go test ./internal/sistu -run '^TestCIRecalibrationCompletion$' -count=1 -json > completion-tests.json
+          python3 -c 'import json; rows=[json.loads(line) for line in open("completion-tests.json")]; assert any(r.get("Test")=="TestCIRecalibrationCompletion" and r.get("Action")=="pass" for r in rows), "completion suite did not pass"'
+
+      - name: Verify existing Sistu inventory, maintenance and document journeys
+        working-directory: backend
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          SISTU_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/p02_test_sistu_regression
+        run: |
+          docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE p02_test_sistu_regression TEMPLATE satusnsu_ci'
+          go test ./internal/sistu -run '^(TestIsolatedSistuJourneys|TestIsolatedMaintenanceFollowupJourneys|TestIsolatedDocumentSourceJourneys|TestIsolatedManualCopyAppendsExistingCatalogueDocument|TestIsolatedCapturedDriveRevocation|TestIsolatedM2PersonnelEnvironment|TestIsolatedM5SharedEvidenceAndSummary)$' -count=1 -json > sistu-regression-tests.json
+          python3 -c 'import json; rows=[json.loads(line) for line in open("sistu-regression-tests.json")]; names={"TestIsolatedSistuJourneys","TestIsolatedMaintenanceFollowupJourneys","TestIsolatedDocumentSourceJourneys","TestIsolatedManualCopyAppendsExistingCatalogueDocument","TestIsolatedCapturedDriveRevocation","TestIsolatedM2PersonnelEnvironment","TestIsolatedM5SharedEvidenceAndSummary"}; passed={r.get("Test") for r in rows if r.get("Action")=="pass"}; assert names <= passed, "a requested Sistu suite was missing or skipped"'
+
+      - name: Retain completion and Sistu regression test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-database-tests
+          path: |
+            backend/completion-tests.json
+            backend/sistu-regression-tests.json
+          if-no-files-found: ignore
 
       - name: Verify published V2 service standards against the 27-order Massa fixture
         working-directory: backend

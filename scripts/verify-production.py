@@ -99,7 +99,7 @@ def fingerprint_select(name):
             f'FROM "{name}" t')
 
 
-def database_evidence():
+def database_evidence(completion_required=False):
     fingerprints = " UNION ALL ".join(fingerprint_select(name) for name in TABLES)
     documents = " UNION ALL ".join(fingerprint_select(name) for name in DOCUMENT_TABLES)
     documents += " UNION ALL SELECT 'isi_berkas_sistu',count(*),md5(COALESCE(string_agg(lampiran_id::text||':'||md5(isi),',' ORDER BY lampiran_id),'')) FROM isi_berkas_sistu"
@@ -114,7 +114,7 @@ SELECT jsonb_build_object(
  'calibrations',(SELECT jsonb_build_object('count',count(*),'nullTypeCount',count(*) FILTER(WHERE jenis_kalibrasi IS NULL),
   'hash',md5(COALESCE(string_agg(md5((to_jsonb(t)-'jenis_kalibrasi')::text),'' ORDER BY md5((to_jsonb(t)-'jenis_kalibrasi')::text)),'')),
   'algorithm','postgresql-row-md5-sorted-v1','excludedColumns',jsonb_build_array('jenis_kalibrasi')) FROM kalibrasi_alat t),
- 'migrations',(SELECT jsonb_agg(x) FROM (SELECT migration_name,finished_at IS NOT NULL AS finished,rolled_back_at IS NULL AS not_rolled_back,checksum FROM _prisma_migrations WHERE migration_name='202611250001_sistu_recalibration_workflow') x),
+ 'migrations',(SELECT jsonb_agg(x ORDER BY migration_name) FROM (SELECT migration_name,finished_at IS NOT NULL AS finished,rolled_back_at IS NULL AS not_rolled_back,checksum FROM _prisma_migrations WHERE migration_name IN (EXPECTED_MIGRATIONS)) x),
  'incompleteMigrations',(SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL),
  'schema',jsonb_build_object(
   'memberLinks',(SELECT count(*) FROM tautan_anggota_rekalibrasi),
@@ -129,11 +129,23 @@ SELECT jsonb_build_object(
   'proofTriggerStates',(SELECT jsonb_agg(jsonb_build_object('name',tgname,'enabled',tgenabled) ORDER BY tgname) FROM pg_trigger WHERE tgrelid='bukti_rekalibrasi_eksternal'::regclass AND NOT tgisinternal),
   'completionTrigger',(SELECT count(*) FROM pg_trigger WHERE tgrelid='versi_rencana_pemeliharaan_lab'::regclass AND tgname='external_recalibration_complete' AND tgdeferrable AND tginitdeferred),
   'completionTriggerState',(SELECT tgenabled FROM pg_trigger WHERE tgrelid='versi_rencana_pemeliharaan_lab'::regclass AND tgname='external_recalibration_complete'),
-  'calibrationTypeColumn',(SELECT jsonb_build_object('name',attname,'type',format_type(atttypid,atttypmod),'nullable',NOT attnotnull) FROM pg_attribute WHERE attrelid='kalibrasi_alat'::regclass AND attname='jenis_kalibrasi' AND NOT attisdropped)),
+  'calibrationTypeColumn',(SELECT jsonb_build_object('name',attname,'type',format_type(atttypid,atttypmod),'nullable',NOT attnotnull) FROM pg_attribute WHERE attrelid='kalibrasi_alat'::regclass AND attname='jenis_kalibrasi' AND NOT attisdropped)
+  COMPLETION_SCHEMA),
  'laboratories',(SELECT jsonb_agg(jsonb_build_object('id',id,'code',kode) ORDER BY kode) FROM laboratorium WHERE kode IN ('SNSU-MASSA','SNSU-PANJANG')),
  'liveCountGuard',(SELECT concat_ws('|',(SELECT count(*) FROM permohonan_layanan),(SELECT count(*) FROM aktivitas_layanan),(SELECT count(*) FROM versi_dokumen_laboratorium),(SELECT count(*) FROM akip_rekaman)))
 )
 """.replace("FINGERPRINTS", fingerprints).replace("DOCUMENTS", documents)
+    migrations = ["202611250001_sistu_recalibration_workflow"]
+    completion_schema = ""
+    if completion_required:
+        migrations.append("202611260001_sistu_recalibration_completion")
+        completion_schema = """,
+  'completions',(SELECT count(*) FROM penyelesaian_rekalibrasi),
+  'completionResults',(SELECT count(*) FROM hasil_penyelesaian_rekalibrasi),
+  'completionConstraints',(SELECT jsonb_agg(jsonb_build_object('name',conname,'type',contype,'validated',convalidated)) FROM pg_constraint WHERE conrelid IN ('penyelesaian_rekalibrasi'::regclass,'hasil_penyelesaian_rekalibrasi'::regclass)),
+  'completionTriggerStates',(SELECT jsonb_agg(jsonb_build_object('name',tgname,'enabled',tgenabled) ORDER BY tgname) FROM pg_trigger WHERE (tgrelid IN ('penyelesaian_rekalibrasi'::regclass,'hasil_penyelesaian_rekalibrasi'::regclass) OR tgname='completed_recalibration_frozen') AND NOT tgisinternal)
+"""
+    query = query.replace("EXPECTED_MIGRATIONS", ",".join("'" + name + "'" for name in migrations)).replace("COMPLETION_SCHEMA", completion_schema)
     sql = "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL statement_timeout='90s';\nSET LOCAL lock_timeout='5s';\n" + query + ";\nROLLBACK;\n"
     command = ["docker", "compose", "--env-file", str(ROOT / ".env"), "-f", str(ROOT / "compose.yml"),
                "exec", "-T", "postgres", "sh", "-c",
@@ -143,8 +155,8 @@ SELECT jsonb_build_object(
     data["documents"].sort(key=lambda row: document_order.index(row["name"]))
     require(data["transactionReadOnly"] == "on" and data["transactionIsolation"] == "repeatable read", "Database audit is not a read-only snapshot")
     require(len(data["fingerprints"]) == 15 and len(data["documents"]) == 5, "Incomplete source fingerprint set")
-    require(data["incompleteMigrations"] == 0 and len(data["migrations"] or []) == 1, "Expected finished migration is missing")
-    require(data["migrations"][0]["finished"] and data["migrations"][0]["not_rolled_back"], "Expected migration is unfinished or rolled back")
+    require(data["incompleteMigrations"] == 0 and {row["migration_name"] for row in data["migrations"] or []} == set(migrations), "Expected finished migration is missing")
+    require(all(row["finished"] and row["not_rolled_back"] for row in data["migrations"]), "Expected migration is unfinished or rolled back")
     require(data["schema"]["proofFKs"] == 2 and data["schema"]["completionTrigger"] == 1, "Workflow proof constraints are incomplete")
     require(all(item["validated"] for item in data["schema"]["proofConstraints"]), "Workflow proof constraint is not validated")
     require(set(data["schema"]["proofTriggers"] or []) == {"external_recalibration_proof_immutable", "external_recalibration_proof_scope"}, "Workflow proof triggers differ")
@@ -152,6 +164,12 @@ SELECT jsonb_build_object(
     require(len(trigger_states) == 2 and all(row["enabled"] in ("O", "A") for row in trigger_states)
             and data["schema"]["completionTriggerState"] in ("O", "A"), "Workflow proof triggers do not fire normally")
     require(data["schema"]["calibrationTypeColumn"] == {"name": "jenis_kalibrasi", "type": "character varying(8)", "nullable": True}, "Calibration type column differs")
+    if completion_required:
+        constraints = data["schema"]["completionConstraints"] or []
+        states = data["schema"]["completionTriggerStates"] or []
+        require(sum(row["type"] == "f" for row in constraints) == 8 and all(row["validated"] for row in constraints), "Completion foreign keys/constraints differ")
+        expected = {"recalibration_completion_immutable", "recalibration_completion_row_immutable", "recalibration_completion_scope", "recalibration_completion_row_scope", "recalibration_completion_coverage", "completed_recalibration_frozen"}
+        require(expected <= {row["name"] for row in states} and all(row["enabled"] in ("O", "A") for row in states), "Completion evidence triggers do not fire normally")
     require({row["code"] for row in data["laboratories"]} == {"SNSU-MASSA", "SNSU-PANJANG"}, "Required laboratory identity is missing")
     return data
 
@@ -471,7 +489,7 @@ def remote_evidence(context):
                 "compose": file_metadata(ROOT / "rollback" / f"compose-{stamp}.yml", ROOT / "rollback")}
     receipt_files = {name: file_metadata(receipt / name, ROOT / "releases") for name in
                      ("counts-before.txt", "counts-expected.txt", "counts-after.txt", "backup.sha256", "backup-toc.txt", "migrations.log", "runtime.txt")}
-    database = database_evidence()
+    database = database_evidence(tuple(map(int, context["version"].split("."))) >= (0, 34, 0))
     require(database["liveCountGuard"] == counts["after"], "Live aggregate counts differ from deployment receipt")
     return {"runtime": runtime, "images": images, "backup": backup, "rollback": rollback,
             "receipts": {"path": str(receipt), "counts": counts, "files": receipt_files, "failure": False},

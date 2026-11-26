@@ -13,6 +13,8 @@ import SistuInfo from "./SistuInfo";
 import SistuRupiahInput from "./SistuRupiahInput";
 import SistuExternalCalibration from "./SistuExternalCalibration";
 import SistuExternalCalibrationHistory from "./SistuExternalCalibrationHistory";
+import SistuCompleteCalibration from "./SistuCompleteCalibration";
+import { completionEligibility } from "../lib/sistu-completion";
 import { externalCalibrationStageLabel, type WorkflowEvidence } from "../lib/sistu-calibration-workflow";
 import styles from "./sistu.module.css";
 import { WorkspaceRegister } from "./WorkspaceLayout";
@@ -51,12 +53,14 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
   const [chosenKind, setKind] = useState(params.get("kind") === "RECALIBRATION_PLAN" || selectedPlan ? "RECALIBRATION_PLAN" : "MAINTENANCE"), [year, setYear] = useState("0"), [q, setQ] = useState(""), [refresh, setRefresh] = useState(0), [notice, setNotice] = useState("");
   const kind = selectedPlan ? "RECALIBRATION_PLAN" : chosenKind;
   const [editor, setEditor] = useState<MaintenanceRecord | "new" | null>(null), [importing, setImporting] = useState(false), [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
+  const [completionFor, setCompletionFor] = useState("");
   const { data, error } = useSistuRequest<List>(lab ? "/api/sistu/maintenance?" + new URLSearchParams({ lab, kind, year: selectedPlan ? "0" : year, q: selectedPlan ? "" : q }) : null, refresh);
   const requestedRecord = selectedPlan ? data?.items.find(item => item.id === selectedPlan) : undefined;
   const currentEditor = editor || requestedRecord;
   const years = [...new Set((data?.items || []).map(r => r.data.year).filter(Boolean))].sort((a, b) => b - a);
   function closeEditor() {
     setEditor(null);
+    setCompletionFor("");
     if (selectedPlan) { const next = new URLSearchParams(params); next.delete("plan"); router.replace(pathname + "?" + next, { scroll: false }); }
   }
   function changed(message: string) { setNotice(message); closeEditor(); setImporting(false); setRefresh(n => n + 1); }
@@ -89,12 +93,14 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
       {data.notes.length > 0 && <footer>{data.notes.map(note => <p className={styles.note} key={note}>{note}</p>)}</footer>}
     </>}
     </WorkspaceRegister>
-    {currentEditor && <MaintenanceEditor key={currentEditor === "new" ? "new" : currentEditor.id + ":" + currentEditor.revision} item={currentEditor === "new" ? null : currentEditor} lab={lab} kind={kind} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={data?.assets || []} onClose={closeEditor} onSaved={() => changed("Versi rekaman tersimpan. Buka rincian untuk melihat riwayatnya.")} />}
+    {currentEditor && (currentEditor !== "new" && assetLinksEnabled && (currentEditor.completion || completionFor === currentEditor.id) ? <SistuCompleteCalibration key={currentEditor.id + ":" + currentEditor.revision} item={currentEditor} assets={data?.assets || []} onClose={closeEditor} onBack={() => setCompletionFor("")} onReload={() => { setEditor(null); setCompletionFor(""); setRefresh(value => value + 1); }} onCompleted={completion => {
+      setEditor({ ...currentEditor, completion }); setNotice("Rencana selesai dan catatan kalibrasi aktual tersimpan."); setRefresh(value => value + 1);
+    }} /> : <MaintenanceEditor key={currentEditor === "new" ? "new" : currentEditor.id + ":" + currentEditor.revision} item={currentEditor === "new" ? null : currentEditor} lab={lab} kind={kind} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={data?.assets || []} onClose={closeEditor} onSaved={() => changed("Versi rekaman tersimpan. Buka rincian untuk melihat riwayatnya.")} onComplete={() => { if (currentEditor !== "new") setCompletionFor(currentEditor.id); }} />)}
     {importing && <MaintenanceImport lab={lab} kind={kind} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} onClose={() => setImporting(false)} onSaved={changed} />}
   </section>;
 }
 type Precision = "none" | "year" | "month" | "date";
-function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, assets, onClose, onSaved }: { item: MaintenanceRecord | null; lab: string; kind: string; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: () => void }) {
+function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, assets, onClose, onSaved, onComplete }: { item: MaintenanceRecord | null; lab: string; kind: string; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: () => void; onComplete: () => void }) {
   const [data, setData] = useState<MaintenanceData>(() => item?.data ?? { ...emptyMaintenance(), ...(canSchedule ? { recalibration: {} } : {}) });
   const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [proofBusy, setProofBusy] = useState(false), [error, setError] = useState("");
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
@@ -102,6 +108,8 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
   const memberHeading = useRef<HTMLHeadingElement>(null);
   const calendar = data.recalibration;
   const externalPlan = assetLinksEnabled && kind === "RECALIBRATION_PLAN";
+  const completion = item ? completionEligibility(item) : null;
+  const unsaved = !item || JSON.stringify(data) !== JSON.stringify(item.data);
   const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceData; recordedAt: string; workflowEvidence?: WorkflowEvidence[] }[] }>(item ? "/api/sistu/maintenance/" + item.id : null);
   function field<K extends keyof MaintenanceData>(key: K, value: MaintenanceData[K]) { setData(d => ({ ...d, [key]: value })); }
   function calendarField<K extends keyof RecalibrationDetails>(key: K, value: RecalibrationDetails[K]) {
@@ -206,6 +214,10 @@ function MaintenanceEditor({ item, lab, kind, canSchedule, assetLinksEnabled, as
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}<div className={styles.actions}><button type="button" className={styles.button} disabled={busy || proofBusy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy || proofBusy}>{busy ? "Menyimpan…" : "Simpan versi"}</button></div>
+    {externalPlan && <section className={styles.record} aria-label="Penyelesaian rekalibrasi" data-completion-action><h3>Catatan kalibrasi aktual</h3>
+      <p className={styles.note}>{unsaved ? "Simpan perubahan rencana terlebih dahulu sebelum menyelesaikan dan mencatat kalibrasi." : completion?.issues[0] || "Rencana siap ditinjau PIC. Pilih alat, fungsi, tanggal, dan sertifikat untuk membuat catatan aktual."}</p>
+      <button className={styles.button} type="button" disabled={busy || proofBusy || unsaved || !completion || !!completion.issues.length} onClick={onComplete}>Selesaikan dan catat kalibrasi</button>
+    </section>}
     {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
       <strong>Versi {h.revision} · {externalPlan ? externalCalibrationStageLabel(h.data.externalCalibration?.stage) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
       {externalPlan && <SistuExternalCalibrationHistory lab={lab} value={h.data.externalCalibration} evidence={h.workflowEvidence} />}

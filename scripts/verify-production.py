@@ -226,6 +226,11 @@ def capacity_evidence():
     # values are requested. Parent/mount and byte fields identify unused space.
     block_devices = json_command("lsblk", ["--bytes", "--json", "--output",
         "NAME,KNAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS,PKNAME,PTTYPE,START,LOG-SEC,MAJ:MIN"])
+    if block_devices["status"] != "complete":
+        first_attempt = {key: block_devices[key] for key in ("status", "exitCode") if key in block_devices}
+        block_devices = json_command("lsblk", ["--bytes", "--json", "--output",
+            "NAME,KNAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINT,PKNAME"])
+        block_devices["compatibilityFallback"] = first_attempt
     root_mount = json_command("findmnt", ["--json", "--target", "/", "--output", "SOURCE,TARGET,FSTYPE,FSROOT,MAJ:MIN"])
     filesystem_paths = ("/", "/docker", "/var", "/var/lib/docker", str(ROOT), "/var/log")
     output, filesystems = command("df", ["--block-size=1", "--output=source,fstype,size,used,avail,pcent,target", "--", *filesystem_paths])

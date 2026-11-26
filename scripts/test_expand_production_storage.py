@@ -1,5 +1,6 @@
 """Storage maintenance guard tests; no disk, cloud, Docker or network access."""
 import copy
+from contextlib import nullcontext
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -30,6 +31,10 @@ def snapshot(grown=False):
         backups={'before.dump':dict(bytes=477713904,mtime=123,inode=456)},volumes=['original-data'])
 
 class StorageGuards(unittest.TestCase):
+    def setUp(self):
+        mock=patch.object(storage,'release_lock',side_effect=nullcontext)
+        mock.start(); self.addCleanup(mock.stop)
+
     def test_preflight_rejects_unreviewed_targets(self):
         for field,value in [('mode','delete'),('instance','wrong'),('volume','wrong'),('backup',''),
             ('start',2048),('bytes',200*1024**3),('source','short')]:
@@ -75,7 +80,7 @@ class StorageGuards(unittest.TestCase):
         for after in [{},{'before.dump':dict(bytes=1,mtime=123,inode=456)}]:
             with self.assertRaises(storage.StorageError): storage.assert_backups_preserved(before,after)
 
-    def run_mock_expansion(self,after=None,rescan_size=107374182400,already_grown=False,dry_failure=False):
+    def run_mock_expansion(self,after=None,rescan_size=107374182400,already_grown=False,dry_failure=False,kernel_partition=None):
         args=context(); before=snapshot(already_grown); after=after or snapshot(True)
         executed=[]
         def command(arguments,**kwargs):
@@ -91,7 +96,7 @@ class StorageGuards(unittest.TestCase):
             with patch.object(storage,'ROOT',root),patch.object(storage,'instance_id',return_value=args['instance']),\
                 patch.object(storage,'snapshot',side_effect=[before,after]),patch.object(storage,'command',side_effect=command),\
                 patch.object(storage,'table',return_value=layout(True)),patch.object(storage,'filesystem_bytes',return_value=before['filesystemBytes']),\
-                patch.object(storage,'disk_bytes',side_effect=lambda device:rescan_size if device==storage.DISK else after['partitionBytes']),\
+                patch.object(storage,'disk_bytes',side_effect=lambda device:rescan_size if device==storage.DISK else kernel_partition if kernel_partition is not None else after['partitionBytes']),\
                 patch.object(storage.time,'sleep'),patch.object(Path,'open',path_open):
                 result=storage.remote(args)
                 receipt=Path(result['receipt'])
@@ -122,11 +127,41 @@ class StorageGuards(unittest.TestCase):
         self.assertNotIn(['growpart','/dev/sda','1'],commands)
         self.assertNotIn(['resize2fs','/dev/sda1'],commands)
 
+    def test_stale_or_partial_kernel_partition_cannot_resize_filesystem(self):
+        for size in [snapshot()['partitionBytes'],80*1024**3]:
+            with self.subTest(size=size):
+                result,commands=self.run_mock_expansion(kernel_partition=size)
+                self.assertFalse(result['passed'])
+                self.assertNotIn(['resize2fs','/dev/sda1'],commands)
+
+    def test_partial_gpt_growth_fails_target_boundary_guard(self):
+        partial=layout(True); partial['partitions'][0]['size']-=10000
+        with self.assertRaises(storage.StorageError):
+            storage.validate_target_partition(partial,partial['partitions'][0]['size']*512,107374182400,206848)
+
     def test_changed_backups_runtime_or_volumes_fail_verification(self):
         for field,value in [('backups',{}),('runtime',{}),('volumes',[]),('filesystemUUID','changed'),('availableBytes',1)]:
             after=snapshot(True); after[field]=value
             with self.subTest(field=field):
                 result,_=self.run_mock_expansion(after)
                 self.assertFalse(result['passed'])
+
+class LockGuards(unittest.TestCase):
+    def test_existing_lock_inode_is_used_without_creating_or_truncating(self):
+        with patch.object(storage.os,'open',return_value=9) as opened,\
+            patch.object(storage.os,'fstat',return_value=SimpleNamespace(st_mode=0o100600)),\
+            patch.object(storage.fcntl,'flock') as flock,patch.object(storage.os,'close') as close:
+            with storage.release_lock(): pass
+            opened.assert_called_once_with(storage.ROOT/'.local-release.lock',storage.os.O_RDONLY|storage.os.O_NOFOLLOW)
+            flock.assert_called_once_with(9,storage.fcntl.LOCK_EX|storage.fcntl.LOCK_NB)
+            close.assert_called_once_with(9)
+
+    def test_busy_lock_prevents_any_work_and_closes_handle(self):
+        with patch.object(storage.os,'open',return_value=9),\
+            patch.object(storage.os,'fstat',return_value=SimpleNamespace(st_mode=0o100600)),\
+            patch.object(storage.fcntl,'flock',side_effect=BlockingIOError),patch.object(storage.os,'close') as close:
+            with self.assertRaises(storage.StorageError):
+                with storage.release_lock(): self.fail('Must not enter while a backup or release is active')
+            close.assert_called_once_with(9)
 
 if __name__=='__main__': unittest.main(verbosity=2)

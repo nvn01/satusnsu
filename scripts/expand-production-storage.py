@@ -1,7 +1,9 @@
 """Expand only the verified Oracle ext4 root; never delete, format or restart."""
 import argparse
 import base64
+from contextlib import contextmanager
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -96,6 +98,25 @@ def compare_layout(before,after,start):
     require([p for p in before['partitions'] if p['node']!=PARTITION]==[p for p in after['partitions'] if p['node']!=PARTITION],'Non-root partition changed')
 def assert_backups_preserved(before,after):
     require(all(after.get(name)==value for name,value in before.items()),'An existing backup changed or disappeared')
+
+def validate_target_partition(value,kernel_bytes,target,start):
+    root=validate_layout(value,start)
+    require(kernel_bytes==root['size']*512,'Kernel partition size differs from GPT')
+    require(target//512-2048<=root['start']+root['size']<=target//512-33,'Root partition did not reach the target disk boundary')
+
+@contextmanager
+def release_lock():
+    # Open the existing inode without creating, replacing or truncating it.
+    fd=os.open(ROOT/'.local-release.lock',os.O_RDONLY|os.O_NOFOLLOW)
+    try:
+        require(stat.S_ISREG(os.fstat(fd).st_mode),'Release lock is not a regular file')
+        try:
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise StorageError('Another backup or release holds the production lock') from error
+        yield
+    finally:
+        os.close(fd)
 def snapshot(source):
     mount=command(['findmnt','--noheadings','--output','SOURCE,FSTYPE','--target','/']).stdout.split()
     require(mount==[PARTITION,'ext4'],'Root is not the expected ext4 partition')
@@ -110,6 +131,10 @@ def write_new(path,value):
 def remote(context):
     validate_context(context)
     require(instance_id()==context['instance'],'Connected to the wrong Oracle instance')
+    with release_lock():
+        return remote_locked(context)
+
+def remote_locked(context):
     before=snapshot(context['source'])
     validate_layout(before['table'],context['start'])
     require(before['diskBytes'] in (50010783744,context['bytes']),'Unexpected disk size')
@@ -148,6 +173,7 @@ def remote(context):
             result['operations'].append('Grow only partition 1')
         current=table()
         compare_layout(before['table'],current,context['start'])
+        validate_target_partition(current,disk_bytes(PARTITION),context['bytes'],context['start'])
         require(disk_bytes(PARTITION)>=before['partitionBytes'],'Partition size decreased')
         require(disk_bytes(PARTITION)<=context['bytes'],'Partition exceeds the disk')
         require(filesystem_bytes()<=disk_bytes(PARTITION),'Filesystem would shrink')
@@ -155,6 +181,7 @@ def remote(context):
         result['operations'].append('Grow ext4 to the enlarged partition, with no explicit size argument')
         after=snapshot(context['source'])
         compare_layout(before['table'],after['table'],context['start'])
+        validate_target_partition(after['table'],after['partitionBytes'],context['bytes'],context['start'])
         require(after['diskBytes']==context['bytes'],'Disk size changed during expansion')
         require(after['filesystemUUID']==before['filesystemUUID'],'Filesystem UUID changed')
         require(after['filesystemBytes']>=before['filesystemBytes'],'Filesystem shrank')

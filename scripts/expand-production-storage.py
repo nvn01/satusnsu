@@ -4,6 +4,7 @@ import base64
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -32,13 +33,13 @@ def command(arguments,allowed=(0,),timeout=60):
 def ocid(value,kind):
     return isinstance(value,str) and bool(re.fullmatch(r'ocid1\.'+kind+r'\.oc1\.[A-Za-z0-9._-]{8,400}',value))
 def validate_context(context):
-    require(context.get('mode') in ('inspect','expand'),'Unknown storage operation')
+    require(context.get('mode') in ('inspect','expand','backup'),'Unknown storage operation')
     require(ocid(context.get('instance'),'instance'),'Exact instance OCID required')
     require(ocid(context.get('volume'),'bootvolume'),'Exact boot volume OCID required')
     require(type(context.get('start')) is int and context['start']==206848,'Unexpected root partition start')
     require(type(context.get('bytes')) is int and context['bytes']==107374182400,'Only the reviewed 100 GiB target is supported')
     require(isinstance(context.get('source'),str) and re.fullmatch('[a-f0-9]{40}',context['source']),'Full deployed source SHA required')
-    if context['mode']=='expand':
+    if context['mode']!='inspect':
         require(ocid(context.get('backup'),'bootvolumebackup'),'Provider-verified full backup OCID required')
 
 def instance_id():
@@ -128,6 +129,48 @@ def snapshot(source):
 def write_new(path,value):
     with path.open('x',encoding='utf-8') as stream: json.dump(value,stream,indent=2); stream.write('\n')
     path.chmod(0o600)
+
+def database_backup(context,before):
+    """Create one verified dump without invoking the host's rotating backup job."""
+    require(before['diskBytes']==context['bytes'],'Complete capacity expansion before backing up')
+    validate_target_partition(before['table'],before['partitionBytes'],context['bytes'],context['start'])
+    require(before['availableBytes']>=2*1024**3,'Not enough space for a fresh database backup')
+    stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    receipt=ROOT/'releases'/('inventory-backup-'+stamp)
+    receipt.mkdir(mode=0o700)
+    backup=ROOT/'backups'/('before-inventory-links-'+stamp+'.dump')
+    result=dict(passed=False,mode='backup',receipt=str(receipt),backup=str(backup),before=before,dataDeletes=0)
+    write_new(receipt/'before.json',before)
+    try:
+        with backup.open('xb') as output:
+            backup.chmod(0o600)
+            dumped=subprocess.run(['docker','exec',CONTAINERS[0],'sh','-ec','exec pg_dump -Fc --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+                stdout=output,stderr=subprocess.PIPE,timeout=300,check=False)
+        require(dumped.returncode==0 and backup.stat().st_size>1000000,'Database dump failed; retained file is not verified')
+        with backup.open('rb') as source:
+            require(source.read(5)==b'PGDMP','Backup is not a PostgreSQL custom dump')
+            source.seek(0)
+            listed=subprocess.run(['docker','exec','-i',CONTAINERS[0],'pg_restore','--list'],stdin=source,capture_output=True,timeout=60,check=False)
+        require(listed.returncode==0 and b'TABLE DATA' in listed.stdout,'Backup table-of-contents verification failed')
+        toc=receipt/'backup-toc.txt'
+        with toc.open('xb') as stream: stream.write(listed.stdout)
+        toc.chmod(0o600)
+        digest=hashlib.sha256()
+        with backup.open('rb') as stream:
+            for chunk in iter(lambda:stream.read(1024*1024),b''): digest.update(chunk)
+        checksum=backup.with_suffix('.dump.sha256')
+        with checksum.open('x',encoding='ascii') as stream: stream.write(digest.hexdigest()+'  '+backup.name+'\n')
+        checksum.chmod(0o600)
+        after=snapshot(context['source'])
+        assert_backups_preserved(before['backups'],after['backups'])
+        require(after['runtime']==before['runtime'] and after['volumes']==before['volumes'],'Runtime or volumes changed during backup')
+        result.update(passed=True,bytes=backup.stat().st_size,sha256=digest.hexdigest(),tocEntries=len(listed.stdout.splitlines()),
+            preservedBackupFiles=len(before['backups']),after=after)
+        write_new(receipt/'result.json',result)
+    except Exception as error:
+        result['failure']=str(error) if isinstance(error,StorageError) else type(error).__name__
+        write_new(receipt/'failure.json',result)
+    return result
 def remote(context):
     validate_context(context)
     require(instance_id()==context['instance'],'Connected to the wrong Oracle instance')
@@ -145,6 +188,8 @@ def remote_locked(context):
     if context['mode']=='inspect':
         result.update(passed=True,readOnly=True)
         return result
+    if context['mode']=='backup':
+        return database_backup(context,before)
     # All capacity writes follow the exact identity/layout/backup preconditions.
     stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     receipt=ROOT/'releases'/('capacity-'+stamp)
@@ -202,7 +247,7 @@ def remote_locked(context):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--remote-config')
-    parser.add_argument('--mode',choices=('inspect','expand'),default='inspect')
+    parser.add_argument('--mode',choices=('inspect','expand','backup'),default='inspect')
     parser.add_argument('--expected-instance')
     parser.add_argument('--boot-volume')
     parser.add_argument('--verified-backup',default='')

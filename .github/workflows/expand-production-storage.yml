@@ -1,4 +1,4 @@
-name: Expand Production Storage
+name: Maintain Production Storage
 on:
   pull_request:
     paths:
@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Inspect by default; expand only after the full OCI snapshot is AVAILABLE"
+        description: "Inspect, expand after FULL/AVAILABLE snapshot, or add a database backup without retention cleanup"
         type: choice
-        options: [inspect, expand]
+        options: [inspect, expand, backup]
         default: inspect
         required: true
       expected_instance_ocid:

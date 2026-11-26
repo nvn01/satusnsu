@@ -146,6 +146,43 @@ class StorageGuards(unittest.TestCase):
                 result,_=self.run_mock_expansion(after)
                 self.assertFalse(result['passed'])
 
+    def test_backup_requires_completed_capacity_and_headroom(self):
+        for before in [snapshot(),{**snapshot(True),'availableBytes':1024}]:
+            with self.subTest(before=before['diskBytes']),patch.object(storage.subprocess,'run') as run:
+                with self.assertRaises(storage.StorageError): storage.database_backup(context('backup'),before)
+                run.assert_not_called()
+
+    def test_backup_streams_one_dump_checks_toc_and_preserves_old_files(self):
+        before=snapshot(True)
+        content=b'PGDMP'+b'x'*1000001
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder); (root/'releases').mkdir(); (root/'backups').mkdir()
+            def run(args,**kwargs):
+                if 'pg_restore' in args:
+                    self.assertEqual(kwargs['stdin'].read(),content)
+                    return SimpleNamespace(returncode=0,stdout=b'; PostgreSQL archive\n1; TABLE DATA public inventory\n')
+                self.assertEqual(args[:4],['docker','exec',storage.CONTAINERS[0],'sh'])
+                kwargs['stdout'].write(content)
+                return SimpleNamespace(returncode=0,stderr=b'')
+            with patch.object(storage,'ROOT',root),patch.object(storage.subprocess,'run',side_effect=run) as run_mock,\
+                patch.object(storage,'snapshot',return_value=before):
+                result=storage.database_backup(context('backup'),before)
+                self.assertTrue(result['passed'])
+                self.assertEqual(result['dataDeletes'],0)
+                self.assertEqual(result['bytes'],len(content))
+                self.assertEqual(run_mock.call_count,2)
+                self.assertTrue(Path(result['backup']).with_suffix('.dump.sha256').exists())
+
+    def test_failed_dump_remains_visible_and_is_not_marked_verified(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder); (root/'releases').mkdir(); (root/'backups').mkdir()
+            with patch.object(storage,'ROOT',root),patch.object(storage.subprocess,'run',return_value=SimpleNamespace(returncode=1)):
+                result=storage.database_backup(context('backup'),snapshot(True))
+                self.assertFalse(result['passed'])
+                self.assertTrue(Path(result['backup']).exists())
+                self.assertTrue((Path(result['receipt'])/'failure.json').exists())
+                self.assertFalse(Path(result['backup']).with_suffix('.dump.sha256').exists())
+
 class LockGuards(unittest.TestCase):
     def test_existing_lock_inode_is_used_without_creating_or_truncating(self):
         with patch.object(storage.os,'open',return_value=9) as opened,\

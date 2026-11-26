@@ -117,7 +117,7 @@ type maintenanceRecord struct {
 	RecordedAt       string                        `json:"recordedAt"`
 	Hash             string                        `json:"hash"`
 	WorkflowEvidence []externalCalibrationEvidence `json:"workflowEvidence,omitempty"`
-	Completion       *recalibrationCompletion       `json:"completion"`
+	Completion       *recalibrationCompletion      `json:"completion"`
 }
 
 func (v maintenanceData) validate(kind string) error {

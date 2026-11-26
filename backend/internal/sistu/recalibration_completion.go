@@ -15,8 +15,8 @@ import (
 // version. It does not rewrite the plan's source, process, amount or revision.
 type recalibrationCompletionInput struct {
 	Common
-	Confirmed bool                             `json:"confirmed"`
-	Reason    string                           `json:"reason"`
+	Confirmed bool                              `json:"confirmed"`
+	Reason    string                            `json:"reason"`
 	Records   []recalibrationCompletionRowInput `json:"records"`
 }
 
@@ -41,15 +41,15 @@ type recalibrationCompletionRow struct {
 }
 
 type recalibrationCompletion struct {
-	ID            string                        `json:"id"`
-	PlanID        string                        `json:"planId"`
-	PlanVersionID string                        `json:"planVersionId"`
-	PlanRevision  int                           `json:"planRevision"`
-	ReceivedLab   string                        `json:"receivedLab"`
-	RecordedAt    string                        `json:"recordedAt"`
-	Actor         completionActor               `json:"actor"`
-	Reason        string                        `json:"reason"`
-	Records       []recalibrationCompletionRow   `json:"records"`
+	ID            string                       `json:"id"`
+	PlanID        string                       `json:"planId"`
+	PlanVersionID string                       `json:"planVersionId"`
+	PlanRevision  int                          `json:"planRevision"`
+	ReceivedLab   string                       `json:"receivedLab"`
+	RecordedAt    string                       `json:"recordedAt"`
+	Actor         completionActor              `json:"actor"`
+	Reason        string                       `json:"reason"`
+	Records       []recalibrationCompletionRow `json:"records"`
 }
 
 type completionActor struct {
@@ -283,7 +283,9 @@ func storeRecalibrationCompletion(r *http.Request, tx pgx.Tx, a access, id strin
 	if len(proofWorkflow.Proofs) != len(usedProofs) {
 		return nil, fail(400, "Setiap hasil harus memakai versi sertifikat yang sudah disimpan sebagai bukti rencana")
 	}
-	sort.Slice(proofWorkflow.Proofs, func(i, j int) bool { return proofWorkflow.Proofs[i].DocumentVersionID < proofWorkflow.Proofs[j].DocumentVersionID })
+	sort.Slice(proofWorkflow.Proofs, func(i, j int) bool {
+		return proofWorkflow.Proofs[i].DocumentVersionID < proofWorkflow.Proofs[j].DocumentVersionID
+	})
 	for _, proof := range proofWorkflow.Proofs {
 		// Source disabling and document archival serialize with this new
 		// binding, rather than racing its access check. Archived snapshots

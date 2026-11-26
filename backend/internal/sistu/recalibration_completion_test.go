@@ -21,9 +21,22 @@ func TestRecalibrationCompletionValidation(t *testing.T) {
 		{"impossible date", func(v *recalibrationCompletionInput) { v.Records[0].CalibratedAt = "2026-02-30" }},
 		{"due before actual", func(v *recalibrationCompletionInput) { v.Records[0].DueAt = "2026-11-19" }},
 		{"no certificate", func(v *recalibrationCompletionInput) { v.Records[0].Certificate = "" }},
-		{"duplicate function", func(v *recalibrationCompletionInput) { next := v.Records[0]; next.Function = " MASS "; v.Records = append(v.Records, next) }},
-		{"two general rows", func(v *recalibrationCompletionInput) { v.Records[0].Function = ""; next := v.Records[0]; next.Function = "Pressure"; v.Records = append(v.Records, next) }},
-		{"different revision on same asset", func(v *recalibrationCompletionInput) { next := v.Records[0]; next.Function, next.AssetRevision = "Pressure", 2; v.Records = append(v.Records, next) }},
+		{"duplicate function", func(v *recalibrationCompletionInput) {
+			next := v.Records[0]
+			next.Function = " MASS "
+			v.Records = append(v.Records, next)
+		}},
+		{"two general rows", func(v *recalibrationCompletionInput) {
+			v.Records[0].Function = ""
+			next := v.Records[0]
+			next.Function = "Pressure"
+			v.Records = append(v.Records, next)
+		}},
+		{"different revision on same asset", func(v *recalibrationCompletionInput) {
+			next := v.Records[0]
+			next.Function, next.AssetRevision = "Pressure", 2
+			v.Records = append(v.Records, next)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := valid()

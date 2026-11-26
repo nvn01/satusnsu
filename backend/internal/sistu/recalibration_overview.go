@@ -61,17 +61,17 @@ type recalibrationOverview struct {
 		Unknown      recalibrationCount `json:"unknown"`
 	} `json:"calibrationTypes"`
 	Plans struct {
-		Total                   int                    `json:"total"`
-		Single                  int                    `json:"single"`
-		Grouped                 int                    `json:"grouped"`
-		Completed               int                    `json:"completed"`
-		AwaitingCompletion      int                    `json:"awaitingCompletion"`
+		Total                   int                       `json:"total"`
+		Single                  int                       `json:"single"`
+		Grouped                 int                       `json:"grouped"`
+		Completed               int                       `json:"completed"`
+		AwaitingCompletion      int                       `json:"awaitingCompletion"`
 		Stages                  []recalibrationStageCount `json:"stages"`
-		TotalSourceMembers      int                    `json:"totalSourceMembers"`
-		LinkedSourceMembers     int                    `json:"linkedSourceMembers"`
-		UnresolvedSourceMembers int                    `json:"unresolvedSourceMembers"`
-		UnresolvedPlans         int                    `json:"unresolvedPlans"`
-		DistinctLinkedAssets    int                    `json:"distinctLinkedAssets"`
+		TotalSourceMembers      int                       `json:"totalSourceMembers"`
+		LinkedSourceMembers     int                       `json:"linkedSourceMembers"`
+		UnresolvedSourceMembers int                       `json:"unresolvedSourceMembers"`
+		UnresolvedPlans         int                       `json:"unresolvedPlans"`
+		DistinctLinkedAssets    int                       `json:"distinctLinkedAssets"`
 	} `json:"plans"`
 	Items          []recalibrationOverviewItem `json:"items"`
 	ItemsTruncated bool                        `json:"itemsTruncated"`

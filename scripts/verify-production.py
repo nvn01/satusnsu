@@ -14,8 +14,10 @@ import os
 from pathlib import Path
 import re
 import shlex
+import stat
 import subprocess
 import sys
+import time
 
 
 ROOT = Path("/docker/satusnsu-preview")
@@ -163,6 +165,228 @@ def file_metadata(path, boundary):
     return {"path": str(resolved), "bytes": resolved.stat().st_size, "sha256": digest.hexdigest()}
 
 
+def capacity_evidence():
+    """Fixed, bounded metadata reads only; no resize/prune/install/restart path."""
+    started = time.monotonic()
+    deadline = started + 240
+    candidates = {
+        "lsblk": ("/usr/bin/lsblk", "/bin/lsblk"),
+        "findmnt": ("/usr/bin/findmnt", "/bin/findmnt"),
+        "df": ("/usr/bin/df", "/bin/df"),
+        "du": ("/usr/bin/du", "/bin/du"),
+        "sfdisk": ("/usr/sbin/sfdisk", "/sbin/sfdisk"),
+        "fdisk": ("/usr/sbin/fdisk", "/sbin/fdisk"),
+        "tune2fs": ("/usr/sbin/tune2fs", "/sbin/tune2fs"),
+        "dumpe2fs": ("/usr/sbin/dumpe2fs", "/sbin/dumpe2fs"),
+        "docker": ("/usr/bin/docker", "/bin/docker"),
+        "growpart": ("/usr/bin/growpart", "/usr/sbin/growpart"),
+        "resize2fs": ("/usr/sbin/resize2fs", "/sbin/resize2fs"),
+        "xfs_growfs": ("/usr/sbin/xfs_growfs", "/sbin/xfs_growfs"),
+        "oci": ("/usr/local/bin/oci", "/usr/bin/oci", "/root/bin/oci"),
+    }
+    tools = {name: {"available": False, "path": None, "checkedPaths": list(paths)}
+             for name, paths in candidates.items()}
+    for name, paths in candidates.items():
+        for path in paths:
+            if Path(path).is_file() and os.access(path, os.X_OK):
+                tools[name]["available"], tools[name]["path"] = True, path
+                break
+
+    def command(name, arguments, timeout=15):
+        if not tools[name]["available"]:
+            return "", {"status": "unavailable"}
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return "", {"status": "budget-exhausted"}
+        try:
+            result = subprocess.run([tools[name]["path"], *arguments], capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace",
+                                    env={**os.environ, "LC_ALL": "C"},
+                                    timeout=min(timeout, remaining), check=False)
+            return result.stdout, {"status": "complete" if result.returncode == 0 else "partial-or-failed",
+                                   "exitCode": result.returncode}
+        except subprocess.TimeoutExpired as error:
+            output = error.stdout or ""
+            if isinstance(output, bytes):
+                output = output.decode("utf-8", errors="replace")
+            return output, {"status": "timeout"}
+        except OSError:
+            return "", {"status": "unavailable"}
+
+    def json_command(name, arguments):
+        output, result = command(name, arguments)
+        if result["status"] == "complete":
+            try:
+                result["data"] = json.loads(output)
+            except ValueError:
+                result["status"] = "invalid-format"
+        return result
+
+    # No labels, UUIDs, serials, mount credentials, file contents or environment
+    # values are requested. Parent/mount and byte fields identify unused space.
+    block_devices = json_command("lsblk", ["--bytes", "--json", "--output",
+        "NAME,KNAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS,PKNAME,PTTYPE,START,LOG-SEC,MAJ:MIN"])
+    root_mount = json_command("findmnt", ["--json", "--target", "/", "--output", "SOURCE,TARGET,FSTYPE,FSROOT,MAJ:MIN"])
+    filesystem_paths = ("/", "/docker", "/var", "/var/lib/docker", str(ROOT), "/var/log")
+    output, filesystems = command("df", ["--block-size=1", "--output=source,fstype,size,used,avail,pcent,target", "--", *filesystem_paths])
+    filesystems["rows"] = []
+    for line in output.splitlines()[1:]:
+        fields = line.split(maxsplit=6)
+        if len(fields) == 7 and all(value.isdigit() for value in fields[2:5]):
+            filesystems["rows"].append(dict(source=fields[0], filesystem=fields[1],
+                totalBytes=int(fields[2]), usedBytes=int(fields[3]), availableBytes=int(fields[4]),
+                usedPercent=fields[5], mountpoint=fields[6]))
+    filesystem = os.statvfs("/")
+    fragment = filesystem.f_frsize
+    root_space = dict(totalBytes=filesystem.f_blocks * fragment,
+                      freeBytes=filesystem.f_bfree * fragment,
+                      availableBytes=filesystem.f_bavail * fragment,
+                      reservedOrUnavailableBytes=(filesystem.f_bfree - filesystem.f_bavail) * fragment)
+
+    def flatten(nodes):
+        for node in nodes:
+            yield node
+            yield from flatten(node.get("children") or [])
+
+    nodes = list(flatten(block_devices.get("data", {}).get("blockdevices") or []))
+
+    def block_path(value):
+        # Only observed real kernel block devices can become read-only probe
+        # arguments. No arbitrary path or command can come from a CLI input.
+        if not isinstance(value, str) or not re.fullmatch(r"/dev/(?:[A-Za-z0-9_.+-]+|mapper/[A-Za-z0-9_.+-]+)", value):
+            return None
+        try:
+            return value if stat.S_ISBLK(os.stat(value).st_mode) else None
+        except OSError:
+            return None
+
+    partition_tables = []
+    disks = sorted({path for node in nodes if node.get("type") == "disk" and (path := block_path(node.get("path")))})
+    for disk in disks[:16]:
+        if tools["sfdisk"]["available"]:
+            table = json_command("sfdisk", ["--json", disk])
+        else:
+            output, table = command("fdisk", ["--list", "--units=sectors", disk])
+            # fdisk list output is partition metadata, never sector contents.
+            if table["status"] == "complete":
+                table["listing"] = output[:16384]
+        partition_tables.append({"device": disk, **table})
+
+    root_rows = root_mount.get("data", {}).get("filesystems") or []
+    root_source = (root_rows[0].get("source") or "") if root_rows else ""
+    root_device = block_path(root_source.split("[", 1)[0])
+    root_fs = root_rows[0].get("fstype") if root_rows else None
+    ext4 = {"status": "not-ext4" if root_fs != "ext4" else "unavailable", "device": root_device}
+    if root_fs == "ext4" and root_device:
+        name, arguments = ("tune2fs", ["-l", root_device]) if tools["tune2fs"]["available"] else ("dumpe2fs", ["-h", root_device])
+        output, ext4_result = command(name, arguments)
+        ext4.update(ext4_result)
+        counts = {}
+        for line in output.splitlines():
+            key, separator, value = line.partition(":")
+            if separator and key in ("Block count", "Reserved block count", "Free blocks", "Block size") and value.strip().isdigit():
+                counts[key] = int(value)
+        ext4["counts"] = counts
+        if len(counts) == 4:
+            ext4.update(totalBytes=counts["Block count"] * counts["Block size"],
+                        reservedBytes=counts["Reserved block count"] * counts["Block size"],
+                        freeBytes=counts["Free blocks"] * counts["Block size"])
+
+    output, docker_usage = command("docker", ["system", "df", "--format", "{{json .}}"], timeout=30)
+    docker_usage["rows"] = []
+    if docker_usage["status"] == "complete":
+        try:
+            for line in output.splitlines():
+                row = json.loads(line)
+                docker_usage["rows"].append({key: row.get(key) for key in ("Type", "TotalCount", "Active", "Size", "Reclaimable")})
+        except (ValueError, AttributeError):
+            docker_usage["status"] = "invalid-format"
+
+    # stat() on /proc/PID/fd reads metadata only; do not read symlink names,
+    # command lines, environ, descriptors' bytes or deleted log contents.
+    deleted = {"status": "complete", "scope": "root-filesystem", "scannedDescriptors": 0,
+               "consistency": "best-effort live metadata; exiting/inaccessible descriptors skipped"}
+    root_device_id = os.stat("/").st_dev
+    deleted_files = {}
+    scan_deadline = min(deadline, time.monotonic() + 8)
+    try:
+        with os.scandir("/proc") as processes:
+            for process in processes:
+                if not process.name.isdigit():
+                    continue
+                if time.monotonic() >= scan_deadline or deleted["scannedDescriptors"] >= 50000:
+                    deleted["status"] = "partial-budget"
+                    break
+                try:
+                    with os.scandir(process.path + "/fd") as descriptors:
+                        for descriptor in descriptors:
+                            if time.monotonic() >= scan_deadline or deleted["scannedDescriptors"] >= 50000:
+                                deleted["status"] = "partial-budget"
+                                break
+                            deleted["scannedDescriptors"] += 1
+                            try:
+                                metadata = descriptor.stat(follow_symlinks=True)
+                            except OSError:
+                                continue
+                            if stat.S_ISREG(metadata.st_mode) and metadata.st_nlink == 0 and metadata.st_dev == root_device_id:
+                                key = (metadata.st_dev, metadata.st_ino)
+                                entry = deleted_files.setdefault(key, dict(inode=metadata.st_ino,
+                                    logicalBytes=metadata.st_size, allocatedBytes=metadata.st_blocks * 512, descriptors=0, pids=set()))
+                                entry["descriptors"] += 1
+                                entry["pids"].add(int(process.name))
+                except OSError:
+                    continue
+    except OSError:
+        deleted["status"] = "unavailable"
+    deleted.update(regularFiles=len(deleted_files),
+                   logicalBytes=sum(row["logicalBytes"] for row in deleted_files.values()),
+                   allocatedBytes=sum(row["allocatedBytes"] for row in deleted_files.values()))
+    deleted["largest"] = [{**row, "pids": sorted(row["pids"])[:32]} for row in sorted(
+        deleted_files.values(), key=lambda row: row["allocatedBytes"], reverse=True)[:20]]
+
+    targets = filesystem_paths + ("/var/cache/apt", "/var/lib/apt/lists", "/root/.cache", "/tmp",
+        str(ROOT / "backups"), str(ROOT / "releases"), str(ROOT / "rollback"), str(ROOT / "source"), str(ROOT / "archives"))
+    directory_usage = []
+    for target in targets:
+        if not Path(target).is_dir():
+            directory_usage.append({"path": target, "status": "missing"})
+            continue
+        # Two levels only for existing release snapshots, to separate source
+        # and verification-source directories without listing their files.
+        depth = 2 if target == str(ROOT / "releases") else 1
+        output, usage = command("du", ["--one-file-system", f"--max-depth={depth}", "--block-size=1", "--null", "--", target], timeout=25)
+        rows = []
+        for line in output.split("\0"):
+            size, separator, path = line.partition("\t")
+            if separator and size.isdigit():
+                if depth == 1 or str(Path(path).parent) == target or path == target or Path(path).name in ("source", "verification-source", "archives"):
+                    rows.append({"path": path, "allocatedBytes": int(size)})
+        directory_usage.append({"path": target, **usage, "rows": rows})
+
+    archives = {"status": "complete", "files": []}
+    try:
+        with os.scandir(ROOT / "releases") as entries:
+            releases = [entry for entry in entries if entry.is_dir(follow_symlinks=False)]
+        archives["truncated"] = len(releases) > 128
+        for release in sorted(releases, key=lambda entry: entry.name)[:128]:
+            for filename in ("source-upload.tar.gz", "source.tar.gz", "source.tar"):
+                try:
+                    metadata = os.stat(Path(release.path) / filename, follow_symlinks=False)
+                except OSError:
+                    continue
+                if stat.S_ISREG(metadata.st_mode):
+                    archives["files"].append({"release": release.name, "name": filename,
+                        "bytes": metadata.st_size, "allocatedBytes": metadata.st_blocks * 512})
+    except OSError:
+        archives["status"] = "unavailable"
+    archives["allocatedBytes"] = sum(row["allocatedBytes"] for row in archives["files"])
+    return {"readOnly": True, "blockDevices": block_devices, "rootMount": root_mount,
+            "filesystems": filesystems, "rootSpace": root_space, "partitionTables": partition_tables,
+            "partitionTablesTruncated": len(disks) > 16, "ext4": ext4, "directoryUsage": directory_usage,
+            "dockerSystemDf": docker_usage, "tools": tools, "deletedOpenRegularFiles": deleted,
+            "releaseArchives": archives, "elapsedSeconds": round(time.monotonic() - started, 3)}
+
+
 def remote_evidence(context):
     require(ROOT.is_dir(), "Production stack directory is unavailable")
     raw = json.loads(run(["docker", "inspect", *CONTAINERS], timeout=30))
@@ -233,7 +457,7 @@ def remote_evidence(context):
     require(database["liveCountGuard"] == counts["after"], "Live aggregate counts differ from deployment receipt")
     return {"runtime": runtime, "images": images, "backup": backup, "rollback": rollback,
             "receipts": {"path": str(receipt), "counts": counts, "files": receipt_files, "failure": False},
-            "database": database, "businessWrites": 0}
+            "database": database, "capacity": capacity_evidence(), "businessWrites": 0}
 
 
 def main():

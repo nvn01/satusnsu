@@ -33,7 +33,7 @@ def command(arguments,allowed=(0,),timeout=60):
 def ocid(value,kind):
     return isinstance(value,str) and bool(re.fullmatch(r'ocid1\.'+kind+r'\.oc1\.[A-Za-z0-9._-]{8,400}',value))
 def validate_context(context):
-    require(context.get('mode') in ('inspect','expand','backup'),'Unknown storage operation')
+    require(context.get('mode') in ('inspect','expand','backup','verify-backup'),'Unknown storage operation')
     require(ocid(context.get('instance'),'instance'),'Exact instance OCID required')
     require(ocid(context.get('volume'),'bootvolume'),'Exact boot volume OCID required')
     require(type(context.get('start')) is int and context['start']==206848,'Unexpected root partition start')
@@ -41,6 +41,8 @@ def validate_context(context):
     require(isinstance(context.get('source'),str) and re.fullmatch('[a-f0-9]{40}',context['source']),'Full deployed source SHA required')
     if context['mode']!='inspect':
         require(ocid(context.get('backup'),'bootvolumebackup'),'Provider-verified full backup OCID required')
+    if context['mode']=='verify-backup':
+        require(isinstance(context.get('backupFile'),str) and re.fullmatch(r'before-inventory-links-\d{8}T\d{12}Z\.dump',context['backupFile']),'Exact inventory backup filename required')
 
 def instance_id():
     request=urllib.request.Request('http://169.254.169.254/opc/v2/instance/',headers={'Authorization':'Bearer Oracle'})
@@ -130,6 +132,19 @@ def write_new(path,value):
     with path.open('x',encoding='utf-8') as stream: json.dump(value,stream,indent=2); stream.write('\n')
     path.chmod(0o600)
 
+def verify_database_archive(backup):
+    require(not backup.is_symlink() and stat.S_ISREG(backup.stat().st_mode) and backup.stat().st_size>1000000,'Expected regular database dump is unavailable')
+    with backup.open('rb') as source:
+        require(source.read(5)==b'PGDMP','Backup is not a PostgreSQL custom dump')
+        source.seek(0)
+        listed=subprocess.run(['docker','exec','-i',CONTAINERS[0],'pg_restore','--list'],stdin=source,capture_output=True,timeout=60,check=False)
+    digest=hashlib.sha256()
+    with backup.open('rb') as stream:
+        for chunk in iter(lambda:stream.read(1024*1024),b''): digest.update(chunk)
+    return dict(passed=listed.returncode==0 and b'TABLE DATA' in listed.stdout,bytes=backup.stat().st_size,sha256=digest.hexdigest(),
+        archiveCheck=dict(returncode=listed.returncode,stderr=listed.stderr.decode('utf-8',errors='replace')[:2000],
+            tocBytes=len(listed.stdout),tocHeader=listed.stdout[:2000].decode('utf-8',errors='replace')),toc=listed.stdout)
+
 def database_backup(context,before):
     """Create one verified dump without invoking the host's rotating backup job."""
     require(before['diskBytes']==context['bytes'],'Complete capacity expansion before backing up')
@@ -147,24 +162,19 @@ def database_backup(context,before):
             dumped=subprocess.run(['docker','exec',CONTAINERS[0],'sh','-ec','exec pg_dump -Fc --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
                 stdout=output,stderr=subprocess.PIPE,timeout=300,check=False)
         require(dumped.returncode==0 and backup.stat().st_size>1000000,'Database dump failed; retained file is not verified')
-        with backup.open('rb') as source:
-            require(source.read(5)==b'PGDMP','Backup is not a PostgreSQL custom dump')
-            source.seek(0)
-            listed=subprocess.run(['docker','exec','-i',CONTAINERS[0],'pg_restore','--list'],stdin=source,capture_output=True,timeout=60,check=False)
-        require(listed.returncode==0 and b'TABLE DATA' in listed.stdout,'Backup table-of-contents verification failed')
+        verified=verify_database_archive(backup)
+        result['archiveCheck']=verified['archiveCheck']
+        require(verified['passed'],'Backup table-of-contents verification failed')
         toc=receipt/'backup-toc.txt'
-        with toc.open('xb') as stream: stream.write(listed.stdout)
+        with toc.open('xb') as stream: stream.write(verified['toc'])
         toc.chmod(0o600)
-        digest=hashlib.sha256()
-        with backup.open('rb') as stream:
-            for chunk in iter(lambda:stream.read(1024*1024),b''): digest.update(chunk)
         checksum=backup.with_suffix('.dump.sha256')
-        with checksum.open('x',encoding='ascii') as stream: stream.write(digest.hexdigest()+'  '+backup.name+'\n')
+        with checksum.open('x',encoding='ascii') as stream: stream.write(verified['sha256']+'  '+backup.name+'\n')
         checksum.chmod(0o600)
         after=snapshot(context['source'])
         assert_backups_preserved(before['backups'],after['backups'])
         require(after['runtime']==before['runtime'] and after['volumes']==before['volumes'],'Runtime or volumes changed during backup')
-        result.update(passed=True,bytes=backup.stat().st_size,sha256=digest.hexdigest(),tocEntries=len(listed.stdout.splitlines()),
+        result.update(passed=True,bytes=verified['bytes'],sha256=verified['sha256'],tocEntries=len(verified['toc'].splitlines()),
             preservedBackupFiles=len(before['backups']),after=after)
         write_new(receipt/'result.json',result)
     except Exception as error:
@@ -190,6 +200,14 @@ def remote_locked(context):
         return result
     if context['mode']=='backup':
         return database_backup(context,before)
+    if context['mode']=='verify-backup':
+        backup=ROOT/'backups'/context['backupFile']
+        verified=verify_database_archive(backup)
+        verified.pop('toc')
+        after=snapshot(context['source'])
+        assert_backups_preserved(before['backups'],after['backups'])
+        require(before['runtime']==after['runtime'] and before['volumes']==after['volumes'],'Runtime or volumes changed during verification')
+        return dict(mode='verify-backup',readOnly=True,backup=str(backup),before=before,after=after,dataDeletes=0,**verified)
     # All capacity writes follow the exact identity/layout/backup preconditions.
     stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     receipt=ROOT/'releases'/('capacity-'+stamp)
@@ -247,7 +265,8 @@ def remote_locked(context):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--remote-config')
-    parser.add_argument('--mode',choices=('inspect','expand','backup'),default='inspect')
+    parser.add_argument('--mode',choices=('inspect','expand','backup','verify-backup'),default='inspect')
+    parser.add_argument('--backup-file',default='')
     parser.add_argument('--expected-instance')
     parser.add_argument('--boot-volume')
     parser.add_argument('--verified-backup',default='')
@@ -266,7 +285,7 @@ def main():
         return
     require(os.environ.get('GITHUB_ACTIONS')=='true','Run guest maintenance through GitHub Actions')
     require(args.host=='100.100.20.2' and args.user=='root','Only the existing Oracle Tailnet target is supported')
-    context=dict(mode=args.mode,instance=args.expected_instance,volume=args.boot_volume,backup=args.verified_backup,start=args.partition_start,bytes=args.target_bytes,source=args.source_sha)
+    context=dict(mode=args.mode,instance=args.expected_instance,volume=args.boot_volume,backup=args.verified_backup,start=args.partition_start,bytes=args.target_bytes,source=args.source_sha,backupFile=args.backup_file)
     validate_context(context)
     encoded=base64.b64encode(json.dumps(context).encode()).decode('ascii')
     remote_command=shlex.join(['python3','-','--remote-config',encoded])

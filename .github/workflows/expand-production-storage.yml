@@ -1,0 +1,108 @@
+name: Expand Production Storage
+on:
+  pull_request:
+    paths:
+      - scripts/expand-production-storage.py
+      - scripts/test_expand_production_storage.py
+      - .github/workflows/expand-production-storage.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Inspect by default; expand only after the full OCI snapshot is AVAILABLE"
+        type: choice
+        options: [inspect, expand]
+        default: inspect
+        required: true
+      expected_instance_ocid:
+        description: "Instance ID verified against IMDS and OCI"
+        required: true
+        type: string
+      boot_volume_ocid:
+        description: "Boot volume ID verified through its active attachment"
+        required: true
+        type: string
+      verified_backup_ocid:
+        description: "Operator-verified FULL/AVAILABLE snapshot of that exact boot volume"
+        required: false
+        type: string
+      expected_partition_start:
+        description: "Verified root partition start sector"
+        required: true
+        default: "206848"
+        type: string
+      target_disk_bytes:
+        description: "Reviewed 100 GiB target"
+        required: true
+        default: "107374182400"
+        type: string
+      source_sha:
+        description: "Application source already running in production"
+        required: true
+        default: "bda3fc572e6d6b349e186d75d56308b715415462"
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'satusnsu-production' || format('satusnsu-storage-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: false
+jobs:
+  guards:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify storage guard tests without server access
+        run: python3 scripts/test_expand_production_storage.py
+  storage:
+    if: github.event_name == 'workflow_dispatch'
+    needs: guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: 100.100.20.2
+      - name: Trust the fixed Oracle host
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+        run: |
+          set -euo pipefail
+          test "$SSH_HOST" = 100.100.20.2
+          install -m 700 -d ~/.ssh
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+      - name: Inspect or expand the verified root filesystem
+        env:
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+          MODE: ${{ inputs.mode }}
+          INSTANCE: ${{ inputs.expected_instance_ocid }}
+          VOLUME: ${{ inputs.boot_volume_ocid }}
+          BACKUP: ${{ inputs.verified_backup_ocid }}
+          START: ${{ inputs.expected_partition_start }}
+          TARGET_BYTES: ${{ inputs.target_disk_bytes }}
+          SOURCE: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/expand-production-storage.py --mode "$MODE" \
+            --expected-instance "$INSTANCE" --boot-volume "$VOLUME" --verified-backup "$BACKUP" \
+            --partition-start "$START" --target-bytes "$TARGET_BYTES" --source-sha "$SOURCE" \
+            --host "$SSH_HOST" --user "$SSH_USER" --output storage-expansion.json
+      - name: Retain private capacity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storage-${{ inputs.mode }}-${{ github.run_id }}
+          path: storage-expansion.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -67,7 +67,7 @@ const mock = createServer((request, response) => {
   }
   return send({});
 });
-let server, browser;
+let server, browser, failurePage, failureWidth;
 try {
   mkdirSync(evidence, { recursive: true }); cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
   if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
@@ -79,7 +79,7 @@ try {
     reset(); const before = structuredClone(plans[1].data), startBodies = completeBodies.length, startWrites = writes.length;
     const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-completion-fixture", url: origin }]);
-    const page = await context.newPage(); page.on("pageerror", error => errors.push(error.message));
+    const page = await context.newPage(); failurePage = page; failureWidth = width; page.on("pageerror", error => errors.push(error.message));
     const path = id => origin + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id });
     const action = dialog => dialog.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true });
     await page.goto(path(singlePlanId));
@@ -88,7 +88,7 @@ try {
     await page.goto(path(groupPlanId)); editor = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
     await action(editor).waitFor(); assert.equal(await action(editor).isEnabled(), true);
     await editor.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Alasan saja bukan perubahan rencana");
-    await editor.getByLabel("Catatan", { exact: true }).fill("Draf perubahan belum disimpan");
+    await editor.getByRole("textbox", { name: "Catatan", exact: true }).fill("Draf perubahan belum disimpan");
     assert.equal(await action(editor).isDisabled(), true);
     await editor.getByText("Simpan perubahan rencana terlebih dahulu sebelum menyelesaikan dan mencatat kalibrasi.", { exact: true }).waitFor();
     assert.equal(writes.length, startWrites, "Opening and reviewing cannot auto-save plans or actual calibrations");
@@ -157,4 +157,19 @@ try {
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/journey-summary.json", JSON.stringify({ completionRequests: completeBodies.length, confirmedReview: completeBodies.every(body => body.confirmed), onlyCompletionWrites: writes.every(write => write.method === "POST" && write.path.endsWith("/complete")) }, null, 2));
   console.log("Completion eligibility, save-first, explicit functions, manual nullable due dates, stale revision, double-click/replay, immutable source/costs, receipt and mobile paths passed.");
+} catch (error) {
+  if (failurePage && !failurePage.isClosed()) {
+    try {
+      await failurePage.screenshot({ path: evidence + "/failure-" + failureWidth + ".png", animations: "disabled" });
+      writeFileSync(evidence + "/failure-" + failureWidth + ".html", await failurePage.content());
+      const state = await failurePage.evaluate(() => ({
+        url: location.href, viewport: { width: innerWidth, height: innerHeight },
+        focused: { tag: document.activeElement?.tagName, text: document.activeElement?.textContent, ariaLabel: document.activeElement?.getAttribute("aria-label") },
+        dialogs: [...document.querySelectorAll("dialog[open]")].map(dialog => ({ text: dialog.textContent, scrollTop: dialog.scrollTop })),
+        labels: [...document.querySelectorAll("dialog[open] label")].map(label => ({ text: label.textContent, control: label.control?.tagName, value: label.control?.value, ariaLabel: label.control?.getAttribute("aria-label") })),
+      }));
+      writeFileSync(evidence + "/failure-" + failureWidth + ".json", JSON.stringify({ error: error.stack || String(error), ...state, consoleErrors: errors }, null, 2));
+    } catch (diagnosticError) { console.error("Completion failure evidence could not be fully captured:", diagnosticError); }
+  }
+  throw error;
 } finally { await browser?.close(); server?.kill(); mock.close(); }

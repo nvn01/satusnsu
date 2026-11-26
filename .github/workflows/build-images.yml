@@ -369,8 +369,8 @@ jobs:
           SISTU_TEST_DATABASE_URL: postgresql://satusnsu:satusnsu@localhost:5432/p02_test_sistu_regression
         run: |
           docker exec "$CI_POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U satusnsu -d postgres -c 'CREATE DATABASE p02_test_sistu_regression TEMPLATE satusnsu_ci'
-          go test ./internal/sistu -run '^(TestIsolatedSistuJourneys|TestIsolatedMaintenanceFollowupJourneys|TestIsolatedDocumentSourceJourneys|TestIsolatedManualCopyAppendsExistingCatalogueDocument|TestIsolatedCapturedDriveRevocation)$' -count=1 -json > sistu-regression-tests.json
-          python3 -c 'import json; rows=[json.loads(line) for line in open("sistu-regression-tests.json")]; names={"TestIsolatedSistuJourneys","TestIsolatedMaintenanceFollowupJourneys","TestIsolatedDocumentSourceJourneys","TestIsolatedManualCopyAppendsExistingCatalogueDocument","TestIsolatedCapturedDriveRevocation"}; passed={r.get("Test") for r in rows if r.get("Action")=="pass"}; assert names <= passed, "a requested Sistu suite was missing or skipped"'
+          go test ./internal/sistu -run '^(TestIsolatedSistuJourneys|TestIsolatedMaintenanceFollowupJourneys|TestIsolatedDocumentSourceJourneys|TestIsolatedManualCopyAppendsExistingCatalogueDocument|TestIsolatedCapturedDriveRevocation|TestIsolatedM2PersonnelEnvironment|TestIsolatedM5SharedEvidenceAndSummary)$' -count=1 -json > sistu-regression-tests.json
+          python3 -c 'import json; rows=[json.loads(line) for line in open("sistu-regression-tests.json")]; names={"TestIsolatedSistuJourneys","TestIsolatedMaintenanceFollowupJourneys","TestIsolatedDocumentSourceJourneys","TestIsolatedManualCopyAppendsExistingCatalogueDocument","TestIsolatedCapturedDriveRevocation","TestIsolatedM2PersonnelEnvironment","TestIsolatedM5SharedEvidenceAndSummary"}; passed={r.get("Test") for r in rows if r.get("Action")=="pass"}; assert names <= passed, "a requested Sistu suite was missing or skipped"'
 
       - name: Retain completion and Sistu regression test results
         if: always()

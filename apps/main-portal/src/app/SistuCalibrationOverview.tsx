@@ -71,7 +71,7 @@ export default function SistuCalibrationOverview({ lab }: { lab: string }) {
             <dl className={styles.stages}>{data.plans.stages.map(({ stage, count }) => <div key={stage} data-unknown={stage === "UNKNOWN"}>
               <dt>{externalCalibrationStageLabel(stage)}</dt><dd>{number(count)}</dd>
             </div>)}</dl>
-            <p className={styles.caption}>{number(data.plans.completed)} rencana selesai dicatat ke riwayat alat{data.plans.awaitingCompletion > 0 && ` · ${number(data.plans.awaitingCompletion)} menunggu pemeriksaan PIC`}.</p>
+            <p className={styles.caption}>{number(data.plans.completed)} rencana selesai dicatat ke riwayat alat{data.plans.awaitingCompletion > 0 && ` · ${number(data.plans.awaitingCompletion)} diterima lab, belum selesai dicatat`}.</p>
           </div>
           <Link className={styles.footer} href={destination({ view: "maintenance", kind: "RECALIBRATION_PLAN" })}>Lihat data rencana<ArrowRight size={15} aria-hidden="true" /></Link>
         </section>

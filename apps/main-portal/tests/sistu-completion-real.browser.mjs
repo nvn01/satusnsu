@@ -20,7 +20,7 @@ cpSync(".next/static", join(standalone, ".next/static"), { recursive: true });
 if (existsSync("public")) cpSync("public", join(standalone, "public"), { recursive: true });
 const portal = spawn(process.execPath, [join(standalone, "server.js")], { env: { ...process.env, PORT: "3405", HOSTNAME: "127.0.0.1" }, stdio: ["ignore", "pipe", "pipe"] });
 portal.stdout.on("data", chunk => logs.push(chunk.toString())); portal.stderr.on("data", chunk => logs.push(chunk.toString()));
-let browser;
+let browser, page;
 try {
   let ready = false;
   for (let count = 0; count < 90; count++) {
@@ -32,13 +32,16 @@ try {
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, deviceScaleFactor: 1 });
   await context.addCookies([{ name: "satusnsu_main_session", value: fixture.cookies.pic, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const page = await context.newPage(); page.setDefaultTimeout(20000);
+  page = await context.newPage(); page.setDefaultTimeout(20000);
   page.on("pageerror", error => evidence.consoleErrors.push(error.message));
   const equipment = patch => origin + "/sistu/equipment?" + new URLSearchParams({ lab: fixture.laboratoryId, ...patch });
   async function goto(url) { await page.goto(url, { waitUntil: "domcontentloaded" }); assert.ok(!page.url().includes("/login")); }
   async function get(path) { const response = await context.request.get(origin + path); assert.equal(response.status(), 200, path); return response.json(); }
-  async function shot(name, fullPage = false) { await page.screenshot({ path: join(folder, name), fullPage }); evidence.screenshots.push(name); }
-  async function contained() { await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1); }
+  async function shot(name, fullPage = false) { await page.screenshot({ path: join(folder, name), fullPage, animations: "disabled" }); evidence.screenshots.push(name); }
+  async function contained() {
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    if (page.viewportSize().width < 768) await page.waitForFunction(() => document.querySelector("#dashboard-navigation")?.getBoundingClientRect().right <= 1);
+  }
 
   await goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: fixture.laboratoryId }));
   await page.locator("[data-calibration-overview]").getByRole("heading", { name: "Jadwal alat per lingkup", exact: true }).waitFor();
@@ -46,8 +49,8 @@ try {
   await page.getByRole("heading", { name: "Data jadwal per lingkup", exact: true }).waitFor();
   await page.getByLabel("Cari alat atau lingkup", { exact: true }).fill("CI-TWO-FUNCTION");
   assert.equal(await page.locator("[data-calibration-overview] tbody tr").count(), 2);
-  await contained(); await shot("real-dashboard-1440.png");
-  await page.setViewportSize({ width: 390, height: 844 }); await contained(); await shot("real-dashboard-390.png");
+  await contained(); await page.evaluate(() => window.scrollTo(0, 0)); await shot("real-dashboard-1440.png");
+  await page.setViewportSize({ width: 390, height: 844 }); await contained(); await page.evaluate(() => window.scrollTo(0, 0)); await shot("real-dashboard-390.png");
   evidence.checks.push("Live overview, search and two function schedules at1440/390");
   await page.setViewportSize({ width: 1440, height: 1050 });
 
@@ -55,9 +58,9 @@ try {
   await goto(equipment({ asset: fixture.internalAssetId, tab: "calibration" }));
   await page.getByRole("button", { name: "Catat kalibrasi", exact: true }).click();
   let dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Jenis pelaksanaan kalibrasi", { exact: true }).selectOption("INTERNAL");
+  await dialog.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).selectOption("INTERNAL");
   await dialog.getByLabel("Fungsi / parameter yang dikalibrasi", { exact: true }).fill("Massa");
-  await dialog.getByLabel("Kalibrasi · ketelitian", { exact: true }).selectOption("year");
+  await dialog.getByRole("combobox", { name: "Kalibrasi · ketelitian", exact: true }).selectOption("year");
   await dialog.locator('[name="calibratedYear"]').fill("2026");
   await dialog.getByLabel("Referensi sumber / SPARTA (jika ada)", { exact: true }).fill("Synthetic CI internal reference");
   await dialog.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click();
@@ -77,15 +80,15 @@ try {
   let form = await completion(fixture.singlePlanId);
   assert.equal(await form.getByLabel("Tanggal kalibrasi", { exact: true }).inputValue(), "");
   await form.getByLabel("Tanggal kalibrasi", { exact: true }).fill("2026-11-20");
-  await form.getByLabel("Fungsi yang dikalibrasi", { exact: true }).selectOption("known:Tekanan");
+  await form.getByRole("combobox", { name: "Fungsi yang dikalibrasi", exact: true }).selectOption("known:Tekanan");
   await form.getByLabel("Nomor sertifikat", { exact: true }).fill("CI-EXTERNAL-PRESSURE");
-  await form.getByLabel("Versi bukti sertifikat", { exact: true }).selectOption(fixture.certificateVersionId);
+  await form.getByRole("combobox", { name: "Versi bukti sertifikat", exact: true }).selectOption(fixture.certificateVersionId);
   assert.equal(await form.getByLabel("Jadwal berikutnya · opsional", { exact: true }).inputValue(), "");
   await form.getByRole("button", { name: "Tambah fungsi untuk alat ini", exact: true }).click();
-  await form.getByLabel("Fungsi yang dikalibrasi", { exact: true }).nth(1).selectOption("known:Massa");
+  await form.getByRole("combobox", { name: "Fungsi yang dikalibrasi", exact: true }).nth(1).selectOption("known:Massa");
   await form.getByLabel("Tanggal kalibrasi", { exact: true }).nth(1).fill("2026-11-20");
   await form.getByLabel("Nomor sertifikat", { exact: true }).nth(1).fill("CI-EXTERNAL-MASS");
-  await form.getByLabel("Versi bukti sertifikat", { exact: true }).nth(1).selectOption(fixture.certificateVersionId);
+  await form.getByRole("combobox", { name: "Versi bukti sertifikat", exact: true }).nth(1).selectOption(fixture.certificateVersionId);
   await form.getByLabel("Jadwal berikutnya · opsional", { exact: true }).nth(1).fill("2028-11-20");
   await form.getByLabel("Alasan penyelesaian", { exact: true }).fill("Synthetic CI PIC review of two distinct functions");
   await form.getByRole("checkbox").check(); await contained(); await shot("real-completion-two-functions-1440.png");
@@ -108,12 +111,12 @@ try {
   evidence.checks.push("Two actual function records persist, manual due values preserved, replay adds zero duplicates, receipt survives reload");
 
   form = await completion(fixture.groupPlanId);
-  assert.equal(await form.getByLabel("Fungsi yang dikalibrasi", { exact: true }).count(), 4);
+  assert.equal(await form.getByRole("combobox", { name: "Fungsi yang dikalibrasi", exact: true }).count(), 4);
   for (let index = 0; index < 4; index++) {
-    await form.getByLabel("Fungsi yang dikalibrasi", { exact: true }).nth(index).selectOption("general");
+    await form.getByRole("combobox", { name: "Fungsi yang dikalibrasi", exact: true }).nth(index).selectOption("general");
     await form.getByLabel("Tanggal kalibrasi", { exact: true }).nth(index).fill("2026-11-20");
     await form.getByLabel("Nomor sertifikat", { exact: true }).nth(index).fill("CI-GROUP-" + index);
-    await form.getByLabel("Versi bukti sertifikat", { exact: true }).nth(index).selectOption(fixture.certificateVersionId);
+    await form.getByRole("combobox", { name: "Versi bukti sertifikat", exact: true }).nth(index).selectOption(fixture.certificateVersionId);
     assert.equal(await form.getByLabel("Jadwal berikutnya · opsional", { exact: true }).nth(index).inputValue(), "");
   }
   await page.setViewportSize({ width: 390, height: 844 }); await contained(); await shot("real-group-completion-390.png");
@@ -142,6 +145,18 @@ try {
   evidence.checks.push("Real foreign-lab and director operational boundaries deny access");
   assert.deepEqual(evidence.consoleErrors, []); evidence.passed = true;
   await context.close();
+} catch (error) {
+  if (page && !page.isClosed()) {
+    await page.screenshot({ path: join(folder, "failure.png"), animations: "disabled" }).catch(() => {});
+    const forms = await page.locator("dialog").evaluateAll(nodes => nodes.map(node => ({
+      open: node.open, title: node.querySelector("h2")?.textContent,
+      labels: Array.from(node.querySelectorAll("label")).map(label => ({
+        text: label.textContent, control: label.control?.outerHTML,
+      })),
+    }))).catch(() => []);
+    writeFileSync(join(folder, "failure-form.json"), JSON.stringify({ url: page.url(), forms }, null, 2));
+  }
+  throw error;
 } finally {
   await browser?.close(); portal.kill("SIGTERM"); api.kill("SIGTERM");
   writeFileSync(join(folder, "verification.json"), JSON.stringify(evidence, null, 2));

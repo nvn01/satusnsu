@@ -206,6 +206,8 @@ func TestCIRecalibrationCompletion(t *testing.T) {
 	changed := input
 	changed.Reason = "Different payload on same key"
 	code(t, call(mux, pic, "POST", "/api/sistu/maintenance/"+plan.ID+"/complete", changed), 409)
+	secondPIC := fixture(t, db, "lab_staff", massa, false)
+	code(t, call(mux, secondPIC, "POST", "/api/sistu/maintenance/"+plan.ID+"/complete", input), 409)
 	code(t, call(mux, pic, "POST", "/api/sistu/maintenance/"+plan.ID+"/complete", clone(input)), 409)
 	code(t, call(mux, pic, "PUT", "/api/sistu/maintenance/"+plan.ID, maintenanceInput{Common: Common{LaboratoryID: massa, Revision: plan.Revision, RequestID: testID()}, Kind: plan.Kind, SourceKey: plan.SourceKey, Reason: "Attempt mutation after completion", Data: plan.Data}), 409)
 	if fingerprint() != beforeReplay {
@@ -232,11 +234,15 @@ func TestCIRecalibrationCompletion(t *testing.T) {
 		`UPDATE penyelesaian_rekalibrasi SET alasan='changed' WHERE id=$1::uuid`,
 		`DELETE FROM penyelesaian_rekalibrasi WHERE id=$1::uuid`,
 		`UPDATE hasil_penyelesaian_rekalibrasi SET revisi_alat=revisi_alat+1 WHERE penyelesaian_id=$1::uuid`,
-		`INSERT INTO hasil_penyelesaian_rekalibrasi SELECT penyelesaian_id,99,alat_id,revisi_alat,kalibrasi_id,versi_dokumen_id,cuplikan_bukti FROM hasil_penyelesaian_rekalibrasi WHERE penyelesaian_id=$1::uuid LIMIT 1`,
 	} {
 		if _, err = db.Exec(ctx, sql, body.Completion.ID); err == nil {
 			t.Fatal("immutable receipt accepted mutation", sql)
 		}
+	}
+	beforeLate := fingerprint()
+	_, err = db.Exec(ctx, `WITH fresh AS (INSERT INTO kalibrasi_alat(alat_laboratorium_id,jenis_kalibrasi,dikalibrasi_pada,nomor_sertifikat,referensi_sumber) VALUES($2::uuid,'EXTERNAL','2026-11-20','LATE-APPEND','Disposable late insert') RETURNING id) INSERT INTO hasil_penyelesaian_rekalibrasi(penyelesaian_id,urutan,alat_id,revisi_alat,kalibrasi_id,versi_dokumen_id,cuplikan_bukti) SELECT $1::uuid,99,$2::uuid,5,fresh.id,$3::uuid,'{}'::jsonb FROM fresh`, body.Completion.ID, a, certificate)
+	if err == nil || !strings.Contains(err.Error(), "sealed to its insertion transaction") || fingerprint() != beforeLate {
+		t.Fatal("old receipt was not sealed against fresh late records", err)
 	}
 	_, err = db.Exec(ctx, `INSERT INTO versi_rencana_pemeliharaan_lab(rekaman_id,urutan,data,hash_isi,alasan,aktor_id,id_permintaan,hash_permintaan) SELECT rekaman_id,urutan+1,data,hash_isi,'Illegal replacement',aktor_id,$2::uuid,hash_permintaan FROM versi_rencana_pemeliharaan_lab WHERE id=$1::uuid`, plan.VersionID, testID())
 	if err == nil {
@@ -244,6 +250,18 @@ func TestCIRecalibrationCompletion(t *testing.T) {
 	}
 	// More persisted eligibility cases use a fresh unconsumed asset revision.
 	c := asset(pic, massa)
+	missingDatePlan := newPlan(c, nil, certificate, "RECEIVED_LAB")
+	missingDate := missingDatePlan.Data
+	processCopy := *missingDate.ExternalCalibration
+	missingDate.ExternalCalibration = &processCopy
+	missingDate.ExternalCalibration.Dates.ReceivedLab = ""
+	code(t, call(mux, pic, "PUT", "/api/sistu/maintenance/"+missingDatePlan.ID, maintenanceInput{Common: Common{LaboratoryID: massa, Revision: missingDatePlan.Revision, RequestID: testID()}, Kind: missingDatePlan.Kind, SourceKey: missingDatePlan.SourceKey, Reason: "Explicitly unknown receipt date", Data: missingDate}), 200)
+	missingDateInput := recalibrationCompletionInput{Common: Common{LaboratoryID: massa, Revision: missingDatePlan.Revision + 1, RequestID: testID()}, Confirmed: true, Reason: "No date must not be inferred", Records: []recalibrationCompletionRowInput{{AssetID: c, AssetRevision: 1, CalibratedAt: "2026-11-20", Certificate: "CERT-C", DocumentVersionID: certificate}}}
+	beforeMissingDate := fingerprint()
+	code(t, call(mux, pic, "POST", "/api/sistu/maintenance/"+missingDatePlan.ID+"/complete", missingDateInput), 400)
+	if fingerprint() != beforeMissingDate {
+		t.Fatal("missing persisted receipt date inferred or mutated actual history")
+	}
 	for _, tc := range []struct {
 		name         string
 		members      []recalibrationMember

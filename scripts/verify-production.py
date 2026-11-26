@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import time
+import urllib.request
 
 
 ROOT = Path("/docker/satusnsu-preview")
@@ -226,6 +227,11 @@ def capacity_evidence():
     # values are requested. Parent/mount and byte fields identify unused space.
     block_devices = json_command("lsblk", ["--bytes", "--json", "--output",
         "NAME,KNAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS,PKNAME,PTTYPE,START,LOG-SEC,MAJ:MIN"])
+    if block_devices["status"] != "complete":
+        first_attempt = {key: block_devices[key] for key in ("status", "exitCode") if key in block_devices}
+        block_devices = json_command("lsblk", ["--bytes", "--json", "--output",
+            "NAME,KNAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINT,PKNAME"])
+        block_devices["compatibilityFallback"] = first_attempt
     root_mount = json_command("findmnt", ["--json", "--target", "/", "--output", "SOURCE,TARGET,FSTYPE,FSROOT,MAJ:MIN"])
     filesystem_paths = ("/", "/docker", "/var", "/var/lib/docker", str(ROOT), "/var/log")
     output, filesystems = command("df", ["--block-size=1", "--output=source,fstype,size,used,avail,pcent,target", "--", *filesystem_paths])
@@ -242,6 +248,17 @@ def capacity_evidence():
                       freeBytes=filesystem.f_bfree * fragment,
                       availableBytes=filesystem.f_bavail * fragment,
                       reservedOrUnavailableBytes=(filesystem.f_bfree - filesystem.f_bavail) * fragment)
+    instance_metadata = {"status": "unavailable"}
+    try:
+        request = urllib.request.Request("http://169.254.169.254/opc/v2/instance/",
+            headers={"Authorization": "Bearer Oracle"})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(request, timeout=3) as response:
+            metadata = json.load(response)
+        instance_metadata = {"status": "complete", "data": {key: metadata.get(key) for key in
+            ("id", "displayName", "region", "availabilityDomain", "compartmentId", "shape")}}
+    except (OSError, ValueError, TypeError):
+        pass
 
     def flatten(nodes):
         for node in nodes:
@@ -382,6 +399,7 @@ def capacity_evidence():
     archives["allocatedBytes"] = sum(row["allocatedBytes"] for row in archives["files"])
     return {"readOnly": True, "blockDevices": block_devices, "rootMount": root_mount,
             "filesystems": filesystems, "rootSpace": root_space, "partitionTables": partition_tables,
+            "instanceMetadata": instance_metadata,
             "partitionTablesTruncated": len(disks) > 16, "ext4": ext4, "directoryUsage": directory_usage,
             "dockerSystemDf": docker_usage, "tools": tools, "deletedOpenRegularFiles": deleted,
             "releaseArchives": archives, "elapsedSeconds": round(time.monotonic() - started, 3)}

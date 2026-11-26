@@ -91,7 +91,11 @@ try {
   await form.getByRole("combobox", { name: "Versi bukti sertifikat", exact: true }).nth(1).selectOption(fixture.certificateVersionId);
   await form.getByLabel("Jadwal berikutnya · opsional", { exact: true }).nth(1).fill("2028-11-20");
   await form.getByLabel("Alasan penyelesaian", { exact: true }).fill("Synthetic CI PIC review of two distinct functions");
-  await form.getByRole("checkbox").check(); await contained(); await shot("real-completion-two-functions-1440.png");
+  await form.getByRole("checkbox").check(); await contained();
+  await page.getByRole("dialog").evaluate(node => { node.scrollTop = 0; });
+  await shot("real-completion-entry-1440.png");
+  await form.locator("[data-completion-record]").nth(1).evaluate(node => node.scrollIntoView({ block: "start" }));
+  await shot("real-completion-two-functions-1440.png");
   let submitted;
   page.on("request", request => { if (request.method() === "POST" && request.url().endsWith("/" + fixture.singlePlanId + "/complete")) submitted = request.postDataJSON(); });
   await form.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).click();
@@ -107,7 +111,11 @@ try {
   details = await get("/api/sistu/assets/" + fixture.singleAssetId + "?lab=" + fixture.laboratoryId);
   assert.equal(details.calibrations.length, 4);
   await page.reload({ waitUntil: "domcontentloaded" }); await page.locator("[data-completion-receipt]").waitFor();
+  await page.getByRole("dialog").evaluate(node => { node.scrollTop = 0; });
   await shot("real-completion-receipt-1440.png");
+  await page.setViewportSize({ width: 390, height: 844 }); await contained();
+  await page.getByRole("dialog").evaluate(node => { node.scrollTop = 0; });
+  await shot("real-completion-receipt-390.png");
   evidence.checks.push("Two actual function records persist, manual due values preserved, replay adds zero duplicates, receipt survives reload");
 
   form = await completion(fixture.groupPlanId);
@@ -119,7 +127,9 @@ try {
     await form.getByRole("combobox", { name: "Versi bukti sertifikat", exact: true }).nth(index).selectOption(fixture.certificateVersionId);
     assert.equal(await form.getByLabel("Jadwal berikutnya · opsional", { exact: true }).nth(index).inputValue(), "");
   }
-  await page.setViewportSize({ width: 390, height: 844 }); await contained(); await shot("real-group-completion-390.png");
+  await page.setViewportSize({ width: 390, height: 844 }); await contained();
+  await page.getByRole("dialog").evaluate(node => { node.scrollTop = 0; });
+  await shot("real-group-completion-390.png");
   await form.getByLabel("Alasan penyelesaian", { exact: true }).fill("Synthetic CI grouped PIC review");
   await form.getByRole("checkbox").check();
   await form.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).click();

@@ -69,7 +69,6 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
       <p>Contoh pencarian “6.4-003”, nomor seri pada label, atau nomor pada berita acara.</p>
     </form>
     {query ? <LabSearchResults lab={lab} query={query} /> : <>
-      {calibrationPilot && <SistuCalibrationOverview lab={lab} />}
       <section className={styles.homeTasks} aria-labelledby="sistu-tasks">
         <h2 id="sistu-tasks">Mulai kerja</h2>
         <div className={styles.taskGrid}>
@@ -84,6 +83,7 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
           </Link>)}
         </div>
       </section>
+      {calibrationPilot && <SistuCalibrationOverview lab={lab} />}
       <div className={styles.homeLower}>
         <section className={styles.homePanel} aria-labelledby="sistu-work-queue">
           <div className={styles.sectionHead}><div>

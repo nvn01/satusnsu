@@ -26,7 +26,7 @@ const mock = createServer((request, response) => {
   const url = new URL(request.url, api), path = url.pathname.replace(/^\/main-portal/, "");
   const send = (body, status = 200) => { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); response.end(JSON.stringify(body)); };
   const body = action => { let text = ""; request.setEncoding("utf8"); request.on("data", value => { text += value; }); request.on("end", () => action(JSON.parse(text))); };
-  if (request.method !== "GET") writes.push({ method: request.method, path });
+  if (request.method !== "GET" && /^\/api\/sistu(?:\/|$)/.test(path)) writes.push({ method: request.method, path });
   if (path === "/api/auth/me") return send({ username: "ci-completion", displayName: "Fixture PIC penyelesaian", profile: "lab", role: "laboratory_manager", laboratories: [massaLab], sessionExpiresAt: "2099-12-31T00:00:00Z" });
   if (path === "/api/sistu") return send({ laboratories: [massaLab], assets, documents: [] });
   if (path === "/api/sistu/summary") return send({ laboratories: [massaLab], labs: [], years: [2026], schedule: [], environment: [], subscopes: { options: [] } });
@@ -82,6 +82,18 @@ try {
     const page = await context.newPage(); failurePage = page; failureWidth = width; page.on("pageerror", error => errors.push(error.message));
     const path = id => origin + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id });
     const action = dialog => dialog.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true });
+    async function captureEntry(dialog, name) {
+      await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).focus();
+      await dialog.evaluate(node => { node.scrollTop = 0; });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (width < 768) await page.waitForFunction(() => {
+        const nav = document.querySelector("#dashboard-navigation");
+        return !nav || nav.getBoundingClientRect().right <= 1;
+      });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await dialog.evaluate(node => node.scrollTop), 0, "Entry captures include the modal heading and first instructions");
+      await page.screenshot({ path: evidence + "/" + name + "-" + width + ".png", animations: "disabled" });
+    }
     await page.goto(path(singlePlanId));
     let editor = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
     await editor.waitFor(); assert.equal(await action(editor).isDisabled(), true);
@@ -93,7 +105,7 @@ try {
     await editor.getByText("Simpan perubahan rencana terlebih dahulu sebelum menyelesaikan dan mencatat kalibrasi.", { exact: true }).waitFor();
     assert.equal(writes.length, startWrites, "Opening and reviewing cannot auto-save plans or actual calibrations");
 
-    async function prepare() {
+    async function prepare(capture = false) {
       await page.goto(path(groupPlanId));
       editor = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
       await action(editor).click();
@@ -101,6 +113,7 @@ try {
       await dialog.locator('[data-completion-form]').waitFor();
       assert.equal(await page.locator("dialog[open]").count(), 1, "Completion replaces the editor dialog");
       assert.equal(await dialog.locator("[data-completion-record]").count(), 4, "Only one default row per asset; no automatic function expansion");
+      if (capture) await captureEntry(dialog, "completion-entry");
       const first = dialog.locator('[data-completion-asset="' + assets[0].id + '"]');
       assert.equal(await first.getByRole("combobox", { name: "Fungsi yang dikalibrasi", exact: true }).inputValue(), "");
       await first.getByRole("button", { name: "Tambah fungsi untuk alat ini", exact: true }).click();
@@ -123,8 +136,11 @@ try {
       await dialog.getByRole("checkbox", { name: /Saya telah memeriksa alat/ }).check();
       return dialog;
     }
-    let dialog = await prepare();
-    await dialog.evaluate(node => { node.scrollTop = 0; }); await page.screenshot({ path: evidence + "/completion-entry-" + width + ".png", animations: "disabled" });
+    let dialog = await prepare(true);
+    await action(dialog).focus();
+    await action(dialog).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: evidence + "/completion-confirmation-" + width + ".png", animations: "disabled" });
+    await captureEntry(dialog, "completion-reviewed");
     await dialog.locator('[data-completion-asset="' + assets[0].id + '"] [data-completion-record]').nth(1).evaluate(node => node.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: evidence + "/completion-second-function-" + width + ".png", animations: "disabled" });
     const stale = page.waitForResponse(response => response.url().endsWith("/complete")); await action(dialog).click(); assert.equal((await stale).status(), 409);
@@ -144,7 +160,7 @@ try {
     assert.equal(completeBodies.at(-1).requestId, completeBodies.at(-2).requestId, "An identical retry keeps its idempotency key");
     assert.equal(actuals.length, 5); assert.equal(await receipt.getByRole("button", { name: "Simpan versi", exact: true }).count(), 0);
     await receipt.getByText(/5 catatan kalibrasi aktual telah dibuat/).waitFor();
-    await receipt.evaluate(node => { node.scrollTop = 0; }); await page.screenshot({ path: evidence + "/completion-receipt-" + width + ".png", animations: "disabled" });
+    await captureEntry(receipt, "completion-receipt");
     assert.ok(await receipt.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     assert.deepEqual(plans[1].data, before, "Completion does not alter stage, costs, calendar/source dates or old source metadata");
     await receipt.getByRole("button", { name: "Tutup", exact: true }).click();
@@ -155,6 +171,7 @@ try {
     await context.close();
   }
   assert.deepEqual(errors, []);
+  assert.ok(writes.every(write => write.method === "POST" && write.path.endsWith("/complete")), "Every Sistu business mutation must be the explicit completion action");
   writeFileSync(evidence + "/journey-summary.json", JSON.stringify({ completionRequests: completeBodies.length, confirmedReview: completeBodies.every(body => body.confirmed), onlyCompletionWrites: writes.every(write => write.method === "POST" && write.path.endsWith("/complete")) }, null, 2));
   console.log("Completion eligibility, save-first, explicit functions, manual nullable due dates, stale revision, double-click/replay, immutable source/costs, receipt and mobile paths passed.");
 } catch (error) {

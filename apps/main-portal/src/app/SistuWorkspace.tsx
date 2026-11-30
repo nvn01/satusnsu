@@ -26,7 +26,9 @@ import SistuOverview from "./SistuOverview";
 import { changeSubscopeFilter, scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
 import { SubscopeContext } from "./SistuSubscopes";
 import { WorkspaceHeading, WorkspaceRegister } from "./WorkspaceLayout";
-import { SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
+import { SistuActiveFilters, SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
+import { registerPagination } from "../lib/sistu-register";
+import { SistuPager, useSistuRegisterFocus } from "./SistuRegisterNavigation";
 
 const moduleDescriptions: Record<string, string> = {
   documents: "Temukan berkas, buka riwayat, atau tambahkan versi.",
@@ -40,7 +42,9 @@ const moduleDescriptions: Record<string, string> = {
 export function SourceReference({ value }: { value: string }) {
   const url = value.match(/https:\/\/[^\s]+/)?.[0];
   const href = url ? sourceHref(url) : undefined;
-  return href ? <><a href={href} target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>{value !== url && <span className={styles.note}> · {value.replace(url!, "").trim()}</span>}</> : <>{value || "Belum tercatat"}</>;
+  const summary = value.replace(url || /$^/, "").replace(/\b(?:SHA(?:-?256)?|checksum)\s*[:=]?\s*[0-9a-f]{64}\b/gi, "").replace(/\b[0-9a-f]{64}\b/gi, "").replace(/^[\s;·|:-]+|[\s;·|:-]+$/g, "").trim();
+  const technical = Boolean(href) || /\b[0-9a-f]{64}\b/i.test(value);
+  return technical ? <div className={styles.sourceReference}>{summary && <span>{summary}</span>}{href && <a href={href} target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>}{value !== url && <details><summary>Rincian sumber</summary><p>{value}</p></details>}</div> : <>{value || "Belum tercatat"}</>;
 }
 function State({ value }: { value: string }) { return <span className={styles.tag} data-state={value}>{stateLabels[value] ?? value}</span>; }
 function Schedules({ asset }: { asset: LabAsset }) { const schedules = assetSchedules(asset); return schedules.length ? <>{schedules.map(c => <span key={c.id} style={{ display: "block", marginBottom: 5 }}>{c.function && <small>{c.function}</small>}{calibrationDue(c)}{duePrecision(c) === "year" && <small>Tahun saja</small>}</span>)}</> : <>{asset.sourceScheduleText || "Belum tercatat"}</>; }
@@ -84,9 +88,10 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const filter: SistuFilter = { q: params.get("q") || "", state: params.get("state") || "", field: params.get("field") || "", kind: params.get("kind") || "", due: params.get("due") || "" };
   const assets = filterAssets(catalog.data?.assets ?? [], filter);
   const documents = filterDocuments(catalog.data?.documents ?? [], filter);
-  const page = Math.max(1, Number.parseInt(params.get("p") || "1", 10) || 1);
   const total = module === "equipment" ? assets.length : documents.length;
-  const pages = Math.max(1, Math.ceil(total / 20));
+  const { page } = registerPagination(params.get("p") || "1", total);
+  const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
+  function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }
   const fields = [...new Set([...(catalog.data?.assets.flatMap(a => a.fields) ?? []), ...(catalog.data?.documents.flatMap(d => d.fields) ?? [])])].sort();
   const base = "/sistu/" + module;
   function navigate(patch: Record<string, string>, target = base) {
@@ -140,10 +145,12 @@ function SistuWorkspaceBody({ module }: { module: string }) {
           description="Kondisi tercatat dan jadwal kalibrasi per alat."
           actions={<><button className={styles.button} disabled={downloading} onClick={() => download("assets")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "asset" })}><Plus size={15} aria-hidden="true" />Tambah alat</button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />}>
+        <div ref={registerRef} className={styles.registerAnchor}>
+        <SistuPager page={page} total={total} position="top" onChange={changePage} />
         {assets.length ? <table className={`${styles.table} ${styles.inventoryTable}`}><thead><tr><th scope="col">Alat &amp; identitas</th><th scope="col">Lokasi / lingkup</th><th scope="col">Kalibrasi berikutnya</th><th scope="col">Kondisi / rekaman</th><th scope="col">Aksi</th></tr></thead><tbody>{assets.slice((page - 1) * 20, page * 20).map(a => <tr key={a.id}><td><strong>{a.name}</strong><small>{[a.manufacturer, a.model].filter(Boolean).join(" · ")}</small><small>{a.serial ? "SN " + a.serial : "Serial belum tercatat"}</small></td><td data-label="Lokasi / lingkup"><span>{a.location || "Lokasi belum tercatat"}<small>{a.fields.join(" · ") || "Lingkup belum tercatat"}</small></span></td><td data-label="Kalibrasi berikutnya"><span><Schedules asset={a} />{assetSchedules(a).length > 0 && <Link href={destination("equipment", { ...filter, p: String(page), asset: a.id, tab: "calibration" })}>Lihat kalibrasi →</Link>}</span></td><td data-label="Kondisi / rekaman"><span>{conditionLabels[a.condition] || "Belum tercatat"}<small><State value={a.state} /></small></span></td><td><div className={styles.rowActions}><Link href={destination("equipment", { ...filter, p: String(page), asset: a.id })}>Rincian</Link>{canEdit && <button className={styles.quiet} onClick={() => setForm({ type: "asset", asset: a })}>Edit</button>}</div></td></tr>)}</tbody></table> : <Empty title="Belum ada alat pada cakupan ini" text="Coba filter lain atau tambahkan rekaman dari sumber laboratorium." />}
-        <Pagination page={page} pages={pages} onChange={p => navigate({ p: String(p) })} />
+        <SistuPager page={page} total={total} onChange={changePage} />
         <footer><SistuInfo label="Sumber dan cara membaca"><p>Draf memerlukan tinjauan pemilik sumber. Kondisi alat, status pencatatan dan jadwal ditampilkan terpisah. Tahun saja tetap bertahun; “–” tidak berarti nol. Catatan kalibrasi terakhir per fungsi berarti yang paling akhir dicatat, dengan seluruh riwayat pada rincian.</p></SistuInfo></footer>
-        </WorkspaceRegister>
+        </div></WorkspaceRegister>
       </>)}
       {module === "documents" && !selectedDocument && <div className={styles.documentBar}>
         <nav className={styles.workTabs} aria-label="Bagian Dokumen">
@@ -158,6 +165,8 @@ function SistuWorkspaceBody({ module }: { module: string }) {
         <WorkspaceRegister title="Katalog dokumen" count={total}
           actions={<><button className={styles.button} disabled={downloading} onClick={() => download("documents")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "document" })}><Plus size={16} aria-hidden="true" />Tambah dokumen</button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} onChange={patch => navigate({ ...patch, p: "" })} />}>
+        <div ref={registerRef} className={styles.registerAnchor}>
+        <SistuPager page={page} total={total} position="top" onChange={changePage} />
         {documents.length ? <table className={`${styles.table} ${styles.documentTable}`}>
           <thead><tr><th scope="col">Nama berkas</th><th scope="col">Jenis &amp; status</th><th scope="col">Bukti tersedia</th><th scope="col">Aksi</th></tr></thead>
           <tbody>{documents.slice((page - 1) * 20, page * 20).map(d => {
@@ -176,9 +185,9 @@ function SistuWorkspaceBody({ module }: { module: string }) {
             </tr>;
           })}</tbody>
         </table> : <Empty title="Belum ada dokumen pada cakupan ini" text="Ubah pencarian, jelajahi folder asal, atau unggah berkas pendukung." />}
-        <Pagination page={page} pages={pages} onChange={p => navigate({ p: String(p) })} />
+        <SistuPager page={page} total={total} onChange={changePage} />
         <footer><p className={styles.sourceNote}>Versi sumber dan urutan penyimpanan dibedakan. “Dicatat” menunjukkan rekaman telah dilengkapi; pengesahan teknis tetap mengikuti bukti dan kewenangan yang berlaku.</p></footer>
-        </WorkspaceRegister>
+        </div></WorkspaceRegister>
       </>)}
       {form && selectedLab?.canEdit && <SistuEditor key={pathname + ":" + lab + ":" + form.type + ":" + (form.asset?.id || form.document?.id || "new")} form={form} lab={selectedLab} documents={catalog.data.documents} onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={saved} />}
     </>}
@@ -186,7 +195,6 @@ function SistuWorkspaceBody({ module }: { module: string }) {
 }
 
 function Empty({ title, text }: { title: string; text: string }) { return <div className={styles.empty}><strong>{title}</strong><p>{text}</p></div>; }
-function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) { return pages > 1 || page > 1 ? <nav className={styles.pagination} aria-label="Halaman daftar Sistu"><button className={styles.button} disabled={page <= 1} onClick={() => onChange(page - 1)}>Sebelumnya</button><span>Halaman {page} / {pages}</span><button className={styles.button} disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</button></nav> : null; }
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {
   const [query, setQuery] = useState(filter.q);
   return <form className={styles.registerFilters} onSubmit={event => { event.preventDefault(); onChange({ q: query.trim() }); }}>
@@ -198,7 +206,7 @@ function Filters({ filter, fields, equipment = false, onChange }: { filter: Sist
       {fields.length > 0 && <label>Lingkup tercatat<select value={filter.field} onChange={event => onChange({ field: event.target.value })}><option value="">Semua lingkup</option>{fields.map(field => <option key={field}>{field}</option>)}</select></label>}
       {equipment ? <label>Ketelitian jadwal<select value={filter.due} onChange={event => onChange({ due: event.target.value })}><option value="">Semua jadwal</option><option value="exact">Tanggal lengkap</option><option value="year">Tahun saja</option><option value="unknown">Tanpa tanggal/tahun</option></select></label> : <label>Jenis dokumen<select value={filter.kind} onChange={event => onChange({ kind: event.target.value })}><option value="">Semua jenis</option>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
     </SistuFilterDetails>
-    {Object.values(filter).some(Boolean) && <button className={styles.quiet} type="button" onClick={() => onChange({ q: "", state: "", field: "", due: "", kind: "" })}>Reset filter</button>}
+    <SistuActiveFilters values={[filter.q && `Pencarian: ${filter.q}`, filter.state && `Status: ${stateLabels[filter.state] || filter.state}`, filter.field && `Lingkup: ${filter.field}`, filter.due && `Jadwal: ${filter.due === "exact" ? "Tanggal lengkap" : filter.due === "year" ? "Tahun saja" : "Tanpa tanggal/tahun"}`, filter.kind && `Jenis: ${documentKinds[filter.kind] || filter.kind}`]} onReset={() => onChange({ q: "", state: "", field: "", due: "", kind: "" })} />
   </form>;
 }
 
@@ -212,7 +220,7 @@ function EquipmentDetail({ detail, assetLinksEnabled, initialTab, back, document
   function printLabel() { document.body.classList.add("sistu-print-label"); window.print(); document.body.classList.remove("sistu-print-label"); }
   return <><Link className={styles.back} href={back}>← Kembali ke daftar alat</Link><div className={styles.detailHeading}><div><h2>{a.name}</h2><p>{[a.manufacturer, a.model, a.serial && "SN " + a.serial].filter(Boolean).join(" · ")}</p><p><State value={a.state} /></p></div>{detail.canEdit && <div className={styles.actions}><button className={styles.button} onClick={onEdit}>Edit identitas</button>{a.state !== "ARCHIVED" && <button className={styles.primary} onClick={onCalibration}>Catat kalibrasi</button>}</div>}</div><div className={styles.tabs} role="tablist" aria-label="Rincian alat">{assetTabs.map(([key, label], index) => <button key={key} role="tab" id={"asset-tab-" + key} tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} aria-controls={"asset-panel-" + key} onKeyDown={event => { if (moveTab(event.key, index)) event.preventDefault(); }} onClick={() => setTab(key)}>{label}</button>)}</div>
     <section className={styles.section} role="tabpanel" id="asset-panel-identity" aria-labelledby="asset-tab-identity" hidden={tab !== "identity"}><Facts entries={[["Kode alat", a.assetCode], ["Kategori", a.category], ["Pabrikan / model", [a.manufacturer, a.model].filter(Boolean).join(" · ")], ["Nomor seri", a.serial], ["Lingkup", a.fields.join(" · ")], ["Lokasi", a.location], ["Rentang pengukuran", a.range], ["Satuan", a.unit], ["Kondisi tercatat", conditionLabels[a.condition] || "Belum tercatat"], ["Status rekaman", stateLabels[a.state]], ["Catatan", a.notes]]} /><div className={styles.source}><h4>Sumber identitas</h4><SourceReference value={a.source} /></div></section>
-    <section className={styles.section} role="tabpanel" id="asset-panel-calibration" aria-labelledby="asset-tab-calibration" hidden={tab !== "calibration"}><div className={styles.sectionHead}><h3>Catatan kalibrasi</h3></div>{detail.calibrations.length ? detail.calibrations.map(c => <article className={styles.record} key={c.id}><h4>{c.function ? c.function + " · " : ""}{c.certificate || "Nomor sertifikat belum tercatat"}<span className={styles.note}>Dicatat {sistuDate(c.recordedAt)}</span></h4><Facts entries={[...(assetLinksEnabled ? [["Jenis pelaksanaan", calibrationTypes[c.calibrationType || "UNKNOWN"]] as [string, string]] : []), ["Tanggal / tahun kalibrasi", sistuDate(c.calibratedAt, c.calibratedYear)], ["Jadwal berikutnya", calibrationDue(c)], ["Penyedia", c.provider], ["Hasil yang dilaporkan", c.result], ["Keterangan jadwal sumber", c.dueText], ["Catatan", c.notes]]} /><p className={styles.source}><SourceReference value={c.source} /></p></article>) : <Empty title="Belum ada catatan kalibrasi" text="Catat tanggal atau tahun yang diketahui, nomor sertifikat, dan sumbernya." />}<p className={styles.sourceNote}>Koreksi dicatat sebagai catatan baru. Rekaman sebelumnya tetap tersedia; tanggal dan hasil tidak disimpulkan dari tahun atau nama berkas.</p>
+    <section className={styles.section} role="tabpanel" id="asset-panel-calibration" aria-labelledby="asset-tab-calibration" hidden={tab !== "calibration"}><div className={styles.sectionHead}><h3>Catatan kalibrasi</h3></div>{detail.calibrations.length ? detail.calibrations.map(c => <article className={styles.record} key={c.id}><h4>{c.function ? c.function + " · " : ""}{c.certificate || "Nomor sertifikat belum tercatat"}<span className={styles.note}>Dicatat {sistuDate(c.recordedAt)}</span></h4><Facts entries={[...(assetLinksEnabled ? [["Jenis pelaksanaan", calibrationTypes[c.calibrationType || "UNKNOWN"]] as [string, string]] : []), ["Tanggal / tahun kalibrasi", sistuDate(c.calibratedAt, c.calibratedYear)], ["Jadwal berikutnya", calibrationDue(c)], ["Penyedia", c.provider], ["Hasil yang dilaporkan", c.result], ["Keterangan jadwal sumber", c.dueText], ["Catatan", c.notes]]} /><div className={styles.source}><SourceReference value={c.source} /></div></article>) : <Empty title="Belum ada catatan kalibrasi" text="Catat tanggal atau tahun yang diketahui, nomor sertifikat, dan sumbernya." />}<p className={styles.sourceNote}>Koreksi dicatat sebagai catatan baru. Rekaman sebelumnya tetap tersedia; tanggal dan hasil tidak disimpulkan dari tahun atau nama berkas.</p>
       {assetLinksEnabled && <section className={styles.source} aria-label="Rencana rekalibrasi terkait"><h3>Rencana rekalibrasi terkait</h3>
         {relatedPlans.length ? <ul className={styles.reviewList}>{relatedPlans.map(plan => <li key={plan.id}><div><strong><Link href={planHref(plan.id)}>{plan.data.name}</Link></strong><p>{schedulePeriod({ ...plan.data, month: plan.data.recalibration?.month })} · {externalCalibrationStageLabel(plan.data.externalCalibration?.stage)}</p><p>Total aktual: {scheduleCost(plan.externalTotals?.actual ?? null)} · satu biaya pada rencana</p><p>Biaya sumber: {scheduleCost(plan.data.costRupiah)} · {maintenanceCostKinds[plan.data.costKind] || plan.data.costKind}</p>{plan.data.recalibration?.members?.some(member => member.assetId === a.id) && <p>Baris sumber terkait: {plan.data.recalibration.members.filter(member => member.assetId === a.id).map(member => member.name).join("; ")}</p>}<p>Versi {plan.revision} · {plan.data.source || "Sumber belum tercatat"}</p></div></li>)}</ul> : <p>Belum ada rencana rekalibrasi yang ditautkan ke alat ini.</p>}
         <p className={styles.note}>Tautan rencana menunjukkan jadwal yang tersimpan. Bukti pelaksanaan tetap pada catatan kalibrasi di atas.</p>

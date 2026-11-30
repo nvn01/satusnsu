@@ -19,6 +19,9 @@ import { externalCalibrationStageLabel, type WorkflowEvidence } from "../lib/sis
 import styles from "./sistu.module.css";
 import { WorkspaceRegister } from "./WorkspaceLayout";
 import layout from "./workspace-layout.module.css";
+import { SistuActiveFilters, SistuSearch } from "./SistuRegisterFilters";
+import { registerPagination } from "../lib/sistu-register";
+import { SistuPager, useSistuRegisterFocus } from "./SistuRegisterNavigation";
 
 type List = { items: MaintenanceRecord[]; assets: LabAsset[]; notes: string[] };
 type Preview = { items: MaintenanceCandidate[]; checksum: string; counts: Record<string, number>; excludedRows: number; notes: string[] };
@@ -50,11 +53,17 @@ function recordedCost(data: MaintenanceData) {
 export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabled = false }: { lab: string; calendarEnabled: boolean; assetLinksEnabled?: boolean }) {
   const params = useSearchParams(), router = useRouter(), pathname = usePathname();
   const selectedPlan = params.get("plan") || "";
-  const [chosenKind, setKind] = useState(params.get("kind") === "RECALIBRATION_PLAN" || selectedPlan ? "RECALIBRATION_PLAN" : "MAINTENANCE"), [year, setYear] = useState("0"), [q, setQ] = useState(""), [refresh, setRefresh] = useState(0), [notice, setNotice] = useState("");
-  const kind = selectedPlan ? "RECALIBRATION_PLAN" : chosenKind;
+  const [refresh, setRefresh] = useState(0), [notice, setNotice] = useState("");
+  const kind = selectedPlan || params.get("kind") === "RECALIBRATION_PLAN" ? "RECALIBRATION_PLAN" : "MAINTENANCE";
+  const year = params.get("year") || "0", q = params.get("q") || "";
   const [editor, setEditor] = useState<MaintenanceRecord | "new" | null>(null), [importing, setImporting] = useState(false), [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
   const [completionFor, setCompletionFor] = useState("");
   const { data, error } = useSistuRequest<List>(lab ? "/api/sistu/maintenance?" + new URLSearchParams({ lab, kind, year: selectedPlan ? "0" : year, q: selectedPlan ? "" : q }) : null, refresh);
+  const { page } = registerPagination(params.get("p") || "1", data?.items.length || 0);
+  const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(data) && !selectedPlan, JSON.stringify([lab, kind, year, q, selectedPlan]));
+  function navigateRegister(patch: Record<string, string>) { const query = new URLSearchParams(params); Object.entries(patch).forEach(([key, value]) => value ? query.set(key, value) : query.delete(key)); router.replace(pathname + "?" + query, { scroll: false }); }
+  function navigatePage(next: number) { navigateRegister({ p: next > 1 ? String(next) : "" }); }
+  function changePage(next: number) { requestPageFocus(next); navigatePage(next); }
   const requestedRecord = selectedPlan ? data?.items.find(item => item.id === selectedPlan) : undefined;
   const currentEditor = editor || requestedRecord;
   const years = [...new Set((data?.items || []).map(r => r.data.year).filter(Boolean))].sort((a, b) => b - a);
@@ -67,31 +76,34 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
   async function download() { setExporting(true); setExportError(""); try { await sistuDownload("/api/sistu/maintenance/export?" + new URLSearchParams({ lab, kind, year, q }), "pemeliharaan-rekalibrasi-sistu.xlsx"); } catch (e) { setExportError(e instanceof Error ? e.message : "Ekspor gagal."); } finally { setExporting(false); } }
   return <section className={styles.page} aria-label="Pemeliharaan dan rencana rekalibrasi">
     <div className={`${layout.segmented} ${styles.registerModes}`} role="group" aria-label="Jenis rekaman peralatan">
-      {[["MAINTENANCE", "Pemeliharaan"], ["RECALIBRATION_PLAN", "Rencana rekalibrasi"]].map(([value, label]) => <button type="button" className={styles.button} key={value} aria-pressed={kind === value} onClick={() => { setKind(value); setYear("0"); closeEditor(); }}>{label}</button>)}
+      {[["MAINTENANCE", "Pemeliharaan"], ["RECALIBRATION_PLAN", "Rencana rekalibrasi"]].map(([value, label]) => <button type="button" className={styles.button} key={value} aria-pressed={kind === value} onClick={() => { setEditor(null); setCompletionFor(""); navigateRegister({ kind: value, year: "", p: "", plan: "" }); }}>{label}</button>)}
     </div>
     <WorkspaceRegister title={kind === "MAINTENANCE" ? "Rekaman pemeliharaan" : "Rencana rekalibrasi"} count={data?.items.length}
       description="Jadwal, status, dan biaya sebagaimana tercantum pada sumber laboratorium."
       actions={<><button className={styles.button} disabled={exporting} onClick={download}><Download size={15} aria-hidden="true" />{exporting ? "Menyiapkan…" : "Unduh Excel"}</button><button className={styles.button} onClick={() => setImporting(true)}><Upload size={15} aria-hidden="true" />Impor dan review</button><button className={styles.primary} onClick={() => setEditor("new")}><Plus size={15} aria-hidden="true" />Tambah rekaman</button></>}
-      filters={<div className={styles.registerFilters}>
-        <label className={styles.liveSearch}>Cari rekaman<input type="search" value={q} onChange={event => setQ(event.target.value)} maxLength={200} placeholder="Nama, sumber, atau catatan" /></label>
-        <label>Tahun sumber<select value={year} onChange={event => setYear(event.target.value)}><option value="0">Semua tahun</option>{[...new Set([...years, ...(year === "0" ? [] : [Number(year)])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-      </div>}>
+      filters={<form className={styles.registerFilters} onSubmit={event => { event.preventDefault(); navigateRegister({ q: String(new FormData(event.currentTarget).get("q") || "").trim(), p: "" }); }}>
+        <SistuSearch label="Cari rekaman"><input key={q} name="q" type="search" defaultValue={q} maxLength={200} placeholder="Nama, sumber, atau catatan" /></SistuSearch>
+        <label>Tahun sumber<select value={year} onChange={event => navigateRegister({ year: event.target.value === "0" ? "" : event.target.value, p: "" })}><option value="0">Semua tahun</option>{[...new Set([...years, ...(year === "0" ? [] : [Number(year)])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <SistuActiveFilters values={[q && `Pencarian: ${q}`, year !== "0" && `Tahun: ${year}`]} onReset={() => navigateRegister({ q: "", year: "", p: "" })} />
+      </form>}>
     {notice && <p className={styles.notice} role="status">{notice}</p>}{(error || exportError) && <p className={styles.error} role="alert">{error || exportError}</p>}
     {!data && !error && <p role="status">Memuat register…</p>}
     {data && selectedPlan && !requestedRecord && <p role="alert" className={styles.error}>Rencana pada tautan ini tidak tersedia di laboratorium yang dipilih.</p>}
-    {data && <>
+    {data && <div ref={registerRef} className={styles.registerAnchor}>
+      <SistuPager page={page} total={data.items.length} position="top" label="Halaman pemeliharaan dan rekalibrasi" onChange={changePage} />
       {data.items.length ? <table className={`${styles.table} ${styles.maintenanceRegister}`}>
         <thead><tr><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">{kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}</th><th scope="col">Status</th><th scope="col">Biaya tercatat</th><th scope="col">Aksi</th></tr></thead>
-        <tbody>{data.items.map(item => <tr key={item.id}>
-          <td><strong>{item.data.name}</strong>{item.data.recalibration?.members?.length ? <small>{item.data.recalibration.members.length} baris alat</small> : item.data.manufacturer && <small>{item.data.manufacturer}</small>}{assetLinksEnabled && kind === "RECALIBRATION_PLAN" && <small>{recalibrationLinkCoverage(item.data).linked} dari {recalibrationLinkCoverage(item.data).total} baris sumber ditautkan ke inventaris</small>}</td>
+        <tbody>{data.items.slice((page - 1) * 20, page * 20).map(item => <tr key={item.id}>
+          <td><strong>{item.data.name}</strong>{item.data.recalibration?.members?.length ? <small>{item.data.recalibration.members.length} baris alat</small> : <>{item.data.manufacturer && <small>{item.data.manufacturer}</small>}{item.data.recalibration?.serial && <small>SN sumber {item.data.recalibration.serial}</small>}</>}{assetLinksEnabled && kind === "RECALIBRATION_PLAN" && <small>{recalibrationLinkCoverage(item.data).linked} dari {recalibrationLinkCoverage(item.data).total} baris sumber ditautkan ke inventaris</small>}</td>
           <td data-label={kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}>{maintenancePeriod(item.data)}</td>
           <td data-label="Status">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? externalCalibrationStageLabel(item.data.externalCalibration?.stage) : maintenanceStatus(item.data)}</td>
           <td data-label="Biaya tercatat">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? <>{scheduleCost(item.externalTotals?.actual ?? null)}<small>Total aktual kalibrasi dan pengiriman</small><small>Biaya sumber: {recordedCost(item.data)} · {maintenanceCostKinds[item.data.costKind]}</small></> : <>{recordedCost(item.data)}<small>{maintenanceCostKinds[item.data.costKind]}</small></>}</td>
           <td><button type="button" className={styles.button} onClick={() => setEditor(item)}>Rincian</button></td>
         </tr>)}</tbody>
       </table> : <p className={styles.empty}>Belum ada rekaman pada pilihan ini. Sumber tersimpan dapat diperiksa lewat Impor dan review.</p>}
+      <SistuPager page={page} total={data.items.length} label="Halaman pemeliharaan dan rekalibrasi" onChange={changePage} />
       {data.notes.length > 0 && <footer>{data.notes.map(note => <p className={styles.note} key={note}>{note}</p>)}</footer>}
-    </>}
+    </div>}
     </WorkspaceRegister>
     {currentEditor && (currentEditor !== "new" && assetLinksEnabled && (currentEditor.completion || completionFor === currentEditor.id) ? <SistuCompleteCalibration key={currentEditor.id + ":" + currentEditor.revision} item={currentEditor} assets={data?.assets || []} onClose={closeEditor} onBack={() => setCompletionFor("")} onReload={() => { setEditor(null); setCompletionFor(""); setRefresh(value => value + 1); }} onCompleted={completion => {
       setEditor({ ...currentEditor, completion }); setNotice("Rencana selesai dan catatan kalibrasi aktual tersimpan."); setRefresh(value => value + 1);

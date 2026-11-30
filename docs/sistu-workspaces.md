@@ -54,6 +54,10 @@ For directors/deputy, order-derived requests/certificates/durations move to Serv
 
 ## Existing workspace modules
 
+Registers show an item range and page controls above and below multi-page results. A pager action moves keyboard focus to the register heading after the requested page is loaded; opening a list or returning through browser history does not request this focus. Equipment, document, personnel, quality, capability and source registers retain their own page sizes and existing filter/export semantics. Maintenance and recalibration use twenty-row client pages over the complete filtered result; their kind, year, search and page are retained in the URL. Opening or closing a plan preserves that list context.
+
+Inventory identity reviews display the selected immutable work version, defaulting to the latest. The original source rows remain in a separately labelled disclosure and in the version picker/history. Every pinned SOURCE proof is identified by its document title and version: proof ordering never determines which file staff should inspect. Choosing an older version does not enable editing that historical version.
+
 Sistu shares the main portal, account and laboratory memberships. It is not a separate application. The modules are Overview, Personnel, Equipment, Environment, Capabilities & Methods, Quality Actions, and Documents. Equipment contains Inventory and Insitu. Capabilities & Methods contains Methods, Assurance results, CMC submissions, and KAN scope. The existing CMC route remains compatible; the same CMC records/editor/history are embedded in the laboratory workspace. Service feedback remains separate.
 
 ## Audience and access

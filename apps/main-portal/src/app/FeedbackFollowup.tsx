@@ -154,7 +154,7 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
       </>}
     </>}
     {selected && <div className={styles.detail}>
-      {!editing && <Link className={styles.back} href={`/services/feedback-followup?${feedbackQuery(initial, scope, { feedback: "", explore: "register" })}`}>← Kembali ke daftar masukan</Link>}
+      {!editing && <Link className={styles.back} style={user?.profile === "lab" ? { display: "flex", width: "fit-content", alignItems: "center", minHeight: 40, marginBottom: 12 } : undefined} href={`/services/feedback-followup?${feedbackQuery(initial, scope, { feedback: "", explore: "register" })}`}>← Kembali ke daftar masukan</Link>}
       {detailError ? <p role="alert" className={styles.error}>{detailError}<button onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p> : !detail ? <p role="status">Memuat rincian…</p> : <>
         <span className={styles.eyebrow}>{detail.item.lab} · Survei {detail.item.year}</span><h3 ref={heading} tabIndex={-1}>Masukan pelanggan</h3><blockquote className={styles.sourceComment}>{detail.item.comment}</blockquote>
         <p className={styles.note}>Tanggal survei {cmcDate(detail.item.date)} · Order {detail.item.order} · Registrasi {detail.item.registration}</p>

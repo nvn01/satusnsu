@@ -158,6 +158,32 @@ jobs:
           API_INTERNAL_URL: ${{ inputs.verify_only && 'http://127.0.0.1:8080' || 'http://localhost:8080' }}
         run: npm run build
 
+      - name: Package compiled portal for read-only visual review
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        env:
+          REVIEW_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          preview="$RUNNER_TEMP/sistu-compiled-preview"
+          mkdir -p "$preview/.next"
+          cp -a .next/standalone/. "$preview/"
+          cp -a .next/static "$preview/.next/static"
+          cp -a public "$preview/public"
+          test ! -f "$preview/.env"
+          test ! -f "$preview/.env.local"
+          printf '{"source":"%s","build":"github-actions","api":"http://127.0.0.1:8080"}\n' "$REVIEW_SOURCE_SHA" > "$preview/compiled-preview.json"
+          tar -czf "$RUNNER_TEMP/sistu-compiled-preview.tgz" -C "$preview" .
+
+      - name: Save compiled portal for read-only visual review
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-compiled-preview-${{ github.sha }}
+          path: ${{ runner.temp }}/sistu-compiled-preview.tgz
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Verify recalibration calendar in the compiled portal
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
@@ -214,6 +240,20 @@ jobs:
         with:
           name: sistu-completion-screenshots
           path: apps/main-portal/sistu-completion-browser-evidence/
+          if-no-files-found: error
+
+      - name: Verify Sistu register navigation and immutable review sources
+        id: sistu_register_browser
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: node tests/sistu-register.browser.mjs
+
+      - name: Save Sistu register browser evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal' && steps.sistu_register_browser.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-register-screenshots
+          path: apps/main-portal/sistu-register-browser-evidence/
           if-no-files-found: error
 
       - name: Verify service subscope filters in the compiled portal

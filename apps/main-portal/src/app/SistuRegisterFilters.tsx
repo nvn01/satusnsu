@@ -15,3 +15,9 @@ export function SistuFilterDetails({ children, open = false }: { children: React
     <div className={styles.advancedFields}>{children}</div>
   </details>;
 }
+
+export function SistuActiveFilters({ values, onReset, disabled }: { values: (string | false | null | undefined)[]; onReset: () => void; disabled?: boolean }) {
+  const applied = values.filter(Boolean);
+  if (!applied.length) return null;
+  return <div className={styles.activeFilters} aria-label="Filter aktif"><span>{applied.join(" · ")}</span><button type="button" className={styles.quiet} onClick={onReset} disabled={disabled}>Reset filter</button></div>;
+}

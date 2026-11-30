@@ -67,7 +67,7 @@ export default function SistuDocumentFolders({ lab, documents }: { lab: string; 
   const results = rows.filter(row => (!folder || row.folder === folder) && [row.file.name, row.path].join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase()))
     .sort((a, b) => a.path.localeCompare(b.path, "id", { numeric: true }) || a.file.name.localeCompare(b.file.name, "id", { numeric: true }));
   const { page } = registerPagination(params.get("p") || "1", results.length);
-  const registerFocus = useSistuRegisterFocus(page, Boolean(files), JSON.stringify([lab, query, folder, sourceId]));
+  const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(files), JSON.stringify([lab, query, folder, sourceId]));
   function href(patch: Record<string, string>) {
     const next = new URLSearchParams(base);
     for (const key of ["q", "folder", "source", "p"]) {
@@ -99,8 +99,8 @@ export default function SistuDocumentFolders({ lab, documents }: { lab: string; 
     {catalogue.error ? <p role="alert" className={styles.error}>{catalogue.error}</p> :
       !catalogue.data || sources.length > 0 && !files ? <p role="status">Memuat indeks folder…</p> :
       !sources.length ? <p className={styles.empty}>Indeks sumber belum tersedia untuk lab ini. Berkas yang sudah disimpan bisa dicari di <Link href={"/sistu/documents?" + new URLSearchParams({ lab })}>katalog dokumen</Link>.</p> :
-      !results.length ? <p className={styles.empty}>Belum ada berkas yang cocok di indeks ini.</p> : <div ref={registerFocus.anchor} className={styles.registerAnchor}>
-        <SistuPager page={page} total={results.length} position="top" label="Halaman folder sumber" pageHref={page => href({ p: String(page) })} onChange={registerFocus.requestPageFocus} />
+      !results.length ? <p className={styles.empty}>Belum ada berkas yang cocok di indeks ini.</p> : <div ref={registerRef} className={styles.registerAnchor}>
+        <SistuPager page={page} total={results.length} position="top" label="Halaman folder sumber" pageHref={page => href({ p: String(page) })} onChange={requestPageFocus} />
         <table className={`${styles.table} ${styles.folderTable}`}><thead><tr><th scope="col">Berkas &amp; folder asal</th><th scope="col">Salinan di Sistu</th><th scope="col">Aksi</th></tr></thead>
           <tbody>{results.slice((page - 1) * 20, page * 20).map(({ file, path }) => <tr key={file.id}>
             <td><strong>{file.name}</strong><small className={styles.folderCrumb}><FolderOpen size={14} aria-hidden="true" />{path || "Folder asal belum tercatat"}</small></td>
@@ -108,7 +108,7 @@ export default function SistuDocumentFolders({ lab, documents }: { lab: string; 
             <td>{file.documentId && file.versionId ? <Link className={styles.folderOpen} href={href({ document: file.documentId, version: file.versionId })} aria-label={"Buka salinan " + file.name}>Buka salinan →</Link> : <span className={styles.note}>Belum ada salinan</span>}</td>
           </tr>)}</tbody>
         </table>
-        <SistuPager page={page} total={results.length} label="Halaman folder sumber" pageHref={page => href({ p: String(page) })} onChange={registerFocus.requestPageFocus} />
+        <SistuPager page={page} total={results.length} label="Halaman folder sumber" pageHref={page => href({ p: String(page) })} onChange={requestPageFocus} />
       </div>}
   </WorkspaceRegister>;
 }

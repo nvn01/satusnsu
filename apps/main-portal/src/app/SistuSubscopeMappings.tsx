@@ -16,8 +16,8 @@ export default function SistuSubscopeMappings({ lab, options, onSaved }: { lab: 
   const { data, error } = useSistuRequest<SubscopeMappings>("/api/sistu/subscopes/mappings?" + query, refresh);
   const items = data?.items || [];
   const { page: currentPage } = registerPagination(page, items.length);
-  const registerFocus = useSistuRegisterFocus(currentPage, Boolean(data), query.toString());
-  function changePage(next: number) { registerFocus.requestPageFocus(next); setPage(next); }
+  const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(currentPage, Boolean(data), query.toString());
+  function changePage(next: number) { requestPageFocus(next); setPage(next); }
   function title(codes: string[], measurement = false) {
     return codes.map(code => measurement ? options.flatMap(o => o.measurements).find(o => o.code === code)?.name || code : options.find(o => o.laboratoryId === lab && o.code === code)?.name || code).join(" · ");
   }
@@ -32,7 +32,7 @@ export default function SistuSubscopeMappings({ lab, options, onSaved }: { lab: 
       <label>Cari sumber<input name="q" type="search" defaultValue={q} maxLength={200} placeholder="Nama atau kode sumber" /></label><button className={styles.button}>Cari</button>
       <SistuActiveFilters values={[q && `Pencarian: ${q}`, state && `Status: ${mappingStates[state] || state}`]} onReset={() => { setQ(""); setState(""); setPage(1); }} />
     </div></form>
-    {error ? <p role="alert" className={styles.error}>{error}</p> : !data ? <p role="status">Memuat identitas sumber…</p> : <div ref={registerFocus.anchor} className={styles.registerAnchor}>
+    {error ? <p role="alert" className={styles.error}>{error}</p> : !data ? <p role="status">Memuat identitas sumber…</p> : <div ref={registerRef} className={styles.registerAnchor}>
       <p className={styles.note}>{items.length} dari {data.total} identitas ditampilkan. Pencarian diterapkan sebelum batas hasil; persempit kata kunci untuk menemukan sumber lain.</p>
       <SistuPager page={currentPage} total={items.length} position="top" label="Halaman pemetaan sumber" onChange={changePage} />
       <p className={styles.tableScrollHint}>Geser tabel ke kanan untuk melihat status dan aksi pemetaan.</p>

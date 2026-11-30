@@ -60,10 +60,10 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
   const [completionFor, setCompletionFor] = useState("");
   const { data, error } = useSistuRequest<List>(lab ? "/api/sistu/maintenance?" + new URLSearchParams({ lab, kind, year: selectedPlan ? "0" : year, q: selectedPlan ? "" : q }) : null, refresh);
   const { page } = registerPagination(params.get("p") || "1", data?.items.length || 0);
-  const registerFocus = useSistuRegisterFocus(page, Boolean(data) && !selectedPlan, JSON.stringify([lab, kind, year, q, selectedPlan]));
+  const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(data) && !selectedPlan, JSON.stringify([lab, kind, year, q, selectedPlan]));
   function navigateRegister(patch: Record<string, string>) { const query = new URLSearchParams(params); Object.entries(patch).forEach(([key, value]) => value ? query.set(key, value) : query.delete(key)); router.replace(pathname + "?" + query, { scroll: false }); }
   function navigatePage(next: number) { navigateRegister({ p: next > 1 ? String(next) : "" }); }
-  function changePage(next: number) { registerFocus.requestPageFocus(next); navigatePage(next); }
+  function changePage(next: number) { requestPageFocus(next); navigatePage(next); }
   const requestedRecord = selectedPlan ? data?.items.find(item => item.id === selectedPlan) : undefined;
   const currentEditor = editor || requestedRecord;
   const years = [...new Set((data?.items || []).map(r => r.data.year).filter(Boolean))].sort((a, b) => b - a);
@@ -89,7 +89,7 @@ export default function SistuMaintenance({ lab, calendarEnabled, assetLinksEnabl
     {notice && <p className={styles.notice} role="status">{notice}</p>}{(error || exportError) && <p className={styles.error} role="alert">{error || exportError}</p>}
     {!data && !error && <p role="status">Memuat register…</p>}
     {data && selectedPlan && !requestedRecord && <p role="alert" className={styles.error}>Rencana pada tautan ini tidak tersedia di laboratorium yang dipilih.</p>}
-    {data && <div ref={registerFocus.anchor} className={styles.registerAnchor}>
+    {data && <div ref={registerRef} className={styles.registerAnchor}>
       <SistuPager page={page} total={data.items.length} position="top" label="Halaman pemeliharaan dan rekalibrasi" onChange={changePage} />
       {data.items.length ? <table className={`${styles.table} ${styles.maintenanceRegister}`}>
         <thead><tr><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">{kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}</th><th scope="col">Status</th><th scope="col">Biaya tercatat</th><th scope="col">Aksi</th></tr></thead>

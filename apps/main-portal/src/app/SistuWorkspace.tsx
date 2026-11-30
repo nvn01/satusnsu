@@ -90,8 +90,8 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const documents = filterDocuments(catalog.data?.documents ?? [], filter);
   const total = module === "equipment" ? assets.length : documents.length;
   const { page } = registerPagination(params.get("p") || "1", total);
-  const registerFocus = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
-  function changePage(next: number) { registerFocus.requestPageFocus(next); navigate({ p: String(next) }); }
+  const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
+  function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }
   const fields = [...new Set([...(catalog.data?.assets.flatMap(a => a.fields) ?? []), ...(catalog.data?.documents.flatMap(d => d.fields) ?? [])])].sort();
   const base = "/sistu/" + module;
   function navigate(patch: Record<string, string>, target = base) {
@@ -145,7 +145,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
           description="Kondisi tercatat dan jadwal kalibrasi per alat."
           actions={<><button className={styles.button} disabled={downloading} onClick={() => download("assets")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "asset" })}><Plus size={15} aria-hidden="true" />Tambah alat</button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />}>
-        <div ref={registerFocus.anchor} className={styles.registerAnchor}>
+        <div ref={registerRef} className={styles.registerAnchor}>
         <SistuPager page={page} total={total} position="top" onChange={changePage} />
         {assets.length ? <table className={`${styles.table} ${styles.inventoryTable}`}><thead><tr><th scope="col">Alat &amp; identitas</th><th scope="col">Lokasi / lingkup</th><th scope="col">Kalibrasi berikutnya</th><th scope="col">Kondisi / rekaman</th><th scope="col">Aksi</th></tr></thead><tbody>{assets.slice((page - 1) * 20, page * 20).map(a => <tr key={a.id}><td><strong>{a.name}</strong><small>{[a.manufacturer, a.model].filter(Boolean).join(" · ")}</small><small>{a.serial ? "SN " + a.serial : "Serial belum tercatat"}</small></td><td data-label="Lokasi / lingkup"><span>{a.location || "Lokasi belum tercatat"}<small>{a.fields.join(" · ") || "Lingkup belum tercatat"}</small></span></td><td data-label="Kalibrasi berikutnya"><span><Schedules asset={a} />{assetSchedules(a).length > 0 && <Link href={destination("equipment", { ...filter, p: String(page), asset: a.id, tab: "calibration" })}>Lihat kalibrasi →</Link>}</span></td><td data-label="Kondisi / rekaman"><span>{conditionLabels[a.condition] || "Belum tercatat"}<small><State value={a.state} /></small></span></td><td><div className={styles.rowActions}><Link href={destination("equipment", { ...filter, p: String(page), asset: a.id })}>Rincian</Link>{canEdit && <button className={styles.quiet} onClick={() => setForm({ type: "asset", asset: a })}>Edit</button>}</div></td></tr>)}</tbody></table> : <Empty title="Belum ada alat pada cakupan ini" text="Coba filter lain atau tambahkan rekaman dari sumber laboratorium." />}
         <SistuPager page={page} total={total} onChange={changePage} />
@@ -165,7 +165,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
         <WorkspaceRegister title="Katalog dokumen" count={total}
           actions={<><button className={styles.button} disabled={downloading} onClick={() => download("documents")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "document" })}><Plus size={16} aria-hidden="true" />Tambah dokumen</button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} onChange={patch => navigate({ ...patch, p: "" })} />}>
-        <div ref={registerFocus.anchor} className={styles.registerAnchor}>
+        <div ref={registerRef} className={styles.registerAnchor}>
         <SistuPager page={page} total={total} position="top" onChange={changePage} />
         {documents.length ? <table className={`${styles.table} ${styles.documentTable}`}>
           <thead><tr><th scope="col">Nama berkas</th><th scope="col">Jenis &amp; status</th><th scope="col">Bukti tersedia</th><th scope="col">Aksi</th></tr></thead>

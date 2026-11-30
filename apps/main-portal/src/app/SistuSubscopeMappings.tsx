@@ -11,7 +11,7 @@ import { registerPagination } from "../lib/sistu-register";
 import { SistuPager, useSistuRegisterFocus } from "./SistuRegisterNavigation";
 
 export default function SistuSubscopeMappings({ lab, options, onSaved }: { lab: string; options: SubscopeOption[]; onSaved?: () => void }) {
-  const [kind, setKind] = useState<MappingKind>("CATALOG"), [state, setState] = useState(""), [q, setQ] = useState(""), [page, setPage] = useState(1), [refresh, setRefresh] = useState(0), [editing, setEditing] = useState<SubscopeMapping | null>(null), [notice, setNotice] = useState("");
+  const [kind, setKind] = useState<MappingKind>("CATALOG"), [state, setState] = useState<MappingState | "">(""), [q, setQ] = useState(""), [page, setPage] = useState(1), [refresh, setRefresh] = useState(0), [editing, setEditing] = useState<SubscopeMapping | null>(null), [notice, setNotice] = useState("");
   const query = new URLSearchParams({ lab, kind, state, q });
   const { data, error } = useSistuRequest<SubscopeMappings>("/api/sistu/subscopes/mappings?" + query, refresh);
   const items = data?.items || [];
@@ -28,7 +28,7 @@ export default function SistuSubscopeMappings({ lab, options, onSaved }: { lab: 
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
     <form className={styles.toolbar} key={lab + kind + state + q} onSubmit={e => { e.preventDefault(); setQ(String(new FormData(e.currentTarget).get("q") || "").trim()); setPage(1); }}><div className={styles.filters}>
       <label>Jenis sumber<select value={kind} onChange={e => { setKind(e.target.value as MappingKind); setPage(1); }}>{Object.entries(mappingKinds).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
-      <label>Status pemetaan<select value={state} onChange={e => { setState(e.target.value); setPage(1); }}><option value="">Semua status</option>{Object.entries(mappingStates).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
+      <label>Status pemetaan<select value={state} onChange={e => { setState(e.target.value as MappingState | ""); setPage(1); }}><option value="">Semua status</option>{Object.entries(mappingStates).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
       <label>Cari sumber<input name="q" type="search" defaultValue={q} maxLength={200} placeholder="Nama atau kode sumber" /></label><button className={styles.button}>Cari</button>
       <SistuActiveFilters values={[q && `Pencarian: ${q}`, state && `Status: ${mappingStates[state] || state}`]} onReset={() => { setQ(""); setState(""); setPage(1); }} />
     </div></form>

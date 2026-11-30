@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { registerPagination } from "../lib/sistu-register";
 import styles from "./sistu.module.css";
@@ -9,6 +9,7 @@ import styles from "./sistu.module.css";
 /** Only a pager action requests focus. Initial loads and history navigation do not. */
 export function useSistuRegisterFocus(page: number, ready: boolean, context = "") {
   const anchor = useRef<HTMLDivElement>(null);
+  const registerRef = useCallback((node: HTMLDivElement | null) => { anchor.current = node; }, []);
   const intent = useRef<{ page: number; from: number; context: string } | null>(null);
   useEffect(() => {
     const next = intent.current;
@@ -23,7 +24,7 @@ export function useSistuRegisterFocus(page: number, ready: boolean, context = ""
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: "start" });
   }, [page, ready, context]);
-  return { anchor, requestPageFocus: (next: number) => { intent.current = { page: next, from: page, context }; } };
+  return { anchor: registerRef, requestPageFocus: (next: number) => { intent.current = { page: next, from: page, context }; } };
 }
 
 export function SistuPager({ page, total, pageSize = 20, onChange, pending = false, label = "Halaman daftar Sistu", position = "bottom", pageHref }: {

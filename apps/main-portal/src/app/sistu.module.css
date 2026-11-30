@@ -572,9 +572,9 @@ form.filters { margin-bottom:16px; }
 .recapDisclosure[open] .detailActions { padding:6px 0 10px; }
 .reviewSources { margin:0 0 16px; }
 .reviewSources ul { list-style:none; padding:0; margin:3px 0 0; }
-.reviewSources li { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
+.reviewSources li { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; min-width:0; }
 .reviewSources a { display:inline-flex; align-items:center; min-height:40px; max-width:100%; overflow-wrap:anywhere; }
-.reviewSources small { color:var(--sistu-muted); font-size:12px; }
+.reviewSources small { color:var(--sistu-muted); font-size:12px; min-width:0; overflow-wrap:anywhere; }
 .page .subscopeTable .quiet,.page .subscopeLink { min-height:40px; }
 .dialogHeading>button { min-height:40px; min-width:40px; flex-shrink:0; }
 @media(max-width:700px) {

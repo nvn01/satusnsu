@@ -10,7 +10,7 @@ if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled Git
 const origin = "http://127.0.0.1:3413", api = "http://127.0.0.1:8080", evidence = "sistu-register-browser-evidence";
 const errors = [], writes = [], reads = [];
 const assets = Array.from({ length: 41 }, (_, index) => ({ ...inventoryAssets[0], id: "20000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"), name: "Alat fixture " + String(index + 1).padStart(2, "0"), serial: "CI-REGISTER-" + (index + 1), fields: ["Tekanan"], state: "DRAFT", source: "Fixture navigasi; bukan data produksi" }));
-const proof = (id, title) => ({ documentVersionId: id, purpose: "SOURCE", section: "Baris pada inventaris", target: { id, kind: "DOCUMENT", title, label: "Versi sumber tersimpan", parentId: id.replace(/^5/, "4"), state: "DRAFT", source: "Fixture sumber; bukan produksi", revision: 1, checksum: "a".repeat(64), sourceUrl: "", hasFile: true } });
+const proof = (id, title) => ({ documentVersionId: id, purpose: "SOURCE", section: "Baris pada inventaris", target: { id, kind: "DOCUMENT", title, label: "Sumber " + "a".repeat(64), parentId: id.replace(/^5/, "4"), state: "DRAFT", source: "Fixture sumber; bukan produksi", revision: 1, checksum: "a".repeat(64), sourceUrl: "", hasFile: true } });
 const oldProof = proof("50000000-0000-4000-8000-000000000001", "Inventaris awal.xlsx");
 const newProof = proof("50000000-0000-4000-8000-000000000002", "Daftar Tekanan terbaru.docx");
 const original = { id: "70000000-0000-4000-8000-000000000001", sequence: 1, recordedAt: "2026-11-21T00:00:00Z", title: "Pemeriksaan identitas Tekanan fixture", fields: ["Tekanan"], state: "DRAFT", phase: "WAITING", date: "", year: 2026, source: "Fixture sumber awal", notes: "tabel 1 baris 18 | DHI resolved fixture | serial: 1072 | Belum dipastikan pada sumber awal", verification: "", verifiedOn: "", verifier: "", insitu: null, quality: null, origin: null, equipment: [], orders: [], proofs: [oldProof] };
@@ -122,6 +122,7 @@ try {
     await review.getByText("RUSKA belum pasti fixture", { exact: true }).waitFor();
     assert.equal((await review.textContent()).includes("DHI resolved fixture"), false, "Current reviewed rows cannot revert to the first source version");
     assert.equal(await review.locator("[data-source-version]").count(), 2, "Both old and new pinned SOURCE documents remain discoverable");
+    assert.equal(await review.locator("small").evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1)), true, "Long immutable source labels wrap within their own card");
     for (const pinned of [oldProof, newProof]) {
       const link = review.locator(`[data-source-version="${pinned.documentVersionId}"]`);
       assert.ok((await link.getAttribute("href")).includes("version=" + pinned.documentVersionId));

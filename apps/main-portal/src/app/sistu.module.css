@@ -549,6 +549,7 @@ form.filters { margin-bottom:16px; }
 
 /* Register navigation stays beside the rows; focus is requested only by a pager action. */
 .registerAnchor { min-width:0; }
+.registerAnchor > footer { padding:12px 18px; }
 .registerPager { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 16px; padding:14px 16px; border-top:1px solid var(--sistu-line); color:var(--sistu-muted); font-size:12px; }
 .registerPager[data-position=top] { border-top:0; border-bottom:1px solid var(--sistu-line); }
 .registerRange { font-variant-numeric:tabular-nums; }
@@ -577,6 +578,7 @@ form.filters { margin-bottom:16px; }
 .page .subscopeTable .quiet,.page .subscopeLink { min-height:40px; }
 .dialogHeading>button { min-height:40px; min-width:40px; flex-shrink:0; }
 @media(max-width:700px) {
+  .registerAnchor > footer { padding-inline:12px; }
   .tableScrollHint { display:block; }
   .registerPager { padding:10px 12px; gap:8px 10px; font-size:12px; }
   .registerPageControls { gap:8px; }

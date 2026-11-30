@@ -6,12 +6,18 @@ import { mappingChoices, mappingKinds, mappingStates, scopeOptions, type Mapping
 import { useSistuRequest } from "../lib/use-sistu";
 import SistuModal from "./SistuModal";
 import styles from "./sistu.module.css";
+import { SistuActiveFilters } from "./SistuRegisterFilters";
+import { registerPagination } from "../lib/sistu-register";
+import { SistuPager, useSistuRegisterFocus } from "./SistuRegisterNavigation";
 
 export default function SistuSubscopeMappings({ lab, options, onSaved }: { lab: string; options: SubscopeOption[]; onSaved?: () => void }) {
   const [kind, setKind] = useState<MappingKind>("CATALOG"), [state, setState] = useState(""), [q, setQ] = useState(""), [page, setPage] = useState(1), [refresh, setRefresh] = useState(0), [editing, setEditing] = useState<SubscopeMapping | null>(null), [notice, setNotice] = useState("");
   const query = new URLSearchParams({ lab, kind, state, q });
   const { data, error } = useSistuRequest<SubscopeMappings>("/api/sistu/subscopes/mappings?" + query, refresh);
-  const items = data?.items || [], pages = Math.max(1, Math.ceil(items.length / 20));
+  const items = data?.items || [];
+  const { page: currentPage } = registerPagination(page, items.length);
+  const registerFocus = useSistuRegisterFocus(currentPage, Boolean(data), query.toString());
+  function changePage(next: number) { registerFocus.requestPageFocus(next); setPage(next); }
   function title(codes: string[], measurement = false) {
     return codes.map(code => measurement ? options.flatMap(o => o.measurements).find(o => o.code === code)?.name || code : options.find(o => o.laboratoryId === lab && o.code === code)?.name || code).join(" · ");
   }
@@ -24,13 +30,16 @@ export default function SistuSubscopeMappings({ lab, options, onSaved }: { lab: 
       <label>Jenis sumber<select value={kind} onChange={e => { setKind(e.target.value as MappingKind); setPage(1); }}>{Object.entries(mappingKinds).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
       <label>Status pemetaan<select value={state} onChange={e => { setState(e.target.value); setPage(1); }}><option value="">Semua status</option>{Object.entries(mappingStates).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
       <label>Cari sumber<input name="q" type="search" defaultValue={q} maxLength={200} placeholder="Nama atau kode sumber" /></label><button className={styles.button}>Cari</button>
+      <SistuActiveFilters values={[q && `Pencarian: ${q}`, state && `Status: ${mappingStates[state] || state}`]} onReset={() => { setQ(""); setState(""); setPage(1); }} />
     </div></form>
-    {error ? <p role="alert" className={styles.error}>{error}</p> : !data ? <p role="status">Memuat identitas sumber…</p> : <>
+    {error ? <p role="alert" className={styles.error}>{error}</p> : !data ? <p role="status">Memuat identitas sumber…</p> : <div ref={registerFocus.anchor} className={styles.registerAnchor}>
       <p className={styles.note}>{items.length} dari {data.total} identitas ditampilkan. Pencarian diterapkan sebelum batas hasil; persempit kata kunci untuk menemukan sumber lain.</p>
-      <div className={styles.subscopeTableWrap}><table className={styles.subscopeTable + " " + styles.mappingTable}><thead><tr><th scope="col">Identitas sumber</th><th scope="col">Lingkup pada sumber</th><th scope="col">Pemetaan pelaporan</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead><tbody>{items.slice((page - 1) * 20, page * 20).map(item => <tr key={item.kind + item.id}><th scope="row">{item.title}<small>{mappingKinds[item.kind]} · revisi pemetaan {item.revision}</small></th><td>{item.fields.join(" · ") || "Belum dicantumkan"}</td><td>{title(item.subscopes) || "Belum dipetakan"}{item.measurements.length > 0 && <small>{title(item.measurements, true)}</small>}</td><td>{mappingStates[item.state] || item.state}</td><td><button className={styles.quiet} onClick={() => setEditing(item)}>Tinjau</button></td></tr>)}</tbody></table></div>
+      <SistuPager page={currentPage} total={items.length} position="top" label="Halaman pemetaan sumber" onChange={changePage} />
+      <p className={styles.tableScrollHint}>Geser tabel ke kanan untuk melihat status dan aksi pemetaan.</p>
+      <div className={styles.subscopeTableWrap} tabIndex={0} role="region" aria-label="Tabel pemetaan sumber, dapat digeser mendatar"><table className={styles.subscopeTable + " " + styles.mappingTable}><thead><tr><th scope="col">Identitas sumber</th><th scope="col">Lingkup pada sumber</th><th scope="col">Pemetaan pelaporan</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead><tbody>{items.slice((currentPage - 1) * 20, currentPage * 20).map(item => <tr key={item.kind + item.id}><th scope="row">{item.title}<small>{mappingKinds[item.kind]} · revisi pemetaan {item.revision}</small></th><td>{item.fields.join(" · ") || "Belum dicantumkan"}</td><td>{title(item.subscopes) || "Belum dipetakan"}{item.measurements.length > 0 && <small>{title(item.measurements, true)}</small>}</td><td>{mappingStates[item.state] || item.state}</td><td><button className={styles.quiet} onClick={() => setEditing(item)}>Tinjau</button></td></tr>)}</tbody></table></div>
       {!items.length && <p className={styles.empty}>Tidak ada identitas yang cocok dengan pilihan ini.</p>}
-      {pages > 1 && <nav className={styles.pagination} aria-label="Halaman pemetaan sumber"><button className={styles.button} disabled={page <= 1} onClick={() => setPage(n => n - 1)}>Sebelumnya</button><span>{page} / {pages}</span><button className={styles.button} disabled={page >= pages} onClick={() => setPage(n => n + 1)}>Berikutnya</button></nav>}
-    </>}
+      <SistuPager page={currentPage} total={items.length} label="Halaman pemetaan sumber" onChange={changePage} />
+    </div>}
     {editing && <MappingForm key={editing.kind + editing.id + editing.revision} item={editing} options={data?.options || options} onClose={() => { setEditing(null); setRefresh(n => n + 1); }} onSaved={saved} />}
   </section>;
 }

@@ -13,7 +13,8 @@ import SistuEvidence from "./SistuEvidence";
 import styles from "./sistu.module.css";
 import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
 import { WorkspaceRegister } from "./WorkspaceLayout";
-import { SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
+import { SistuActiveFilters, SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
+import { SistuPager, useSistuRegisterFocus } from "./SistuRegisterNavigation";
 
 type Catalog = { items: Capability[]; fields: string[]; years: number[]; total: number; page: number; pages: number };
 export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
@@ -27,6 +28,10 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
  const list = useSistuRequest<Catalog>(view.kind !== "CMC" ? "/api/sistu/capabilities?" + query : null, refresh);
  const detail = useSistuRequest<CapabilityDetail>(id && view.kind !== "CMC" ? "/api/sistu/capabilities/" + id + "?lab=" + lab.id : null, refresh);
  const item = detail.data?.item, requestedVersion = params.get("version") || "", version = requestedVersion ? detail.data?.versions.find(v => v.id === requestedVersion) : item?.latest;
+ const registerPage = list.data?.page || Number(params.get("p")) || 1;
+ const registerContext = new URLSearchParams(query); registerContext.delete("p");
+ const registerFocus = useSistuRegisterFocus(registerPage, Boolean(list.data) && !id && !pending, registerContext.toString() + ":" + id);
+ function changePage(next: number) { registerFocus.requestPageFocus(next); navigate({ p: String(next) }); }
  const detailError = detail.error || (item && item.kind !== view.kind ? "Rekaman ini berada pada tab yang berbeda. Kembali ke daftar untuk memilih rekaman." : detail.data && requestedVersion && !version ? "Versi yang diminta tidak ditemukan pada rekaman ini." : "");
  const href = (patch: Record<string, string>) => { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); next.set("lab", lab.id); return "/sistu/capabilities?" + next; };
  const navigate = (patch: Record<string, string>) => transition(() => router.replace(href(patch), { scroll: false }));
@@ -69,13 +74,14 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
           <label>Lingkup tercatat<select disabled={pending} value={params.get("field") || ""} onChange={event => navigate({ field: event.target.value, p: "" })}><option value="">Semua lingkup</option>{list.data?.fields.map(field => <option key={field}>{field}</option>)}</select></label>
           {view.kind !== "METHOD" && <label>Tahun sumber<select disabled={pending} value={params.get("year") || ""} onChange={event => navigate({ year: event.target.value, p: "" })}><option value="">Semua tahun</option>{list.data?.years.map(year => <option key={year}>{year}</option>)}</select></label>}
         </SistuFilterDetails>
-        {["q", "field", "state", "year", "resultKind"].some(key => params.get(key)) && <button type="button" className={styles.quiet} disabled={pending} onClick={() => navigate({ q: "", field: "", state: "", year: "", resultKind: "", p: "" })}>Reset filter</button>}
+        <SistuActiveFilters values={[params.get("q") && `Pencarian: ${params.get("q")}`, params.get("field") && `Lingkup: ${params.get("field")}`, params.get("state") && `Status: ${stateLabels[params.get("state")!] || params.get("state")}`, params.get("year") && `Tahun: ${params.get("year")}`, params.get("resultKind") && `Hasil: ${assuranceLabels[params.get("resultKind")!] || params.get("resultKind")}`]} disabled={pending} onReset={() => navigate({ q: "", field: "", state: "", year: "", resultKind: "", p: "" })} />
       </form>}>
-      {list.error ? <p className={styles.error} role="alert">{list.error}</p> : !list.data ? <p role="status">Memuat {view.label.toLowerCase()}…</p> : <>
+      {list.error ? <p className={styles.error} role="alert">{list.error}</p> : !list.data ? <p role="status">Memuat {view.label.toLowerCase()}…</p> : <div ref={registerFocus.anchor} className={styles.registerAnchor}>
+     <SistuPager page={list.data.page} total={list.data.total} position="top" label="Halaman kapabilitas" pending={pending} onChange={changePage} />
      <table className={`${styles.table} ${styles.capabilityTable}`}><thead><tr><th scope="col">{view.kind === "METHOD" ? "Metode" : view.kind === "ASSURANCE" ? "Hasil / objek" : "Objek & rentang"}</th><th scope="col">Lingkup</th><th scope="col">{view.kind === "METHOD" ? "Versi & bukti" : view.kind === "ASSURANCE" ? "Hasil dilaporkan" : "Tahap tercatat"}</th><th scope="col">Rekaman sumber</th><th scope="col">Aksi</th></tr></thead><tbody>{list.data.items.map(c => { const v = c.latest!; return <tr key={c.id}><td><strong>{v.title}</strong><small>{c.code}</small></td><td data-label="Lingkup">{v.fields.join(" · ") || "Belum dicantumkan"}</td><td data-label="Versi / hasil"><span>{c.kind === "METHOD" ? c.versionCount + " versi tersimpan" : c.kind === "ASSURANCE" ? outcomeLabels[v.outcome] : stageLabels[v.stage]}<small>{c.evidenceCount} tautan bukti · versi terakhir dicatat</small></span></td><td data-label="Rekaman"><span className={styles.tag} data-state={v.state}>{stateLabels[v.state]}</span><small>{sistuDate(v.date, v.year)}</small></td><td><Link href={href({ record: c.id, version: "" })}>Rincian</Link></td></tr>; })}</tbody></table>
-     {!list.data.items.length && <p className={styles.empty}>Belum ada rekaman sesuai pilihan ini.</p>}{list.data.pages > 1 && <nav className={styles.pagination} aria-label="Halaman kapabilitas"><button className={styles.button} disabled={pending || list.data.page <= 1} onClick={() => navigate({ p: String(list.data!.page - 1) })}>Sebelumnya</button><span>{list.data.page} / {list.data.pages}</span><button className={styles.button} disabled={pending || list.data.page >= list.data.pages} onClick={() => navigate({ p: String(list.data!.page + 1) })}>Berikutnya</button></nav>}
+     {!list.data.items.length && <p className={styles.empty}>Belum ada rekaman sesuai pilihan ini.</p>}<SistuPager page={list.data.page} total={list.data.total} label="Halaman kapabilitas" pending={pending} onChange={changePage} />
         <footer><p className={styles.sourceNote}>Kandidat arsip masih draf sampai ditinjau PIC. Versi terakhir dicatat belum tentu versi yang berlaku. Bukti dan riwayat lengkap tersedia pada Rincian.</p></footer>
-      </>}
+      </div>}
     </WorkspaceRegister>
    </>}
    {form && !detailError && <CapabilityForm key={view.kind + (item?.id || "new") + (version?.id || "")} kind={view.kind as CapabilityKind} lab={lab} item={id ? item : undefined} initial={id ? version : undefined} onClose={() => setForm(false)} onSaved={saved => { setForm(false); setRefresh(n => n + 1); setNotice("Versi tersimpan; riwayat dan bukti sebelumnya tetap tersedia."); navigate({ record: saved, version: "" }); }} />}

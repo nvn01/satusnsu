@@ -242,6 +242,19 @@ jobs:
           path: apps/main-portal/sistu-completion-browser-evidence/
           if-no-files-found: error
 
+      - name: Verify Sistu register navigation and immutable review sources
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: node tests/sistu-register.browser.mjs
+
+      - name: Save Sistu register browser evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-register-screenshots
+          path: apps/main-portal/sistu-register-browser-evidence/
+          if-no-files-found: error
+
       - name: Verify service subscope filters in the compiled portal
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal

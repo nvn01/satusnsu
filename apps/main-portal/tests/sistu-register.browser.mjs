@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { setTimeout as pause } from "node:timers/promises";
+import { chromium } from "playwright";
+import { massaLab, inventoryAssets, originalPlans } from "./fixtures/sistu-recalibration-links.mjs";
+
+if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
+const origin = "http://127.0.0.1:3413", api = "http://127.0.0.1:8080", evidence = "sistu-register-browser-evidence";
+const errors = [], writes = [], reads = [];
+const assets = Array.from({ length: 41 }, (_, index) => ({ ...inventoryAssets[0], id: "20000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"), name: "Alat fixture " + String(index + 1).padStart(2, "0"), serial: "CI-REGISTER-" + (index + 1), fields: ["Tekanan"], state: "DRAFT", source: "Fixture navigasi; bukan data produksi" }));
+const proof = (id, title) => ({ documentVersionId: id, purpose: "SOURCE", section: "Baris pada inventaris", target: { id, kind: "DOCUMENT", title, label: "Versi sumber tersimpan", parentId: id.replace(/^5/, "4"), state: "DRAFT", source: "Fixture sumber; bukan produksi", revision: 1, checksum: "a".repeat(64), sourceUrl: "", hasFile: true } });
+const oldProof = proof("50000000-0000-4000-8000-000000000001", "Inventaris awal.xlsx");
+const newProof = proof("50000000-0000-4000-8000-000000000002", "Daftar Tekanan terbaru.docx");
+const original = { id: "70000000-0000-4000-8000-000000000001", sequence: 1, recordedAt: "2026-11-21T00:00:00Z", title: "Pemeriksaan identitas Tekanan fixture", fields: ["Tekanan"], state: "DRAFT", phase: "WAITING", date: "", year: 2026, source: "Fixture sumber awal", notes: "tabel 1 baris 18 | DHI resolved fixture | serial: 1072 | Belum dipastikan pada sumber awal", verification: "", verifiedOn: "", verifier: "", insitu: null, quality: null, origin: null, equipment: [], orders: [], proofs: [oldProof] };
+const current = { ...original, id: "70000000-0000-4000-8000-000000000002", sequence: 2, source: "Fixture hasil tinjauan terbaru", notes: "tabel 1 baris 19 | RUSKA belum pasti fixture | serial: J361 | Identitas menunggu PIC", proofs: [oldProof, newProof] };
+const work = { id: "80000000-0000-4000-8000-000000000001", laboratoryId: massaLab.id, kind: "CORRECTION", code: "MIG-ID-TEKANAN", revision: 2, versionCount: 2, latest: current };
+const plans = Array.from({ length: 36 }, (_, index) => ({ ...structuredClone(originalPlans[0]), id: "30000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"), data: { ...structuredClone(originalPlans[0].data), name: "Rencana fixture " + String(index + 1).padStart(2, "0") } }));
+const mock = createServer((request, response) => {
+  const url = new URL(request.url, api), path = url.pathname.replace(/^\/main-portal/, "");
+  const send = (body, status = 200) => { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); response.end(JSON.stringify(body)); };
+  if (request.method !== "GET" && /^\/api\/sistu(?:\/|$)/.test(path)) { writes.push(path); return send({ error: "Fixture ini hanya menguji pembacaan." }, 405); }
+  if (path === "/api/auth/me") return send({ username: "ci-register", displayName: "Fixture PIC daftar", profile: "lab", role: "laboratory_manager", laboratories: [massaLab], sessionExpiresAt: "2099-12-31T00:00:00Z" });
+  if (path === "/api/sistu") return send({ laboratories: [massaLab], assets, documents: [] });
+  if (path === "/api/sistu/subscopes") return send({ options: [], rows: [], years: [2026] });
+  if (path === "/api/sistu/works/" + work.id) return send({ item: work, versions: [current, original], history: [] });
+  if (path === "/api/sistu/maintenance") {
+    reads.push(Object.fromEntries(url.searchParams));
+    const items = url.searchParams.get("kind") === "RECALIBRATION_PLAN" ? plans.filter(plan => !url.searchParams.get("q") || plan.data.name.includes(url.searchParams.get("q"))) : [];
+    return send({ items, assets, notes: ["Fixture daftar; bukan data produksi."] });
+  }
+  if (path.startsWith("/api/sistu/maintenance/")) { const item = plans.find(plan => plan.id === path.split("/")[4]); return item ? send({ item, history: [] }) : send({ error: "Tidak ada rencana." }, 404); }
+  return send({});
+});
+let server, browser, failurePage, failureWidth;
+try {
+  mkdirSync(evidence, { recursive: true }); cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
+  if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
+  await new Promise((resolve, reject) => { mock.once("error", reject); mock.listen(8080, "127.0.0.1", resolve); });
+  server = spawn(process.execPath, [".next/standalone/server.js"], { env: { ...process.env, PORT: "3413", HOSTNAME: "127.0.0.1", API_INTERNAL_URL: api }, stdio: "inherit" });
+  for (let index = 0; index < 100; index++) { if (await fetch(origin + "/login").then(response => response.ok).catch(() => false)) break; if (index === 99 || server.exitCode !== null) throw new Error("Compiled portal did not start"); await pause(200); }
+  browser = await chromium.launch({ headless: true });
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1050 }, locale: "id-ID", isMobile: width === 390 });
+    await context.addCookies([{ name: "satusnsu_main_session", value: "ci-register-fixture", url: origin }]);
+    const page = await context.newPage(); failurePage = page; failureWidth = width;
+    page.on("pageerror", error => errors.push(error.message));
+    const equipment = patch => origin + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, ...patch });
+    await page.goto(equipment({}));
+    const register = page.getByRole("region", { name: "Inventaris alat", exact: true });
+    await register.getByText("Alat fixture 01", { exact: true }).waitFor();
+    assert.equal(await register.locator("tbody tr").count(), 20);
+    assert.equal(await register.getByText("1–20 dari 41", { exact: true }).count(), 2);
+    assert.equal(await register.getByRole("button", { name: "Ke halaman berikutnya", exact: true }).count(), 1);
+    await register.getByRole("navigation", { name: "Halaman daftar Sistu", exact: true }).getByRole("button", { name: "Berikutnya", exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("p") === "2");
+    await register.getByText("Alat fixture 21", { exact: true }).waitFor();
+    await page.waitForFunction(() => { const active = document.activeElement, rect = active?.getBoundingClientRect(); return active?.tagName === "H2" && active.textContent.startsWith("Inventaris alat") && rect.top >= 64 && rect.bottom < innerHeight; });
+    assert.equal(await register.getByText("21–40 dari 41", { exact: true }).count(), 2);
+    await page.screenshot({ path: evidence + "/register-page2-" + width + ".png", animations: "disabled" });
+    await page.reload(); await register.getByText("Alat fixture 21", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName === "H2"), false, "A direct/reloaded page cannot request pager focus");
+
+    await page.goto(equipment({ view: "maintenance", kind: "RECALIBRATION_PLAN", year: "2026", q: "Rencana fixture", p: "2" }));
+    const maintenance = page.getByRole("region", { name: "Rencana rekalibrasi", exact: true });
+    await maintenance.getByText("Rencana fixture 21", { exact: true }).waitFor();
+    assert.equal(await maintenance.locator("tbody tr").count(), 16);
+    assert.equal(await maintenance.getByText("21–36 dari 36", { exact: true }).count(), 2);
+    assert.ok(reads.some(read => read.kind === "RECALIBRATION_PLAN" && read.year === "2026" && read.q === "Rencana fixture"));
+    await maintenance.getByRole("button", { name: "Rincian", exact: true }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    assert.equal(new URL(page.url()).searchParams.get("p"), "2");
+    assert.equal(new URL(page.url()).searchParams.get("q"), "Rencana fixture");
+    await maintenance.getByRole("button", { name: "Reset filter", exact: true }).click();
+    await page.waitForURL(url => !url.searchParams.has("p") && !url.searchParams.has("q") && !url.searchParams.has("year"));
+    await maintenance.getByText("Rencana fixture 01", { exact: true }).waitFor();
+
+    await page.goto(origin + "/sistu/quality?" + new URLSearchParams({ lab: massaLab.id, work: work.id }));
+    const review = page.locator(`[data-inventory-review-version="${current.id}"]`);
+    await review.getByText("RUSKA belum pasti fixture", { exact: true }).waitFor();
+    assert.equal((await review.textContent()).includes("DHI resolved fixture"), false, "Current reviewed rows cannot revert to the first source version");
+    assert.equal(await review.locator("[data-source-version]").count(), 2, "Both old and new pinned SOURCE documents remain discoverable");
+    for (const pinned of [oldProof, newProof]) {
+      const link = review.locator(`[data-source-version="${pinned.documentVersionId}"]`);
+      assert.ok((await link.getAttribute("href")).includes("version=" + pinned.documentVersionId));
+      assert.ok((await link.textContent()).includes(pinned.target.title));
+    }
+    await page.screenshot({ path: evidence + "/current-review-" + width + ".png", animations: "disabled" });
+    await page.getByText("Baris sumber awal · versi 1", { exact: true }).click();
+    const originalReview = page.locator(`[data-inventory-review-version="${original.id}"]`);
+    assert.equal(await originalReview.getByText("DHI resolved fixture", { exact: true }).isVisible(), true);
+    assert.equal(await originalReview.locator("[data-source-version]").count(), 1);
+    await page.getByText("Pilih versi rekaman", { exact: true }).click();
+    await page.getByRole("combobox", { name: "Versi tersimpan", exact: true }).selectOption(original.id);
+    await page.waitForURL(url => url.searchParams.get("version") === original.id);
+    assert.equal(await page.locator(`[data-inventory-review-version="${current.id}"]`).count(), 0, "The selected historical version controls the displayed review");
+    assert.equal(await originalReview.getByText("DHI resolved fixture", { exact: true }).isVisible(), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await context.close();
+  }
+  assert.deepEqual(errors, []); assert.deepEqual(writes, []);
+  writeFileSync(evidence + "/journey-summary.json", JSON.stringify({ widths: [1440, 390], currentAndOriginalReviews: true, allPinnedSourceVersions: true, pagerFocusAfterActionOnly: true, maintenanceContextPreserved: true, businessWrites: writes, errors }, null, 2));
+  console.log("Register range/pagination, action-only focus, URL filter context, current/original review and every pinned SOURCE version passed.");
+} catch (error) {
+  if (failurePage && !failurePage.isClosed()) {
+    await failurePage.screenshot({ path: evidence + "/failure-" + failureWidth + ".png", animations: "disabled" }).catch(() => {});
+    writeFileSync(evidence + "/failure-" + failureWidth + ".html", await failurePage.content());
+    writeFileSync(evidence + "/failure-" + failureWidth + ".json", JSON.stringify({ error: error.stack || String(error), url: failurePage.url(), state: await failurePage.evaluate(() => ({ scrollY, width: innerWidth, scrollWidth: document.documentElement.scrollWidth, active: { tag: document.activeElement?.tagName, text: document.activeElement?.textContent }, headings: [...document.querySelectorAll("h2")].map(node => ({ text: node.textContent, top: node.getBoundingClientRect().top })) })), errors }, null, 2));
+  }
+  throw error;
+} finally { await browser?.close(); server?.kill(); mock.close(); }

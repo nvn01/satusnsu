@@ -78,9 +78,9 @@ try {
 
     await page.goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: massaLab.id, recap: "mappings" }));
     const mappingRegister = page.getByRole("region", { name: "Kelola pemetaan sublingkup", exact: true });
-    await mappingRegister.getByText("Pemetaan fixture 01", { exact: true }).waitFor();
+    await mappingRegister.getByRole("rowheader", { name: /^Pemetaan fixture 01/ }).waitFor();
     await mappingRegister.getByRole("navigation", { name: "Halaman pemetaan sumber", exact: true }).getByRole("button", { name: "Berikutnya", exact: true }).click();
-    await mappingRegister.getByText("Pemetaan fixture 21", { exact: true }).waitFor();
+    await mappingRegister.getByRole("rowheader", { name: /^Pemetaan fixture 21/ }).waitFor();
     await page.waitForFunction(() => { const active = document.activeElement, rect = active?.getBoundingClientRect(); return active?.tagName === "H3" && active.textContent === "Kelola pemetaan sublingkup" && rect.top >= 64 && rect.bottom < innerHeight; });
     await page.screenshot({ path: evidence + "/mapping-h3-page2-" + width + ".png", animations: "disabled" });
 

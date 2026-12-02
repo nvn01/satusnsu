@@ -723,3 +723,20 @@ form.filters { margin-bottom:16px; }
   .page .table .rowActions { padding-top:0; }
   .page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a { min-height:42px; }
 }
+
+/* Five inventory columns need more room than a tablet or a narrow desktop
+   panel provides. Reflow inside the register, including with the rail open. */
+@container (min-width: 560px) and (max-width: 900px) {
+  :global(.lab-shell) .inventoryTable, :global(.lab-shell) .inventoryTable tbody { display: block; }
+  :global(.lab-shell) .inventoryTable thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :global(.lab-shell) .inventoryTable tbody tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px 24px; padding: 16px 18px; border-bottom: 1px solid var(--sistu-line); }
+  :global(.lab-shell) .page .inventoryTable td { display: block; width: auto; padding: 0; border: 0; font-size: 13px; }
+  :global(.lab-shell) .inventoryTable td:first-child { grid-column: 1 / -1; }
+  :global(.lab-shell) .inventoryTable td:first-child > strong { font-size: 15px; }
+  :global(.lab-shell) .inventoryTable td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--sistu-muted); font-size: 12px; }
+  :global(.lab-shell) .page .inventoryTable td[data-label="Lokasi / lingkup"] small { display: inline; margin-left: 8px; }
+  :global(.lab-shell) .inventoryTable td:nth-child(3) > span { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 16px; }
+  :global(.lab-shell) .inventoryTable .assetStatus { align-content: start; }
+  :global(.lab-shell) .inventoryTable td:last-child { align-self: end; }
+  :global(.lab-shell) .page .inventoryTable .rowActions { justify-content: flex-end; }
+}

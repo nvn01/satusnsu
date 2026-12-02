@@ -724,6 +724,11 @@ form.filters { margin-bottom:16px; }
   .page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a { min-height:42px; }
 }
 
+@media (max-width: 360px) {
+  :global(.lab-shell) .registerPager[data-position=bottom] .registerPageControls { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  :global(.lab-shell) .registerPager[data-position=bottom] .registerPageControls > span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+}
+
 /* Five inventory columns need more room than a tablet or a narrow desktop
    panel provides. Reflow inside the register, including with the rail open. */
 @container (min-width: 560px) and (max-width: 900px) {

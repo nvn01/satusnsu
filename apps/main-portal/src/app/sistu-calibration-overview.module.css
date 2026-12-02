@@ -23,9 +23,9 @@
 :global(.lab-shell) .panel { border-radius: 12px; box-shadow: 0 2px 4px #23344803; }
 :global(.lab-shell) .panelBody { padding: 20px; }
 :global(.lab-shell) .panel h3 { font-size: 16px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 7px; }
-:global(.lab-shell) .caption { font-size: 12px; line-height: 1.65; }
+:global(.lab-shell) .caption { font-size: 13px; line-height: 1.65; }
 :global(.lab-shell) .bars { gap: 0; margin: 18px 0; }
-:global(.lab-shell) .bar { grid-template-columns: minmax(140px,49%) minmax(20px,1fr) 34px; min-height: 44px; gap: 12px; font-size: 12px; border-bottom: 1px solid #eff2f5; }
+:global(.lab-shell) .bar { grid-template-columns: minmax(140px,49%) minmax(20px,1fr) 34px; min-height: 44px; gap: 12px; font-size: 13px; border-bottom: 1px solid #eff2f5; }
 :global(.lab-shell) .bar:last-child { border: 0; }
 :global(.lab-shell) .bar strong { color: var(--sistu-ink); font-size: 17px; font-weight: 600; }
 :global(.lab-shell) .track { height: 8px; background: #edf1f5; border-radius: 3px; }

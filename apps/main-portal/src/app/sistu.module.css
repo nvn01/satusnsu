@@ -560,7 +560,7 @@ form.filters { margin-bottom:16px; }
 .activeFilters>span { min-width:0; }
 .page .activeFilters .quiet { min-height:40px; flex-shrink:0; }
 .page .table .rowActions { gap:6px 12px; }
-.page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a,.page .inventoryTable td[data-label="Kalibrasi berikutnya"] a { display:inline-flex; align-items:center; min-height:40px; }
+.page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a,.page .calibrationLink { display:inline-flex; align-items:center; min-height:40px; }
 .sourceReference { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; }
 .sourceReference>a { display:inline-flex; align-items:center; min-height:40px; }
 .sourceReference details { min-width:0; max-width:100%; }
@@ -643,13 +643,18 @@ form.filters { margin-bottom:16px; }
 :global(.lab-shell) .tag { padding: 2px 7px; background: #edf1f5; color: #536477; font-size: 11px; border-radius: 4px; }
 :global(.lab-shell) .tag[data-state=RECORDED] { background: #edf5f1; color: #34664f; }
 :global(.lab-shell) .documentTitle { font-size: 14px; line-height: 1.6; }
+:global(.lab-shell) .page .table .fileIcon small { font-size: 10px; line-height: 1.2; white-space: nowrap; margin: 0; }
+:global(.lab-shell) .page .table .fileIcon { min-width: 36px; flex-shrink: 0; }
+:global(.lab-shell) .fileIcon svg { flex-shrink: 0; }
 .compactActionLabel { display: inline; }
+.mobileActionLabel { display: none; }
 .assetStateCell { min-width: 0; }
 .assetStatus { display: grid; gap: 4px; margin: 0; }
-.assetStatus > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
-.assetStatus dt { color: var(--sistu-muted); font-size: 11px; min-width: 49px; }
+.assetStatus > div { display: grid; grid-template-columns: 52px minmax(0,1fr); align-items: center; gap: 8px; }
+.assetStatus dt { color: #526579; font-size: 12px; min-width: 0; }
 .assetStatus dd { margin: 0; font-size: 13px; }
 .compactRegisterFilters { min-width: 0; }
+.page .filterScope { flex-basis: 100%; margin: 0; color: var(--sistu-muted); font-size: 11px; line-height: 1.5; }
 .taskHint { display: none; }
 
 @media (max-width: 700px) {
@@ -671,7 +676,8 @@ form.filters { margin-bottom:16px; }
   :global(.lab-shell) .page .workTabs a { font-size: 12px; }
   :global(.lab-shell) .registerSearch { flex-basis: 100%; }
   :global(.lab-shell) .compactActionLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  :global(.lab-shell) .page :is(button,a):has(> .compactActionLabel) { width: 44px; min-width: 44px; min-height: 44px; padding: 10px; }
+  :global(.lab-shell) .page :is(button,a):has(> .compactActionLabel) { width: auto; min-width: 72px; min-height: 44px; padding: 10px; gap: 5px; white-space: nowrap; }
+  :global(.lab-shell) .mobileActionLabel { display: inline; font-size: 11px; font-weight: 550; }
   :global(.lab-shell) .compactRegisterFilters { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
   :global(.lab-shell) .compactRegisterFilters .registerSearch { grid-template-columns: minmax(0,1fr) 42px; max-width: none; }
   :global(.lab-shell) .compactRegisterFilters .registerSearch button { padding-inline: 8px; font-size: 0; }
@@ -679,6 +685,7 @@ form.filters { margin-bottom:16px; }
   :global(.lab-shell) .page .compactRegisterFilters .advancedFilters[open] { grid-column: 1 / -1; }
   :global(.lab-shell) .page .compactRegisterFilters .advancedFilters > summary { min-height: 42px; padding-inline: 10px; }
   :global(.lab-shell) .compactRegisterFilters .activeFilters { grid-column: 1 / -1; }
+  :global(.lab-shell) .compactRegisterFilters .filterScope { grid-column: 1 / -1; }
   :global(.lab-shell) .documentBar { border-bottom: 0; margin-bottom: 0; }
   :global(.lab-shell) .documentBar .workTabs { gap: 0 14px; }
   :global(.lab-shell) .registerPager { padding-inline: 16px; }

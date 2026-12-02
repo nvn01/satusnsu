@@ -71,6 +71,10 @@ try {
         await page.keyboard.press("Tab");
         assert.equal(await page.evaluate(() => document.querySelector("aside")?.contains(document.activeElement)), true, "The mobile drawer keeps keyboard focus inside navigation");
       }
+      for (let step = 0; step < 14; step++) {
+        await page.keyboard.press("Shift+Tab");
+        assert.equal(await page.evaluate(() => document.querySelector("aside")?.contains(document.activeElement)), true, "Reverse Tab also stays inside the mobile drawer");
+      }
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => document.activeElement?.matches(".menu-button") && !document.querySelector(".sidebar-mobile-open"));
     }

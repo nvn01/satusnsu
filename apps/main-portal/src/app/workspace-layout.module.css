@@ -81,7 +81,8 @@
   :global(.lab-shell) .filters { padding: 10px 14px; }
   :global(.lab-shell) .register[data-compact-actions] .registerHeading { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; }
   :global(.lab-shell) .register[data-compact-actions] .registerHeading .identity { display: contents; }
-  :global(.lab-shell) .register[data-compact-actions] .registerHeading h2 { grid-column: 1; grid-row: 1; font-size: 16px; gap: 6px; }
+  :global(.lab-shell) .register[data-compact-actions] .registerHeading h2 { grid-column: 1; grid-row: 1; display: block; font-size: 16px; line-height: 1.4; }
+  :global(.lab-shell) .register[data-compact-actions] .registerHeading h2 .count { display: inline-block; margin-left: 6px; vertical-align: middle; }
   :global(.lab-shell) .register[data-compact-actions] .registerHeading .description { grid-column: 1 / -1; grid-row: 2; margin: 0; }
   :global(.lab-shell) .register[data-compact-actions] .actions { grid-column: 2; grid-row: 1; gap: 6px; }
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import "./portal-polish.css";
 import "./executive-elements.css";
+import "./lab-workspace.css";
 import PortalFrame from "./PortalFrame";
 
 export const metadata: Metadata = {

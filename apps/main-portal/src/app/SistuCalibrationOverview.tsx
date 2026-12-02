@@ -68,7 +68,7 @@ export default function SistuCalibrationOverview({ lab }: { lab: string }) {
         <section className={styles.panel} aria-labelledby={id + "-process"}>
           <div className={styles.panelBody}><h3 id={id + "-process"}>Tahap rekalibrasi eksternal</h3>
             <p className={styles.caption}>{number(data.plans.total)} rencana · satu rencana gabungan tetap dihitung sekali.</p>
-            <dl className={styles.stages}>{data.plans.stages.map(({ stage, count }) => <div key={stage} data-unknown={stage === "UNKNOWN"}>
+            <dl className={styles.stages}>{data.plans.stages.map(({ stage, count }) => <div key={stage} data-unknown={stage === "UNKNOWN"} data-empty={count === 0}>
               <dt>{externalCalibrationStageLabel(stage)}</dt><dd>{number(count)}</dd>
             </div>)}</dl>
             <p className={styles.caption}>{number(data.plans.completed)} rencana selesai dicatat ke riwayat alat{data.plans.awaitingCompletion > 0 && ` · ${number(data.plans.awaitingCompletion)} diterima lab, belum selesai dicatat`}.</p>

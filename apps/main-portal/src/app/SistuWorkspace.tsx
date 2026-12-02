@@ -121,7 +121,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   return <section className={styles.page} aria-label="Ruang kerja Sistu">
     <WorkspaceHeading title={module === "equipment" && params.get("view") === "insitu" ? "Alat keluar & kembali" : sistuModules.find(item => item.slug === module)?.label || "Ruang kerja Sistu"}
       context={selectedLab ? `Sistu · ${selectedLab.name}` : "Sistu · Ruang kerja laboratorium"}
-      description={moduleDescriptions[module]}
+      description={!["equipment", "documents"].includes(module) ? moduleDescriptions[module] : undefined}
       tools={<>
         {catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => {
           setForm(null);
@@ -141,13 +141,25 @@ function SistuWorkspaceBody({ module }: { module: string }) {
       {module === "equipment" && params.get("view") === "maintenance" && selectedLab?.canEdit && <SistuMaintenance key={selectedLab.id} lab={selectedLab.id} calendarEnabled={selectedLab.directorate === "SNSU_MRB"} assetLinksEnabled={selectedLab.code === "SNSU-MASSA"} />}
       {module === "equipment" && params.get("view") === "insitu" && selectedLab && <SistuWorks key={lab} lab={selectedLab} insitu />}
       {module === "equipment" && !["insitu", "maintenance"].includes(params.get("view") || "") && (selectedAsset ? <>{assetDetail.error ? <p className={styles.error} role="alert">{assetDetail.error}</p> : !assetDetail.data ? <p role="status">Memuat rincian alat…</p> : <EquipmentDetail detail={assetDetail.data} assetLinksEnabled={selectedLab?.code === "SNSU-MASSA"} initialTab={params.get("tab") || ""} back={destination("equipment", Object.fromEntries([...params].filter(([key]) => !["asset", "tab", "lab"].includes(key))))} documentHref={id => destination("documents", { document: id })} planHref={id => recalibrationPlanHref(assetDetail.data!.item.laboratoryId, id, params)} onEdit={() => setForm({ type: "asset", asset: assetDetail.data!.item })} onCalibration={() => setForm({ type: "calibration", asset: assetDetail.data!.item })} onDocument={() => setForm({ type: "document", assetId: assetDetail.data!.item.id })} onLink={() => setForm({ type: "link", asset: assetDetail.data!.item, linked: assetDetail.data!.documents.map(d => d.id) })} />}</> : <>
-        <WorkspaceRegister title="Inventaris alat" count={total}
+        <WorkspaceRegister title="Inventaris alat" count={total} countLabel="alat" compactActions
           description="Kondisi tercatat dan jadwal kalibrasi per alat."
-          actions={<><button className={styles.button} disabled={downloading} onClick={() => download("assets")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "asset" })}><Plus size={15} aria-hidden="true" />Tambah alat</button>}</>}
+          actions={<><button className={styles.button} disabled={downloading} aria-label={downloading ? "Menyiapkan Excel" : "Unduh Excel"} title="Unduh Excel" onClick={() => download("assets")}><Download size={16} aria-hidden="true" /><span className={styles.compactActionLabel}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</span><span className={styles.mobileActionLabel} aria-hidden="true">Excel</span></button>{canEdit && <button className={styles.primary} aria-label="Tambah alat" title="Tambah alat" onClick={() => setForm({ type: "asset" })}><Plus size={17} aria-hidden="true" /><span className={styles.compactActionLabel}>Tambah alat</span><span className={styles.mobileActionLabel} aria-hidden="true">Tambah</span></button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />}>
         <div ref={registerRef} className={styles.registerAnchor}>
         <SistuPager page={page} total={total} position="top" onChange={changePage} />
-        {assets.length ? <table className={`${styles.table} ${styles.inventoryTable}`}><thead><tr><th scope="col">Alat &amp; identitas</th><th scope="col">Lokasi / lingkup</th><th scope="col">Kalibrasi berikutnya</th><th scope="col">Kondisi / rekaman</th><th scope="col">Aksi</th></tr></thead><tbody>{assets.slice((page - 1) * 20, page * 20).map(a => <tr key={a.id}><td><strong>{a.name}</strong><small>{[a.manufacturer, a.model].filter(Boolean).join(" · ")}</small><small>{a.serial ? "SN " + a.serial : "Serial belum tercatat"}</small></td><td data-label="Lokasi / lingkup"><span>{a.location || "Lokasi belum tercatat"}<small>{a.fields.join(" · ") || "Lingkup belum tercatat"}</small></span></td><td data-label="Kalibrasi berikutnya"><span><Schedules asset={a} />{assetSchedules(a).length > 0 && <Link href={destination("equipment", { ...filter, p: String(page), asset: a.id, tab: "calibration" })}>Lihat kalibrasi →</Link>}</span></td><td data-label="Kondisi / rekaman"><span>{conditionLabels[a.condition] || "Belum tercatat"}<small><State value={a.state} /></small></span></td><td><div className={styles.rowActions}><Link href={destination("equipment", { ...filter, p: String(page), asset: a.id })}>Rincian</Link>{canEdit && <button className={styles.quiet} onClick={() => setForm({ type: "asset", asset: a })}>Edit</button>}</div></td></tr>)}</tbody></table> : <Empty title="Belum ada alat pada cakupan ini" text="Coba filter lain atau tambahkan rekaman dari sumber laboratorium." />}
+        {assets.length ? <table className={`${styles.table} ${styles.inventoryTable}`}>
+          <thead><tr><th scope="col">Alat &amp; identitas</th><th scope="col">Lokasi / lingkup</th><th scope="col">Kalibrasi berikutnya</th><th scope="col">Kondisi / rekaman</th><th scope="col">Aksi</th></tr></thead>
+          <tbody>{assets.slice((page - 1) * 20, page * 20).map(a => <tr key={a.id}>
+            <td><strong>{a.name}</strong><small>{[a.manufacturer, a.model].filter(Boolean).join(" · ")}</small><small>{a.serial ? "SN " + a.serial : "Serial belum tercatat"}</small></td>
+            <td data-label="Lokasi / lingkup"><span>{a.location || "Lokasi belum tercatat"}<small>{a.fields.join(" · ") || "Lingkup belum tercatat"}</small></span></td>
+            <td data-label="Jadwal kalibrasi"><span><Schedules asset={a} />{assetSchedules(a).length > 0 && <Link className={styles.calibrationLink} href={destination("equipment", { ...filter, p: String(page), asset: a.id, tab: "calibration" })}>Lihat kalibrasi →</Link>}</span></td>
+            <td className={styles.assetStateCell}><dl className={styles.assetStatus}>
+              <div><dt>Kondisi</dt><dd>{conditionLabels[a.condition] || "Belum tercatat"}</dd></div>
+              <div><dt>Rekaman</dt><dd><State value={a.state} /></dd></div>
+            </dl></td>
+            <td><div className={styles.rowActions}><Link href={destination("equipment", { ...filter, p: String(page), asset: a.id })}>Rincian</Link>{canEdit && <button className={styles.quiet} onClick={() => setForm({ type: "asset", asset: a })}>Edit</button>}</div></td>
+          </tr>)}</tbody>
+        </table> : <Empty title="Belum ada alat pada cakupan ini" text="Coba filter lain atau tambahkan rekaman dari sumber laboratorium." />}
         <SistuPager page={page} total={total} onChange={changePage} />
         <footer><SistuInfo label="Sumber dan cara membaca"><p>Draf memerlukan tinjauan pemilik sumber. Kondisi alat, status pencatatan dan jadwal ditampilkan terpisah. Tahun saja tetap bertahun; “–” tidak berarti nol. Catatan kalibrasi terakhir per fungsi berarti yang paling akhir dicatat, dengan seluruh riwayat pada rincian.</p></SistuInfo></footer>
         </div></WorkspaceRegister>
@@ -155,15 +167,15 @@ function SistuWorkspaceBody({ module }: { module: string }) {
       {module === "documents" && !selectedDocument && <div className={styles.documentBar}>
         <nav className={styles.workTabs} aria-label="Bagian Dokumen">
           <Link aria-current={!sourceView && !folderView ? "page" : undefined} href={destination("documents", { view: "" })}>Katalog dokumen</Link>
-          {canEdit && <Link aria-current={folderView ? "page" : undefined} href={destination("documents", { view: "folders", q: filter.q })}>Jelajah folder sumber</Link>}
+          {canEdit && <Link aria-current={folderView ? "page" : undefined} href={destination("documents", { view: "folders", q: filter.q })}>Folder sumber</Link>}
+          {canEdit && <Link aria-label="Kelola sumber & impor" aria-current={sourceView ? "page" : undefined} href={destination("documents", { view: "sources" })}>Sumber &amp; impor</Link>}
         </nav>
-        {canEdit && <Link className={styles.quiet} aria-current={sourceView ? "page" : undefined} href={destination("documents", { view: "sources" })}>Kelola sumber &amp; impor</Link>}
       </div>}
       {sourceView && !selectedDocument && selectedLab?.canEdit && <SistuDocumentSources key={selectedLab.id} lab={selectedLab.id} />}
       {folderView && !selectedDocument && selectedLab?.canEdit && <SistuDocumentFolders key={selectedLab.id} lab={selectedLab.id} documents={catalog.data.documents} />}
       {module === "documents" && (!sourceView && !folderView || !!selectedDocument) && (selectedDocument ? <>{documentDetail.error ? <p className={styles.error} role="alert">{documentDetail.error}</p> : !documentDetail.data ? <p role="status">Memuat dokumen dan versinya…</p> : <DocumentDetailView detail={documentDetail.data} versionId={params.get("version") || ""} back={destination("documents", Object.fromEntries([...params].filter(([key]) => !["document", "version", "lab"].includes(key))))} assetHref={id => destination("equipment", { asset: id })} onEdit={() => setForm({ type: "document", document: documentDetail.data!.item })} onVersion={() => setForm({ type: "version", document: documentDetail.data!.item })} />}</> : <>
-        <WorkspaceRegister title="Katalog dokumen" count={total}
-          actions={<><button className={styles.button} disabled={downloading} onClick={() => download("documents")}><Download size={15} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>{canEdit && <button className={styles.primary} onClick={() => setForm({ type: "document" })}><Plus size={16} aria-hidden="true" />Tambah dokumen</button>}</>}
+        <WorkspaceRegister title="Katalog dokumen" count={total} countLabel="dokumen" compactActions
+          actions={<><button className={styles.button} disabled={downloading} aria-label={downloading ? "Menyiapkan Excel" : "Unduh Excel"} title="Unduh Excel" onClick={() => download("documents")}><Download size={16} aria-hidden="true" /><span className={styles.compactActionLabel}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</span><span className={styles.mobileActionLabel} aria-hidden="true">Excel</span></button>{canEdit && <button className={styles.primary} aria-label="Tambah dokumen" title="Tambah dokumen" onClick={() => setForm({ type: "document" })}><Plus size={17} aria-hidden="true" /><span className={styles.compactActionLabel}>Tambah dokumen</span><span className={styles.mobileActionLabel} aria-hidden="true">Tambah</span></button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} onChange={patch => navigate({ ...patch, p: "" })} />}>
         <div ref={registerRef} className={styles.registerAnchor}>
         <SistuPager page={page} total={total} position="top" onChange={changePage} />
@@ -197,15 +209,16 @@ function SistuWorkspaceBody({ module }: { module: string }) {
 function Empty({ title, text }: { title: string; text: string }) { return <div className={styles.empty}><strong>{title}</strong><p>{text}</p></div>; }
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {
   const [query, setQuery] = useState(filter.q);
-  return <form className={styles.registerFilters} onSubmit={event => { event.preventDefault(); onChange({ q: query.trim() }); }}>
+  return <form className={`${styles.registerFilters} ${styles.compactRegisterFilters}`} onSubmit={event => { event.preventDefault(); onChange({ q: query.trim() }); }}>
     <SistuSearch label={equipment ? "Cari alat" : "Cari dokumen"}>
-      <input type="search" value={query} maxLength={200} placeholder={equipment ? "Nomor seri, nama, model, atau lokasi" : "Nama berkas, kode, atau folder asal"} onChange={event => setQuery(event.target.value)} />
+      <input type="search" value={query} maxLength={200} placeholder={equipment ? "Nama atau nomor seri" : "Berkas, kode, atau folder"} onChange={event => setQuery(event.target.value)} />
     </SistuSearch>
-    <label>Status<select value={filter.state} onChange={event => onChange({ state: event.target.value })}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-    <SistuFilterDetails open={Boolean(filter.field || filter.kind || filter.due)}>
+    <SistuFilterDetails label="Filter" open={Boolean(filter.state || filter.field || filter.kind || filter.due)}>
+      <label>Status<select value={filter.state} onChange={event => onChange({ state: event.target.value })}><option value="">Belum diarsipkan</option>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       {fields.length > 0 && <label>Lingkup tercatat<select value={filter.field} onChange={event => onChange({ field: event.target.value })}><option value="">Semua lingkup</option>{fields.map(field => <option key={field}>{field}</option>)}</select></label>}
       {equipment ? <label>Ketelitian jadwal<select value={filter.due} onChange={event => onChange({ due: event.target.value })}><option value="">Semua jadwal</option><option value="exact">Tanggal lengkap</option><option value="year">Tahun saja</option><option value="unknown">Tanpa tanggal/tahun</option></select></label> : <label>Jenis dokumen<select value={filter.kind} onChange={event => onChange({ kind: event.target.value })}><option value="">Semua jenis</option>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
     </SistuFilterDetails>
+    {!filter.state && <p className={styles.filterScope} aria-label="Status rekaman">Belum diarsipkan</p>}
     <SistuActiveFilters values={[filter.q && `Pencarian: ${filter.q}`, filter.state && `Status: ${stateLabels[filter.state] || filter.state}`, filter.field && `Lingkup: ${filter.field}`, filter.due && `Jadwal: ${filter.due === "exact" ? "Tanggal lengkap" : filter.due === "year" ? "Tahun saja" : "Tanpa tanggal/tahun"}`, filter.kind && `Jenis: ${documentKinds[filter.kind] || filter.kind}`]} onReset={() => onChange({ q: "", state: "", field: "", due: "", kind: "" })} />
   </form>;
 }

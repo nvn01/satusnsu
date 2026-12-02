@@ -1,0 +1,91 @@
+/* Lab-only chrome. Executive and other operational profiles retain their theme. */
+@font-face {
+  font-family: "Public Sans";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/public-sans-latin-variable.woff2") format("woff2");
+}
+
+.lab-shell {
+  --font-ui: "Public Sans", "Segoe UI", Arial, sans-serif;
+  --ui-ink: #233448;
+  --ui-muted: #5e6e80;
+  --ui-line: #dfe5ec;
+  --ui-canvas: #f5f7fa;
+  --ui-accent: #0875a9;
+  --ui-accent-soft: #eaf3f9;
+  --ui-radius: 12px;
+  --ui-control-height: 42px;
+  --sidebar-width: 248px;
+  --ink: var(--ui-ink);
+  --muted: var(--ui-muted);
+  --border: var(--ui-line);
+  --blue-deep: var(--ui-accent);
+  font-family: var(--font-ui);
+  background: var(--ui-canvas);
+}
+.lab-shell .sidebar { background: #172f45; border-right-color: #172f45; }
+.lab-shell .brand-block { min-height: 88px; padding: 21px 20px; border-bottom-color: #ffffff12; }
+.lab-shell .brand-home { gap: 10px; }
+.lab-shell .brand-mark { width: 39px; height: 39px; flex-basis: 39px; }
+.lab-shell .brand-block strong { color: #f4f8fc; font-size: 16px; font-weight: 650; letter-spacing: .025em; }
+.lab-shell .brand-home > div > span { color: #b6c5d2; font-size: 11px; line-height: 1.5; }
+.lab-shell .main-nav { padding: 24px 14px; }
+.lab-shell .nav-label { margin: 0 12px 12px; color: #a5b9cb; font-size: 11px; font-weight: 500; letter-spacing: .025em; text-transform: none; }
+.lab-shell .main-nav .nav-group .nav-label { margin-block: 29px 10px; }
+.lab-shell .nav-parent { min-height: 46px; padding: 10px 12px; color: #c8d3de; border-radius: 7px; grid-template-columns: 31px minmax(0,1fr) auto; }
+.lab-shell .nav-parent > span:nth-child(2) { font-size: 13px; line-height: 1.5; font-weight: 450; }
+.lab-shell .nav-icon { width: 22px; height: 24px; color: #9eb4c8; }
+.lab-shell .nav-icon svg { width: 19px; height: 19px; stroke-width: 1.65; }
+.lab-shell .nav-parent:hover { color: #fff; background: #ffffff0a; }
+.lab-shell .nav-parent.active { color: #fff; background: #294b66; box-shadow: inset 3px 0 0 #6bc7ed; }
+.lab-shell .nav-parent.active > span:nth-child(2) { font-weight: 600; }
+.lab-shell .nav-parent.active .nav-icon, .lab-shell .nav-parent:hover .nav-icon { color: #b8e6fa; }
+.lab-shell .nav-parent:focus-visible, .lab-shell .brand-home:focus-visible { outline: 2px solid #8ad8f4; outline-offset: 3px; }
+.lab-shell .topbar { min-height: 64px; padding-inline: 30px; gap: 0; }
+.lab-shell .menu-button { margin-right: 12px; color: #647588; }
+.lab-topbar-context { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; }
+.lab-topbar-context > span, .lab-topbar-context > svg { color: #627387; flex-shrink: 0; }
+.lab-topbar-context > strong { color: #344b60; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-shell .date-block { margin-left: auto; margin-right: 0; padding-left: 20px; }
+.lab-shell .date-block strong { font-size: 11px; color: #627286; }
+.lab-shell .header-actions { margin-left: 22px; }
+.lab-shell .header-profile { padding-left: 20px; }
+.lab-shell .header-profile > span:first-child { border-radius: 9px; background: #edf3f8; border-color: #dfe8ef; color: #36536c; }
+.lab-shell .header-profile strong { font-size: 12px; }
+.lab-shell .header-profile small { font-size: 10px; }
+.app-shell.lab-shell.operations-shell .dashboard-canvas { margin: 24px 32px 40px; }
+.lab-shell .sidebar-close { align-items: center; justify-content: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; color: #dce8f2; border: 1px solid #ffffff30; border-radius: 7px; }
+.lab-shell .sidebar-close:hover { background: #ffffff12; }
+.lab-shell .sidebar-close:focus-visible { outline: 2px solid #8ad8f4; outline-offset: 3px; }
+
+@media (max-width: 1100px) and (min-width: 921px) {
+  .lab-shell { --sidebar-width: 228px; }
+  .lab-shell .brand-block { padding-inline: 16px; }
+  .lab-shell .main-nav { padding-inline: 10px; }
+  .lab-shell .topbar { padding-inline: 22px; }
+  .app-shell.lab-shell.operations-shell .dashboard-canvas { margin-inline: 24px; }
+}
+@media (max-width: 920px) {
+  .lab-shell { --sidebar-width: 280px; }
+  .lab-shell .sidebar-close { display: flex; }
+  .lab-shell .brand-block { padding-inline: 16px; }
+  .lab-shell .brand-mark { width: 36px; height: 36px; flex-basis: 36px; }
+  .lab-shell .brand-home > div > span { font-size: 10px; }
+  .lab-shell .date-block { display: none; }
+  .lab-shell .header-actions { margin-left: auto; padding-left: 10px; }
+  .lab-shell .header-profile { padding-left: 8px; border-left: 0; }
+  .app-shell.lab-shell.operations-shell .dashboard-canvas { margin: 24px; }
+}
+@media (max-width: 600px) {
+  .lab-shell .topbar { min-height: 60px; padding-inline: 14px; }
+  .lab-shell .menu-button { margin-right: 9px; }
+  .lab-topbar-context { gap: 7px; font-size: 11px; }
+  .lab-topbar-context > span { display: none; }
+  .lab-topbar-context > svg { display: none; }
+  .lab-topbar-context > strong { font-size: 12px; }
+  .lab-shell .header-profile { padding-inline: 4px; }
+  .lab-shell .header-profile > span:first-child { width: 32px; height: 32px; flex-basis: 32px; }
+  .app-shell.lab-shell.operations-shell .dashboard-canvas { margin: 22px 16px 30px; }
+}

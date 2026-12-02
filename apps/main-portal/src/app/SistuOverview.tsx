@@ -34,7 +34,7 @@ export default function SistuOverview() {
   return <section className={styles.page} aria-label="Sistu">
     <WorkspaceHeading title={recap ? "Rekap lab" : "Ruang kerja lab"}
       context={selected ? "Sistu · " + selected.name : "Sistu · Laboratorium"}
-      description={recap ? "Lihat layanan, kondisi ruangan, jadwal alat, dan kelengkapan rekaman per lingkup." : "Cari rekaman dan bukti, atau langsung mulai pekerjaan di laboratorium."}
+      description={recap ? "Lihat layanan, kondisi ruangan, jadwal alat, dan kelengkapan rekaman per lingkup." : "Temukan bukti, pantau peralatan, dan lanjutkan pekerjaan lab."}
       tools={labs.length > 1 ? <label>Laboratorium<select value={selected?.id ?? ""} disabled={pending} onChange={event => changeLab(event.target.value)}>
         <option value="" disabled>Pilih laboratorium</option>
         {labs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -66,20 +66,20 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
         <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Berkas, nomor seri, atau order" /></div>
         <button className={styles.primary}>Cari</button>
       </div>
-      <p>Contoh pencarian “6.4-003”, nomor seri pada label, atau nomor pada berita acara.</p>
+      <p>Gunakan kode berkas, nomor seri alat, atau nomor berita acara.</p>
     </form>
     {query ? <LabSearchResults lab={lab} query={query} /> : <>
       <section className={styles.homeTasks} aria-labelledby="sistu-tasks">
         <h2 id="sistu-tasks">Mulai kerja</h2>
         <div className={styles.taskGrid}>
           {[
-            { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", icon: ClipboardPen, url: href("environment", { new: "1" }) },
-            { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", icon: Wrench, url: href("equipment") },
-            { label: "Alat keluar & kembali", detail: "Catat pemeriksaan alat dan tautkan berita acara di kegiatan insitu.", icon: Truck, url: href("equipment", { view: "insitu" }) },
-            { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", icon: FolderOpen, url: href("documents") },
-          ].map(({ label, detail, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
+            { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", hint: "Hasil pengamatan", icon: ClipboardPen, url: href("environment", { new: "1" }) },
+            { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", hint: "Jadwal & bukti", icon: Wrench, url: href("equipment") },
+            { label: "Alat keluar & kembali", detail: "Catat pemeriksaan alat dan tautkan berita acara di kegiatan insitu.", hint: "Kegiatan insitu", icon: Truck, url: href("equipment", { view: "insitu" }) },
+            { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", hint: "Folder & berkas", icon: FolderOpen, url: href("documents") },
+          ].map(({ label, detail, hint, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
             <span className={styles.taskIcon}><TaskIcon size={20} aria-hidden="true" /></span>
-            <strong>{label}</strong><span>{detail}</span><ArrowRight className={styles.taskArrow} size={17} aria-hidden="true" />
+            <strong>{label}</strong><span>{detail}</span><small className={styles.taskHint}>{hint}</small><ArrowRight className={styles.taskArrow} size={17} aria-hidden="true" />
           </Link>)}
         </div>
       </section>

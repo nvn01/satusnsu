@@ -560,7 +560,7 @@ form.filters { margin-bottom:16px; }
 .activeFilters>span { min-width:0; }
 .page .activeFilters .quiet { min-height:40px; flex-shrink:0; }
 .page .table .rowActions { gap:6px 12px; }
-.page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a,.page .inventoryTable td[data-label="Kalibrasi berikutnya"] a { display:inline-flex; align-items:center; min-height:40px; }
+.page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a,.page .calibrationLink { display:inline-flex; align-items:center; min-height:40px; }
 .sourceReference { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; }
 .sourceReference>a { display:inline-flex; align-items:center; min-height:40px; }
 .sourceReference details { min-width:0; max-width:100%; }
@@ -577,6 +577,134 @@ form.filters { margin-bottom:16px; }
 .reviewSources small { color:var(--sistu-muted); font-size:12px; min-width:0; overflow-wrap:anywhere; }
 .page .subscopeTable .quiet,.page .subscopeLink { min-height:40px; }
 .dialogHeading>button { min-height:40px; min-width:40px; flex-shrink:0; }
+
+/* Lab registers share a legible type scale and quieter working surfaces. */
+:global(.lab-shell) .page { padding: 0 0 16px; font-size: 14px; line-height: 1.6; }
+:global(.lab-shell) .page :is(.button,.primary) { min-height: 42px; border-radius: 7px; padding: 8px 13px; font-size: 12px; font-weight: 550; border-color: #cfd9e3; }
+:global(.lab-shell) .page .primary { border-color: var(--sistu-blue); background: var(--sistu-blue); }
+:global(.lab-shell) .page .button:hover { border-color: #94b1c5; background: #f6f9fc; }
+:global(.lab-shell) .page .primary:hover { background: #086593; border-color: #086593; }
+:global(.lab-shell) .page :is(input,select) { min-height: 42px; font-size: 13px; border-color: #ccd7e2; border-radius: 7px; }
+:global(.lab-shell) .page .homeSearch { padding: 0; border: 0; background: transparent; border-radius: 0; }
+:global(.lab-shell) .homeSearch label { font-size: 13px; font-weight: 550; margin-bottom: 8px; }
+:global(.lab-shell) .homeSearchRow { max-width: 860px; gap: 8px; }
+:global(.lab-shell) .homeSearchRow input { min-height: 48px; padding-left: 44px; font-size: 14px; box-shadow: 0 2px 4px #23344803; }
+:global(.lab-shell) .homeSearchRow button { min-height: 48px; min-width: 86px; }
+:global(.lab-shell) .page .homeSearch p { margin: 8px 0 0; color: var(--sistu-muted); font-size: 12px; }
+:global(.lab-shell) .homeTasks { margin: 24px 0; }
+:global(.lab-shell) .page .homeTasks h2, :global(.lab-shell) .page .homePanel h2 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 12px; }
+:global(.lab-shell) .taskGrid { gap: 10px; }
+:global(.lab-shell) .taskCard { display: grid; grid-template-columns: 28px minmax(0,1fr); align-content: start; gap: 4px 10px; padding: 16px 24px 16px 14px; border-color: var(--sistu-line); border-radius: 10px; box-shadow: 0 2px 3px #23344802; }
+:global(.lab-shell) .taskIcon { grid-row: 1 / 3; width: 28px; height: 28px; margin: 0; border-radius: 0; background: transparent; color: #52728c; }
+:global(.lab-shell) .taskIcon svg { width: 20px; height: 20px; stroke-width: 1.7; }
+:global(.lab-shell) .taskCard strong { color: var(--sistu-ink); font-size: 13px; font-weight: 600; line-height: 1.45; }
+:global(.lab-shell) .taskCard > span:not(.taskIcon) { grid-column: 2; color: #526579; font-size: 12px; line-height: 1.55; }
+:global(.lab-shell) .taskArrow { top: 19px; right: 9px; width: 13px; color: #879aaa; }
+:global(.lab-shell) .taskCard:hover { border-color: #9ebcd0; background: #fbfdff; }
+:global(.lab-shell) .taskCard:hover .taskArrow { color: var(--sistu-blue); }
+:global(.lab-shell) .homeLower { gap: 18px; margin-top: 24px; }
+:global(.lab-shell) .homePanel { padding: 20px; border-radius: 12px; }
+:global(.lab-shell) .homeList li, :global(.lab-shell) .searchList li { padding: 13px 0; }
+:global(.lab-shell) .homeList strong, :global(.lab-shell) .homeAside strong, :global(.lab-shell) .searchList strong { font-size: 14px; font-weight: 550; }
+:global(.lab-shell) .homeList small, :global(.lab-shell) .homeAside small, :global(.lab-shell) .searchList small { font-size: 12px; line-height: 1.6; }
+:global(.lab-shell) .homeList a, :global(.lab-shell) .homeAside a { min-height: 44px; }
+:global(.lab-shell) .page .workTabs { gap: 0 24px; margin-bottom: 14px; }
+:global(.lab-shell) .page .workTabs a { padding: 9px 2px 12px; min-height: 44px; color: var(--sistu-muted); font-size: 13px; }
+:global(.lab-shell) .page .workTabs a[aria-current=page] { color: var(--sistu-blue); font-weight: 600; border-bottom-color: var(--sistu-blue); }
+:global(.lab-shell) .registerFilters { gap: 10px; }
+:global(.lab-shell) .registerSearch { max-width: 560px; }
+:global(.lab-shell) .registerFilters label { font-size: 12px; font-weight: 500; }
+:global(.lab-shell) .page .registerFilters .advancedFilters > summary { min-height: 42px; border-color: #cfd9e3; border-radius: 7px; color: #48627a; }
+:global(.lab-shell) .registerPager { padding: 8px 18px; font-size: 12px; }
+:global(.lab-shell) .registerPager[data-position=top] { padding-block: 5px; border-bottom: 0; }
+:global(.lab-shell) .registerPageControls { gap: 8px; }
+:global(.lab-shell) .registerPageControls .button { min-height: 36px; padding: 6px 10px; }
+:global(.lab-shell) .page .table { font-size: 14px; }
+:global(.lab-shell) .page .table th { padding: 11px 16px; background: #f7f9fb; color: #5b6d80; font-size: 12px; font-weight: 550; border-bottom-color: var(--sistu-line); }
+:global(.lab-shell) .page .table td { padding: 10px 16px; font-size: 13px; line-height: 1.6; border-bottom-color: #e9edf2; }
+:global(.lab-shell) .table td > strong { font-size: 14px; font-weight: 600; line-height: 1.5; }
+:global(.lab-shell) .page .table td small { color: #526579; font-size: 13px; line-height: 1.6; margin-top: 3px; }
+:global(.lab-shell) .inventoryTable td:first-child > small { display: inline; }
+:global(.lab-shell) .inventoryTable td:first-child > small:empty { display: none; }
+:global(.lab-shell) .inventoryTable td:first-child > small:not(:empty) + small::before { content: " · "; }
+:global(.lab-shell) .inventoryTable td:first-child small:last-child { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; color: #526579; }
+:global(.lab-shell) .page .inventoryTable th:first-child { width: 32%; }
+:global(.lab-shell) .page .inventoryTable th:last-child { width: 150px; }
+:global(.lab-shell) .page .documentTable th:last-child { width: 130px; }
+:global(.lab-shell) .page .table .button { min-width: 82px; white-space: nowrap; }
+:global(.lab-shell) .page .table :is(button,a) > svg { flex-shrink: 0; }
+:global(.lab-shell) .table tbody tr:hover { background: #fbfcfe; }
+:global(.lab-shell) .page .table .rowActions { gap: 5px 12px; }
+:global(.lab-shell) .table .rowActions a { font-weight: 550; text-decoration: none; min-width: 64px; padding: 0 9px; border: 1px solid #d5e0ea; border-radius: 6px; }
+:global(.lab-shell) .table .rowActions a:hover { text-decoration: underline; }
+:global(.lab-shell) .table .rowActions button { color: var(--sistu-muted); font-size: 12px; text-decoration: none; padding-inline: 5px; }
+:global(.lab-shell) .page .inventoryTable .rowActions { flex-wrap: nowrap; gap: 8px; }
+:global(.lab-shell) .table .rowActions button:hover { color: var(--sistu-blue); text-decoration: underline; }
+:global(.lab-shell) .tag { padding: 2px 7px; background: #edf1f5; color: #536477; font-size: 11px; border-radius: 4px; }
+:global(.lab-shell) .tag[data-state=RECORDED] { background: #edf5f1; color: #34664f; }
+:global(.lab-shell) .documentTitle { font-size: 14px; line-height: 1.6; }
+:global(.lab-shell) .page .table .fileIcon small { font-size: 10px; line-height: 1.2; white-space: nowrap; margin: 0; }
+:global(.lab-shell) .page .table .fileIcon { min-width: 36px; flex-shrink: 0; }
+:global(.lab-shell) .fileIcon svg { flex-shrink: 0; }
+.compactActionLabel { display: inline; }
+.mobileActionLabel { display: none; }
+.assetStateCell { min-width: 0; }
+.assetStatus { display: grid; gap: 4px; margin: 0; }
+.assetStatus > div { display: grid; grid-template-columns: 52px minmax(0,1fr); align-items: center; gap: 8px; }
+.assetStatus dt { color: #526579; font-size: 12px; min-width: 0; }
+.assetStatus dd { margin: 0; font-size: 13px; }
+.compactRegisterFilters { min-width: 0; }
+.page .filterScope { flex-basis: 100%; margin: 0; color: var(--sistu-muted); font-size: 11px; line-height: 1.5; }
+.taskHint { display: none; }
+
+@media (max-width: 700px) {
+  :global(.lab-shell) .page .homeSearch p { font-size: 11px; line-height: 1.6; }
+  :global(.lab-shell) .homeSearch label { font-size: 12px; }
+  :global(.lab-shell) .homeSearchRow input { font-size: 13px; padding-left: 34px; min-height: 46px; }
+  :global(.lab-shell) .homeSearchRow svg { left: 11px; width: 16px; }
+  :global(.lab-shell) .homeSearchRow button { min-width: 64px; min-height: 46px; }
+  :global(.lab-shell) .homeTasks { margin: 22px 0; }
+  :global(.lab-shell) .taskGrid { gap: 8px; }
+  :global(.lab-shell) .taskCard { grid-template-columns: 22px minmax(0,1fr); align-items: center; align-content: center; gap: 8px; min-height: 74px; padding: 12px; }
+  :global(.lab-shell) .taskIcon { grid-row: auto; width: 22px; height: 24px; }
+  :global(.lab-shell) .taskCard strong { font-size: 12px; line-height: 1.5; }
+  :global(.lab-shell) .taskCard > span:not(.taskIcon), :global(.lab-shell) .taskArrow { display: none; }
+  :global(.lab-shell) .taskHint { display: block; grid-column: 2; margin-top: -3px; color: #526579; font-size: 11px; line-height: 1.5; }
+  :global(.lab-shell) .taskIcon { grid-row: 1 / 3; align-self: center; }
+  :global(.lab-shell) .homePanel { padding: 16px; }
+  :global(.lab-shell) .page .workTabs { gap: 0 16px; margin-bottom: 16px; }
+  :global(.lab-shell) .page .workTabs a { font-size: 12px; }
+  :global(.lab-shell) .registerSearch { flex-basis: 100%; }
+  :global(.lab-shell) .compactActionLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :global(.lab-shell) .page :is(button,a):has(> .compactActionLabel) { width: auto; min-width: 72px; min-height: 44px; padding: 10px; gap: 5px; white-space: nowrap; }
+  :global(.lab-shell) .mobileActionLabel { display: inline; font-size: 11px; font-weight: 550; }
+  :global(.lab-shell) .compactRegisterFilters { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  :global(.lab-shell) .compactRegisterFilters .registerSearch { grid-template-columns: minmax(0,1fr) 42px; max-width: none; }
+  :global(.lab-shell) .compactRegisterFilters .registerSearch button { padding-inline: 8px; font-size: 0; }
+  :global(.lab-shell) .compactRegisterFilters .registerSearch button svg { width: 17px; height: 17px; }
+  :global(.lab-shell) .page .compactRegisterFilters .advancedFilters[open] { grid-column: 1 / -1; }
+  :global(.lab-shell) .page .compactRegisterFilters .advancedFilters > summary { min-height: 42px; padding-inline: 10px; }
+  :global(.lab-shell) .compactRegisterFilters .activeFilters { grid-column: 1 / -1; }
+  :global(.lab-shell) .compactRegisterFilters .filterScope { grid-column: 1 / -1; }
+  :global(.lab-shell) .documentBar { border-bottom: 0; margin-bottom: 0; }
+  :global(.lab-shell) .documentBar .workTabs { gap: 0 14px; }
+  :global(.lab-shell) .registerPager { padding-inline: 16px; }
+  :global(.lab-shell) .page .table tbody tr { padding: 16px; background: #fff; }
+  :global(.lab-shell) .page .table td { padding: 4px 0; font-size: 13px; }
+  :global(.lab-shell) .page .table td:first-child { padding-bottom: 12px; }
+  :global(.lab-shell) .page .table td:first-child > strong { font-size: 15px; }
+  :global(.lab-shell) .page .table td small { font-size: 12px; }
+  :global(.lab-shell) .page .inventoryTable td[data-label="Lokasi / lingkup"] small { display: inline; margin-left: 8px; }
+  :global(.lab-shell) .page .inventoryTable td:nth-child(3) > span { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 12px; }
+  :global(.lab-shell) .page .inventoryTable td:nth-child(3) a { min-height: 40px; display: inline-flex; align-items: center; font-size: 12px; }
+  :global(.lab-shell) .page .inventoryTable .assetStateCell { display: block; padding-block: 8px; }
+  :global(.lab-shell) .assetStatus { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+  :global(.lab-shell) .assetStatus > div { gap: 6px; }
+  :global(.lab-shell) .page .table td[data-label]::before { font-size: 12px; line-height: 1.6; }
+  :global(.lab-shell) .page .table .rowActions { padding-top: 6px; gap: 10px; }
+  :global(.lab-shell) .page .table .rowActions a { padding: 5px 12px; border: 1px solid #d4dfe9; border-radius: 6px; font-size: 12px; }
+  :global(.lab-shell) .page .table .rowActions button { padding: 5px 10px; font-size: 12px; }
+}
 @media(max-width:700px) {
   .registerAnchor > footer { padding-inline:12px; }
   .tableScrollHint { display:block; }
@@ -594,4 +722,26 @@ form.filters { margin-bottom:16px; }
   .page .table:is(.inventoryTable,.personnelTable,.capabilityTable,.qualityTable,.maintenanceRegister,.documentTable,.folderTable,.sourceFilesTable) td:not(:first-child):not(:last-child) { grid-template-columns:100px minmax(0,1fr); gap:8px; }
   .page .table .rowActions { padding-top:0; }
   .page .table .rowActions a,.page .table .rowActions button,.page .table td:last-child>a { min-height:42px; }
+}
+
+@media (max-width: 360px) {
+  :global(.lab-shell) .registerPager[data-position=bottom] .registerPageControls { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  :global(.lab-shell) .registerPager[data-position=bottom] .registerPageControls > span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+}
+
+/* Five inventory columns need more room than a tablet or a narrow desktop
+   panel provides. Reflow inside the register, including with the rail open. */
+@container (min-width: 560px) and (max-width: 900px) {
+  :global(.lab-shell) .inventoryTable, :global(.lab-shell) .inventoryTable tbody { display: block; }
+  :global(.lab-shell) .inventoryTable thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :global(.lab-shell) .inventoryTable tbody tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px 24px; padding: 16px 18px; border-bottom: 1px solid var(--sistu-line); }
+  :global(.lab-shell) .page .inventoryTable td { display: block; width: auto; padding: 0; border: 0; font-size: 13px; }
+  :global(.lab-shell) .inventoryTable td:first-child { grid-column: 1 / -1; }
+  :global(.lab-shell) .inventoryTable td:first-child > strong { font-size: 15px; }
+  :global(.lab-shell) .inventoryTable td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--sistu-muted); font-size: 12px; }
+  :global(.lab-shell) .page .inventoryTable td[data-label="Lokasi / lingkup"] small { display: inline; margin-left: 8px; }
+  :global(.lab-shell) .inventoryTable td:nth-child(3) > span { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 16px; }
+  :global(.lab-shell) .inventoryTable .assetStatus { align-content: start; }
+  :global(.lab-shell) .inventoryTable td:last-child { align-self: end; }
+  :global(.lab-shell) .page .inventoryTable .rowActions { justify-content: flex-end; }
 }

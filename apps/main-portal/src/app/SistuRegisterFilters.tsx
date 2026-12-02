@@ -9,9 +9,9 @@ export function SistuSearch({ label, children, disabled }: { label: string; chil
   </div>;
 }
 
-export function SistuFilterDetails({ children, open = false }: { children: ReactNode; open?: boolean }) {
+export function SistuFilterDetails({ children, open = false, label = "Filter lain" }: { children: ReactNode; open?: boolean; label?: string }) {
   return <details className={styles.advancedFilters} open={open}>
-    <summary><SlidersHorizontal size={14} aria-hidden="true" />Filter lain</summary>
+    <summary><SlidersHorizontal size={14} aria-hidden="true" />{label}</summary>
     <div className={styles.advancedFields}>{children}</div>
   </details>;
 }

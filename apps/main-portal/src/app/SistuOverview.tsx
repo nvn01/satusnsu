@@ -73,13 +73,13 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
         <h2 id="sistu-tasks">Mulai kerja</h2>
         <div className={styles.taskGrid}>
           {[
-            { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", icon: ClipboardPen, url: href("environment", { new: "1" }) },
-            { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", icon: Wrench, url: href("equipment") },
-            { label: "Alat keluar & kembali", detail: "Catat pemeriksaan alat dan tautkan berita acara di kegiatan insitu.", icon: Truck, url: href("equipment", { view: "insitu" }) },
-            { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", icon: FolderOpen, url: href("documents") },
-          ].map(({ label, detail, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
+            { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", hint: "Hasil pengamatan", icon: ClipboardPen, url: href("environment", { new: "1" }) },
+            { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", hint: "Jadwal & bukti", icon: Wrench, url: href("equipment") },
+            { label: "Alat keluar & kembali", detail: "Catat pemeriksaan alat dan tautkan berita acara di kegiatan insitu.", hint: "Kegiatan insitu", icon: Truck, url: href("equipment", { view: "insitu" }) },
+            { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", hint: "Folder & berkas", icon: FolderOpen, url: href("documents") },
+          ].map(({ label, detail, hint, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
             <span className={styles.taskIcon}><TaskIcon size={20} aria-hidden="true" /></span>
-            <strong>{label}</strong><span>{detail}</span><ArrowRight className={styles.taskArrow} size={17} aria-hidden="true" />
+            <strong>{label}</strong><span>{detail}</span><small className={styles.taskHint}>{hint}</small><ArrowRight className={styles.taskArrow} size={17} aria-hidden="true" />
           </Link>)}
         </div>
       </section>

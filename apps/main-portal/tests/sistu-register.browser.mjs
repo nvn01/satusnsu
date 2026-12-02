@@ -64,6 +64,16 @@ try {
     await page.goto(equipment({}));
     const register = page.getByRole("region", { name: "Inventaris alat", exact: true });
     await register.getByText("Alat fixture 01", { exact: true }).waitFor();
+    if (width === 390) {
+      await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector("aside")?.contains(document.activeElement));
+      for (let step = 0; step < 14; step++) {
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(() => document.querySelector("aside")?.contains(document.activeElement)), true, "The mobile drawer keeps keyboard focus inside navigation");
+      }
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => document.activeElement?.matches(".menu-button") && !document.querySelector(".sidebar-mobile-open"));
+    }
     assert.equal(await register.locator("tbody tr").count(), 20);
     assert.equal(await register.getByText("1–20 dari 41", { exact: true }).count(), 2);
     assert.equal(await register.getByRole("button", { name: "Ke halaman berikutnya", exact: true }).count(), 1);

@@ -95,7 +95,11 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     const menuButton = menuButtonRef.current;
     document.body.style.overflow = "hidden";
     const activeLink = sidebarRef.current?.querySelector<HTMLElement>("a[aria-current='page']");
-    (activeLink ?? sidebarRef.current?.querySelector<HTMLButtonElement>("button"))?.focus({ preventScroll: true });
+    // Let the drawer become visible and the main area's inert state settle
+    // before moving focus out of the menu button.
+    const focusFrame = window.requestAnimationFrame(() => {
+      (activeLink ?? sidebarRef.current?.querySelector<HTMLButtonElement>("button"))?.focus({ preventScroll: true });
+    });
     function handleNavigationKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -104,7 +108,10 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
         const controls = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']") ?? []).filter(node => !node.closest("[inert]") && node.getClientRects().length > 0);
         const first = controls?.[0];
         const last = controls?.[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (!sidebarRef.current?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        } else if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last?.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -115,6 +122,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     }
     document.addEventListener("keydown", handleNavigationKey);
     return () => {
+      window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleNavigationKey);
       menuButton?.focus();
@@ -158,7 +166,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const sistuOperations = profile === "lab" && (labHome || section === "sistu" && Boolean(currentPage));
   const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
   return <div data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
-    <a className="skip-link" href="#page-content">Langsung ke isi halaman</a>
+    <a className="skip-link" href="#page-content" inert={!isDesktop && mobileSidebarOpen}>Langsung ke isi halaman</a>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" aria-label="SATU SNSU Data & Kinerja · Dashboard" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="Logo SI Satuan Internasional" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>{profile === "lab" ? "Sistem mutu laboratorium" : "Data & Kinerja"}</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}><X size={20} aria-hidden="true" /></button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">{profile === "lab" ? "Sistu · Laboratorium" : "Menu utama · " + label}</p>

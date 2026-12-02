@@ -30,9 +30,9 @@
 .lab-shell .brand-home { gap: 10px; }
 .lab-shell .brand-mark { width: 39px; height: 39px; flex-basis: 39px; }
 .lab-shell .brand-block strong { color: #f4f8fc; font-size: 16px; font-weight: 650; letter-spacing: .025em; }
-.lab-shell .brand-home > div > span { color: #b6c5d2; font-size: 10px; line-height: 1.5; }
+.lab-shell .brand-home > div > span { color: #b6c5d2; font-size: 11px; line-height: 1.5; }
 .lab-shell .main-nav { padding: 24px 14px; }
-.lab-shell .nav-label { margin: 0 12px 12px; color: #a5b9cb; font-size: 10px; font-weight: 550; letter-spacing: .08em; }
+.lab-shell .nav-label { margin: 0 12px 12px; color: #a5b9cb; font-size: 11px; font-weight: 500; letter-spacing: .025em; text-transform: none; }
 .lab-shell .main-nav .nav-group .nav-label { margin-block: 29px 10px; }
 .lab-shell .nav-parent { min-height: 46px; padding: 10px 12px; color: #c8d3de; border-radius: 7px; grid-template-columns: 31px minmax(0,1fr) auto; }
 .lab-shell .nav-parent > span:nth-child(2) { font-size: 13px; line-height: 1.5; font-weight: 450; }
@@ -46,7 +46,7 @@
 .lab-shell .topbar { min-height: 64px; padding-inline: 30px; gap: 0; }
 .lab-shell .menu-button { margin-right: 12px; color: #647588; }
 .lab-topbar-context { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; }
-.lab-topbar-context > span, .lab-topbar-context > svg { color: #758597; flex-shrink: 0; }
+.lab-topbar-context > span, .lab-topbar-context > svg { color: #627387; flex-shrink: 0; }
 .lab-topbar-context > strong { color: #344b60; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-shell .date-block { margin-left: auto; margin-right: 0; padding-left: 20px; }
 .lab-shell .date-block strong { font-size: 11px; color: #627286; }
@@ -55,7 +55,7 @@
 .lab-shell .header-profile > span:first-child { border-radius: 9px; background: #edf3f8; border-color: #dfe8ef; color: #36536c; }
 .lab-shell .header-profile strong { font-size: 12px; }
 .lab-shell .header-profile small { font-size: 10px; }
-.app-shell.lab-shell.operations-shell .dashboard-canvas { margin: 28px 32px 40px; }
+.app-shell.lab-shell.operations-shell .dashboard-canvas { margin: 24px 32px 40px; }
 .lab-shell .sidebar-close { align-items: center; justify-content: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; color: #dce8f2; border: 1px solid #ffffff30; border-radius: 7px; }
 .lab-shell .sidebar-close:hover { background: #ffffff12; }
 .lab-shell .sidebar-close:focus-visible { outline: 2px solid #8ad8f4; outline-offset: 3px; }

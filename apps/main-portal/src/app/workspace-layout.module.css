@@ -51,16 +51,16 @@
 .supportGrid { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(220px, 1fr); align-items: start; gap: 16px; }
 .supportGrid > * { min-width: 0; }
 .panel { background: #fff; border: 1px solid var(--ui-line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
-:global(.lab-shell) .heading { align-items: center; margin-bottom: 22px; gap: 16px 24px; }
+:global(.lab-shell) .heading { align-items: center; margin-bottom: 16px; gap: 12px 24px; }
 :global(.lab-shell) .heading .context { color: var(--ui-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 :global(.lab-shell) .heading .identity h1 { margin-top: 6px; font-size: clamp(26px, 3cqw, 32px); line-height: 1.2; font-weight: 650; letter-spacing: -.035em; }
 :global(.lab-shell) .identity .description { margin-top: 7px; color: var(--ui-muted); font-size: 13px; line-height: 1.6; }
 :global(.lab-shell) .register { box-shadow: 0 2px 4px #23344803; }
-:global(.lab-shell) .registerHeading { padding: 18px 20px; gap: 12px 18px; }
+:global(.lab-shell) .registerHeading { padding: 12px 18px; gap: 10px 18px; }
 :global(.lab-shell) .registerHeading .identity h2 { font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
 :global(.lab-shell) .registerHeading .description { margin-top: 4px; font-size: 12px; }
 :global(.lab-shell) .count { font-size: 12px; font-weight: 600; border-radius: 5px; padding: 2px 7px; background: #eef2f6; color: #526579; }
-:global(.lab-shell) .filters { padding: 12px 20px; background: #fff; }
+:global(.lab-shell) .filters { padding: 10px 18px; background: #fff; }
 :global(.lab-shell) .results { border-top-color: #edf0f4; }
 @container (max-width: 780px) {
   .supportGrid { grid-template-columns: minmax(0, 1fr); }
@@ -74,9 +74,14 @@
   .filters { padding: 10px 12px; }
   .results > nav, .results > footer, .results > [aria-label="Halaman data"] { padding-inline: 12px; }
   .panel { padding: 12px; }
-  :global(.lab-shell) .heading { gap: 14px; margin-bottom: 18px; }
+  :global(.lab-shell) .heading { gap: 10px; margin-bottom: 12px; }
   :global(.lab-shell) .heading .context { font-size: 11px; }
   :global(.lab-shell) .heading .identity h1 { font-size: 26px; }
-  :global(.lab-shell) .registerHeading { padding: 16px; }
-  :global(.lab-shell) .filters { padding: 12px 16px; }
+  :global(.lab-shell) .registerHeading { padding: 12px 14px; }
+  :global(.lab-shell) .filters { padding: 10px 14px; }
+  :global(.lab-shell) .register[data-compact-actions] .registerHeading { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; }
+  :global(.lab-shell) .register[data-compact-actions] .registerHeading .identity { display: contents; }
+  :global(.lab-shell) .register[data-compact-actions] .registerHeading h2 { grid-column: 1; grid-row: 1; font-size: 16px; gap: 6px; }
+  :global(.lab-shell) .register[data-compact-actions] .registerHeading .description { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+  :global(.lab-shell) .register[data-compact-actions] .actions { grid-column: 2; grid-row: 1; gap: 6px; }
 }

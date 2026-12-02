@@ -34,7 +34,7 @@ export default function SistuOverview() {
   return <section className={styles.page} aria-label="Sistu">
     <WorkspaceHeading title={recap ? "Rekap lab" : "Ruang kerja lab"}
       context={selected ? "Sistu · " + selected.name : "Sistu · Laboratorium"}
-      description={recap ? "Lihat layanan, kondisi ruangan, jadwal alat, dan kelengkapan rekaman per lingkup." : "Cari rekaman dan bukti, atau langsung mulai pekerjaan di laboratorium."}
+      description={recap ? "Lihat layanan, kondisi ruangan, jadwal alat, dan kelengkapan rekaman per lingkup." : "Temukan bukti, pantau peralatan, dan lanjutkan pekerjaan lab."}
       tools={labs.length > 1 ? <label>Laboratorium<select value={selected?.id ?? ""} disabled={pending} onChange={event => changeLab(event.target.value)}>
         <option value="" disabled>Pilih laboratorium</option>
         {labs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -66,7 +66,7 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
         <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Berkas, nomor seri, atau order" /></div>
         <button className={styles.primary}>Cari</button>
       </div>
-      <p>Contoh pencarian “6.4-003”, nomor seri pada label, atau nomor pada berita acara.</p>
+      <p>Gunakan kode berkas, nomor seri alat, atau nomor berita acara.</p>
     </form>
     {query ? <LabSearchResults lab={lab} query={query} /> : <>
       <section className={styles.homeTasks} aria-labelledby="sistu-tasks">

@@ -94,12 +94,21 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     const previousOverflow = document.body.style.overflow;
     const menuButton = menuButtonRef.current;
     document.body.style.overflow = "hidden";
-    const activeLink = sidebarRef.current?.querySelector<HTMLElement>("a[aria-current='page']");
-    // Let the drawer become visible and the main area's inert state settle
-    // before moving focus out of the menu button.
-    const focusFrame = window.requestAnimationFrame(() => {
-      (activeLink ?? sidebarRef.current?.querySelector<HTMLButtonElement>("button"))?.focus({ preventScroll: true });
-    });
+    // Visibility can settle after the first frame, including with reduced
+    // motion. Focus a live, visible control once the drawer is available.
+    let focusFrame = 0;
+    function focusNavigation() {
+      const sidebar = sidebarRef.current;
+      if (!sidebar || sidebar.contains(document.activeElement)) return;
+      if (sidebar.inert || window.getComputedStyle(sidebar).visibility !== "visible") {
+        focusFrame = window.requestAnimationFrame(focusNavigation);
+        return;
+      }
+      const controls = Array.from(sidebar.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']")).filter(node => !node.closest("[inert]") && node.getClientRects().length > 0 && window.getComputedStyle(node).visibility === "visible");
+      const activeLink = controls.find(node => node.matches("a[aria-current='page']"));
+      (activeLink ?? controls[0])?.focus({ preventScroll: true });
+    }
+    focusFrame = window.requestAnimationFrame(focusNavigation);
     function handleNavigationKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();

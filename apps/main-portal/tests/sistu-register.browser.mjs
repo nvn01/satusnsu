@@ -65,8 +65,11 @@ try {
     const register = page.getByRole("region", { name: "Inventaris alat", exact: true });
     await register.getByText("Alat fixture 01", { exact: true }).waitFor();
     if (width === 390) {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
       await page.waitForFunction(() => document.querySelector("aside")?.contains(document.activeElement));
+      await pause(100);
+      assert.equal(await page.evaluate(() => document.querySelector("aside")?.contains(document.activeElement)), true, "Reduced-motion drawer focus stays in visible navigation after opening");
       for (let step = 0; step < 14; step++) {
         await page.keyboard.press("Tab");
         assert.equal(await page.evaluate(() => document.querySelector("aside")?.contains(document.activeElement)), true, "The mobile drawer keeps keyboard focus inside navigation");

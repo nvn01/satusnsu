@@ -111,6 +111,38 @@ async function capture(page, name, homeMarker) {
   assert.deepEqual(errors, [], "Errors while capturing " + name);
   writeFileSync(`${evidence}/${name}.png`, screenshot);
 }
+async function verifyMaintenanceFooter(dialog, saveLabel, reasonLabel) {
+  const scrollArea = dialog.locator("[data-maintenance-scroll]");
+  const save = dialog.getByRole("button", { name: saveLabel, exact: true });
+  const reason = scrollArea.getByRole("textbox", { name: reasonLabel, exact: true });
+  await save.waitFor();
+  await reason.waitFor();
+  const bounds = () => save.evaluate(button => {
+    const panel = button.closest("dialog");
+    const form = button.form;
+    return {
+      button: button.getBoundingClientRect().toJSON(),
+      dialog: panel.getBoundingClientRect().toJSON(),
+      footer: button.parentElement.getBoundingClientRect().toJSON(),
+      scroll: form.querySelector("[data-maintenance-scroll]").getBoundingClientRect().toJSON(),
+      viewport: { width: innerWidth, height: innerHeight },
+    };
+  });
+  function fullSaveButton({ button, dialog: panel, viewport }) {
+    assert.ok(
+      button.top >= Math.max(0, panel.top) - 1 && button.left >= Math.max(0, panel.left) - 1
+      && button.bottom <= Math.min(viewport.height, panel.bottom) + 1 && button.right <= Math.min(viewport.width, panel.right) + 1,
+      `${saveLabel} is fully inside the dialog and viewport`,
+    );
+  }
+  fullSaveButton(await bounds());
+  await reason.scrollIntoViewIfNeeded();
+  const geometry = await bounds();
+  const field = await reason.evaluate(input => input.getBoundingClientRect().toJSON());
+  assert.ok(field.top >= geometry.scroll.top - 1 && field.bottom <= Math.min(geometry.scroll.bottom, geometry.footer.top) + 1,
+    `${reasonLabel} scrolls fully into view above the save footer`);
+  fullSaveButton(geometry);
+}
 async function settlePaint(page) {
   // The access marker confirms the branch rendered. Flush its paint and any
   // effects while leaving unrelated authenticated link prefetches alone.
@@ -212,16 +244,26 @@ try {
     await linkedAsset.locator(":scope > p").filter({ hasText: "Tulisan identitas berbeda pada" }).waitFor();
     const picker = linkedAsset.locator("[data-asset-link-editor]");
     assert.equal(await picker.evaluate(details => details.open), false, "The established link is summarized before opening the picker");
+    const completion = source.getByRole("region", { name: "Penyelesaian rekalibrasi", exact: true });
+    assert.equal(await completion.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).isDisabled(), true, "Source editing still guards incomplete calibration");
     await capture(page, "sistu-plan-source-" + width);
+    await verifyMaintenanceFooter(source, "Simpan versi", "Alasan pencatatan / koreksi");
     await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
     await picker.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).waitFor();
     await source.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("button", { name: "Perbarui proses", exact: true }).click();
     const process = page.getByRole("dialog", { name: "Perbarui proses rekalibrasi", exact: true });
-    await process.locator('[data-editor-intent="process"]').waitFor();
+    const processForm = process.locator('[data-editor-intent="process"]');
+    await processForm.waitFor();
     await process.getByText("SN sumber " + plan.data.recalibration.serial, { exact: false }).waitFor();
     assert.equal(await process.getByText("Sel sumber Excel", { exact: true }).count(), 0);
+    assert.equal(await process.locator("[data-completion-action]").count(), 0, "Process editing does not offer calibration completion");
+    assert.equal(await process.getByRole("button", { name: /Selesaikan.*catat kalibrasi/ }).count(), 0);
+    assert.deepEqual(await processForm.evaluate(form => Array.from(form.elements)
+      .filter(control => control instanceof HTMLButtonElement && control.type === "submit")
+      .map(button => button.textContent.trim())), ["Simpan proses"]);
     await capture(page, "sistu-plan-process-" + width);
+    await verifyMaintenanceFooter(process, "Simpan proses", "Alasan pembaruan proses");
     await process.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();
     await page.waitForURL(url => url.pathname === register);
@@ -370,7 +412,9 @@ try {
     await page.goBack();
     await link.waitFor();
     pathIs(page, "/up", filters);
-    assert.equal(await page.getByLabel("Tahun pencatatan", { exact: true }).inputValue(), "0");
+    const sourceYear = page.getByRole("combobox", { name: /^Tahun pencatatan\b/ });
+    assert.equal(await sourceYear.inputValue(), "0");
+    assert.equal(await sourceYear.locator("option:checked").textContent(), "Semua tahun");
     assert.ok(requests.some(request => request.path === "/api/manual-up/records" && request.query.lab === kimia.id && request.query.page === "2" && request.query.search === filters.q));
     await page.getByRole("button", { name: "Ringkasan ditinjau", exact: true }).click();
     await page.getByText("Transaksi ditinjau", { exact: true }).waitFor();

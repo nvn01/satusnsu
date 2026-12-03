@@ -98,7 +98,7 @@ try {
   browser = await chromium.launch({ headless: true });
   for (const width of [1440, 390]) {
     reset();
-    const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
+    const context = await browser.newContext({ viewport: { width, height: width < 500 ? 844 : 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-workflow-fixture", url: appURL }]);
     const page = await context.newPage(); page.on("pageerror", error => errors.push(error.message));
     async function openPlan(id, intent = "process") {
@@ -115,18 +115,51 @@ try {
       if (intent === "process") {
         assert.equal(await dialog.getByLabel("Nama pada sumber jadwal", { exact: true }).count(), 0);
         assert.equal(await dialog.locator("[data-maintenance-asset-picker], [data-asset-link-editor], [data-historical-plan-fields]").count(), 0, "Daily process updates omit source correction controls");
+        assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Process updates return to the plan details before actual calibration completion");
       } else assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source correction preserves the process without rendering its editor");
+      await page.evaluate(() => document.fonts.ready);
+      await assertSaveVisible(dialog);
       return dialog;
+    }
+    async function assertSaveVisible(dialog) {
+      const geometry = await dialog.evaluate(node => {
+        const form = node.querySelector("[data-editor-intent]"), body = form?.querySelector("[data-maintenance-scroll]");
+        const controls = [...(form?.querySelectorAll("button") || [])].filter(button => /^(Batal|Simpan (versi|proses))$/.test(button.textContent.trim()));
+        const box = element => { const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width, height: rect.height }; };
+        return { dialog: box(node), viewport: { width: innerWidth, height: innerHeight }, scrollBody: !!body,
+          buttons: controls.map(button => ({ name: button.textContent.trim(), insideScrollBody: !!body?.contains(button), box: box(button) })) };
+      });
+      assert.equal(geometry.scrollBody, true, "Maintenance fields use the dedicated scroll body");
+      assert.equal(geometry.buttons.length, 2, "Both cancel and save actions remain available");
+      for (const button of geometry.buttons) {
+        const { box } = button;
+        assert.equal(button.insideScrollBody, false, button.name + " remains outside the scrolling fields");
+        assert.ok(box.width > 0 && box.height > 0 && box.top >= Math.max(0, geometry.dialog.top) - 1 && box.bottom <= Math.min(geometry.viewport.height, geometry.dialog.bottom) + 1 && box.left >= Math.max(0, geometry.dialog.left) - 1 && box.right <= Math.min(geometry.viewport.width, geometry.dialog.right) + 1, button.name + " border is fully inside the dialog and viewport: " + JSON.stringify(geometry));
+      }
+    }
+    async function assertReasonUncovered(dialog) {
+      const reason = dialog.getByLabel(/^Alasan (pembaruan proses|pencatatan \/ koreksi)$/);
+      await reason.evaluate(node => node.scrollIntoView({ block: "center" }));
+      const geometry = await reason.evaluate(node => {
+        const form = node.closest("form"), body = node.closest("[data-maintenance-scroll]");
+        const save = [...form.querySelectorAll("button")].find(button => /^Simpan (versi|proses)$/.test(button.textContent.trim()));
+        const box = element => { const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom }; };
+        return { reason: box(node), body: body && box(body), footer: save && box(save.parentElement) };
+      });
+      assert.ok(geometry.body && geometry.footer && geometry.reason.bottom > geometry.reason.top && geometry.reason.top >= geometry.body.top - 1 && geometry.reason.bottom <= Math.min(geometry.body.bottom, geometry.footer.top) + 1, "The full required reason input scrolls above the footer without overlap: " + JSON.stringify(geometry));
+      await assertSaveVisible(dialog);
     }
     async function viewport(name, dialog, anchor) {
       await page.evaluate(() => document.fonts.ready);
-      if (anchor) await anchor.evaluate(node => node.scrollIntoView({ block: "start" }));
-      else await dialog.evaluate(node => { node.scrollTop = 0; });
+      if (anchor) await anchor.evaluate(node => { if (!node.closest("[data-editor-intent]") || node.closest("[data-maintenance-scroll]")) node.scrollIntoView({ block: "start" }); });
+      else await dialog.evaluate(node => { (node.querySelector("[data-maintenance-scroll]") || node).scrollTop = 0; });
       assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), name + " does not overflow the dialog");
+      if (await dialog.locator("[data-editor-intent]").count()) await assertSaveVisible(dialog);
       await page.screenshot({ path: evidenceDir + "/" + name + "-" + width + ".png", animations: "disabled" });
     }
     async function save(dialog, reason) {
       await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill(reason);
+      await assertReasonUncovered(dialog);
       const waiting = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
       await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click(); assert.equal((await waiting).status(), 200);
       await dialog.waitFor({ state: "hidden" }); return mutations.at(-1);
@@ -231,7 +264,7 @@ try {
       const focus = await dialog.evaluate(node => {
         const active = document.activeElement;
         return { focus: { tag: active?.tagName, text: active?.textContent?.slice(0, 300), label: active?.getAttribute("aria-label") },
-          dialogScrollTop: node.scrollTop, proofDraftCount: node.querySelectorAll('fieldset legend').length,
+          scrollBodyTop: node.querySelector("[data-maintenance-scroll]")?.scrollTop, proofDraftCount: node.querySelectorAll('fieldset legend').length,
           addButtons: Array.from(node.querySelectorAll("button")).filter(button => button.textContent === "Tambah bukti").map(button => ({ disabled: button.disabled, connected: button.isConnected, expanded: button.getAttribute("aria-expanded"), focused: active === button })) };
       });
       writeFileSync(evidenceDir + "/proof-focus-failure-" + width + ".json", JSON.stringify(focus, null, 2));
@@ -271,6 +304,7 @@ try {
     await dialog.getByRole("combobox", { name: "Sumber bukti", exact: true }).selectOption("upload");
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "unused-during-save.pdf", mimeType: "application/pdf", buffer: quoteFile });
     await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Rincian biaya dan tiga versi bukti diperiksa");
+    await assertReasonUncovered(dialog);
     const saveStarted = new Promise(resolve => { signalPlanSave = resolve; });
     const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
     const uploadsBeforePlanSave = uploads.length;

@@ -65,7 +65,7 @@ try {
   for (const width of [1440, 390]) {
     records = structuredClone(originalPlans);
     histories = new Map(records.map(record => [record.id, [{ revision: 1, reason: "Impor fixture sumber", data: structuredClone(record.data), recordedAt: record.recordedAt }]]));
-    const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
+    const context = await browser.newContext({ viewport: { width, height: width < 500 ? 844 : 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-sistu-fixture", url: appURL }]);
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
@@ -86,7 +86,36 @@ try {
         assert.equal(await dialog.locator("[data-asset-link-editor]").getAttribute("open") !== null, !linked, "Only plans without an available linked asset expose the picker on entry");
       }
       await page.evaluate(() => document.fonts.ready);
+      await assertSaveVisible(dialog);
       return dialog;
+    }
+    async function assertSaveVisible(dialog) {
+      const geometry = await dialog.evaluate(node => {
+        const form = node.querySelector("[data-editor-intent]"), body = form?.querySelector("[data-maintenance-scroll]");
+        const controls = [...(form?.querySelectorAll("button") || [])].filter(button => /^(Batal|Simpan versi)$/.test(button.textContent.trim()));
+        const box = element => { const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width, height: rect.height }; };
+        return { dialog: box(node), viewport: { width: innerWidth, height: innerHeight }, scrollBody: !!body,
+          buttons: controls.map(button => ({ name: button.textContent.trim(), insideScrollBody: !!body?.contains(button), box: box(button) })) };
+      });
+      assert.equal(geometry.scrollBody, true, "Maintenance fields use the dedicated scroll body");
+      assert.equal(geometry.buttons.length, 2, "Both cancel and save actions remain available");
+      for (const button of geometry.buttons) {
+        const { box } = button;
+        assert.equal(button.insideScrollBody, false, button.name + " remains outside the scrolling fields");
+        assert.ok(box.width > 0 && box.height > 0 && box.top >= Math.max(0, geometry.dialog.top) - 1 && box.bottom <= Math.min(geometry.viewport.height, geometry.dialog.bottom) + 1 && box.left >= Math.max(0, geometry.dialog.left) - 1 && box.right <= Math.min(geometry.viewport.width, geometry.dialog.right) + 1, button.name + " border is fully inside the dialog and viewport: " + JSON.stringify(geometry));
+      }
+    }
+    async function assertReasonUncovered(dialog) {
+      const reason = dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true });
+      await reason.evaluate(node => node.scrollIntoView({ block: "center" }));
+      const geometry = await reason.evaluate(node => {
+        const form = node.closest("form"), body = node.closest("[data-maintenance-scroll]");
+        const save = [...form.querySelectorAll("button")].find(button => button.textContent.trim() === "Simpan versi");
+        const box = element => { const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom }; };
+        return { reason: box(node), body: body && box(body), footer: save && box(save.parentElement) };
+      });
+      assert.ok(geometry.body && geometry.footer && geometry.reason.bottom > geometry.reason.top && geometry.reason.top >= geometry.body.top - 1 && geometry.reason.bottom <= Math.min(geometry.body.bottom, geometry.footer.top) + 1, "The full required reason input scrolls above the footer without overlap: " + JSON.stringify(geometry));
+      await assertSaveVisible(dialog);
     }
     async function openAssetLinkEditor(dialog) {
       const disclosure = dialog.locator("[data-asset-link-editor]");
@@ -100,6 +129,7 @@ try {
     }
     async function save(dialog, reason) {
       await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill(reason);
+      await assertReasonUncovered(dialog);
       const response = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
       await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
       assert.equal((await response).status(), 200);
@@ -161,7 +191,8 @@ try {
     }
     assert.ok(await single.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await single.locator('[data-historical-plan-fields] > summary').click();
-    await single.evaluate(node => { node.scrollTop = 0; });
+    await single.locator("[data-maintenance-scroll]").evaluate(node => { node.scrollTop = 0; });
+    await assertSaveVisible(single);
     await page.screenshot({ path: evidence + "/single-linked-" + width + ".png", animations: "disabled" });
     const savedSingle = await save(single, "Tautkan secara eksplisit berdasarkan bukti inventaris");
     assert.equal(savedSingle.data.assetId, inventoryAssets[0].id);
@@ -172,9 +203,9 @@ try {
     const group = await openPlan(groupPlanId);
     const memberJump = group.getByRole("button", { name: "Tinjau tautan anggota →", exact: true });
     const entry = await memberJump.evaluate(node => {
-      const bounds = node.getBoundingClientRect(), dialog = node.closest("dialog"), active = document.activeElement;
+      const bounds = node.getBoundingClientRect(), dialog = node.closest("dialog"), body = node.closest("[data-maintenance-scroll]"), active = document.activeElement;
       return { rect: { top: bounds.top, bottom: bounds.bottom, left: bounds.left, right: bounds.right, width: bounds.width, height: bounds.height },
-        viewport: { width: innerWidth, height: innerHeight }, dialogScrollTop: dialog.scrollTop, dialogScrollHeight: dialog.scrollHeight, dialogClientHeight: dialog.clientHeight,
+        viewport: { width: innerWidth, height: innerHeight }, scrollBodyTop: body.scrollTop, scrollBodyHeight: body.scrollHeight, scrollBodyClientHeight: body.clientHeight,
         focus: { tag: active?.tagName, text: active?.textContent?.slice(0, 200), label: active?.getAttribute("aria-label") },
         openDetails: Array.from(dialog.querySelectorAll("details[open] > summary")).map(summary => summary.textContent) };
     });
@@ -211,11 +242,12 @@ try {
     }
     await group.getByText("Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.", { exact: true }).waitFor();
     assert.ok(await group.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-    await group.evaluate(node => { node.scrollTop = 0; });
+    await group.locator("[data-maintenance-scroll]").evaluate(node => { node.scrollTop = 0; });
+    await assertSaveVisible(group);
     await page.screenshot({ path: evidence + "/group-plan-" + width + ".png", animations: "disabled" });
     await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => node.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: evidence + "/group-member-" + width + ".png", animations: "disabled" });
-    await group.getByRole("button", { name: "Simpan versi", exact: true }).evaluate(node => node.scrollIntoView({ block: "center" }));
+    await assertReasonUncovered(group);
     await page.screenshot({ path: evidence + "/group-footer-" + width + ".png", animations: "disabled" });
     const savedGroup = await save(group, "Tautkan empat fungsi sumber pada alat inventaris yang dipilih");
     assert.equal(savedGroup.data.assetId, "");

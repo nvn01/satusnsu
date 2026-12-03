@@ -756,6 +756,7 @@ form.filters { margin-bottom:16px; }
 .planMembers ul { padding-left: 18px; margin: 6px 0; }
 .linkedPlanAsset { margin: 16px 0; }
 .planCosts { display: grid; gap: 7px; }
+.requiredHint { color: var(--sistu-muted); font-size: 11px; font-weight: 400; }
 .table .planCosts small { margin: 0 0 2px; }
 .dialog[open]:has(> .maintenanceForm) { display: flex; flex-direction: column; overflow: hidden; }
 .dialog:has(> .maintenanceForm) > .dialogHeading { flex: none; }

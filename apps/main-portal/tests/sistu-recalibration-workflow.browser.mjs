@@ -203,14 +203,17 @@ try {
       else await stage.selectOption(workflowStages[index]);
       await dialog.locator('summary').filter({ hasText: /^Tanggal dan pengiriman$/ }).click();
       const dateInput = dialog.getByLabel(workflowLabels[index] + " · tanggal", { exact: true });
+      assert.equal(await dateInput.evaluate(node => node.closest("details") === null), true, "The selected stage date is available directly beside its stage");
       if (index === 0) {
-        await dateInput.fill("1800-01-01");
+        const historicalDate = dialog.getByLabel(workflowLabels[1] + " · tanggal", { exact: true });
+        await historicalDate.fill("1800-01-01");
         await dialog.locator('summary').filter({ hasText: /^Tanggal dan pengiriman$/ }).click();
         await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Validasi tanggal tahap tertutup");
         const beforeInvalid = mutations.length;
         await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
         assert.equal(mutations.length, beforeInvalid);
-        assert.equal(await dateInput.evaluate(node => node.closest("details").open && document.activeElement === node), true);
+        assert.equal(await historicalDate.evaluate(node => node.closest("details").open && document.activeElement === node), true);
+        await historicalDate.fill("");
       }
       await dateInput.fill("2026-11-" + String(index + 1).padStart(2, "0"));
       if (index === 2) await dialog.getByLabel("Forwarder pengiriman keluar", { exact: true }).fill("Forwarder keluar tercatat");

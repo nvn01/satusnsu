@@ -73,8 +73,34 @@ const mock = createServer(async (request, response) => {
   }
 });
 
-let server, browser, failurePage, failureStep;
+let server, browser, failurePage, failureStep = "startup", substep = "prepare standalone build";
+function checkpoint(step) {
+  substep = step;
+  const snapshot = { scenario: failureStep, substep, url: failurePage?.url(), completed, requests: requests.length, errors: errors.length };
+  writeFileSync(evidence + "/progress.json", JSON.stringify(snapshot, null, 2));
+  console.log(`[${snapshot.scenario}] ${step}`);
+}
+async function bounded(label, action, limit) {
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} exceeded ${limit / 1000}s at ${failureStep} / ${substep}`)), limit);
+    });
+    return await Promise.race([timeout, Promise.resolve().then(action)]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function scenario(name, action) {
+  failurePage = undefined;
+  failureStep = name;
+  checkpoint("start");
+  await bounded("Scenario " + name, action, 75000);
+  completed.push(name);
+  checkpoint("passed");
+}
 async function newPage(profile, width = 1440, expectedMissingPath) {
+  checkpoint(`open browser context for ${profile || "signed-out visitor"} at ${width}px`);
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1050 }, locale: "id-ID", isMobile: width === 390, reducedMotion: "reduce" });
   if (profile) await context.addCookies([{ name: sessionCookie, value: "fixture-" + profile, url: app }]);
   const page = await context.newPage();
@@ -87,15 +113,26 @@ async function newPage(profile, width = 1440, expectedMissingPath) {
   return { context, page };
 }
 async function view(page, path, marker) {
+  checkpoint("open " + path);
   await page.goto(app + path, { waitUntil: "domcontentloaded" });
   if (marker) await page.getByRole("heading", { name: marker, exact: true }).first().waitFor();
 }
+async function reload(page) {
+  checkpoint("reload " + new URL(page.url()).pathname);
+  await page.reload({ waitUntil: "domcontentloaded" });
+}
+async function back(page) {
+  checkpoint("go back from " + new URL(page.url()).pathname);
+  await page.goBack({ waitUntil: "domcontentloaded" });
+}
 function pathIs(page, path, query = {}) {
+  checkpoint("verify URL " + path);
   const current = new URL(page.url());
   assert.equal(current.pathname, path);
   assert.deepEqual(Object.fromEntries(current.searchParams), query);
 }
 async function capture(page, name, homeMarker) {
+  checkpoint("capture " + name);
   assert.deepEqual(errors, [], "Errors before capturing " + name);
   const content = page.locator("#page-content");
   await content.waitFor();
@@ -110,8 +147,10 @@ async function capture(page, name, homeMarker) {
   const screenshot = await page.screenshot({ animations: "disabled" });
   assert.deepEqual(errors, [], "Errors while capturing " + name);
   writeFileSync(`${evidence}/${name}.png`, screenshot);
+  checkpoint("captured " + name);
 }
 async function verifyMaintenanceFooter(dialog, saveLabel, reasonLabel) {
+  checkpoint("check footer and reason geometry for " + saveLabel);
   const scrollArea = dialog.locator("[data-maintenance-scroll]");
   const save = dialog.getByRole("button", { name: saveLabel, exact: true });
   const reason = scrollArea.getByRole("textbox", { name: reasonLabel, exact: true });
@@ -135,10 +174,11 @@ async function verifyMaintenanceFooter(dialog, saveLabel, reasonLabel) {
       `${saveLabel} is fully inside the dialog and viewport`,
     );
   }
-  fullSaveButton(await bounds());
+  await bounded("Initial footer geometry", async () => fullSaveButton(await bounds()), 5000);
+  checkpoint("reveal and measure the reason field for " + saveLabel);
   await reason.scrollIntoViewIfNeeded();
-  const geometry = await bounds();
-  const field = await reason.evaluate(input => input.getBoundingClientRect().toJSON());
+  const geometry = await bounded("Scrolled footer geometry", bounds, 5000);
+  const field = await bounded("Reason field geometry", () => reason.evaluate(input => input.getBoundingClientRect().toJSON()), 5000);
   assert.ok(field.top >= geometry.scroll.top - 1 && field.bottom <= Math.min(geometry.scroll.bottom, geometry.footer.top) + 1,
     `${reasonLabel} scrolls fully into view above the save footer`);
   fullSaveButton(geometry);
@@ -146,7 +186,8 @@ async function verifyMaintenanceFooter(dialog, saveLabel, reasonLabel) {
 async function settlePaint(page) {
   // The access marker confirms the branch rendered. Flush its paint and any
   // effects while leaving unrelated authenticated link prefetches alone.
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  checkpoint("settle mounted route before scoped assertions");
+  await bounded("Browser paint", () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))), 5000);
 }
 async function deny(page, path, marker, prohibited) {
   const offset = requests.length;
@@ -155,11 +196,13 @@ async function deny(page, path, marker, prohibited) {
   assert.deepEqual(requests.slice(offset).filter(request => request.method === "GET" && prohibited.test(request.path)), [], `Denied route attempted scoped reads: ${path}`);
 }
 async function signIn(page, profile) {
+  checkpoint("submit fixture login");
   await page.getByLabel("Username", { exact: true }).fill(profile);
   await page.getByLabel("Kata sandi", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
 }
 async function waitForLoginForm(page) {
+  checkpoint("wait for the visible sign-in form");
   await page.getByRole("textbox", { name: "Username", exact: true }).waitFor();
   await page.getByLabel("Kata sandi", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Masuk", exact: true }).waitFor();
@@ -167,19 +210,19 @@ async function waitForLoginForm(page) {
 
 try {
   mkdirSync(evidence, { recursive: true });
+  checkpoint("prepare standalone build");
   cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
   if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
   await new Promise((resolve, reject) => { mock.once("error", reject); mock.listen(8080, "127.0.0.1", resolve); });
   server = spawn(process.execPath, [".next/standalone/server.js"], { env: { ...process.env, PORT: "3418", HOSTNAME: "127.0.0.1", API_INTERNAL_URL: api }, stdio: "inherit" });
   for (let attempt = 0; attempt < 100; attempt++) {
-    if (await fetch(app + "/healthz").then(response => response.ok).catch(() => false)) break;
+    if (await fetch(app + "/healthz", { signal: AbortSignal.timeout(1000) }).then(response => response.ok).catch(() => false)) break;
     if (attempt === 99 || server.exitCode !== null) throw new Error("Compiled portal did not start.");
     await pause(200);
   }
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, timeout: 15000 });
 
-  for (const [profile, home, marker] of homes) {
-    failureStep = "home-" + profile;
+  for (const [profile, home, marker] of homes) await scenario("home-" + profile, async () => {
     const { page, context } = await newPage(profile);
     await view(page, "/", marker);
     pathIs(page, home);
@@ -187,12 +230,11 @@ try {
     if (profile === "lab") await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).waitFor();
     if (profile === "up") await page.getByText("Belum ada transaksi yang sesuai filter ini.", { exact: true }).waitFor();
     await capture(page, failureStep + "-1440", marker);
-    completed.push(failureStep);
+    checkpoint("close browser context");
     await context.close();
-  }
+  });
 
-  for (const width of [1440, 390]) {
-    failureStep = "sistu-" + width;
+  for (const width of [1440, 390]) await scenario("sistu-" + width, async () => {
     const { page, context } = await newPage("lab", width);
     await view(page, labPath, "Mulai kerja");
     await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).waitFor();
@@ -224,7 +266,7 @@ try {
       await navigation.getByRole("link", { name: "Inventaris alat", exact: true }).click();
       await page.getByRole("heading", { name: "Inventaris alat", exact: true }).first().waitFor();
       assert.equal(await page.getByRole("button", { name: "Buka navigasi", exact: true }).count(), 1);
-      await page.goBack();
+      await back(page);
       await page.getByText(plan.data.name, { exact: true }).waitFor();
       pathIs(page, register, listParams);
     }
@@ -269,18 +311,18 @@ try {
       .map(button => button.textContent.trim())), ["Simpan proses"]);
     await capture(page, "sistu-plan-process-" + width);
     await verifyMaintenanceFooter(process, "Simpan proses", "Alasan pembaruan proses");
+    checkpoint("close process and return to filtered register");
     await process.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();
     await page.waitForURL(url => url.pathname === register);
     pathIs(page, register, listParams);
     await page.getByText(plan.data.name, { exact: true }).waitFor();
     assert.ok(requests.some(request => request.path === "/api/sistu/maintenance" && request.query.lab === massaLab.id && request.query.q === "Vacuum"));
-    completed.push(failureStep);
+    checkpoint("close browser context");
     await context.close();
-  }
+  });
 
-  failureStep = "feedback-field";
-  {
+  await scenario("feedback-field", async () => {
     const { context, page } = await newPage("lab");
     const offset = requests.length;
     const filters = { year: "2026" }, feedbackPath = labPath + "/feedback";
@@ -290,10 +332,10 @@ try {
     await openRegister.click();
     await page.getByText(feedback.comment, { exact: true }).waitFor();
     pathIs(page, feedbackPath, { ...filters, explore: "register" });
-    await page.reload();
+    await reload(page);
     await page.getByText(feedback.comment, { exact: true }).waitFor();
     pathIs(page, feedbackPath, { ...filters, explore: "register" });
-    await page.goBack();
+    await back(page);
     await openRegister.waitFor();
     pathIs(page, feedbackPath, filters);
     assert.equal(await page.getByText(feedback.comment, { exact: true }).count(), 0);
@@ -308,11 +350,9 @@ try {
     assert.equal(await service.page.getByRole("combobox", { name: "Laboratorium", exact: true }).inputValue(), "massa");
     assert.ok(requests.slice(serviceOffset).some(request => request.path === "/api/feedback-followup" && request.query.field === "massa"), "The service workspace still sends its own selectable field");
     await service.context.close();
-    completed.push(failureStep);
-  }
+  });
 
-  failureStep = "missing-environment-series";
-  {
+  await scenario("missing-environment-series", async () => {
     const missingPath = "/api/sistu/environment/" + missingEnvironmentID;
     const { context, page } = await newPage("lab", 1440, missingPath);
     const offset = requests.length;
@@ -344,17 +384,15 @@ try {
     const values = page.getByRole("region", { name: "Nilai pengamatan", exact: true });
     await values.getByText("B2", { exact: true }).waitFor();
     pathIs(page, explicit, { ...outsideFilters, display: "values" });
-    await page.reload();
+    await reload(page);
     await values.getByText("Pengamatan fixture", { exact: true }).waitFor();
-    await page.goBack();
+    await back(page);
     await page.getByRole("img", { name: /Pengamatan Suhu/ }).waitFor();
     pathIs(page, explicit, outsideFilters);
-    completed.push(failureStep);
     await context.close();
-  }
+  });
 
-  failureStep = "wrong-profile";
-  {
+  await scenario("wrong-profile", async () => {
     const { context, page } = await newPage("lab");
     await deny(page, "/admin-data/imports", "Halaman berada di konteks tugas lain", /^\/api\/admin-data/);
     await deny(page, "/service-desk", "Halaman berada di konteks tugas lain", /^\/api\/feedback-followup/);
@@ -369,12 +407,10 @@ try {
     await page.getByRole("button", { name: "Keluar", exact: true }).click();
     await page.getByLabel("Username", { exact: true }).waitFor();
     pathIs(page, "/login");
-    completed.push(failureStep);
     await context.close();
-  }
+  });
 
-  failureStep = "cooperation-history";
-  {
+  await scenario("cooperation-history", async () => {
     const { context, page } = await newPage("cooperation");
     const filters = { kind: "ACTIVITY", scope: "SNSU_MRB", state: "RECORDED", q: "fixture", p: "2" };
     await view(page, "/cooperation/manage?" + new URLSearchParams(filters), "Rekaman dan bukti");
@@ -383,9 +419,9 @@ try {
     const detail = page.getByRole("dialog", { name: cooperationRecord.current.data.title, exact: true });
     await detail.waitFor();
     pathIs(page, "/cooperation/" + cooperationRecord.id, filters);
-    await page.reload();
+    await reload(page);
     await detail.getByText("Referensi kerja sama CI", { exact: true }).waitFor();
-    await page.goBack();
+    await back(page);
     await page.getByRole("link", { name: "Rincian " + cooperationRecord.current.data.title, exact: true }).waitFor();
     pathIs(page, "/cooperation", filters);
     assert.equal(await page.getByLabel("Cari rekaman").inputValue(), "fixture");
@@ -398,12 +434,10 @@ try {
     await page.getByRole("alert").filter({ hasText: "Cakupan pada tautan ini tidak tersedia" }).waitFor();
     await settlePaint(page);
     assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/cooperation/records")), false);
-    completed.push(failureStep);
     await context.close();
-  }
+  });
 
-  failureStep = "manual-up-history";
-  {
+  await scenario("manual-up-history", async () => {
     const { context, page } = await newPage("up");
     const filters = { lab: "snsu-kimia", year: "0", q: "Skema fixture", state: "DRAFT", p: "2" };
     await view(page, "/up?" + new URLSearchParams(filters), "UP manual · Kimia");
@@ -412,9 +446,9 @@ try {
     const detail = page.getByRole("dialog", { name: "Rincian UP manual", exact: true });
     await detail.getByRole("heading", { name: upRecord.data.scheme, exact: true }).waitFor();
     pathIs(page, "/up/records/" + upRecord.id, filters);
-    await page.reload();
+    await reload(page);
     await detail.getByText("Referensi UP CI", { exact: true }).waitFor();
-    await page.goBack();
+    await back(page);
     await link.waitFor();
     pathIs(page, "/up", filters);
     const sourceYear = page.getByRole("combobox", { name: /^Tahun pencatatan\b/ });
@@ -424,7 +458,7 @@ try {
     await page.getByRole("button", { name: "Ringkasan ditinjau", exact: true }).click();
     await page.getByText("Transaksi ditinjau", { exact: true }).waitFor();
     pathIs(page, "/up/summary", { lab: "snsu-kimia", year: "0" });
-    await page.goBack();
+    await back(page);
     await link.waitFor();
     pathIs(page, "/up", filters);
     const start = requests.length;
@@ -432,12 +466,10 @@ try {
     await page.getByRole("alert").filter({ hasText: "Laboratorium pada tautan ini tidak tersedia" }).waitFor();
     await settlePaint(page);
     assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/manual-up/records")), false);
-    completed.push(failureStep);
     await context.close();
-  }
+  });
 
-  failureStep = "akip-record-history";
-  {
+  await scenario("akip-record-history", async () => {
     const { context, page } = await newPage("akip");
     const filters = { year: "2026", scope: "SNSU", kind: "RO_ACTIVITY", state: "DRAFT", q: "foo", page: "2" };
     const register = "/akip/ro?" + new URLSearchParams(filters);
@@ -448,10 +480,10 @@ try {
     const detail = page.getByRole("dialog", { name: "Rincian data AKIP", exact: true });
     await detail.getByText("Sumber: " + akipRecord.source, { exact: true }).waitFor();
     pathIs(page, "/akip/ro", detailFilters);
-    await page.reload();
+    await reload(page);
     await detail.getByText(akipRecord.title, { exact: true }).waitFor();
     pathIs(page, "/akip/ro", detailFilters);
-    await page.goBack();
+    await back(page);
     await openRecord.waitFor();
     pathIs(page, "/akip/ro", filters);
     assert.equal(await page.getByLabel("Cari pekerjaan", { exact: true }).inputValue(), "foo");
@@ -463,11 +495,11 @@ try {
     await title.waitFor();
     assert.equal(await title.inputValue(), akipRecord.title);
     pathIs(page, "/akip/ro", { ...detailFilters, edit: "1" });
-    await page.reload();
+    await reload(page);
     await title.waitFor();
     assert.equal(await title.inputValue(), akipRecord.title);
     pathIs(page, "/akip/ro", { ...detailFilters, edit: "1" });
-    await page.goBack();
+    await back(page);
     await openEdit.waitFor();
     await editor.waitFor({ state: "hidden" });
     assert.equal(await page.getByRole("dialog").count(), 0);
@@ -480,12 +512,10 @@ try {
     await settlePaint(executive.page);
     assert.equal(await executive.page.getByRole("dialog").count(), 0);
     assert.equal(requests.slice(offset).some(request => request.path.startsWith("/api/akip/records")), false, "Executive AKIP uses publication summary only");
-    completed.push(failureStep);
     await executive.context.close();
-  }
+  });
 
-  failureStep = "admin-job-history";
-  {
+  await scenario("admin-job-history", async () => {
     const { context, page } = await newPage("admin");
     const filters = { importPage: "2" };
     await view(page, "/admin-data/imports?importPage=2", "Riwayat pemeriksaan");
@@ -499,13 +529,13 @@ try {
     await evidenceTab.click();
     await detail.getByText("tabel_sumber_fixture", { exact: true }).waitFor();
     pathIs(page, "/admin-data/imports", { ...detailFilters, jobTab: "evidence" });
-    await page.reload();
+    await reload(page);
     await detail.getByText("tabel_sumber_fixture", { exact: true }).waitFor();
     pathIs(page, "/admin-data/imports", { ...detailFilters, jobTab: "evidence" });
-    await page.goBack();
+    await back(page);
     await detail.getByText("SHA-256", { exact: true }).waitFor();
     pathIs(page, "/admin-data/imports", detailFilters);
-    await page.goBack();
+    await back(page);
     await openJob.waitFor();
     pathIs(page, "/admin-data/imports", filters);
     await openJob.click();
@@ -516,7 +546,7 @@ try {
     await page.getByRole("button", { name: "Versi sumber & pemulihan", exact: true }).click();
     await page.getByRole("heading", { name: "Versi sumber SPARTA", exact: true }).waitFor();
     pathIs(page, "/admin-data/imports", { ...filters, importTab: "history" });
-    await page.reload();
+    await reload(page);
     await page.getByText(/Belum ada versi yang diterapkan melalui Admin Data/).waitFor();
     pathIs(page, "/admin-data/imports", { ...filters, importTab: "history" });
 
@@ -526,12 +556,10 @@ try {
     await page.getByText("Belum ada event pada pilihan ini.", { exact: true }).waitFor();
     assert.ok(requests.slice(offset).some(request => request.path === "/api/admin-data/events" && ["range", "q", "page"].every(key => request.query[key] === monitoring[key])));
     assert.equal(await page.getByRole("searchbox", { name: "Cari referensi", exact: true }).inputValue(), "foo");
-    completed.push(failureStep);
     await context.close();
-  }
+  });
 
-  failureStep = "login-return";
-  {
+  await scenario("login-return", async () => {
     const { context, page } = await newPage(null);
     const deepLink = `${labPath}/recalibration/${singlePlanId}?year=2026&q=Vacuum`;
     await view(page, deepLink);
@@ -540,6 +568,7 @@ try {
     await signIn(page, "lab");
     await page.getByRole("heading", { name: originalPlans[0].data.name, exact: true }).waitFor();
     pathIs(page, `${labPath}/recalibration/${singlePlanId}`, { year: "2026", q: "Vacuum" });
+    checkpoint("clear cookies before testing an untrusted return URL");
     await context.clearCookies();
     const untrustedNext = "//example.invalid/elsewhere";
     await view(page, "/login?" + new URLSearchParams({ next: untrustedNext }));
@@ -549,12 +578,10 @@ try {
     await page.getByRole("heading", { name: "Mulai kerja", exact: true }).waitFor();
     assert.equal(new URL(page.url()).origin, app);
     pathIs(page, labPath);
-    completed.push(failureStep);
     await context.close();
-  }
+  });
 
-  failureStep = "context-return-link";
-  {
+  await scenario("context-return-link", async () => {
     const mrb = await newPage("mrb");
     const cooperationPath = "/cooperation/" + cooperationRecord.id;
     const parameters = { kind: "ACTIVITY", p: "2" };
@@ -582,23 +609,31 @@ try {
     await admin.page.getByRole("dialog", { name: "Rincian UP manual", exact: true }).getByText("Referensi UP CI", { exact: true }).waitFor();
     pathIs(admin.page, upPath, { p: "2" });
     await admin.context.close();
-    completed.push(failureStep);
-  }
+  });
 
+  failureStep = "final-validation";
+  checkpoint("verify all runtime/API and write ledgers");
   assert.deepEqual(unexpected, []);
   assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
   writeFileSync(evidence + "/journey-summary.json", JSON.stringify({ completed, requests, unexpected, writes, errors }, null, 2));
   console.log("Compiled routing: nine profile homes, authenticated boundaries, alias deep links, register history and login return passed.");
 } catch (error) {
+  writeFileSync(evidence + "/failure.json", JSON.stringify({ step: failureStep, substep, url: failurePage?.url(), error: error.stack || String(error), requests, unexpected, writes, errors }, null, 2));
   if (failurePage && !failurePage.isClosed()) {
-    await failurePage.screenshot({ path: evidence + "/failure.png", animations: "disabled" }).catch(() => {});
-    writeFileSync(evidence + "/failure.html", await failurePage.content());
+    const [picture, html] = await Promise.allSettled([
+      bounded("Failure screenshot", () => failurePage.screenshot({ animations: "disabled", timeout: 4500 }), 5000),
+      bounded("Failure HTML", () => failurePage.content(), 5000),
+    ]);
+    if (picture.status === "fulfilled") writeFileSync(evidence + "/failure.png", picture.value);
+    else console.error(picture.reason.message);
+    if (html.status === "fulfilled") writeFileSync(evidence + "/failure.html", html.value);
+    else console.error(html.reason.message);
   }
-  writeFileSync(evidence + "/failure.json", JSON.stringify({ step: failureStep, url: failurePage?.url(), error: error.stack || String(error), requests, unexpected, writes, errors }, null, 2));
   throw error;
 } finally {
-  await browser?.close();
   server?.kill();
   mock.close();
+  mock.closeAllConnections();
+  if (browser) await bounded("Browser cleanup", () => browser.close(), 5000).catch(error => { console.error(error.message); process.exitCode = 1; });
 }

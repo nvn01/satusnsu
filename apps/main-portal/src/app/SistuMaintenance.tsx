@@ -301,7 +301,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
       <small>SHA256 {data.sourceChecksum}</small>
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}</>}
-    <div className={styles.formGrid}><label>{processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"}<input required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label></div>
+    <div className={styles.formGrid}><label>{processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"}<span className={styles.requiredHint} aria-hidden="true">Wajib diisi</span><input aria-label={processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"} required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label></div>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {processOnly && <p className={styles.note}>Simpan proses untuk kembali ke rincian. Setelah penerimaan dan bukti lengkap, kalibrasi aktual dapat dicatat dari rincian rencana.</p>}
     {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>

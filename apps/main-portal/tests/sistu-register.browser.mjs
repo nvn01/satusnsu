@@ -62,6 +62,8 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     const equipment = patch => origin + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, ...patch });
     await page.goto(equipment({}));
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment" && !url.searchParams.has("lab"));
+    await page.getByRole("heading", { level: 1, name: "Inventaris alat", exact: true }).waitFor();
     const register = page.getByRole("region", { name: "Inventaris alat", exact: true });
     await register.getByText("Alat fixture 01", { exact: true }).waitFor();
     if (width === 390) {
@@ -87,11 +89,11 @@ try {
     await register.getByRole("navigation", { name: "Halaman daftar Sistu", exact: true }).getByRole("button", { name: "Berikutnya", exact: true }).click();
     await page.waitForURL(url => url.searchParams.get("p") === "2");
     await register.getByText("Alat fixture 21", { exact: true }).waitFor();
-    await page.waitForFunction(() => { const active = document.activeElement, rect = active?.getBoundingClientRect(); return active?.tagName === "H2" && active.textContent.startsWith("Inventaris alat") && rect.top >= 64 && rect.bottom < innerHeight; });
+    await page.waitForFunction(() => { const active = document.activeElement, rect = active?.getBoundingClientRect(); return active?.tagName === "H1" && active.textContent === "Inventaris alat" && rect.width > 0 && rect.height > 0 && rect.top >= 64 && rect.bottom < innerHeight; });
     assert.equal(await register.getByText("21–40 dari 41", { exact: true }).count(), 2);
     await page.screenshot({ path: evidence + "/register-page2-" + width + ".png", animations: "disabled" });
     await page.reload(); await register.getByText("Alat fixture 21", { exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.tagName === "H2"), false, "A direct/reloaded page cannot request pager focus");
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName === "H1"), false, "A direct/reloaded page cannot request pager focus");
 
     await page.goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: massaLab.id, recap: "mappings" }));
     const mappingRegister = page.getByRole("region", { name: "Kelola pemetaan sublingkup", exact: true });
@@ -120,14 +122,24 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.tagName === "H2"), false);
 
     await page.goto(equipment({ view: "maintenance", kind: "RECALIBRATION_PLAN", year: "2026", q: "Rencana fixture", p: "2" }));
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration" && !url.searchParams.has("lab") && !url.searchParams.has("view") && !url.searchParams.has("kind"));
+    await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
     const maintenance = page.getByRole("region", { name: "Rencana rekalibrasi", exact: true });
     await maintenance.getByText("Rencana fixture 21", { exact: true }).waitFor();
     assert.equal(await maintenance.locator("tbody tr").count(), 16);
     assert.equal(await maintenance.getByText("SN sumber SOURCE-SERIAL-001", { exact: true }).count(), 16, "Single plans expose their literal source serial before opening details");
     assert.equal(await maintenance.getByText("21–36 dari 36", { exact: true }).count(), 2);
     assert.ok(reads.some(read => read.kind === "RECALIBRATION_PLAN" && read.year === "2026" && read.q === "Rencana fixture"));
-    await maintenance.getByRole("button", { name: "Rincian", exact: true }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    await maintenance.getByRole("link", { name: "Rincian", exact: true }).first().click();
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + plans[20].id && !url.searchParams.has("plan"));
+    await page.getByRole("heading", { level: 2, name: "Rencana fixture 21", exact: true }).waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0, "Opening a record starts with read-first details");
+    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
+    const planEditor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
+    await planEditor.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    await page.getByRole("link", { name: "← Kembali ke daftar rekalibrasi", exact: true }).click();
+    await maintenance.getByText("Rencana fixture 21", { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/labs/snsu-massa/recalibration");
     assert.equal(new URL(page.url()).searchParams.get("p"), "2");
     assert.equal(new URL(page.url()).searchParams.get("q"), "Rencana fixture");
     await maintenance.getByRole("button", { name: "Reset filter", exact: true }).click();

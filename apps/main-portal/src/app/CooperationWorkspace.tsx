@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cooperationKinds, cooperationScopes, cooperationState, cooperationStatus, cooperationMatchesQuery, type CooperationKind, type CooperationRecord, type CooperationScope } from "../lib/cooperation";
 import { usePortalAccount } from "./PortalAccount";
 import CooperationEditor from "./CooperationEditor";
@@ -93,9 +93,9 @@ export default function CooperationWorkspace() {
   const editing = draft?.register === editorKey ? draft.record : null;
   const list = useAkipResource<{ items: CooperationRecord[]; editable: boolean }>(user?.profile === "cooperation" && !invalidScope ? "/api/cooperation/records?state=ALL" : null, reload);
   const records = list.data?.items;
-  const filtered = useMemo(() => (records ?? []).filter(r =>
+  const filtered = (records ?? []).filter(r =>
     r.kind === kind && (!scope || r.scope === scope) && (state ? r.current.data.state === state : r.current.data.state !== "ARCHIVED") && cooperationMatchesQuery(r.current.data, search),
-  ), [records, kind, scope, state, search]);
+  );
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, pages), rows = filtered.slice((currentPage - 1) * 10, currentPage * 10);
   function destination(patch: Record<string, string> = {}) {

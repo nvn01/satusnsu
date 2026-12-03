@@ -256,6 +256,20 @@ jobs:
           path: apps/main-portal/sistu-register-browser-evidence/
           if-no-files-found: error
 
+      - name: Verify portal routing and task journeys across all profiles
+        id: portal_routing_browser
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: node tests/portal-routing.browser.mjs
+
+      - name: Save portal routing and task screenshots
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal' && steps.portal_routing_browser.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-routing-screenshots
+          path: apps/main-portal/portal-routing-browser-evidence/
+          if-no-files-found: error
+
       - name: Verify service subscope filters in the compiled portal
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal

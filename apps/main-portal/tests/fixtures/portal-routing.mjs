@@ -1,0 +1,132 @@
+import { inventoryAssets, massaLab, originalPlans, singlePlanId } from "./sistu-recalibration-links.mjs";
+export { inventoryAssets, massaLab, originalPlans, singlePlanId };
+
+export const kimia = {
+  id: "10000000-0000-4000-8000-000000000005",
+  code: "SNSU-KIMIA",
+  name: "Laboratorium SNSU Kimia",
+  directorate: "SNSU_TK",
+  canEdit: true,
+  canReview: true,
+};
+const roles = {
+  mrb: { profile: "mrb", role: "snsu_mrb_director", label: "Direktur MRB" },
+  tk: { profile: "tk", role: "snsu_tk_director", label: "Direktur TK" },
+  deputy: { profile: "deputy", role: "snsu_deputy", label: "Deputi SNSU" },
+  lab: { profile: "lab", role: "lab_staff", label: "PIC laboratorium" },
+  service: { profile: "service", role: "service_followup_mrb", label: "Tim Layanan MRB" },
+  cooperation: { profile: "cooperation", role: "cooperation_snsu", label: "Tim Kerja Sama" },
+  admin: { profile: "admin", role: "admin_data_manager", label: "Admin Data" },
+  akip: { profile: "akip", role: "akip_operator", label: "Tim AKIP" },
+  up: { profile: "up", role: "up_pic", label: "PIC UP" },
+};
+export const sessionCookie = "satusnsu_main_session";
+export const contextCookie = "satusnsu_role_context";
+export function accountFor(owner, selectedRole) {
+  if (!Object.hasOwn(roles, owner)) return null;
+  const granted = [roles[owner], ...(owner === "lab" ? [roles.service] : [])];
+  const selected = granted.find(item => item.role === selectedRole) || granted[0];
+  return {
+    ...selected, username: "ci-routing-" + owner, displayName: "Fixture " + selected.label, jobTitle: selected.label,
+    laboratories: selected.profile === "lab" ? [massaLab] : selected.profile === "up" ? [kimia] : [],
+    roles: granted, sessionExpiresAt: "2099-12-31T00:00:00Z",
+  };
+}
+
+const cutoff = "2026-11-24T00:00:00Z";
+const certificateYear = { year: 2026, total: 7, mrb: 4, tk: 3, massa: 4, external: 5, internal: 2, interlab: 0 };
+const executive = {
+  certificates: 7, requests: 9, customers: 5, queue: 2, cutoff,
+  annual: [certificateYear], monthly: [{ ...certificateYear, year: 11 }],
+  directorates: [{ code: "SNSU_TK", certificates: 3, customers: 2, amount: 300000, missingAmount: 0, requests: 4 }],
+  fields: [{ label: "Kimia", count: 3 }], kinds: [{ label: "Kalibrasi", count: 7 }],
+};
+const sparta = {
+  total: 4, monthly: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4], divisions: [{ name: "massa", count: 4 }],
+  distinctCustomers: 2, distinctInstruments: 1, topCustomers: [], topInstruments: [], statuses: [], durationBuckets: [],
+  medianDays: 0, targetKnown: 0, onTime: 0, late: 0, targetByDivision: [], surveyFilled: 0, sourceAsOf: cutoff,
+};
+const unit = { records: 0, assets: 0 };
+const overview = {
+  laboratoryId: massaLab.id, asOf: cutoff, dueWithinDays: 90,
+  assets: { active: 2, draft: 0, recorded: 2, withoutCalibration: 2 },
+  schedules: { total: 0, uniqueAssets: 0, overdue: unit, due90: unit, later: unit, yearOnly: unit, unknown: unit },
+  calibrationTypes: { total: 0, uniqueAssets: 0, grain: "Fixture", internal: unit, external: unit, unknown: unit },
+  plans: { total: 3, grouped: 2, single: 1, completed: 0, awaitingCompletion: 0,
+    stages: [{ stage: "UNKNOWN", count: 3 }], totalSourceMembers: 6, linkedSourceMembers: 1,
+    unresolvedSourceMembers: 5, unresolvedPlans: 2, distinctLinkedAssets: 1 },
+  items: [], itemsTruncated: false, notes: [],
+};
+const akipAccess = { canRead: true, canEdit: true, canReview: true, canPublish: false, aggregateOnly: false, scopes: ["SNSU"] };
+const akipSummary = {
+  access: akipAccess, year: 2026, period: "", scope: "SNSU", indicators: [], counts: { records: 0, published: 0, reviewRequired: 0, imports: 0 },
+  coverage: [], notices: [], sourceReferences: [],
+};
+const id = (prefix, index) => prefix + "-0000-4000-8000-" + String(index).padStart(12, "0");
+const coop = Array.from({ length: 12 }, (_, index) => {
+  const serial = index + 1;
+  const data = { title: "Kegiatan fixture " + serial, partner: "Mitra uji", area: "", number: "", partnerNumber: "",
+    organization: "", committee: "", person: "", subjectId: "", pic: "", status: "PLANNED", state: "RECORDED",
+    startsOn: "", endsOn: "", confirmedOn: "", termMonths: 0, year: 2026, source: "Referensi kerja sama CI", result: "", notes: "" };
+  return { id: id("81000000", serial), kind: "ACTIVITY", scope: "SNSU_MRB", sourceKey: "coop:" + serial, revision: 1,
+    current: { id: id("82000000", serial), sequence: 1, parentId: "", data, reason: "Fixture", actor: "CI", recordedAt: cutoff, proofs: [] } };
+});
+const up = Array.from({ length: 52 }, (_, index) => {
+  const serial = index + 1;
+  return { id: id("91000000", serial), laboratoryId: kimia.id, laboratory: kimia.name, sourceKey: "up:" + serial, revision: 1,
+    versionId: id("92000000", serial), reviewedVersionId: "", state: "DRAFT", conflicts: 0, included: false, updatedAt: cutoff,
+    data: { sourceYear: 2025, orderNumber: "FIXTURE-" + serial, scheme: "Skema fixture " + serial, customer: "Pelanggan CI",
+      customerKind: "EXTERNAL", registeredAt: "", certificateNumber: "", authorizedAt: "", billedRupiah: null,
+      paidAt: "", sourceReference: "Referensi UP CI", sourceUrl: "", notes: "", withdrawn: false } };
+});
+export const cooperationRecord = coop[10];
+export const upRecord = up[50];
+
+export function respondToFixture({ path, query, account }, send) {
+  if (path === "/api/analytics/executive") return send(executive);
+  if (path === "/api/certificates/history") return send({ years: [certificateYear] });
+  if (path === "/api/sparta/insights") return send(sparta);
+  if (path === "/api/analytics/mrb-performance") return send({ charts: [], unavailable: [], checks: { personnelDetail: 0, educationManualSummary: 0, functionalDetail: 0 }, source: { label: "Fixture", sourceRows: 0, sheets: 0, cutoff } });
+  if (path === "/api/table-view") return send({ chart: { title: "Fixture CI", type: "bar", group: query.get("group"), points: [] }, period: { years: ["2026"] }, total: 0, records: [], metrics: [] });
+  if (path === "/api/feedback-followup") return send({ items: [], total: 0, cohortTotal: 0, page: 1, pages: 1, statuses: [], laboratories: [], years: ["2026"], canEdit: true, operators: [], source: "Fixture", scope: "mrb", sourceNote: "" });
+  if (path === "/api/admin-data/overview") return send({ checks: [], issues: [], recentJobs: [], activeSource: null, mode: "fixture", telemetry: { complete: true, dropped: 0, requests: 0, errors: 0, series: [] } });
+  if (path === "/api/akip/access") return send({ access: akipAccess, years: [2026], kinds: [], templates: [] });
+  if (path === "/api/akip/summary") return send(akipSummary);
+  if (path === "/api/akip/workbench") return send({ counts: {}, rows: [] });
+  if (path === "/api/cooperation/records") return send({ items: coop, scope: "", editable: true, total: coop.length });
+  if (path.startsWith("/api/cooperation/records/")) {
+    const record = coop.find(item => item.id === path.split("/").at(-1));
+    return record ? send({ record, history: [record.current] }) : send({ error: "Rekaman tidak tersedia pada cakupan ini" }, 404);
+  }
+  if (path === "/api/manual-up/access") return send({ laboratories: [kimia], years: [2025, 2026], notices: [] });
+  if (path === "/api/manual-up/records") {
+    if (query.has("lab") && query.get("lab") !== kimia.id) return send({ error: "Laboratorium di luar akses akun" }, 403);
+    const page = Number(query.get("page")) || 1, pageSize = 50;
+    const rows = up.filter(item => (!query.get("state") || item.state === query.get("state"))
+      && (!query.get("year") || query.get("year") === "0" || String(item.data.sourceYear) === query.get("year"))
+      && (!query.get("search") || item.data.scheme.toLowerCase().includes(query.get("search").toLowerCase())));
+    return send({ rows: rows.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: rows.length });
+  }
+  if (path.startsWith("/api/manual-up/records/")) {
+    const record = up.find(item => item.id === path.split("/").at(-1));
+    return record ? send({ record, laboratory: kimia, versions: [], canReview: false, conflicts: [], notices: [] }) : send({ error: "Rekaman tidak ditemukan pada akses akun" }, 404);
+  }
+  if (path === "/api/manual-up/summary") return send({ reviewedRecords: 0, registeredRecords: 0, certificates: 0, unknownRegistrationDates: 0, unknownApprovalDates: 0, quarters: [], notices: [] });
+  if (path === "/api/sistu/workspaces") return send({ laboratories: account.laboratories });
+  if (path === "/api/sistu/workbench") return send({ review: [], reviewTotal: 0 });
+  if (path === "/api/sistu/works") return send({ items: [], total: 0, page: 1, pages: 1, fields: [], years: [] });
+  if (path === "/api/sistu/recalibration/overview") return send(overview);
+  if (path === "/api/sistu") return send({ laboratories: account.laboratories, assets: inventoryAssets.filter(item => item.laboratoryId === massaLab.id), documents: [] });
+  if (path === "/api/sistu/subscopes") return send({ options: [], selected: { subscope: "", measurement: "" }, rows: [], coverage: [], monthly: [], notes: [] });
+  if (path === "/api/sistu/maintenance") return send({ items: originalPlans.filter(plan => plan.kind === query.get("kind")), assets: inventoryAssets, notes: [] });
+  if (path.startsWith("/api/sistu/maintenance/")) {
+    const item = originalPlans.find(plan => plan.id === path.split("/").at(-1));
+    return item ? send({ item, history: [{ revision: item.revision, data: item.data, recordedAt: cutoff, reason: "Impor fixture" }] }) : send({ error: "Rencana tidak tersedia" }, 404);
+  }
+  if (path.startsWith("/api/sistu/assets/")) {
+    const item = inventoryAssets.find(asset => asset.id === path.split("/").at(-1));
+    return item ? send({ item, calibrations: [], documents: [], history: [], canEdit: true, relatedPlans: [] }) : send({ error: "Alat tidak tersedia" }, 404);
+  }
+  if (path === "/api/sistu/evidence/options") return send({ items: [], more: false });
+  return false;
+}

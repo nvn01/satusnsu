@@ -44,6 +44,7 @@ try {
   }
 
   await goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: fixture.laboratoryId }));
+  await page.waitForURL(url => url.pathname === "/labs/snsu-massa" && !url.searchParams.has("lab"));
   await page.locator("[data-calibration-overview]").getByRole("heading", { name: "Jadwal alat per lingkup", exact: true }).waitFor();
   await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).click();
   await page.getByRole("heading", { name: "Data jadwal per lingkup", exact: true }).waitFor();
@@ -56,6 +57,7 @@ try {
 
   // A real staff entry through the existing internal calibration form.
   await goto(equipment({ asset: fixture.internalAssetId, tab: "calibration" }));
+  await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + fixture.internalAssetId + "/calibration" && !url.searchParams.has("lab") && !url.searchParams.has("asset") && !url.searchParams.has("tab"));
   await page.getByRole("button", { name: "Catat kalibrasi", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).selectOption("INTERNAL");
@@ -73,7 +75,11 @@ try {
 
   async function completion(planId) {
     await goto(equipment({ view: "maintenance", kind: "RECALIBRATION_PLAN", plan: planId }));
-    await page.getByRole("dialog").getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).click();
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + planId && !url.searchParams.has("lab") && !url.searchParams.has("plan"));
+    await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0, "The real plan opens read-first before explicit completion");
+    await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).click();
     await page.locator("[data-completion-form]").waitFor();
     return page.locator("[data-completion-form]");
   }
@@ -110,7 +116,12 @@ try {
   assert.equal(retry.status(), 200); assert.equal((await retry.json()).replayed, true);
   details = await get("/api/sistu/assets/" + fixture.singleAssetId + "?lab=" + fixture.laboratoryId);
   assert.equal(details.calibrations.length, 4);
-  await page.reload({ waitUntil: "domcontentloaded" }); await page.locator("[data-completion-receipt]").waitFor();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Bukti penyelesaian", exact: true }).waitFor();
+  assert.equal(await page.getByRole("dialog").count(), 0, "Reload preserves the read-first completed plan");
+  assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).count(), 0, "A completed real plan cannot start another completion");
+  await page.getByRole("button", { name: "Bukti penyelesaian", exact: true }).click();
+  await page.locator("[data-completion-receipt]").waitFor();
   await page.getByRole("dialog").evaluate(node => { node.scrollTop = 0; });
   await shot("real-completion-receipt-1440.png");
   await page.setViewportSize({ width: 390, height: 844 }); await contained();

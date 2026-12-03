@@ -71,8 +71,15 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     async function openPlan(id) {
       await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id }));
-      const dialog = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
+      await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + id && !url.searchParams.has("lab") && !url.searchParams.has("plan"));
+      await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Edit rencana", exact: true }).waitFor();
+      assert.equal(await page.getByRole("dialog").count(), 0, "Opening a plan shows details before an explicit edit");
+      await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
       await dialog.waitFor();
+      assert.equal(await dialog.locator('[data-editor-intent="source"]').count(), 1);
+      assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source corrections do not render the process editor");
       await page.evaluate(() => document.fonts.ready);
       return dialog;
     }
@@ -86,7 +93,7 @@ try {
       await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
       assert.equal((await response).status(), 200);
       await dialog.waitFor({ state: "hidden" });
-      await page.getByText("Versi rekaman tersimpan. Buka rincian untuk melihat riwayatnya.", { exact: true }).waitFor();
+      await page.getByText("Perubahan tersimpan pada rekaman ini.", { exact: true }).waitFor();
       return mutations.at(-1);
     }
 
@@ -199,17 +206,25 @@ try {
     assert.equal(savedGroup.data.costRupiah, 1234567);
 
     await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: inventoryAssets[1].id, tab: "calibration" }));
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + inventoryAssets[1].id + "/calibration" && !url.searchParams.has("lab") && !url.searchParams.has("asset") && !url.searchParams.has("tab"));
     const related = page.getByRole("region", { name: "Rencana rekalibrasi terkait", exact: true });
     await related.getByRole("link", { name: "Molbloc-L gabungan", exact: true }).waitFor();
     assert.equal(await related.getByRole("link").count(), 2, "Repeated member mappings stay one plan; a separate annual plan stays separate");
-    for (const id of [groupPlanId, futurePlanId]) assert.equal(await related.locator(`a[href*="plan=${id}"]`).count(), 1);
+    const relatedURLs = await related.getByRole("link").evaluateAll(links => links.map(link => link.href));
+    for (const id of [groupPlanId, futurePlanId]) assert.equal(relatedURLs.filter(href => new URL(href).pathname === "/labs/snsu-massa/recalibration/" + id).length, 1);
     const reverse = related.getByRole("link", { name: "Molbloc-L gabungan", exact: true });
-    assert.equal(new URL(await reverse.getAttribute("href"), appURL).searchParams.get("lab"), massaLab.id);
+    const reverseURL = new URL(await reverse.getAttribute("href"), appURL);
+    assert.equal(reverseURL.pathname, "/labs/snsu-massa/recalibration/" + groupPlanId);
+    assert.equal(reverseURL.searchParams.has("lab"), false, "The granted laboratory is encoded in the canonical path");
+    assert.equal(reverseURL.searchParams.has("plan"), false);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: evidence + "/asset-related-plans-" + width + ".png", fullPage: true, animations: "disabled" });
     await reverse.focus(); await page.keyboard.press("Enter");
-    await page.waitForURL(url => url.searchParams.get("plan") === groupPlanId && url.searchParams.get("lab") === massaLab.id);
-    const reopened = page.getByRole("dialog");
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + groupPlanId && !url.searchParams.has("plan") && !url.searchParams.has("lab"));
+    await page.getByRole("button", { name: "Edit rencana", exact: true }).waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0, "A reverse link opens the same read-first plan details");
+    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
+    const reopened = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
     await reopened.getByRole("combobox", { name: "Alat inventaris untuk anggota 1", exact: true }).waitFor();
     assert.equal(await reopened.getByRole("combobox", { name: "Alat inventaris untuk anggota 1", exact: true }).inputValue(), inventoryAssets[1].id);
     await page.keyboard.press("Escape"); await reopened.waitFor({ state: "hidden" });

@@ -1,0 +1,296 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { setTimeout as pause } from "node:timers/promises";
+import { chromium } from "playwright";
+import { accountFor, contextCookie, cooperationRecord, inventoryAssets, kimia, massaLab, originalPlans, respondToFixture, sessionCookie, singlePlanId, upRecord } from "./fixtures/portal-routing.mjs";
+
+if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
+
+const app = "http://127.0.0.1:3418", api = "http://127.0.0.1:8080", evidence = "portal-routing-browser-evidence";
+const requests = [], unexpected = [], writes = [], errors = [], completed = [];
+const labPath = "/labs/snsu-massa";
+const homes = [
+  ["mrb", "/dashboard/mrb", "Riwayat sertifikat"],
+  ["tk", "/dashboard/tk", "Ringkasan SNSU TK"],
+  ["deputy", "/dashboard/deputy", "Perbandingan MRB dan TK"],
+  ["lab", labPath, "Mulai kerja"],
+  ["service", "/service-desk", "Daftar kerja Tim Layanan"],
+  ["cooperation", "/cooperation", "Rekaman dan bukti"],
+  ["admin", "/admin-data", "Sumber SPARTA aktif"],
+  ["akip", "/akip", "Capaian belum dipublikasikan"],
+  ["up", "/up", "UP manual · Kimia"],
+];
+
+async function input(request) {
+  let result = "";
+  for await (const chunk of request) result += chunk;
+  return JSON.parse(result);
+}
+const mock = createServer(async (request, response) => {
+  const url = new URL(request.url, api), path = url.pathname.replace(/^\/main-portal/, "");
+  const cookies = Object.fromEntries((request.headers.cookie || "").split(/;\s*/).filter(Boolean).map(part => part.split("=")));
+  const owner = cookies[sessionCookie]?.replace(/^fixture-/, "");
+  const account = accountFor(owner, cookies[contextCookie]);
+  const send = (body, status = 200) => {
+    response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    response.end(JSON.stringify(body));
+    return true;
+  };
+  requests.push({ owner, profile: account?.profile, method: request.method, path, query: Object.fromEntries(url.searchParams) });
+  try {
+    if (path === "/api/auth/login" && request.method === "POST") {
+      const body = await input(request), signedIn = accountFor(body.username);
+      if (!signedIn || body.password !== "fixture-password") return send({ error: "Fixture login gagal" }, 401);
+      response.setHeader("Set-Cookie", [`${sessionCookie}=fixture-${body.username}; Path=/; HttpOnly; SameSite=Lax`, `${contextCookie}=; Path=/; Max-Age=0`]);
+      return send(signedIn);
+    }
+    if (path === "/api/telemetry/frontend" && request.method === "POST") return send({}, 202);
+    if (!account) return send({ error: "Sesi fixture diperlukan" }, 401);
+    if (path === "/api/auth/me") return send(account);
+    if (path === "/api/auth/context" && request.method === "POST") {
+      const body = await input(request), selected = account.roles.find(item => item.role === body.role);
+      if (!selected || request.headers["x-satusnsu-request"] !== "portal") return send({ error: "Konteks fixture ditolak" }, 403);
+      response.setHeader("Set-Cookie", `${contextCookie}=${selected.role}; Path=/; HttpOnly; SameSite=Lax`);
+      return send(selected);
+    }
+    if (path === "/api/auth/logout" && request.method === "POST") {
+      response.setHeader("Set-Cookie", [`${sessionCookie}=; Path=/; Max-Age=0`, `${contextCookie}=; Path=/; Max-Age=0`]);
+      return send({});
+    }
+    if (request.method !== "GET") {
+      writes.push(path);
+      return send({ error: "Fixture ini hanya menguji pembacaan." }, 405);
+    }
+    if (!respondToFixture({ path, query: url.searchParams, account }, send)) {
+      unexpected.push(path + url.search);
+      return send({ error: "Endpoint fixture belum terdaftar" }, 500);
+    }
+  } catch (error) {
+    errors.push(error.message);
+    if (!response.headersSent) send({ error: "Fixture gagal diproses" }, 500);
+  }
+});
+
+let server, browser, failurePage, failureStep;
+async function newPage(profile, width = 1440) {
+  const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1050 }, locale: "id-ID", isMobile: width === 390, reducedMotion: "reduce" });
+  if (profile) await context.addCookies([{ name: sessionCookie, value: "fixture-" + profile, url: app }]);
+  const page = await context.newPage();
+  failurePage = page;
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("response", response => {
+    if (response.status() >= 400 && new URL(response.url()).pathname.startsWith("/api/")) errors.push(`HTTP ${response.status()} ${response.url()}`);
+  });
+  return { context, page };
+}
+async function view(page, path, marker) {
+  await page.goto(app + path);
+  if (marker) await page.getByRole("heading", { name: marker, exact: true }).first().waitFor();
+}
+function pathIs(page, path, query = {}) {
+  const current = new URL(page.url());
+  assert.equal(current.pathname, path);
+  assert.deepEqual(Object.fromEntries(current.searchParams), query);
+}
+async function capture(page, name) {
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "No page overflow in " + name);
+  await page.screenshot({ path: `${evidence}/${name}.png`, animations: "disabled" });
+}
+async function deny(page, path, marker, prohibited) {
+  const offset = requests.length;
+  await view(page, path, marker);
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(requests.slice(offset).filter(request => request.method === "GET" && prohibited.test(request.path)), [], `Denied route attempted scoped reads: ${path}`);
+}
+async function signIn(page, profile) {
+  await page.getByLabel("Username", { exact: true }).fill(profile);
+  await page.getByLabel("Kata sandi", { exact: true }).fill("fixture-password");
+  await page.getByRole("button", { name: "Masuk", exact: true }).click();
+}
+
+try {
+  mkdirSync(evidence, { recursive: true });
+  cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
+  if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
+  await new Promise((resolve, reject) => { mock.once("error", reject); mock.listen(8080, "127.0.0.1", resolve); });
+  server = spawn(process.execPath, [".next/standalone/server.js"], { env: { ...process.env, PORT: "3418", HOSTNAME: "127.0.0.1", API_INTERNAL_URL: api }, stdio: "inherit" });
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await fetch(app + "/healthz").then(response => response.ok).catch(() => false)) break;
+    if (attempt === 99 || server.exitCode !== null) throw new Error("Compiled portal did not start.");
+    await pause(200);
+  }
+  browser = await chromium.launch({ headless: true });
+
+  for (const [profile, home, marker] of homes) {
+    failureStep = "home-" + profile;
+    const { page, context } = await newPage(profile);
+    await view(page, "/", marker);
+    pathIs(page, home);
+    assert.equal(await page.locator("a.brand-home").getAttribute("href"), home);
+    await capture(page, failureStep + "-1440");
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  for (const width of [1440, 390]) {
+    failureStep = "sistu-" + width;
+    const { page, context } = await newPage("lab", width);
+    await view(page, labPath, "Tahap rekalibrasi eksternal");
+    await capture(page, "home-lab-" + width);
+    await deny(page, "/labs/snsu-panjang/equipment", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
+    await deny(page, "/sistu/equipment?lab=SNSU-PANJANG", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
+    const asset = inventoryAssets[0], plan = originalPlans[0];
+    await view(page, "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: asset.id, tab: "calibration" }), asset.name);
+    pathIs(page, `${labPath}/equipment/${asset.id}/calibration`);
+    assert.equal(await page.getByRole("tab", { name: "Kalibrasi", exact: true }).getAttribute("aria-selected"), "true");
+    const listParams = { year: "2026", q: "Vacuum" };
+    const legacy = "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: singlePlanId, ...listParams });
+    await view(page, legacy, plan.data.name);
+    pathIs(page, `${labPath}/recalibration/${singlePlanId}`, listParams);
+    const equipment = page.getByRole("navigation", { name: "Bagian Peralatan" });
+    assert.equal(await equipment.getByRole("link").count(), 4);
+    assert.equal(await equipment.getByRole("link", { name: /Rekalibrasi/ }).getAttribute("aria-current"), "page");
+    await page.getByText("Sumber dan riwayat pencatatan", { exact: true }).click();
+    await page.getByText("Kalender Rekal · baris 23", { exact: true }).waitFor();
+    await capture(page, "sistu-plan-read-" + width);
+    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
+    const source = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
+    await source.locator('[data-editor-intent="source"]').waitFor();
+    assert.equal(await source.getByText("Sel sumber Excel", { exact: true }).count(), 1);
+    await capture(page, "sistu-plan-source-" + width);
+    await source.getByRole("button", { name: "Tutup formulir" }).click();
+    await page.getByRole("button", { name: "Perbarui proses", exact: true }).click();
+    const process = page.getByRole("dialog", { name: "Perbarui proses rekalibrasi", exact: true });
+    await process.locator('[data-editor-intent="process"]').waitFor();
+    assert.equal(await process.getByText("Sel sumber Excel", { exact: true }).count(), 0);
+    await capture(page, "sistu-plan-process-" + width);
+    await process.getByRole("button", { name: "Tutup formulir" }).click();
+    await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();
+    await page.waitForURL(url => url.pathname === labPath + "/recalibration");
+    pathIs(page, labPath + "/recalibration", listParams);
+    await page.getByText(plan.data.name, { exact: true }).waitFor();
+    assert.ok(requests.some(request => request.path === "/api/sistu/maintenance" && request.query.lab === massaLab.id && request.query.q === "Vacuum"));
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  failureStep = "wrong-profile";
+  {
+    const { context, page } = await newPage("lab");
+    await deny(page, "/admin-data/imports", "Halaman berada di konteks tugas lain", /^\/api\/admin-data/);
+    await deny(page, "/service-desk", "Halaman berada di konteks tugas lain", /^\/api\/feedback-followup/);
+    await page.getByRole("button", { name: "Buka sebagai Tim Layanan MRB", exact: true }).click();
+    await page.getByRole("heading", { name: "Daftar kerja Tim Layanan", exact: true }).waitFor();
+    pathIs(page, "/service-desk");
+    await page.locator("summary.header-profile").click();
+    await page.getByRole("combobox", { name: "Konteks tugas" }).selectOption("lab_staff");
+    await page.getByRole("heading", { name: "Mulai kerja", exact: true }).waitFor();
+    pathIs(page, labPath);
+    await page.locator("summary.header-profile").click();
+    await page.getByRole("button", { name: "Keluar", exact: true }).click();
+    await page.getByLabel("Username", { exact: true }).waitFor();
+    pathIs(page, "/login");
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  failureStep = "cooperation-history";
+  {
+    const { context, page } = await newPage("cooperation");
+    const filters = { kind: "ACTIVITY", scope: "SNSU_MRB", state: "RECORDED", q: "fixture", p: "2" };
+    await view(page, "/cooperation/manage?" + new URLSearchParams(filters), "Rekaman dan bukti");
+    pathIs(page, "/cooperation", filters);
+    await page.getByRole("link", { name: "Rincian " + cooperationRecord.current.data.title, exact: true }).click();
+    const detail = page.getByRole("dialog", { name: cooperationRecord.current.data.title, exact: true });
+    await detail.waitFor();
+    pathIs(page, "/cooperation/" + cooperationRecord.id, filters);
+    await page.reload();
+    await detail.getByText("Referensi kerja sama CI", { exact: true }).waitFor();
+    await page.goBack();
+    await page.getByRole("link", { name: "Rincian " + cooperationRecord.current.data.title, exact: true }).waitFor();
+    pathIs(page, "/cooperation", filters);
+    assert.equal(await page.getByLabel("Cari rekaman").inputValue(), "fixture");
+    await page.getByLabel("Pencatatan").selectOption("ARCHIVED");
+    await page.waitForURL(url => url.searchParams.get("state") === "ARCHIVED");
+    const { p: _page, ...rest } = filters;
+    pathIs(page, "/cooperation", { ...rest, state: "ARCHIVED" });
+    const start = requests.length;
+    await view(page, "/cooperation/" + cooperationRecord.id + "?scope=INVALID", "Register kerja sama");
+    await page.getByRole("alert").filter({ hasText: "Cakupan pada tautan ini tidak tersedia" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/cooperation/records")), false);
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  failureStep = "manual-up-history";
+  {
+    const { context, page } = await newPage("up");
+    const filters = { lab: "snsu-kimia", year: "0", q: "Skema fixture", state: "DRAFT", p: "2" };
+    await view(page, "/up?" + new URLSearchParams(filters), "UP manual · Kimia");
+    const link = page.getByRole("link", { name: "Rincian " + upRecord.data.orderNumber, exact: true });
+    await link.click();
+    const detail = page.getByRole("dialog", { name: "Rincian UP manual", exact: true });
+    await detail.getByRole("heading", { name: upRecord.data.scheme, exact: true }).waitFor();
+    pathIs(page, "/up/records/" + upRecord.id, filters);
+    await page.reload();
+    await detail.getByText("Referensi UP CI", { exact: true }).waitFor();
+    await page.goBack();
+    await link.waitFor();
+    pathIs(page, "/up", filters);
+    assert.equal(await page.getByLabel("Tahun pencatatan", { exact: true }).inputValue(), "0");
+    assert.ok(requests.some(request => request.path === "/api/manual-up/records" && request.query.lab === kimia.id && request.query.page === "2" && request.query.search === filters.q));
+    await page.getByRole("button", { name: "Ringkasan ditinjau", exact: true }).click();
+    await page.getByText("Transaksi ditinjau", { exact: true }).waitFor();
+    pathIs(page, "/up/summary", { lab: "snsu-kimia", year: "0" });
+    await page.goBack();
+    await link.waitFor();
+    pathIs(page, "/up", filters);
+    const start = requests.length;
+    await view(page, `/up/records/${upRecord.id}?lab=snsu-massa`);
+    await page.getByRole("alert").filter({ hasText: "Laboratorium pada tautan ini tidak tersedia" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/manual-up/records")), false);
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  failureStep = "login-return";
+  {
+    const { context, page } = await newPage(null);
+    const deepLink = `${labPath}/recalibration/${singlePlanId}?year=2026&q=Vacuum`;
+    await view(page, deepLink);
+    pathIs(page, "/login", { next: deepLink });
+    await signIn(page, "lab");
+    await page.getByRole("heading", { name: originalPlans[0].data.name, exact: true }).waitFor();
+    pathIs(page, `${labPath}/recalibration/${singlePlanId}`, { year: "2026", q: "Vacuum" });
+    await context.clearCookies();
+    await view(page, "/login?" + new URLSearchParams({ next: "//example.invalid/elsewhere" }));
+    await signIn(page, "lab");
+    await page.getByRole("heading", { name: "Mulai kerja", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).origin, app);
+    pathIs(page, labPath);
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  assert.deepEqual(unexpected, []);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(errors, []);
+  writeFileSync(evidence + "/journey-summary.json", JSON.stringify({ completed, requests, unexpected, writes, errors }, null, 2));
+  console.log("Compiled routing: nine profile homes, authenticated boundaries, alias deep links, register history and login return passed.");
+} catch (error) {
+  if (failurePage && !failurePage.isClosed()) {
+    await failurePage.screenshot({ path: evidence + "/failure.png", animations: "disabled" }).catch(() => {});
+    writeFileSync(evidence + "/failure.html", await failurePage.content());
+  }
+  writeFileSync(evidence + "/failure.json", JSON.stringify({ step: failureStep, url: failurePage?.url(), error: error.stack || String(error), requests, unexpected, writes, errors }, null, 2));
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill();
+  mock.close();
+}

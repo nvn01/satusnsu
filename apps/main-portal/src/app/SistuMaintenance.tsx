@@ -142,7 +142,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
       description="Jadwal, status, dan biaya sebagaimana tercantum pada sumber laboratorium."
       actions={<>
         <details ref={utilities} className={styles.registerUtilities}>
-          <summary><MoreHorizontal size={17} aria-hidden="true" />Lainnya</summary>
+          <summary><MoreHorizontal size={17} aria-hidden="true" />Ekspor & impor</summary>
           <div className={styles.registerUtilityMenu}>
             <button className={styles.button} disabled={exporting} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void download(); }}><Download size={15} aria-hidden="true" />{exporting ? "Menyiapkan…" : "Unduh Excel"}</button>
             <button className={styles.button} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setImporting(true); }}><Upload size={15} aria-hidden="true" />Impor sumber</button>
@@ -187,6 +187,8 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
   const attempt = useRef<Attempt>(null), manualKey = useRef("");
   const memberHeading = useRef<HTMLHeadingElement>(null);
   const calendar = data.recalibration;
+  const linkedAsset = assets.find(asset => asset.id === data.assetId);
+  const identityDifferences = linkedAsset ? recalibrationIdentityDifferences({ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }, linkedAsset) : [];
   const externalPlan = assetLinksEnabled && kind === "RECALIBRATION_PLAN";
   const processOnly = !!item && externalPlan && intent === "process";
   const completion = item ? completionEligibility(item) : null;
@@ -264,9 +266,14 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
     <label>Penyedia / NMI<input value={data.provider} maxLength={2000} onChange={e => field("provider", e.target.value)} /></label>
     <label>Sumber / bukti<input required value={data.source} maxLength={2000} onChange={e => field("source", e.target.value)} /></label>
     <label>Catatan<textarea rows={4} maxLength={6000} value={data.notes} onChange={e => field("notes", e.target.value)} /></label></div>
-    {assetLinksEnabled && !calendar?.members?.length && <section className={styles.section} aria-label="Alat inventaris terkait">
+    {assetLinksEnabled && !calendar?.members?.length && <section className={styles.linkedPlanAsset} aria-label="Alat inventaris terkait">
       <h3>Alat inventaris terkait</h3>
-      <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
+      {linkedAsset ? <><strong>{linkedAsset.name}</strong><p className={styles.note}>{[linkedAsset.assetCode, linkedAsset.serial && "SN " + linkedAsset.serial, linkedAsset.state === "ARCHIVED" && "Diarsipkan"].filter(Boolean).join(" · ")}</p></> : <p className={styles.note}>{data.assetId ? "Alat pada tautan tersimpan tidak tersedia dalam inventaris ini." : "Belum ditautkan ke inventaris."}</p>}
+      {!!identityDifferences.length && <p className={styles.note}>Tulisan identitas berbeda pada {identityDifferences.join(", ")}. Teks sumber tetap disimpan; tautan dapat ditinjau melalui Ubah tautan inventaris.</p>}
+      <details className={styles.workSection} data-asset-link-editor open={!linkedAsset}>
+        <summary>{linkedAsset ? "Ubah tautan inventaris" : "Pilih alat inventaris"}</summary>
+        <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
+      </details>
     </section>}
     {externalPlan && <details className={styles.recalibrationEvidence} data-historical-plan-fields><summary>Status dan biaya pada sumber lama</summary><div className={styles.formGrid}>{sourceStateAndCost}</div><p className={styles.note}>Nilai sumber dipertahankan terpisah. Angka ini tidak dijumlahkan atau dipindahkan ke rincian biaya aktual.</p></details>}
     {calendar && <p className={styles.note}>Jadwal yang disimpan tampil pada kalender Direktur MRB. Nomor seri, sumber, dan riwayat tersedia di register lab.</p>}

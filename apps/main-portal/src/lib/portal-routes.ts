@@ -15,6 +15,7 @@ export type PortalRoute = {
 };
 
 const executives = ["mrb", "tk", "deputy"] as const;
+const upWorkspaceProfiles: readonly PortalProfile[] = ["up", "akip", "lab"];
 const taskDefinitions = {
   overview: { segment: "", feature: "/sistu/overview", label: "Ruang kerja lab" },
   equipment: { segment: "equipment", feature: "/sistu/equipment", label: "Inventaris alat", record: "asset" },
@@ -82,7 +83,7 @@ export function safeReturnPath(value: string | null | undefined): string | null 
   if (!value || value.length > 12000 || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f]/.test(value)) return null;
   try {
     const url = new URL(value, "https://portal.invalid");
-    if (url.origin !== "https://portal.invalid" || /^\/(?:api|_next|login|healthz)(?:\/|$)/.test(url.pathname)) return null;
+    if (url.origin !== "https://portal.invalid" || url.pathname.startsWith("//") || /^\/(?:api|_next|login|healthz)(?:\/|$)/.test(url.pathname)) return null;
     return url.pathname + url.search + url.hash;
   } catch { return null; }
 }
@@ -157,6 +158,7 @@ export function portalHref(href: string, account: RouteAccount): string {
     if (id && uuidPattern.test(id)) { query.delete("record"); return withQuery("/cooperation/" + id, query, url.hash); }
     return withQuery("/cooperation", query, url.hash);
   }
+  if (path === "/cooperation" || (path.startsWith("/cooperation/") && uuidPattern.test(path.slice("/cooperation/".length)))) return withQuery(path, query, url.hash);
   if (path === "/akip/overview") return withQuery(isExecutive(account.profile) ? "/dashboard/" + account.profile + "/akip" : "/akip", query, url.hash);
   if (isExecutive(account.profile) && /^\/(?:scientific|qms|services|financial|overview|customers|cooperation|sistu|akip|reports)(?:\/|$)/.test(path)) return withQuery("/dashboard/" + account.profile + path, query, url.hash);
   return withQuery(path, query, url.hash);
@@ -230,7 +232,11 @@ export function resolvePortalRoute(pathname: string, search: URLSearchParams, ac
     if (parts[1] === "summary" && parts.length === 2) { query.set("view", "summary"); query.delete("record"); }
     else if (parts[1] === "records" && parts.length === 3 && uuidPattern.test(parts[2])) { query.set("record", parts[2]); query.delete("view"); }
     else if (parts.length > 1) error = "not-found";
-    if (!["up", "akip", "lab"].includes(account.profile) || account.profile === "lab" && !account.laboratories?.some(lab => ["SNSU-KIMIA", "SNSU-BIOLOGI"].includes(lab.code))) error = "profile";
+    const eligibleProfiles = upWorkspaceProfiles.filter(profile => profile !== "lab" || account.laboratories?.some(lab => ["SNSU-KIMIA", "SNSU-BIOLOGI"].includes(lab.code)));
+    if (!error && !eligibleProfiles.includes(account.profile)) {
+      error = "profile";
+      requiredProfile = eligibleProfiles.find(profile => account.roles?.some(role => role.profile === profile));
+    }
   } else if (path === "/") home = true;
   if (requiredProfile && requiredProfile !== account.profile) error = "profile";
   if (!error && !availableFeature(account, featurePath)) error = "not-found";

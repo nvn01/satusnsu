@@ -58,7 +58,7 @@ export function RouteAccessBoundary({ children }: { children: ReactNode }) {
     try {
       const response = await apiFetch("/api/auth/context", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-SatuSNSU-Request": "portal" }, body: JSON.stringify({ role: alternative.role }) });
       if (!response.ok) throw new Error("Konteks tugas belum dapat diganti. Coba lagi.");
-      window.location.replace(route.path + window.location.search);
+      window.location.reload();
     } catch (cause) { setBusy(false); setError(cause instanceof Error ? cause.message : "Konteks tugas belum dapat diganti."); }
   }
   return <section className="route-access" aria-labelledby="route-access-title"><h1 id="route-access-title">{route.error === "not-found" ? "Halaman tidak ditemukan" : route.error === "laboratory" ? "Laboratorium tidak tersedia untuk akun ini" : "Halaman berada di konteks tugas lain"}</h1><p>{route.error === "laboratory" ? "Pilih laboratorium yang termasuk akses aktif Anda melalui menu ruang kerja." : alternative ? "Ganti konteks tugas untuk membuka tautan ini. Data dari konteks sebelumnya akan ditutup." : "Gunakan menu ruang kerja untuk membuka halaman sesuai akses akun Anda."}</p>{alternative && <button type="button" disabled={busy} onClick={() => void switchContext()}>{busy ? "Mengganti konteks…" : "Buka sebagai " + alternative.label}</button>}<NextLink href={portalHome(account)}>Kembali ke ruang kerja saya</NextLink>{error && <p role="alert">{error}</p>}</section>;

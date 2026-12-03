@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { portalHome, portalHref, portalLoginHref, resolvePortalRoute, safeReturnPath, type RouteAccount } from "./lib/portal-routes";
+import { portalHome, portalLoginHref, resolvePortalRoute, safeReturnPath, type RouteAccount } from "./lib/portal-routes";
 
 const apiUrl = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
 
@@ -18,7 +18,7 @@ export async function proxy(request: NextRequest) {
       const account = await check.json() as RouteAccount;
       if (isLogin) {
         const requested = safeReturnPath(request.nextUrl.searchParams.get("next"));
-        return NextResponse.redirect(new URL(requested ? portalHref(requested, account) : portalHome(account), request.url));
+        return NextResponse.redirect(new URL(requested ?? portalHome(account), request.url));
       }
       const route = resolvePortalRoute(request.nextUrl.pathname, request.nextUrl.searchParams, account);
       const destination = route.href;

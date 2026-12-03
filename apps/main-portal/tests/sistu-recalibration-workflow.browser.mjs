@@ -114,7 +114,7 @@ try {
       assert.equal(await dialog.locator('[data-editor-intent="' + intent + '"]').count(), 1);
       if (intent === "process") {
         assert.equal(await dialog.getByLabel("Nama pada sumber jadwal", { exact: true }).count(), 0);
-        assert.equal(await dialog.locator("[data-maintenance-asset-picker], [data-historical-plan-fields]").count(), 0, "Daily process updates omit source correction controls");
+        assert.equal(await dialog.locator("[data-maintenance-asset-picker], [data-asset-link-editor], [data-historical-plan-fields]").count(), 0, "Daily process updates omit source correction controls");
       } else assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source correction preserves the process without rendering its editor");
       return dialog;
     }
@@ -134,6 +134,7 @@ try {
     // No workflow materialization merely by opening/saving a historical plan.
     let dialog = await openPlan(singlePlanId, "source");
     assert.equal(await dialog.locator("[data-historical-plan-fields]").getAttribute("open"), null);
+    assert.notEqual(await dialog.locator("[data-asset-link-editor]").getAttribute("open"), null, "A source plan without a linked inventory asset exposes its unresolved link task");
     await viewport("historical-unknown", dialog);
     await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
     dialog = await openPlan(singlePlanId);

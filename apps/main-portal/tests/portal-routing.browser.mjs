@@ -74,14 +74,15 @@ const mock = createServer(async (request, response) => {
 });
 
 let server, browser, failurePage, failureStep;
-async function newPage(profile, width = 1440) {
+async function newPage(profile, width = 1440, expectedMissingPath) {
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1050 }, locale: "id-ID", isMobile: width === 390, reducedMotion: "reduce" });
   if (profile) await context.addCookies([{ name: sessionCookie, value: "fixture-" + profile, url: app }]);
   const page = await context.newPage();
   failurePage = page;
   page.on("pageerror", error => errors.push(`${page.url()}\n${error.stack || error.message}`));
   page.on("response", response => {
-    if (response.status() >= 400 && new URL(response.url()).pathname.startsWith("/api/")) errors.push(`HTTP ${response.status()} ${response.url()}`);
+    const path = new URL(response.url()).pathname;
+    if (response.status() >= 400 && path.startsWith("/api/") && !(response.status() === 404 && path === expectedMissingPath)) errors.push(`HTTP ${response.status()} ${response.url()}`);
   });
   return { context, page };
 }
@@ -110,10 +111,15 @@ async function capture(page, name, homeMarker) {
   assert.deepEqual(errors, [], "Errors while capturing " + name);
   writeFileSync(`${evidence}/${name}.png`, screenshot);
 }
+async function settlePaint(page) {
+  // The access marker confirms the branch rendered. Flush its paint and any
+  // effects while leaving unrelated authenticated link prefetches alone.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
 async function deny(page, path, marker, prohibited) {
   const offset = requests.length;
   await view(page, path, marker);
-  await page.waitForLoadState("networkidle");
+  await settlePaint(page);
   assert.deepEqual(requests.slice(offset).filter(request => request.method === "GET" && prohibited.test(request.path)), [], `Denied route attempted scoped reads: ${path}`);
 }
 async function signIn(page, profile) {
@@ -167,18 +173,23 @@ try {
     await page.getByText(plan.data.name, { exact: true }).waitFor();
     const equipment = page.getByRole("navigation", { name: "Bagian Peralatan" });
     const taskPaths = ["/equipment", "/recalibration", "/movements", "/maintenance"].map(path => labPath + path);
+    assert.equal(await equipment.count(), 0, "The shared sidebar or drawer is the only menu for equipment destinations");
+    if (width === 390) await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
+    const navigation = page.getByRole("navigation", { name: "Navigasi utama" });
+    for (const [index, label] of ["Inventaris alat", "Rekalibrasi", "Alat keluar & kembali", "Pemeliharaan"].entries()) {
+      const link = navigation.getByRole("link", { name: label, exact: true });
+      await link.waitFor();
+      assert.equal(new URL(await link.getAttribute("href"), app).pathname, taskPaths[index]);
+    }
+    assert.equal(await navigation.getByRole("link", { name: "Rekalibrasi", exact: true }).getAttribute("aria-current"), "page");
     if (width === 390) {
-      assert.deepEqual(await equipment.getByRole("link").evaluateAll(links => links.map(link => new URL(link.href).pathname)), taskPaths);
-      assert.equal(await equipment.getByRole("link", { name: "Rekalibrasi", exact: true }).getAttribute("aria-current"), "page");
-    } else {
-      assert.equal(await equipment.count(), 0, "Desktop uses the sidebar for equipment destinations");
-      const navigation = page.getByRole("navigation", { name: "Navigasi utama" });
-      for (const [index, label] of ["Inventaris alat", "Rekalibrasi", "Alat keluar & kembali", "Pemeliharaan"].entries()) {
-        const link = navigation.getByRole("link", { name: label, exact: true });
-        await link.waitFor();
-        assert.equal(new URL(await link.getAttribute("href"), app).pathname, taskPaths[index]);
-      }
-      assert.equal(await navigation.getByRole("link", { name: "Rekalibrasi", exact: true }).getAttribute("aria-current"), "page");
+      await capture(page, "sistu-equipment-navigation-390");
+      await navigation.getByRole("link", { name: "Inventaris alat", exact: true }).click();
+      await page.getByRole("heading", { name: "Inventaris alat", exact: true }).first().waitFor();
+      assert.equal(await page.getByRole("button", { name: "Buka navigasi", exact: true }).count(), 1);
+      await page.goBack();
+      await page.getByText(plan.data.name, { exact: true }).waitFor();
+      pathIs(page, register, listParams);
     }
     await capture(page, "sistu-recalibration-register-" + width);
     const legacy = "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: singlePlanId, ...listParams });
@@ -194,7 +205,16 @@ try {
     const source = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
     await source.locator('[data-editor-intent="source"]').waitFor();
     assert.equal(await source.getByText("Sel sumber Excel", { exact: true }).count(), 1);
+    const linkedAsset = source.getByRole("region", { name: "Alat inventaris terkait", exact: true });
+    const identity = linkedAsset.locator(":scope > strong");
+    await identity.waitFor();
+    assert.equal(await identity.textContent(), asset.name);
+    await linkedAsset.locator(":scope > p").filter({ hasText: "Tulisan identitas berbeda pada" }).waitFor();
+    const picker = linkedAsset.locator("[data-asset-link-editor]");
+    assert.equal(await picker.evaluate(details => details.open), false, "The established link is summarized before opening the picker");
     await capture(page, "sistu-plan-source-" + width);
+    await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
+    await picker.getByLabel("Cari alat inventaris", { exact: true }).waitFor();
     await source.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("button", { name: "Perbarui proses", exact: true }).click();
     const process = page.getByRole("dialog", { name: "Perbarui proses rekalibrasi", exact: true });
@@ -216,10 +236,20 @@ try {
   {
     const { context, page } = await newPage("lab");
     const offset = requests.length;
-    const filters = { year: "2026", explore: "register" };
-    await view(page, `${labPath}/feedback?${new URLSearchParams(filters)}`, "Apa tindak lanjut masukan layanan?");
-    pathIs(page, labPath + "/feedback", filters);
+    const filters = { year: "2026" }, feedbackPath = labPath + "/feedback";
+    await view(page, `${feedbackPath}?${new URLSearchParams(filters)}`, "Apa tindak lanjut masukan layanan?");
+    pathIs(page, feedbackPath, filters);
+    const openRegister = page.getByRole("button", { name: "Buka daftar masukan (1)", exact: true });
+    await openRegister.click();
     await page.getByText(feedback.comment, { exact: true }).waitFor();
+    pathIs(page, feedbackPath, { ...filters, explore: "register" });
+    await page.reload();
+    await page.getByText(feedback.comment, { exact: true }).waitFor();
+    pathIs(page, feedbackPath, { ...filters, explore: "register" });
+    await page.goBack();
+    await openRegister.waitFor();
+    pathIs(page, feedbackPath, filters);
+    assert.equal(await page.getByText(feedback.comment, { exact: true }).count(), 0);
     assert.equal(await page.getByRole("combobox", { name: "Laboratorium", exact: true }).count(), 0, "Lab feedback keeps its laboratory in the path");
     const labReads = requests.slice(offset).filter(request => request.path === "/api/feedback-followup");
     assert.ok(labReads.length > 0);
@@ -236,18 +266,22 @@ try {
 
   failureStep = "missing-environment-series";
   {
-    const { context, page } = await newPage("lab");
+    const missingPath = "/api/sistu/environment/" + missingEnvironmentID;
+    const { context, page } = await newPage("lab", 1440, missingPath);
     const offset = requests.length;
     const filters = { year: "2026", parameter: "TEMPERATURE" };
     const environment = `${labPath}/environment`;
+    const unavailable = page.waitForResponse(response => new URL(response.url()).pathname === missingPath);
     await view(page, `${environment}/${missingEnvironmentID}?${new URLSearchParams(filters)}`, "Pengamatan ruangan");
-    await page.getByRole("alert").filter({ hasText: "Seri pengamatan tidak tersedia dalam cakupan laboratorium ini." }).waitFor();
-    await page.waitForLoadState("networkidle");
+    assert.equal((await unavailable).status(), 404);
+    await page.getByRole("alert").filter({ hasText: "Rincian seri tidak dapat dibuka: Seri tidak ditemukan dalam akses akun" }).waitFor();
+    await settlePaint(page);
     pathIs(page, environment + "/" + missingEnvironmentID, filters);
     assert.equal(await page.getByRole("region", { name: "Grafik pengamatan", exact: true }).count(), 0, "A missing explicit series cannot display the other series");
     const reads = requests.slice(offset);
     assert.ok(reads.some(request => request.path === "/api/sistu/environment" && request.query.lab === massaLab.id));
-    assert.ok(!reads.some(request => request.path.startsWith("/api/sistu/environment/")), "The unavailable series and its alternatives do not trigger detail reads");
+    assert.ok(reads.some(request => request.path === missingPath && request.query.lab === massaLab.id), "An explicit series is checked independently in the current laboratory");
+    assert.ok(!reads.some(request => request.path.startsWith("/api/sistu/environment/") && request.path !== missingPath), "A missing series never triggers a fallback detail read");
     await page.getByRole("link", { name: "Kembali ke daftar pengamatan", exact: true }).click();
     await page.waitForURL(url => url.pathname === environment);
     pathIs(page, environment, filters);
@@ -255,6 +289,19 @@ try {
     await series.waitFor();
     assert.equal(await series.inputValue(), environmentSeries.id);
     await page.getByRole("img", { name: /Pengamatan Suhu/ }).waitFor();
+    const outsideFilters = { ...filters, subscope: "gaya-torsi" };
+    const explicit = environment + "/" + environmentSeries.id;
+    await view(page, `${explicit}?${new URLSearchParams(outsideFilters)}`, "Pengamatan ruangan");
+    await page.getByText("Seri dari tautan · di luar filter daftar", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Tabel nilai", exact: true }).click();
+    const values = page.getByRole("region", { name: "Nilai pengamatan", exact: true });
+    await values.getByText("B2", { exact: true }).waitFor();
+    pathIs(page, explicit, { ...outsideFilters, display: "values" });
+    await page.reload();
+    await values.getByText("Pengamatan fixture", { exact: true }).waitFor();
+    await page.goBack();
+    await page.getByRole("img", { name: /Pengamatan Suhu/ }).waitFor();
+    pathIs(page, explicit, outsideFilters);
     completed.push(failureStep);
     await context.close();
   }
@@ -302,7 +349,7 @@ try {
     const start = requests.length;
     await view(page, "/cooperation/" + cooperationRecord.id + "?scope=INVALID", "Register kerja sama");
     await page.getByRole("alert").filter({ hasText: "Cakupan pada tautan ini tidak tersedia" }).waitFor();
-    await page.waitForLoadState("networkidle");
+    await settlePaint(page);
     assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/cooperation/records")), false);
     completed.push(failureStep);
     await context.close();
@@ -334,7 +381,7 @@ try {
     const start = requests.length;
     await view(page, `/up/records/${upRecord.id}?lab=snsu-massa`);
     await page.getByRole("alert").filter({ hasText: "Laboratorium pada tautan ini tidak tersedia" }).waitFor();
-    await page.waitForLoadState("networkidle");
+    await settlePaint(page);
     assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/manual-up/records")), false);
     completed.push(failureStep);
     await context.close();
@@ -381,7 +428,7 @@ try {
     const executive = await newPage("mrb");
     const offset = requests.length;
     await view(executive.page, "/dashboard/mrb/akip/ro?" + new URLSearchParams({ ...filters, scope: "MRB", record: akipRecord.id }), "Belum ada data yang dipublikasikan");
-    await executive.page.waitForLoadState("networkidle");
+    await settlePaint(executive.page);
     assert.equal(await executive.page.getByRole("dialog").count(), 0);
     assert.equal(requests.slice(offset).some(request => request.path.startsWith("/api/akip/records")), false, "Executive AKIP uses publication summary only");
     completed.push(failureStep);
@@ -451,6 +498,38 @@ try {
     pathIs(page, labPath);
     completed.push(failureStep);
     await context.close();
+  }
+
+  failureStep = "context-return-link";
+  {
+    const mrb = await newPage("mrb");
+    const cooperationPath = "/cooperation/" + cooperationRecord.id;
+    const parameters = { kind: "ACTIVITY", p: "2" };
+    const next = cooperationPath + "?" + new URLSearchParams(parameters);
+    const before = requests.length;
+    await view(mrb.page, "/login?" + new URLSearchParams({ next }), "Halaman berada di konteks tugas lain");
+    pathIs(mrb.page, cooperationPath, parameters);
+    await settlePaint(mrb.page);
+    assert.ok(!requests.slice(before).some(request => request.path === "/api/auth/context" || request.path.startsWith("/api/cooperation/records")));
+    await mrb.page.getByRole("button", { name: "Buka sebagai Tim Kerja Sama MRB", exact: true }).click();
+    await mrb.page.getByRole("dialog", { name: cooperationRecord.current.data.title, exact: true }).waitFor();
+    pathIs(mrb.page, cooperationPath, parameters);
+    await mrb.context.close();
+
+    const admin = await newPage("admin");
+    const upPath = "/up/records/" + upRecord.id;
+    const fromAdmin = requests.length;
+    await view(admin.page, upPath + "?p=2", "Halaman berada di konteks tugas lain");
+    await settlePaint(admin.page);
+    assert.ok(!requests.slice(fromAdmin).some(request => request.path === "/api/auth/context" || request.path.startsWith("/api/manual-up/")));
+    assert.equal(await admin.page.getByRole("button", { name: "Buka sebagai Tim AKIP", exact: true }).count(), 0);
+    const switched = admin.page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/context");
+    await admin.page.getByRole("button", { name: "Buka sebagai PIC UP", exact: true }).click();
+    assert.equal((await (await switched).json()).role, "up_pic");
+    await admin.page.getByRole("dialog", { name: "Rincian UP manual", exact: true }).getByText("Referensi UP CI", { exact: true }).waitFor();
+    pathIs(admin.page, upPath, { p: "2" });
+    await admin.context.close();
+    completed.push(failureStep);
   }
 
   assert.deepEqual(unexpected, []);

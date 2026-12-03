@@ -80,8 +80,19 @@ try {
       await dialog.waitFor();
       assert.equal(await dialog.locator('[data-editor-intent="source"]').count(), 1);
       assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source corrections do not render the process editor");
+      const item = records.find(record => record.id === id);
+      if (!item.data.recalibration?.members?.length) {
+        const linked = inventoryAssets.find(asset => asset.id === item.data.assetId);
+        assert.equal(await dialog.locator("[data-asset-link-editor]").getAttribute("open") !== null, !linked, "Only plans without an available linked asset expose the picker on entry");
+      }
       await page.evaluate(() => document.fonts.ready);
       return dialog;
+    }
+    async function openAssetLinkEditor(dialog) {
+      const disclosure = dialog.locator("[data-asset-link-editor]");
+      if (await disclosure.getAttribute("open") === null) await disclosure.locator(":scope > summary").click();
+      await disclosure.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).waitFor();
+      return disclosure;
     }
     async function openHistoricalFields(dialog) {
       const fields = dialog.locator('[data-historical-plan-fields]');
@@ -98,23 +109,30 @@ try {
     }
 
     const single = await openPlan(singlePlanId);
-    const picker = single.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true });
+    const linkEditor = await openAssetLinkEditor(single);
+    const picker = linkEditor.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true });
     assert.equal(await picker.inputValue(), "");
-    await single.getByText("Belum ditautkan ke alat inventaris.", { exact: true }).waitFor();
-    await single.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).fill("INV-SERIAL-001");
+    await linkEditor.getByText("Belum ditautkan ke alat inventaris.", { exact: true }).waitFor();
+    await linkEditor.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).fill("INV-SERIAL-001");
     assert.equal(await picker.locator("option").count(), 2);
     await picker.focus(); await page.keyboard.press("ArrowDown");
     await page.waitForFunction(id => document.querySelector('[aria-label="Alat inventaris terkait"] select')?.value === id, inventoryAssets[0].id);
-    await single.locator("[data-selected-identity]").getByText(/INV-SERIAL-001/).waitFor();
-    await single.locator("[data-source-identity]").getByText(/SOURCE-SERIAL-001/).waitFor();
-    await single.getByText(/Tulisan identitas berbeda pada/).waitFor();
-    const comparison = single.locator("[data-identity-comparison]");
+    await openAssetLinkEditor(single);
+    await linkEditor.locator("[data-selected-identity]").getByText(/INV-SERIAL-001/).waitFor();
+    await linkEditor.locator("[data-source-identity]").getByText(/SOURCE-SERIAL-001/).waitFor();
+    await linkEditor.getByText(/Tulisan identitas berbeda pada/).waitFor();
+    const comparison = linkEditor.locator("[data-identity-comparison]");
     assert.equal(await comparison.getAttribute("open"), null, "Secondary comparisons start collapsed");
     await comparison.getByText("Bandingkan identitas", { exact: true }).focus();
     await page.keyboard.press("Enter");
     await comparison.getByText("VG-100", { exact: true }).waitFor();
     await comparison.getByText("Bandingkan identitas", { exact: true }).click();
     assert.equal(await comparison.getAttribute("open"), null);
+    await linkEditor.locator(":scope > summary").click();
+    assert.equal(await linkEditor.getAttribute("open"), null);
+    const linkedSummary = single.getByRole("region", { name: "Alat inventaris terkait", exact: true });
+    assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /INV-SERIAL-001/ }).isVisible(), true, "The selected identity remains visible while its correction picker is collapsed");
+    assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /Tulisan identitas berbeda pada/ }).isVisible(), true, "Collapsing the picker cannot hide the source mismatch warning");
     await openHistoricalFields(single);
     const cost = single.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
     await cost.fill(""); await cost.pressSequentially("1234567", { delay: 20 });
@@ -252,7 +270,8 @@ try {
     await unknown.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).fill("");
     assert.equal((await save(unknown, "Biaya belum diketahui")).data.costRupiah, null);
     const clear = await openPlan(singlePlanId);
-    await clear.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).selectOption("");
+    const clearLinkEditor = await openAssetLinkEditor(clear);
+    await clearLinkEditor.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).selectOption("");
     assert.equal((await save(clear, "Kosongkan tautan secara eksplisit")).data.assetId, "");
     await context.close();
   }

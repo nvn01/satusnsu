@@ -81,13 +81,13 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
   const [search, setSearch] = useState(initial.q ?? "");
-  const [showList, setShowList] = useState(user?.profile === "service" || initial.explore === "register" || !!initial.status || !!initial.q);
   const [editing, setEditing] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [navigating, startNavigation] = useTransition();
   const selected = initial.feedback ?? "";
+  const showList = user?.profile === "service" || initial.explore === "register" || !!initial.status || !!initial.q;
   const pic = user?.profile === "lab";
   const workspaceLab = pic ? user.laboratories?.find(lab => lab.id === initial.lab) : undefined;
   const workspaceField = workspaceLab && serviceLaboratoryField(workspaceLab.code);
@@ -118,9 +118,9 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
     }).catch(cause => { if (!abort.signal.aborted && cause.name !== "AbortError") setDetailError(cause.message); });
     return () => abort.abort();
   }, [selected, scope, refresh, scopeUnavailable, workspaceField]);
-  function navigate(changes: Record<string, string>) {
+  function navigate(changes: Record<string, string>, push = false) {
     if (navigating) return;
-    startNavigation(() => router.replace(`/services/feedback-followup?${feedbackQuery(initial, scope, changes)}`, { scroll: false }));
+    startNavigation(() => { const href = `/services/feedback-followup?${feedbackQuery(initial, scope, changes)}`; if (push) router.push(href, { scroll: false }); else router.replace(href, { scroll: false }); });
   }
   function openStatus(status: string) { navigate({ status, p: "1", feedback: "", explore: "register" }); }
   async function download() {
@@ -156,7 +156,7 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
           <section><h3>Catatan menurut laboratorium</h3><p className={styles.note}>Masukan dengan catatan / seluruh masukan dalam filter</p><div className={styles.labPlot}>{data.laboratories.filter(l => workspaceLab ? l.id === workspaceLab.id : !initial.lab || l.field === initial.lab).map(l => <button type="button" key={l.id} disabled={navigating} className={styles.labRow} onClick={() => navigate({ lab: workspaceLab?.id || l.field, p: "1", status: "", explore: "register" })}><span>{l.name}</span><strong>{number(l.tracked)} / {number(l.count)}</strong></button>)}</div><p className={styles.note}>Tanggapan berbeda dari penyelesaian tindakan. Masukan yang tidak memerlukan tindakan dicatat beserta alasannya.</p></section>
         </div>
       </>}
-      <div className={styles.listHeading}><h3>{service ? "Daftar kerja Tim Layanan" : "Telusuri masukan dan riwayatnya"}</h3><div className={styles.actions}>{!showList && <button type="button" disabled={navigating} onClick={() => setShowList(true)}>Buka daftar masukan ({number(data.total)})</button>}<button type="button" onClick={download} disabled={downloading || navigating}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</button></div></div>
+      <div className={styles.listHeading}><h3>{service ? "Daftar kerja Tim Layanan" : "Telusuri masukan dan riwayatnya"}</h3><div className={styles.actions}>{!showList && <button type="button" disabled={navigating} onClick={() => navigate({ explore: "register" }, true)}>Buka daftar masukan ({number(data.total)})</button>}<button type="button" onClick={download} disabled={downloading || navigating}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</button></div></div>
       {service && <p className={styles.note}>“Belum ada catatan” berarti riwayat penanganan belum dicatat di portal, bukan bukti belum ditanggapi. Buka masukan untuk mencatat telaah, tanggapan, atau tindakan.</p>}
       {showList && <>
         <form className={styles.filters} onSubmit={e => { e.preventDefault(); navigate({ q: search.trim(), p: "1", explore: "register" }); }}><label>Status catatan<select disabled={navigating} value={initial.status ?? ""} onChange={e => openStatus(e.target.value)}><option value="">Semua status</option>{data.statuses.map(s => <option key={s.code} value={s.code}>{s.label}</option>)}</select></label><label className={styles.search}>Cari masukan, order atau PIC<input disabled={navigating} type="search" maxLength={200} value={search} onChange={e => setSearch(e.target.value)} /></label><button disabled={navigating} type="submit">Cari</button>{(initial.q || initial.status) && <button type="button" disabled={navigating} onClick={() => navigate({ q: "", status: "", p: "1", explore: "register" })}>Hapus pencarian dan status</button>}</form>

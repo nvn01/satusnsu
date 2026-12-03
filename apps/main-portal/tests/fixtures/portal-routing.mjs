@@ -1,5 +1,6 @@
-import { inventoryAssets, massaLab, originalPlans, singlePlanId } from "./sistu-recalibration-links.mjs";
-export { inventoryAssets, massaLab, originalPlans, singlePlanId };
+import { inventoryAssets, massaLab, originalPlans as sourcePlans, singlePlanId } from "./sistu-recalibration-links.mjs";
+export { inventoryAssets, massaLab, singlePlanId };
+export const originalPlans = sourcePlans.map(plan => plan.id === singlePlanId ? { ...plan, data: { ...plan.data, assetId: inventoryAssets[0].id } } : plan);
 
 export const kimia = {
   id: "10000000-0000-4000-8000-000000000005",
@@ -16,6 +17,7 @@ const roles = {
   lab: { profile: "lab", role: "lab_staff", label: "PIC laboratorium" },
   service: { profile: "service", role: "service_followup_mrb", label: "Tim Layanan MRB" },
   cooperation: { profile: "cooperation", role: "cooperation_snsu", label: "Tim Kerja Sama" },
+  cooperationMrb: { profile: "cooperation", role: "cooperation_mrb", label: "Tim Kerja Sama MRB" },
   admin: { profile: "admin", role: "admin_data_manager", label: "Admin Data" },
   akip: { profile: "akip", role: "akip_operator", label: "Tim AKIP" },
   up: { profile: "up", role: "up_pic", label: "PIC UP" },
@@ -24,7 +26,8 @@ export const sessionCookie = "satusnsu_main_session";
 export const contextCookie = "satusnsu_role_context";
 export function accountFor(owner, selectedRole) {
   if (!Object.hasOwn(roles, owner)) return null;
-  const granted = [roles[owner], ...(owner === "lab" ? [roles.service] : [])];
+  const alternates = { lab: [roles.service], mrb: [roles.cooperationMrb], admin: [roles.akip, roles.up] };
+  const granted = [roles[owner], ...(alternates[owner] ?? [])];
   const selected = granted.find(item => item.role === selectedRole) || granted[0];
   return {
     ...selected, username: "ci-routing-" + owner, displayName: "Fixture " + selected.label, jobTitle: selected.label,
@@ -104,7 +107,7 @@ export const environmentSeries = {
   id: id("71000000", 1), laboratoryId: massaLab.id, room: "Ruang pengamatan fixture", parameter: "TEMPERATURE",
   unit: "°C", sensor: "Sensor fixture tersedia", assetId: "", year: 2026, month: 11, timePrecision: "ORDER",
   lower: null, upper: null, criteria: "", source: "Referensi seri CI", documentId: "", state: "RECORDED", revision: 1,
-  notes: "", count: 0, valid: 0, outside: 0, minimum: null, maximum: null, mean: null, updatedAt: cutoff,
+  notes: "", count: 1, valid: 1, outside: 0, minimum: 22, maximum: 22, mean: 22, updatedAt: cutoff,
 };
 export const missingEnvironmentID = id("71000000", 2);
 export const feedback = {
@@ -159,11 +162,13 @@ export function respondToFixture({ path, query, account }, send) {
     const version = { id: record.versionId, sequence: 1, data: record.data, source: record.source, recordedAt: cutoff, reviewState: "DRAFT", published: false };
     return send({ access: akipAccess, record, versions: [version], history: [] });
   }
-  if (path === "/api/cooperation/records") return send({ items: coop, scope: "", editable: true, total: coop.length });
+  if (path.startsWith("/api/cooperation/records") && account.profile !== "cooperation") return send({ error: "Rincian kerja sama dikelola tim yang berwenang" }, 403);
+  if (path === "/api/cooperation/records") return send({ items: coop, scope: account.role === "cooperation_mrb" ? "SNSU_MRB" : "", editable: true, total: coop.length });
   if (path.startsWith("/api/cooperation/records/")) {
     const record = coop.find(item => item.id === path.split("/").at(-1));
     return record ? send({ record, history: [record.current] }) : send({ error: "Rekaman tidak tersedia pada cakupan ini" }, 404);
   }
+  if (path.startsWith("/api/manual-up/") && !["up", "akip"].includes(account.profile)) return send({ error: "Akses UP diperlukan" }, 403);
   if (path === "/api/manual-up/access") return send({ laboratories: [kimia], years: [2025, 2026], notices: [] });
   if (path === "/api/manual-up/records") {
     if (query.has("lab") && query.get("lab") !== kimia.id) return send({ error: "Laboratorium di luar akses akun" }, 403);
@@ -182,9 +187,10 @@ export function respondToFixture({ path, query, account }, send) {
   if (path === "/api/sistu/workbench") return send({ review: [], reviewTotal: 0, recent: [] });
   if (path === "/api/sistu/works") return send({ items: [], total: 0, page: 1, pages: 1, fields: [], years: [] });
   if (path === "/api/sistu/recalibration/overview") return send(overview);
-  if (path === "/api/sistu/environment") return send({ items: [environmentSeries] });
+  if (path === "/api/sistu/environment") return send({ items: query.get("subscope") === "gaya-torsi" ? [] : [environmentSeries] });
   if (path.startsWith("/api/sistu/environment/")) {
-    if (path.endsWith("/" + environmentSeries.id)) return send({ item: environmentSeries, points: [], history: [] });
+    if (query.get("lab") !== massaLab.id) return send({ error: "Seri tidak ditemukan dalam akses akun" }, 404);
+    if (path.endsWith("/" + environmentSeries.id)) return send({ item: environmentSeries, points: [{ sequence: 1, at: "", label: "Pengamatan fixture", value: 22, derived: false, cell: "B2" }], history: [] });
     return send({ error: "Seri tidak ditemukan dalam akses akun" }, 404);
   }
   if (path === "/api/sistu") return send({ laboratories: account.laboratories, assets: inventoryAssets.filter(item => item.laboratoryId === massaLab.id), documents: [] });

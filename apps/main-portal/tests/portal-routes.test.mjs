@@ -119,6 +119,48 @@ test("operator records and summaries have stable public URLs", () => {
   assert.equal(detail.query.get("record"),asset);
 });
 
+test("shared UP record offers only a granted eligible role and retains the requested record", () => {
+  const destination = `/up/records/${asset}?p=2`;
+  const up = { role: "up_pic", profile: "up", label: "PIC UP" };
+  const akip = { role: "akip_operator", profile: "akip", label: "Tim AKIP" };
+  const pic = { role: "lab_staff", profile: "lab", label: "PIC laboratorium" };
+  for (const [roles, laboratories, expected] of [
+    [[pic, akip, up], undefined, "up"],
+    [[pic, akip], [kimia], "akip"],
+    [[pic], [kimia], "lab"],
+    [[pic], [massa], undefined],
+    [[pic], undefined, undefined],
+    [[], [kimia], undefined],
+  ]) {
+    const denied = resolve(destination, { profile: "admin", roles, laboratories });
+    assert.equal(denied.error, "profile");
+    assert.equal(denied.requiredProfile, expected);
+    assert.equal(denied.href, destination);
+    if (expected) {
+      const selected = resolve(destination, { profile: expected, roles, laboratories: [kimia] });
+      assert.equal(selected.error, undefined);
+      assert.equal(selected.href, destination);
+      assert.equal(selected.query.get("record"), asset);
+    }
+  }
+});
+
+test("cooperation register links keep their identity across login and role contexts", () => {
+  const executive = { profile: "mrb" };
+  for (const path of ["/cooperation", "/cooperation/" + asset]) {
+    const destination = path + "?kind=AGREEMENT&p=2";
+    const next = new URL(portalLoginHref(destination), "https://portal.invalid").searchParams.get("next");
+    assert.equal(safeReturnPath(next), destination);
+    assert.equal(portalHref(destination, executive), destination);
+    const denied = resolve(destination, executive);
+    assert.equal(denied.error, "profile");
+    assert.equal(denied.requiredProfile, "cooperation");
+    assert.equal(denied.href, destination);
+    assert.equal(roundtrip(destination, { profile: "cooperation" }).href, destination);
+  }
+  assert.equal(roundtrip("/cooperation/national-cooperation", executive).path, "/dashboard/mrb/cooperation/national-cooperation");
+});
+
 test("executive contexts preserve chart and scope intent without changing role", () => {
   const query="chart=services-request-outcomes&year=2026&directorate=mrb&lab=massa&subscope=pressure&measurement=gas&form=p19&snapshot=latest";
   const route=roundtrip("/services/rejections?"+query,{profile:"deputy"});

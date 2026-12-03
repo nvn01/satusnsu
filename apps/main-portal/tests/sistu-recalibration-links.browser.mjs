@@ -80,6 +80,7 @@ try {
       await dialog.waitFor();
       assert.equal(await dialog.locator('[data-editor-intent="source"]').count(), 1);
       assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source corrections do not render the process editor");
+      assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Actual calibration completion starts only from the read-first plan details");
       const item = records.find(record => record.id === id);
       if (!item.data.recalibration?.members?.length) {
         const linked = inventoryAssets.find(asset => asset.id === item.data.assetId);
@@ -160,9 +161,10 @@ try {
     assert.equal(await comparison.getAttribute("open"), null);
     await linkEditor.locator(":scope > summary").click();
     assert.equal(await linkEditor.getAttribute("open"), null);
-    const linkedSummary = single.getByRole("region", { name: "Alat inventaris terkait", exact: true });
+    const linkedSummary = single.getByRole("region", { name: "Rencana yang diperbarui", exact: true });
+    await linkedSummary.evaluate(node => node.scrollIntoView({ block: "start" }));
     assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /INV-SERIAL-001/ }).isVisible(), true, "The selected identity remains visible while its correction picker is collapsed");
-    assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /Tulisan identitas berbeda pada/ }).isVisible(), true, "Collapsing the picker cannot hide the source mismatch warning");
+    assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /Penulisan .*sumber dan inventaris berbeda/ }).isVisible(), true, "The opening summary retains the mismatch warning while its correction picker is collapsed");
     await openHistoricalFields(single);
     const cost = single.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
     await cost.fill(""); await cost.pressSequentially("1234567", { delay: 20 });

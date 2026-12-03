@@ -127,7 +127,7 @@ try {
     const maintenance = page.getByRole("region", { name: "Rencana rekalibrasi", exact: true });
     await maintenance.getByText("Rencana fixture 21", { exact: true }).waitFor();
     assert.equal(await maintenance.locator("tbody tr").count(), 16);
-    assert.equal(await maintenance.getByText("SN sumber SOURCE-SERIAL-001", { exact: true }).count(), 16, "Single plans expose their literal source serial before opening details");
+    assert.equal(await maintenance.getByText(/SN sumber SOURCE-SERIAL-001$/).count(), 16, "Single plans expose their literal source serial before opening details");
     assert.equal(await maintenance.getByText("21–36 dari 36", { exact: true }).count(), 2);
     assert.ok(reads.some(read => read.kind === "RECALIBRATION_PLAN" && read.year === "2026" && read.q === "Rencana fixture"));
     await maintenance.getByRole("link", { name: "Rincian", exact: true }).first().click();

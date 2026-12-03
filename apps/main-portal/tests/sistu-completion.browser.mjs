@@ -111,15 +111,17 @@ try {
     assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).count(), 0, "An ineligible plan cannot start completion from details");
     await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
     let editor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
-    await editor.waitFor(); assert.equal(await action(editor).isDisabled(), true);
+    await editor.waitFor(); assert.equal(await action(editor).count(), 0, "Source correction has no alternate completion entry");
     editor = await editPlan(groupPlanId);
-    await action(editor).waitFor(); assert.equal(await action(editor).isEnabled(), true);
+    assert.equal(await action(editor).count(), 0, "Eligible plans are completed from read details, not the source editor");
     await editor.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Alasan saja bukan perubahan rencana");
-    assert.equal(await action(editor).isEnabled(), true, "A reason alone does not change the plan payload");
+    assert.equal(await action(editor).count(), 0);
     await editor.getByRole("textbox", { name: "Catatan", exact: true }).fill("Draf perubahan belum disimpan");
-    assert.equal(await action(editor).isDisabled(), true);
-    await editor.getByText("Simpan perubahan rencana terlebih dahulu sebelum menyelesaikan dan mencatat kalibrasi.", { exact: true }).waitFor();
+    assert.equal(await page.locator("[data-completion-form]").count(), 0, "Unsaved source edits cannot open a calibration form behind the modal");
     assert.equal(writes.length, startWrites, "Opening and reviewing cannot auto-save plans or actual calibrations");
+    await editor.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    assert.deepEqual(plans[1].data, before, "Closing an unsaved source correction preserves the persisted plan");
+    assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).isEnabled(), true);
 
     async function prepare(capture = false) {
       await viewPlan(groupPlanId);

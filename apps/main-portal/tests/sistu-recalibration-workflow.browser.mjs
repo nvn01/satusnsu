@@ -112,10 +112,10 @@ try {
       const dialog = page.getByRole("dialog", { name: intent === "process" ? "Perbarui proses rekalibrasi" : "Edit rencana rekalibrasi", exact: true });
       await dialog.waitFor();
       assert.equal(await dialog.locator('[data-editor-intent="' + intent + '"]').count(), 1);
+      assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Actual calibration completion starts only from the read-first plan details");
       if (intent === "process") {
         assert.equal(await dialog.getByLabel("Nama pada sumber jadwal", { exact: true }).count(), 0);
         assert.equal(await dialog.locator("[data-maintenance-asset-picker], [data-asset-link-editor], [data-historical-plan-fields]").count(), 0, "Daily process updates omit source correction controls");
-        assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Process updates return to the plan details before actual calibration completion");
       } else assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source correction preserves the process without rendering its editor");
       await page.evaluate(() => document.fonts.ready);
       await assertSaveVisible(dialog);

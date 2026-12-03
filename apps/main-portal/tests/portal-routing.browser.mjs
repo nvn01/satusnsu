@@ -87,7 +87,7 @@ async function newPage(profile, width = 1440, expectedMissingPath) {
   return { context, page };
 }
 async function view(page, path, marker) {
-  await page.goto(app + path);
+  await page.goto(app + path, { waitUntil: "domcontentloaded" });
   if (marker) await page.getByRole("heading", { name: marker, exact: true }).first().waitFor();
 }
 function pathIs(page, path, query = {}) {
@@ -158,6 +158,11 @@ async function signIn(page, profile) {
   await page.getByLabel("Username", { exact: true }).fill(profile);
   await page.getByLabel("Kata sandi", { exact: true }).fill("fixture-password");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
+}
+async function waitForLoginForm(page) {
+  await page.getByRole("textbox", { name: "Username", exact: true }).waitFor();
+  await page.getByLabel("Kata sandi", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Masuk", exact: true }).waitFor();
 }
 
 try {
@@ -237,15 +242,15 @@ try {
     const source = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
     await source.locator('[data-editor-intent="source"]').waitFor();
     assert.equal(await source.getByText("Sel sumber Excel", { exact: true }).count(), 1);
+    const planIdentity = source.getByRole("region", { name: "Rencana yang diperbarui", exact: true });
+    await planIdentity.getByText(`Inventaris tertaut: ${asset.name} · SN ${asset.serial}`, { exact: true }).waitFor();
+    await planIdentity.getByText(/sumber dan inventaris berbeda/i).waitFor();
     const linkedAsset = source.getByRole("region", { name: "Alat inventaris terkait", exact: true });
-    const identity = linkedAsset.locator(":scope > strong");
-    await identity.waitFor();
-    assert.equal(await identity.textContent(), asset.name);
-    await linkedAsset.locator(":scope > p").filter({ hasText: "Tulisan identitas berbeda pada" }).waitFor();
+    assert.equal(await linkedAsset.getByText(/^Inventaris tertaut:/).count(), 0, "The disclosure does not repeat the opening identity");
     const picker = linkedAsset.locator("[data-asset-link-editor]");
     assert.equal(await picker.evaluate(details => details.open), false, "The established link is summarized before opening the picker");
-    const completion = source.getByRole("region", { name: "Penyelesaian rekalibrasi", exact: true });
-    assert.equal(await completion.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).isDisabled(), true, "Source editing still guards incomplete calibration");
+    assert.equal(await source.locator("[data-completion-action]").count(), 0, "The source editor has no calibration completion action");
+    assert.equal(await source.getByRole("button", { name: /Selesaikan.*catat kalibrasi/ }).count(), 0);
     await capture(page, "sistu-plan-source-" + width);
     await verifyMaintenanceFooter(source, "Simpan versi", "Alasan pencatatan / koreksi");
     await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
@@ -530,12 +535,16 @@ try {
     const { context, page } = await newPage(null);
     const deepLink = `${labPath}/recalibration/${singlePlanId}?year=2026&q=Vacuum`;
     await view(page, deepLink);
+    await waitForLoginForm(page);
     pathIs(page, "/login", { next: deepLink });
     await signIn(page, "lab");
     await page.getByRole("heading", { name: originalPlans[0].data.name, exact: true }).waitFor();
     pathIs(page, `${labPath}/recalibration/${singlePlanId}`, { year: "2026", q: "Vacuum" });
     await context.clearCookies();
-    await view(page, "/login?" + new URLSearchParams({ next: "//example.invalid/elsewhere" }));
+    const untrustedNext = "//example.invalid/elsewhere";
+    await view(page, "/login?" + new URLSearchParams({ next: untrustedNext }));
+    await waitForLoginForm(page);
+    pathIs(page, "/login", { next: untrustedNext });
     await signIn(page, "lab");
     await page.getByRole("heading", { name: "Mulai kerja", exact: true }).waitFor();
     assert.equal(new URL(page.url()).origin, app);

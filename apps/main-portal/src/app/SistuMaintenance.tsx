@@ -126,7 +126,16 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
   return <section className={styles.page} aria-label="Pemeliharaan dan rencana rekalibrasi">
     <WorkspaceRegister hideTitle title={kind === "MAINTENANCE" ? "Rekaman pemeliharaan" : "Rencana rekalibrasi"} count={data?.items.length}
       description="Jadwal, status, dan biaya sebagaimana tercantum pada sumber laboratorium."
-      actions={<><details ref={utilities} className={styles.registerUtilities}><summary><MoreHorizontal size={17} aria-hidden="true" />Lainnya</summary><div className={styles.registerUtilityMenu}><button className={styles.button} disabled={exporting} onClick={() => { if (utilities.current) utilities.current.open = false; void download(); }}><Download size={15} aria-hidden="true" />{exporting ? "Menyiapkan…" : "Unduh Excel"}</button><button className={styles.button} onClick={() => { if (utilities.current) utilities.current.open = false; setImporting(true); }}><Upload size={15} aria-hidden="true" />Impor sumber</button></div></details><button className={styles.primary} onClick={() => setEditor("new")}><Plus size={15} aria-hidden="true" />{kind === "RECALIBRATION_PLAN" ? "Buat rencana" : "Tambah pemeliharaan"}</button></>}
+      actions={<>
+        <details ref={utilities} className={styles.registerUtilities}>
+          <summary><MoreHorizontal size={17} aria-hidden="true" />Lainnya</summary>
+          <div className={styles.registerUtilityMenu}>
+            <button className={styles.button} disabled={exporting} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void download(); }}><Download size={15} aria-hidden="true" />{exporting ? "Menyiapkan…" : "Unduh Excel"}</button>
+            <button className={styles.button} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setImporting(true); }}><Upload size={15} aria-hidden="true" />Impor sumber</button>
+          </div>
+        </details>
+        <button className={styles.primary} onClick={() => setEditor("new")}><Plus size={15} aria-hidden="true" />{kind === "RECALIBRATION_PLAN" ? "Buat rencana" : "Tambah pemeliharaan"}</button>
+      </>}
       filters={<form className={styles.registerFilters} onSubmit={event => { event.preventDefault(); navigateRegister({ q: String(new FormData(event.currentTarget).get("q") || "").trim(), p: "" }); }}>
         <SistuSearch label="Cari rekaman"><input key={q} name="q" type="search" defaultValue={q} maxLength={200} placeholder="Nama, sumber, atau catatan" /></SistuSearch>
         <label>Tahun sumber<select value={year} onChange={event => navigateRegister({ year: event.target.value === "0" ? "" : event.target.value, p: "" })}><option value="0">Semua tahun</option>{[...new Set([...years, ...(year === "0" ? [] : [Number(year)])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>

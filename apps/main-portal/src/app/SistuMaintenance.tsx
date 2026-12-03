@@ -188,7 +188,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
   const memberHeading = useRef<HTMLHeadingElement>(null);
   const calendar = data.recalibration;
   const linkedAsset = assets.find(asset => asset.id === data.assetId);
-  const identityDifferences = linkedAsset ? recalibrationIdentityDifferences({ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }, linkedAsset) : [];
+  const identityDifferences = linkedAsset ? recalibrationIdentityDifferences({ name: data.name, manufacturer: data.manufacturer, serial: calendar?.serial }, linkedAsset) : [];
   const externalPlan = assetLinksEnabled && kind === "RECALIBRATION_PLAN";
   const processOnly = !!item && externalPlan && intent === "process";
   const completion = item ? completionEligibility(item) : null;

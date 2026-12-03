@@ -58,11 +58,30 @@ const overview = {
   items: [], itemsTruncated: false, notes: [],
 };
 const akipAccess = { canRead: true, canEdit: true, canReview: true, canPublish: false, aggregateOnly: false, scopes: ["SNSU"] };
+const executiveAkipAccess = { ...akipAccess, canEdit: false, canReview: false, aggregateOnly: true, scopes: ["MRB"] };
+const akipKinds = [{ code: "RO_ACTIVITY", label: "Kegiatan RO" }, { code: "RO_FINANCE", label: "Keuangan RO" }];
 const akipSummary = {
   access: akipAccess, year: 2026, period: "", scope: "SNSU", indicators: [], counts: { records: 0, published: 0, reviewRequired: 0, imports: 0 },
   coverage: [], notices: [], sourceReferences: [],
 };
 const id = (prefix, index) => prefix + "-0000-4000-8000-" + String(index).padStart(12, "0");
+const akipRecords = Array.from({ length: 51 }, (_, index) => {
+  const serial = index + 1, title = "Kegiatan foo " + serial;
+  return { id: id("61000000", serial), kind: "RO_ACTIVITY", scope: "SNSU", year: 2026, period: "", sourceKey: "ro:" + serial,
+    revision: 1, versionId: id("62000000", serial), title, state: "DRAFT", updatedAt: cutoff, source: "Sumber kegiatan RO CI",
+    data: { title, roCode: "RO-CI", componentCode: "", status: "REPORTED", evidence: [] } };
+});
+export const akipRecord = akipRecords[50];
+const adminPermissions = { maintenance: false, publish: false, rollback: false };
+const adminJobs = Array.from({ length: 11 }, (_, index) => ({
+  id: id("51000000", index + 1), fileName: `backup-fixture-${index + 1}.sql`, fileSize: 4160, checksum: "f".repeat(64),
+  status: "inspected", stage: "inspection_complete", createdAt: cutoff, updatedAt: cutoff, finishedAt: cutoff, attempt: 1,
+  progressCompleted: 1, progressTotal: null, progressUnit: "", report: {
+    format: "sql", classification: "legacy", tables: 1, dataTables: 1, insertStatements: 2, schemaOnly: false,
+    warnings: [], findings: [{ name: "tabel_sumber_fixture", hasData: true, insertStatements: 2 }],
+  },
+}));
+export const adminJob = adminJobs[10];
 const coop = Array.from({ length: 12 }, (_, index) => {
   const serial = index + 1;
   const data = { title: "Kegiatan fixture " + serial, partner: "Mitra uji", area: "", number: "", partnerNumber: "",
@@ -110,10 +129,36 @@ export function respondToFixture({ path, query, account }, send) {
       laboratories: [{ id: massaLab.id, field: "massa", name: massaLab.name, count: 1, tracked: 0 }],
       years: ["2026"], canEdit: account.profile === "service", operators: [], source: "Fixture", scope: "mrb", sourceNote: "" });
   }
+  if (path.startsWith("/api/admin-data/") && account.profile !== "admin") return send({ error: "Akses Admin Data diperlukan" }, 403);
   if (path === "/api/admin-data/overview") return send({ checks: [], issues: [], recentJobs: [], activeSource: null, mode: "fixture", telemetry: { complete: true, dropped: 0, requests: 0, errors: 0, series: [] } });
-  if (path === "/api/akip/access") return send({ access: akipAccess, years: [2026], kinds: [], templates: [] });
-  if (path === "/api/akip/summary") return send(akipSummary);
+  if (path === "/api/admin-data/system") return send({ checks: [], capabilities: [], limits: { revision: 1, maxUploadBytes: 1048576, retentionDays: 30, storageQuotaBytes: 10485760, maxFiles: 20 }, version: "fixture", mode: "fixture", serverUploadCeiling: 1048576, storageUsage: null, permissions: adminPermissions, host: null });
+  if (path === "/api/admin-data/imports") {
+    const page = Number(query.get("page")) || 1, pageSize = Number(query.get("pageSize")) || 10;
+    return send({ items: adminJobs.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: adminJobs.length });
+  }
+  if (path.startsWith("/api/admin-data/imports/")) {
+    const job = adminJobs.find(item => item.id === path.split("/").at(-1));
+    return job ? send({ job, events: [], candidate: null }) : send({ error: "Pekerjaan tidak ditemukan" }, 404);
+  }
+  if (["/api/admin-data/publications", "/api/admin-data/source-actions", "/api/admin-data/events", "/api/admin-data/issues"].includes(path)) {
+    return send({ items: [], total: 0, page: Number(query.get("page")) || 1, pageSize: Number(query.get("pageSize")) || 20, revision: 1, permissions: adminPermissions });
+  }
+  if (path === "/api/akip/access") return send({ access: account.profile === "akip" ? akipAccess : executiveAkipAccess, years: [2026], kinds: akipKinds, templates: [] });
+  if (path === "/api/akip/summary") return send(account.profile === "akip" ? akipSummary : { ...akipSummary, access: executiveAkipAccess, scope: "MRB" });
   if (path === "/api/akip/workbench") return send({ counts: {}, rows: [] });
+  if (path.startsWith("/api/akip/records") && account.profile !== "akip") return send({ error: "Rincian operasional AKIP memerlukan hak pengelola" }, 403);
+  if (path === "/api/akip/records") {
+    const page = Number(query.get("page")) || 1, pageSize = 50;
+    const records = akipRecords.filter(row => (!query.get("state") || row.state === query.get("state"))
+      && (!query.get("kind") || row.kind === query.get("kind")) && (!query.get("q") || row.title.toLowerCase().includes(query.get("q").toLowerCase())));
+    return send({ access: akipAccess, rows: records.slice((page - 1) * pageSize, page * pageSize), total: records.length, page, pageSize, kinds: akipKinds });
+  }
+  if (path.startsWith("/api/akip/records/")) {
+    const record = akipRecords.find(item => item.id === path.split("/").at(-1));
+    if (!record) return send({ error: "Rekaman tidak ditemukan" }, 404);
+    const version = { id: record.versionId, sequence: 1, data: record.data, source: record.source, recordedAt: cutoff, reviewState: "DRAFT", published: false };
+    return send({ access: akipAccess, record, versions: [version], history: [] });
+  }
   if (path === "/api/cooperation/records") return send({ items: coop, scope: "", editable: true, total: coop.length });
   if (path.startsWith("/api/cooperation/records/")) {
     const record = coop.find(item => item.id === path.split("/").at(-1));

@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
-import { accountFor, contextCookie, cooperationRecord, environmentSeries, feedback, inventoryAssets, kimia, massaLab, missingEnvironmentID, originalPlans, respondToFixture, sessionCookie, singlePlanId, upRecord } from "./fixtures/portal-routing.mjs";
+import { accountFor, adminJob, akipRecord, contextCookie, cooperationRecord, environmentSeries, feedback, inventoryAssets, kimia, massaLab, missingEnvironmentID, originalPlans, respondToFixture, sessionCookie, singlePlanId, upRecord } from "./fixtures/portal-routing.mjs";
 
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
 
@@ -319,6 +319,84 @@ try {
     await page.getByRole("alert").filter({ hasText: "Laboratorium pada tautan ini tidak tersedia" }).waitFor();
     await page.waitForLoadState("networkidle");
     assert.equal(requests.slice(start).some(request => request.path.startsWith("/api/manual-up/records")), false);
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  failureStep = "akip-record-history";
+  {
+    const { context, page } = await newPage("akip");
+    const filters = { year: "2026", scope: "SNSU", kind: "RO_ACTIVITY", state: "DRAFT", q: "foo", page: "2" };
+    const register = "/akip/ro?" + new URLSearchParams(filters);
+    const detailFilters = { ...filters, record: akipRecord.id };
+    await view(page, register, "Rencana & Realisasi");
+    const openRecord = page.getByRole("button", { name: "Lihat rincian " + akipRecord.title, exact: true });
+    await openRecord.click();
+    const detail = page.getByRole("dialog", { name: "Rincian data AKIP", exact: true });
+    await detail.getByText("Sumber: " + akipRecord.source, { exact: true }).waitFor();
+    pathIs(page, "/akip/ro", detailFilters);
+    await page.reload();
+    await detail.getByText(akipRecord.title, { exact: true }).waitFor();
+    pathIs(page, "/akip/ro", detailFilters);
+    await page.goBack();
+    await openRecord.waitFor();
+    pathIs(page, "/akip/ro", filters);
+    assert.equal(await page.getByLabel("Cari pekerjaan", { exact: true }).inputValue(), "foo");
+    assert.ok(requests.some(request => request.path === "/api/akip/records" && Object.entries(filters).every(([key, value]) => request.query[key] === value)));
+    await context.close();
+
+    const executive = await newPage("mrb");
+    const offset = requests.length;
+    await view(executive.page, "/dashboard/mrb/akip/ro?" + new URLSearchParams({ ...filters, scope: "MRB", record: akipRecord.id }), "Belum ada data yang dipublikasikan");
+    await executive.page.waitForLoadState("networkidle");
+    assert.equal(await executive.page.getByRole("dialog").count(), 0);
+    assert.equal(requests.slice(offset).some(request => request.path.startsWith("/api/akip/records")), false, "Executive AKIP uses publication summary only");
+    completed.push(failureStep);
+    await executive.context.close();
+  }
+
+  failureStep = "admin-job-history";
+  {
+    const { context, page } = await newPage("admin");
+    const filters = { importPage: "2" };
+    await view(page, "/admin-data/imports?importPage=2", "Riwayat pemeriksaan");
+    const openJob = page.getByRole("button", { name: "Rincian " + adminJob.fileName, exact: true });
+    await openJob.click();
+    const detail = page.getByRole("dialog", { name: adminJob.fileName, exact: true });
+    const evidenceTab = detail.getByRole("button", { name: "Hasil pemeriksaan", exact: true });
+    const detailFilters = { ...filters, job: adminJob.id };
+    await evidenceTab.waitFor();
+    pathIs(page, "/admin-data/imports", detailFilters);
+    await evidenceTab.click();
+    await detail.getByText("tabel_sumber_fixture", { exact: true }).waitFor();
+    pathIs(page, "/admin-data/imports", { ...detailFilters, jobTab: "evidence" });
+    await page.reload();
+    await detail.getByText("tabel_sumber_fixture", { exact: true }).waitFor();
+    pathIs(page, "/admin-data/imports", { ...detailFilters, jobTab: "evidence" });
+    await page.goBack();
+    await detail.getByText("SHA-256", { exact: true }).waitFor();
+    pathIs(page, "/admin-data/imports", detailFilters);
+    await page.goBack();
+    await openJob.waitFor();
+    pathIs(page, "/admin-data/imports", filters);
+    await openJob.click();
+    await detail.getByRole("button", { name: "Tutup rincian", exact: true }).click();
+    await page.waitForURL(url => !url.searchParams.has("job"));
+    await openJob.waitFor();
+    pathIs(page, "/admin-data/imports", filters);
+    await page.getByRole("button", { name: "Versi sumber & pemulihan", exact: true }).click();
+    await page.getByRole("heading", { name: "Versi sumber SPARTA", exact: true }).waitFor();
+    pathIs(page, "/admin-data/imports", { ...filters, importTab: "history" });
+    await page.reload();
+    await page.getByText(/Belum ada versi yang diterapkan melalui Admin Data/).waitFor();
+    pathIs(page, "/admin-data/imports", { ...filters, importTab: "history" });
+
+    const monitoring = { range: "7d", monitor: "events", q: "foo", page: "2" };
+    const offset = requests.length;
+    await view(page, "/admin-data/issues?" + new URLSearchParams(monitoring), "Log aktivitas admin");
+    await page.getByText("Belum ada event pada pilihan ini.", { exact: true }).waitFor();
+    assert.ok(requests.slice(offset).some(request => request.path === "/api/admin-data/events" && ["range", "q", "page"].every(key => request.query[key] === monitoring[key])));
+    assert.equal(await page.getByRole("searchbox", { name: "Cari referensi", exact: true }).inputValue(), "foo");
     completed.push(failureStep);
     await context.close();
   }

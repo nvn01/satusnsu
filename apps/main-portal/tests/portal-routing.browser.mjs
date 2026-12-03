@@ -182,6 +182,8 @@ try {
     const legacy = "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: singlePlanId, ...listParams });
     await view(page, legacy, plan.data.name);
     pathIs(page, `${labPath}/recalibration/${singlePlanId}`, listParams);
+    await page.getByText("SN sumber " + plan.data.recalibration.serial, { exact: false }).waitFor();
+    await page.waitForFunction(() => window.scrollY === 0);
     assert.equal(await equipment.count(), 0, "Plan detail retains its return link without a second task menu");
     await page.getByText("Sumber dan riwayat pencatatan", { exact: true }).click();
     await page.getByText("Kalender Rekal · baris 23", { exact: true }).waitFor();
@@ -195,6 +197,7 @@ try {
     await page.getByRole("button", { name: "Perbarui proses", exact: true }).click();
     const process = page.getByRole("dialog", { name: "Perbarui proses rekalibrasi", exact: true });
     await process.locator('[data-editor-intent="process"]').waitFor();
+    await process.getByText("SN sumber " + plan.data.recalibration.serial, { exact: false }).waitFor();
     assert.equal(await process.getByText("Sel sumber Excel", { exact: true }).count(), 0);
     await capture(page, "sistu-plan-process-" + width);
     await process.getByRole("button", { name: "Tutup formulir" }).click();

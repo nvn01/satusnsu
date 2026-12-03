@@ -746,11 +746,19 @@ form.filters { margin-bottom:16px; }
   :global(.lab-shell) .page .inventoryTable .rowActions { justify-content: flex-end; }
 }
 :global(.lab-shell) .page .equipmentNavigation { display: none; }
-.registerUtilities { position: relative; }
-.registerUtilities > summary { display: inline-flex; align-items: center; min-height: 42px; padding: 9px 12px; border: 1px solid var(--sistu-line); border-radius: 7px; color: var(--sistu-muted); cursor: pointer; list-style: none; }
+.page .registerUtilities { position: relative; border: 0; margin: 0; padding: 0; }
+.page .registerUtilities > summary, .page .registerUtilities[open] > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; margin: 0; padding: 9px 12px; border: 1px solid var(--sistu-line); border-radius: 7px; color: var(--sistu-muted); cursor: pointer; list-style: none; }
 .registerUtilities > summary::-webkit-details-marker { display: none; }
 .registerUtilityMenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 12; display: grid; gap: 4px; width: 220px; padding: 7px; border: 1px solid var(--sistu-line); border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #172f451a; }
 .registerUtilityMenu > button { width: 100%; justify-content: flex-start; text-align: left; }
+.planIdentity { overflow-wrap: anywhere; }
+.page .planMembers, .dialog .planMembers { margin: 6px 0; padding: 0; border: 0; }
+.page .planMembers > summary, .dialog .planMembers > summary { margin: 0; padding: 4px 0; min-height: 36px; }
+.planMembers ul { padding-left: 18px; margin: 6px 0; }
+.dialog .maintenanceSave { position: sticky; bottom: -24px; z-index: 2; margin: 14px -24px 0; padding: 12px 24px; background: #fff; border-top: 1px solid var(--sistu-line); }
+@media (max-width: 700px) {
+  .dialog .maintenanceSave { bottom: -18px; margin-inline: -18px; padding-inline: 18px; }
+}
 @media (max-width: 920px) {
   :global(.lab-shell) .page .equipmentNavigation { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 14px; }
   .page .equipmentNavigation a { min-height: 44px; display: flex; align-items: center; margin: 0; }

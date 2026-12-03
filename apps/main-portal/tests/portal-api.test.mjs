@@ -5,7 +5,8 @@ async function withBrowser(path, response, run) {
   const previousWindow = globalThis.window;
   const previousFetch = globalThis.fetch;
   const redirects = [];
-  globalThis.window = { location: { pathname: path, origin: "https://data.satusnsu.site", replace: value => redirects.push(value) }, dispatchEvent: () => true };
+  const url = new URL(path, "https://data.satusnsu.site");
+  globalThis.window = { location: { pathname: url.pathname, search: url.search, origin: url.origin, replace: value => redirects.push(value) }, dispatchEvent: () => true };
   globalThis.fetch = async () => response;
   try {
     const { apiFetch } = await import(`../src/lib/portal-api.ts?test=${Math.random()}`);
@@ -81,7 +82,8 @@ test("Admin Data remains usable while another dashboard needs its source refresh
 });
 
 test("an expired session redirects even after a publication changed", async () => {
-  await withBrowser("/services/laboratory", null, async (apiFetch, redirects) => {
+  const destination = "/dashboard/mrb/services/laboratories?year=2026&lab=massa";
+  await withBrowser(destination, null, async (apiFetch, redirects) => {
     let publication = "a";
     globalThis.fetch = async () => new Response("data", { headers: { "X-Sparta-Publication": publication } });
     await apiFetch("/api/table-view");
@@ -89,6 +91,6 @@ test("an expired session redirects even after a publication changed", async () =
     await assert.rejects(apiFetch("/api/table-view"), /Sumber data sudah diperbarui/);
     globalThis.fetch = async () => new Response("expired", { status: 401 });
     await assert.rejects(apiFetch("/api/table-view"), { name: "AbortError" });
-    assert.deepEqual(redirects, ["/login"]);
+    assert.deepEqual(redirects, ["/login?" + new URLSearchParams({ next: destination })]);
   });
 });

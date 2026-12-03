@@ -49,7 +49,9 @@ export function RouteAccessBoundary({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   if (!context || !context.route.error) return children;
   const { route, account } = context;
-  const alternative = account.roles?.find(role => role.profile === route.requiredProfile);
+  const alternative = route.error === "profile" && route.requiredProfile !== account.profile
+    ? account.roles?.find(role => role.profile === route.requiredProfile && role.profile !== account.profile)
+    : undefined;
   async function switchContext() {
     if (!alternative || busy) return;
     setBusy(true); setError("");

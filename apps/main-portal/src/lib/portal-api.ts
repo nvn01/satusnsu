@@ -18,7 +18,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   if (response.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
     if (!redirecting) {
       redirecting = true;
-      window.location.replace(portalLoginHref(window.location.pathname + window.location.search));
+      window.location.replace(portalLoginHref(window.location.pathname + (window.location.search || "")));
     }
     // An expired session must still redirect when a source refresh is pending.
     throw new DOMException("Mengalihkan ke halaman masuk.", "AbortError");

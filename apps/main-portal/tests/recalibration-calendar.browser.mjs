@@ -139,7 +139,7 @@ try {
   await calendar.getByRole("button", { name: "Hapus filter", exact: true }).click();
   await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 11);
   await desktop.getByRole("combobox", { name: "Tahun riwayat" }).selectOption("2025");
-  await desktop.waitForURL(url => url.pathname === "/scientific/recalibration" && url.searchParams.get("year") === "2025");
+  await desktop.waitForURL(url => url.pathname === "/dashboard/mrb/scientific/recalibration" && url.searchParams.get("year") === "2025");
   await calendar.waitFor();
   await calendar.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
   for (const chart of ["mrb-recalibration", "mrb-recalibration-lab"]) {

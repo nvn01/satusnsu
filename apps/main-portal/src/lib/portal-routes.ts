@@ -2,6 +2,7 @@ import type { PortalProfile } from "./executive-pages.ts";
 import { pagesForProfile } from "./executive-pages.ts";
 import { analysisRoutePage } from "./analysis-pages.ts";
 import { REQUEST_OUTCOME_CHART } from "./request-outcomes.ts";
+import { serviceLaboratoryField } from "./service-subscopes.ts";
 
 export type RouteLab = { id: string; code: string; name: string };
 export type RouteAccount = { profile: PortalProfile; laboratories?: readonly RouteLab[]; roles?: readonly { role: string; profile: PortalProfile; label: string }[] };
@@ -37,13 +38,18 @@ export const equipmentDestinations = [
 ] as const;
 const recordPattern = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})$/i;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const recordSelectors = ["asset", "document", "person", "series", "plan", "record", "work", "feedback"];
+const recordSelectors = ["asset", "document", "person", "series", "plan", "record", "work", "feedback", "cmc"];
 const routeSegment = /^[a-z][a-z0-9-]{0,63}$/;
 const queryLimits: Record<string, number> = { q: 200, explore: 8192 };
 
 export function labPathCode(code: string) { return code.toLowerCase(); }
 export function grantedLaboratory(account: RouteAccount, value: string) {
   return account.laboratories?.find(lab => lab.id === value || lab.code === value || labPathCode(lab.code) === value);
+}
+function legacyFeatureLaboratory(account: RouteAccount, path: string, value: string) {
+  return grantedLaboratory(account, value) || (path === "/services/feedback-followup"
+    ? account.laboratories?.find(lab => serviceLaboratoryField(lab.code) === value)
+    : undefined);
 }
 function parameters(input: URLSearchParams) {
   const result = new URLSearchParams();
@@ -96,12 +102,12 @@ function publicLabHref(path: string, query: URLSearchParams, account: RouteAccou
   const task = taskForFeature(path, query);
   if (!task) return null;
   const explicit = query.get("lab");
-  const lab = explicit ? grantedLaboratory(account, explicit) : account.laboratories?.[0];
+  const lab = explicit ? legacyFeatureLaboratory(account, path, explicit) : account.laboratories?.[0];
   if (!lab) return explicit ? path + "?" + query : "/labs";
   const definition = taskDefinitions[task];
   const next = new URLSearchParams(query);
   next.delete("lab");
-  const recordKey = "record" in definition ? definition.record : undefined;
+  const recordKey = task === "capabilities" && next.get("view") === "cmc" ? "cmc" : "record" in definition ? definition.record : undefined;
   for (const key of recordSelectors) if (key !== recordKey) next.delete(key);
   if (task === "equipment" && ["maintenance", "insitu"].includes(next.get("view") || "")) next.delete("view");
   if (["recalibration", "maintenance", "movements", "recap"].includes(task)) { next.delete("view"); next.delete("kind"); }
@@ -179,7 +185,7 @@ export function resolvePortalRoute(pathname: string, search: URLSearchParams, ac
     if (!definition) error = "not-found";
     else {
       featurePath = definition.feature; label = definition.label; home = task === "overview";
-      const recordKey = "record" in definition ? definition.record : undefined;
+      const recordKey = task === "capabilities" && (parts[3] === "cmc" || query.get("view") === "cmc") ? "cmc" : "record" in definition ? definition.record : undefined;
       const queryRecord = recordKey ? query.get(recordKey) : null;
       for (const key of recordSelectors) query.delete(key);
       if (["overview", "equipment", "recalibration", "maintenance", "movements", "recap"].includes(task)) query.delete("view");
@@ -196,7 +202,10 @@ export function resolvePortalRoute(pathname: string, search: URLSearchParams, ac
       if (parts[position]) {
         if (recordKey && recordPattern.test(parts[position])) query.set(recordKey, parts[position++]);
         else error = "not-found";
-      } else if (queryRecord && recordPattern.test(queryRecord) && recordKey) query.set(recordKey, queryRecord);
+      } else if (queryRecord !== null && recordKey) {
+        if (recordPattern.test(queryRecord)) query.set(recordKey, queryRecord);
+        else error = "not-found";
+      }
       if (task === "equipment" && ["calibration", "documents", "label"].includes(parts[position])) query.set("tab", parts[position++]);
       if (parts.length > position) error = "not-found";
     }
@@ -211,7 +220,11 @@ export function resolvePortalRoute(pathname: string, search: URLSearchParams, ac
   } else if (parts[0] === "admin-data") {
     workspace = "admin"; requiredProfile = "admin"; label = "Admin Data"; home = parts.length === 1;
   } else if (parts[0] === "akip") {
-    workspace = "akip"; requiredProfile = "akip"; label = "Kinerja AKIP"; home = parts.length === 1;
+    label = "Kinerja AKIP"; home = parts.length === 1;
+    // Shared legacy analysis links follow the authenticated executive audience.
+    // The operational root and pages unavailable to that audience keep their boundary.
+    if (isExecutive(account.profile) && parts.length === 2 && availableFeature(account, path)) workspace = "dashboard";
+    else { workspace = "akip"; requiredProfile = "akip"; }
   } else if (parts[0] === "up") {
     workspace = "up"; featurePath = "/services/manual-up"; label = "Uji profisiensi"; home = parts.length === 1;
     if (parts[1] === "summary" && parts.length === 2) { query.set("view", "summary"); query.delete("record"); }
@@ -223,7 +236,7 @@ export function resolvePortalRoute(pathname: string, search: URLSearchParams, ac
   if (!error && !availableFeature(account, featurePath)) error = "not-found";
   if (workspace === "lab" && laboratory && !routeSegment.test(labPathCode(laboratory.code))) error = "laboratory";
   // Explicit old lab links must not fall back to the first grant.
-  if (account.profile === "lab" && (taskForFeature(path, query) || path === "/scientific/cmc") && query.get("lab") && !grantedLaboratory(account, query.get("lab")!)) error = "laboratory";
+  if (account.profile === "lab" && (taskForFeature(path, query) || path === "/scientific/cmc") && query.get("lab") && !legacyFeatureLaboratory(account, path, query.get("lab")!)) error = "laboratory";
   const [, section = "", slug = ""] = featurePath.split("/");
   const href = error ? withQuery(path, parameters(search)) : portalHref(withQuery(featurePath, query), account);
   return { path, query, href, featurePath, section, slug, label, home, workspace, requiredProfile, laboratory, error };

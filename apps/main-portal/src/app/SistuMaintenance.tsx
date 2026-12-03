@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { Download, MoreHorizontal, Plus, Upload } from "lucide-react";
 import Link from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
+import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { emptyMaintenance, maintenanceAmount, maintenanceAssetChoices, maintenanceCostKinds, maintenanceStates, recalibrationIdentityDifferences, recalibrationLinkCoverage, type MaintenanceCandidate, type MaintenanceData, type MaintenanceRecord, type RecalibrationDetails, type RecalibrationMember } from "../lib/sistu-maintenance";
 import { scheduleCost, scheduleMonths, schedulePeriod } from "../lib/recalibration-calendar";
@@ -68,7 +69,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
   const [editor, setEditor] = useState<MaintenanceRecord | "new" | null>(null), [importing, setImporting] = useState(false), [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
   const [completionFor, setCompletionFor] = useState("");
   const [editing, setEditing] = useState<EditorIntent | null>(null);
-  const utilities = useRef<HTMLDetailsElement>(null);
+  const utilities = useDismissibleDetails();
   const detail = useSistuRequest<{ item: MaintenanceRecord; history: { revision: number; reason: string; recordedAt: string }[] }>(selectedRecord ? "/api/sistu/maintenance/" + encodeURIComponent(selectedRecord) + "?" + new URLSearchParams({ lab }) : null, refresh);
   const { data, error } = useSistuRequest<List>(lab && !selectedRecord ? "/api/sistu/maintenance?" + new URLSearchParams({ lab, kind, year, q }) : null, refresh);
   const { page } = registerPagination(params.get("p") || "1", data?.items.length || 0);
@@ -151,12 +152,12 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
     </WorkspaceRegister>
     {currentEditor && (currentEditor !== "new" && assetLinksEnabled && (currentEditor.completion || completionFor === currentEditor.id) ? <SistuCompleteCalibration key={currentEditor.id + ":" + currentEditor.revision} item={currentEditor} assets={data?.assets || []} onClose={closeEditor} onBack={() => setCompletionFor("")} onReload={() => { setEditor(null); setCompletionFor(""); setRefresh(value => value + 1); }} onCompleted={completion => {
       setEditor({ ...currentEditor, completion }); setNotice("Rencana selesai dan catatan kalibrasi aktual tersimpan."); setRefresh(value => value + 1);
-    }} /> : <MaintenanceEditor key={currentEditor === "new" ? "new" : currentEditor.id + ":" + currentEditor.revision} item={currentEditor === "new" ? null : currentEditor} lab={lab} kind={kind} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={data?.assets || []} onClose={closeEditor} onSaved={() => changed("Versi rekaman tersimpan. Buka rincian untuk melihat riwayatnya.")} onComplete={() => { if (currentEditor !== "new") setCompletionFor(currentEditor.id); }} />)}
+    }} /> : <MaintenanceEditor key={currentEditor === "new" ? "new" : currentEditor.id + ":" + currentEditor.revision} item={currentEditor === "new" ? null : currentEditor} lab={lab} kind={kind} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={data?.assets || []} onClose={closeEditor} onSaved={id => { changed("Rekaman tersimpan."); router.push(recordHref(id), { scroll: false }); }} onComplete={() => { if (currentEditor !== "new") setCompletionFor(currentEditor.id); }} />)}
     {importing && <MaintenanceImport lab={lab} kind={kind} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} onClose={() => setImporting(false)} onSaved={changed} />}
   </section>;
 }
 type Precision = "none" | "year" | "month" | "date";
-function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, assetLinksEnabled, assets, onClose, onSaved, onComplete }: { item: MaintenanceRecord | null; lab: string; kind: string; intent?: EditorIntent; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: () => void; onComplete: () => void }) {
+function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, assetLinksEnabled, assets, onClose, onSaved, onComplete }: { item: MaintenanceRecord | null; lab: string; kind: string; intent?: EditorIntent; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: (id: string) => void; onComplete: () => void }) {
   const [data, setData] = useState<MaintenanceData>(() => item?.data ?? { ...emptyMaintenance(), ...(canSchedule ? { recalibration: {} } : {}) });
   const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [proofBusy, setProofBusy] = useState(false), [error, setError] = useState("");
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
@@ -189,8 +190,8 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
     try {
       if (!item && !manualKey.current) manualKey.current = "manual:" + crypto.randomUUID();
       const body = { laboratoryId: lab, revision: item?.revision || 0, kind: item?.kind || kind, sourceKey: item?.sourceKey || manualKey.current, reason, data };
-      await mutation("/api/sistu/maintenance" + (item ? "/" + item.id : ""), { ...body, requestId: requestId(attempt, JSON.stringify(body)) }, item ? "PUT" : "POST");
-      onSaved();
+      const saved = await mutation("/api/sistu/maintenance" + (item ? "/" + item.id : ""), { ...body, requestId: requestId(attempt, JSON.stringify(body)) }, item ? "PUT" : "POST");
+      onSaved(saved.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Penyimpanan gagal.");
     } finally {

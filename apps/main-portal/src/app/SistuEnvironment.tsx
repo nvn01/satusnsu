@@ -31,13 +31,23 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
   const inYear = available.filter(item => item.year === Number(year));
   const parameter = params.get("parameter") || (inYear.some(item => item.parameter === "TEMPERATURE") ? "TEMPERATURE" : inYear[0]?.parameter || "TEMPERATURE");
   const series = items.filter(s => s.year === Number(year) && s.parameter === parameter && (!room || s.room === room) && (state ? s.state === state : s.state !== "ARCHIVED") && (!month || s.month === Number(month)));
-  const selected = items.find(s => s.id === params.get("series")) ?? series[0];
+  const requestedSeries = params.get("series");
+  const selected = requestedSeries ? items.find(item => item.id === requestedSeries) : series[0];
   const outsideFilters = Boolean(selected && !series.some(item => item.id === selected.id));
   const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id + "?" + new URLSearchParams({ lab: lab.id }) : null, refresh);
-  function navigate(patch: Record<string, string>) { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); startFilterTransition(() => router.replace("/sistu/environment?" + next, { scroll: false })); }
+  function destination(patch: Record<string, string>) {
+    const next = new URLSearchParams(params);
+    Object.entries(patch).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
+    return "/sistu/environment?" + next;
+  }
+  function navigate(patch: Record<string, string>) { startFilterTransition(() => router.replace(destination(patch), { scroll: false })); }
   function filter(key: string, value: string) { navigate({ [key]: value, series: "" }); }
   function open(s: EnvironmentSeries) { navigate({ series: s.id }); }
   async function download() { if (!selected) return; try { await sistuDownload("/api/sistu/environment/" + selected.id + "/export", "lingkungan-sistu.xlsx"); setNotice("Unduhan seluruh pengamatan seri telah dimulai."); } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Unduhan gagal."); } }
+  if (catalog.data && requestedSeries && !selected) return <section>
+    <p role="alert" className={styles.error}>Seri pengamatan tidak tersedia dalam cakupan laboratorium ini.</p>
+    <Link className={styles.back} href={destination({ series: "", new: "" })}>Kembali ke daftar pengamatan</Link>
+  </section>;
   return <>
     <WorkspaceRegister title="Seri pengamatan" count={catalog.data ? series.length : undefined}
       description="Pilih ruang dan parameter, lalu buka grafik atau tabel nilai dari rekaman."

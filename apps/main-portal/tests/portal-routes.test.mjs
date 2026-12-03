@@ -25,6 +25,11 @@ test("all nine profiles have explicit homes and authorized pages", () => {
     for (const page of pagesForProfile(profile)) {
       if (profile==="lab" && page.slug==="manual-up") continue;
       const target=roundtrip(`/${page.section}/${page.slug}`,account);
+      if (profile === "lab" && page.section === "scientific" && page.slug === "cmc") {
+        assert.equal(target.featurePath, "/sistu/capabilities");
+        assert.equal(target.query.get("view"), "cmc");
+        continue;
+      }
       assert.equal(target.section,page.section,profile+":"+page.slug);
       assert.equal(target.slug,page.slug==="overview" && page.section==="akip" ? "" : page.slug,profile+":"+page.slug);
     }
@@ -50,11 +55,24 @@ test("laboratory tasks are siblings with path-bound scope and record identity", 
 
 test("valid views, filters and evidence versions survive canonical round trips", () => {
   for (const view of ["methods","assurance","scopes","cmc"]) {
-    const route=roundtrip(`/sistu/capabilities?lab=${massa.id}&view=${view}&record=${asset}&version=${plan}`);
+    const selector = view === "cmc" ? `cmc=${asset}` : `record=${asset}&version=${plan}`;
+    const route=roundtrip(`/sistu/capabilities?lab=${massa.id}&view=${view}&${selector}`);
     assert.equal(route.query.get("view"),view);
-    assert.equal(route.query.get("record"),asset);
-    assert.equal(route.query.get("version"),plan);
+    if (view === "cmc") {
+      assert.equal(route.path,`/labs/snsu-massa/capabilities/cmc/${asset}`);
+      assert.equal(route.query.get("cmc"),asset,"CMC detail receives the selector read by CmcInsights");
+      assert.equal(route.query.has("record"),false);
+    } else {
+      assert.equal(route.query.get("record"),asset);
+      assert.equal(route.query.get("version"),plan);
+      assert.equal(route.query.has("cmc"),false);
+    }
   }
+  assert.equal(roundtrip(`/scientific/cmc?lab=${massa.id}&cmc=${asset}`).path,`/labs/snsu-massa/capabilities/cmc/${asset}`);
+  const selectedCMC=resolve(`/labs/snsu-massa/capabilities/cmc/${asset}?cmc=garbage&record=${plan}`);
+  assert.equal(selectedCMC.error,undefined);
+  assert.equal(selectedCMC.query.get("cmc"),asset,"The canonical CMC path overrides conflicting selectors");
+  assert.equal(selectedCMC.query.has("record"),false);
   for (const view of ["folders","sources"]) {
     const route=roundtrip(`/sistu/documents?lab=${massa.id}&view=${view}&document=${asset}&version=${plan}&q=sumber`);
     assert.equal(route.query.get("view"),view);
@@ -121,4 +139,95 @@ test("login return links stay on the portal and telemetry contains fixed page na
   assert.equal(portalObservationPage("/dashboard/mrb/unknown/private-name"),null);
   assert.equal(portalObservationPage("/dashboard/mrb/akip/imports"),null);
   assert.equal(portalObservationPage("/akip/indicators"),"/qms/akip-indicators");
+});
+
+test("legacy AKIP analysis aliases follow the current executive without crossing canonical profile boundaries", () => {
+  const query = "year=2026&period=2026-11&scope=MRB";
+  for (const profile of ["mrb", "tk", "deputy"]) {
+    const account = { profile };
+    for (const section of ["overview", "indicators", "ro", "evidence"]) {
+      const old = `/akip/${section}?${query}`;
+      const canonical = `/dashboard/${profile}/akip${section === "overview" ? "" : "/" + section}?${query}`;
+      const alias = resolve(old, account);
+      assert.equal(alias.error, undefined, old + ":" + profile);
+      assert.equal(alias.workspace, "dashboard");
+      assert.equal(alias.href, canonical, "The proxy can redirect the authenticated legacy analysis link");
+      assert.equal(alias.query.toString(), query);
+      const destination = resolve(canonical, account);
+      assert.equal(destination.error, undefined);
+      assert.equal(destination.href, canonical, "AKIP overview canonicalizes without a literal overview segment");
+      assert.equal(destination.requiredProfile, profile);
+    }
+    for (const canonicalProfile of ["mrb", "tk", "deputy"].filter(value => value !== profile)) {
+      const canonical = `/dashboard/${canonicalProfile}/akip/indicators?${query}`;
+      const denied = resolve(canonical, account);
+      assert.equal(denied.error, "profile");
+      assert.equal(denied.href, canonical, "An explicit canonical audience cannot be rewritten to the current profile");
+    }
+    for (const path of ["/akip", "/akip/imports", "/akip/documents"]) {
+      const denied = resolve(path, account);
+      assert.equal(denied.error, "profile", path);
+      assert.equal(denied.href, path, "Operational AKIP destinations cannot become executive analysis aliases");
+    }
+  }
+  const operator = { profile: "akip" };
+  for (const section of ["indicators", "ro", "evidence", "imports", "documents"]) {
+    const path = `/akip/${section}?${query}`;
+    const route = resolve(path, operator);
+    assert.equal(route.error, undefined, path);
+    assert.equal(route.workspace, "akip");
+    assert.equal(route.requiredProfile, "akip");
+    assert.equal(route.href, path, "AKIP operators retain their operational destinations");
+  }
+  assert.equal(resolve("/akip/overview?" + query, operator).href, "/akip?" + query);
+  assert.equal(resolve("/dashboard/mrb/akip/indicators", operator).error, "profile");
+});
+
+test("legacy PIC feedback field aliases resolve only within the current laboratory grants", () => {
+  const photometry = { id: "10000000-0000-4000-8000-000000000009", code: "SNSU-FOTOMETRI-RADIOMETRI", name: "Fotometri dan Radiometri" };
+  const account = { profile: "lab", laboratories: [kimia, photometry, massa] };
+  for (const [field, laboratory] of [["massa", massa], ["metkim", kimia], ["pr", photometry]]) {
+    const legacy = `/services/feedback-followup?lab=${field}&status=unreviewed&p=2`;
+    const expected = `/labs/${laboratory.code.toLowerCase()}/feedback?status=unreviewed&p=2`;
+    const alias = resolve(legacy, account);
+    assert.equal(alias.error, undefined, legacy);
+    assert.equal(alias.href, expected, "An explicit source field selects its granted lab even when it is not the first grant");
+    assert.equal(portalHref(legacy, account), expected);
+    const canonical = resolve(expected, account);
+    assert.equal(canonical.error, undefined);
+    assert.equal(canonical.query.get("lab"), laboratory.id, "Feature queries retain the authoritative laboratory identity");
+    assert.equal(canonical.href, expected);
+  }
+  for (const field of ["unknown-lab", "panjang", "massa-extra"]) {
+    const legacy = `/services/feedback-followup?lab=${field}`;
+    assert.equal(resolve(legacy, account).error, "laboratory", field);
+    assert.equal(resolve(legacy, account).href, legacy, "Unknown or ungranted aliases never fall back to the first grant");
+    assert.equal(portalHref(legacy, account), legacy);
+  }
+  const ungranted = { profile: "lab", laboratories: [kimia] };
+  assert.equal(resolve("/services/feedback-followup?lab=massa", ungranted).error, "laboratory");
+  for (const feature of ["/sistu/equipment", "/scientific/cmc", "/customers/cmc-coverage"]) {
+    assert.equal(resolve(feature + "?lab=massa", account).error, "laboratory", "Feedback aliases do not widen matching for " + feature);
+  }
+  const canonical = resolve("/labs/snsu-massa/feedback?lab=metkim", account);
+  assert.equal(canonical.error, undefined);
+  assert.equal(canonical.query.get("lab"), massa.id, "Canonical laboratory identity wins over a conflicting legacy query");
+  assert.equal(canonical.href, "/labs/snsu-massa/feedback");
+});
+
+test("malformed canonical record queries cannot silently show an unselected record", () => {
+  for (const [task, selector] of [["equipment", "asset"], ["recalibration", "plan"], ["maintenance", "record"], ["documents", "document"], ["environment", "series"], ["personnel", "person"], ["capabilities", "record"], ["capabilities/cmc", "cmc"], ["quality", "work"], ["feedback", "feedback"]]) {
+    for (const invalid of ["garbage", ""]) {
+      const href = `/labs/snsu-massa/${task}?${selector}=${invalid}`;
+      const route = resolve(href);
+      assert.equal(route.error, "not-found", href);
+      assert.equal(route.href, href, "The invalid explicit selector remains visible in the rejected address");
+    }
+  }
+  const canonical = `/labs/snsu-massa/environment/${asset}`;
+  const validPath = resolve(canonical + `?series=garbage&lab=${kimia.id}`);
+  assert.equal(validPath.error, undefined, "A valid path identity overrides a malformed conflicting query selector");
+  assert.equal(validPath.query.get("series"), asset);
+  assert.equal(validPath.query.get("lab"), massa.id);
+  assert.equal(validPath.href, canonical);
 });

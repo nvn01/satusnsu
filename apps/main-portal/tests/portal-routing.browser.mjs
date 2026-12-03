@@ -214,7 +214,7 @@ try {
     assert.equal(await picker.evaluate(details => details.open), false, "The established link is summarized before opening the picker");
     await capture(page, "sistu-plan-source-" + width);
     await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
-    await picker.getByLabel("Cari alat inventaris", { exact: true }).waitFor();
+    await picker.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).waitFor();
     await source.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("button", { name: "Perbarui proses", exact: true }).click();
     const process = page.getByRole("dialog", { name: "Perbarui proses rekalibrasi", exact: true });

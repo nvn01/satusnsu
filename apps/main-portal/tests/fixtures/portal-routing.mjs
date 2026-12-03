@@ -81,6 +81,18 @@ const up = Array.from({ length: 52 }, (_, index) => {
 });
 export const cooperationRecord = coop[10];
 export const upRecord = up[50];
+export const environmentSeries = {
+  id: id("71000000", 1), laboratoryId: massaLab.id, room: "Ruang pengamatan fixture", parameter: "TEMPERATURE",
+  unit: "°C", sensor: "Sensor fixture tersedia", assetId: "", year: 2026, month: 11, timePrecision: "ORDER",
+  lower: null, upper: null, criteria: "", source: "Referensi seri CI", documentId: "", state: "RECORDED", revision: 1,
+  notes: "", count: 0, valid: 0, outside: 0, minimum: null, maximum: null, mean: null, updatedAt: cutoff,
+};
+export const missingEnvironmentID = id("71000000", 2);
+export const feedback = {
+  key: "a".repeat(64), lab: massaLab.name, field: "massa", directorate: "SNSU_MRB", year: "2026", date: "2026-11-24",
+  registration: "REG-FIXTURE", order: "ORDER-FIXTURE", comment: "Masukan fixture untuk Lab Massa", status: "UNTRACKED",
+  revision: 0, sources: [], latest: null,
+};
 
 export function respondToFixture({ path, query, account }, send) {
   if (path === "/api/analytics/executive") return send(executive);
@@ -88,7 +100,16 @@ export function respondToFixture({ path, query, account }, send) {
   if (path === "/api/sparta/insights") return send(sparta);
   if (path === "/api/analytics/mrb-performance") return send({ charts: [], unavailable: [], checks: { personnelDetail: 0, educationManualSummary: 0, functionalDetail: 0 }, source: { label: "Fixture", sourceRows: 0, sheets: 0, cutoff } });
   if (path === "/api/table-view") return send({ chart: { title: "Fixture CI", type: "bar", group: query.get("group"), points: [] }, period: { years: ["2026"] }, total: 0, records: [], metrics: [] });
-  if (path === "/api/feedback-followup") return send({ items: [], total: 0, cohortTotal: 0, page: 1, pages: 1, statuses: [], laboratories: [], years: ["2026"], canEdit: true, operators: [], source: "Fixture", scope: "mrb", sourceNote: "" });
+  if (path === "/api/feedback-followup") {
+    const field = query.get("field");
+    if (field && !["massa", "panjang"].includes(field)) return send({ error: "Laboratorium tidak valid" }, 400);
+    if (account.profile === "lab" && field && field !== "massa") return send({ error: "Laboratorium di luar akses akun" }, 403);
+    const items = field === "panjang" ? [] : [feedback];
+    return send({ items, total: items.length, cohortTotal: items.length, page: 1, pages: 1,
+      statuses: [{ code: "UNTRACKED", label: "Belum ada catatan tindak lanjut", count: items.length }],
+      laboratories: [{ id: massaLab.id, field: "massa", name: massaLab.name, count: 1, tracked: 0 }],
+      years: ["2026"], canEdit: account.profile === "service", operators: [], source: "Fixture", scope: "mrb", sourceNote: "" });
+  }
   if (path === "/api/admin-data/overview") return send({ checks: [], issues: [], recentJobs: [], activeSource: null, mode: "fixture", telemetry: { complete: true, dropped: 0, requests: 0, errors: 0, series: [] } });
   if (path === "/api/akip/access") return send({ access: akipAccess, years: [2026], kinds: [], templates: [] });
   if (path === "/api/akip/summary") return send(akipSummary);
@@ -116,6 +137,11 @@ export function respondToFixture({ path, query, account }, send) {
   if (path === "/api/sistu/workbench") return send({ review: [], reviewTotal: 0 });
   if (path === "/api/sistu/works") return send({ items: [], total: 0, page: 1, pages: 1, fields: [], years: [] });
   if (path === "/api/sistu/recalibration/overview") return send(overview);
+  if (path === "/api/sistu/environment") return send({ items: [environmentSeries] });
+  if (path.startsWith("/api/sistu/environment/")) {
+    if (path.endsWith("/" + environmentSeries.id)) return send({ item: environmentSeries, points: [], history: [] });
+    return send({ error: "Seri tidak ditemukan dalam akses akun" }, 404);
+  }
   if (path === "/api/sistu") return send({ laboratories: account.laboratories, assets: inventoryAssets.filter(item => item.laboratoryId === massaLab.id), documents: [] });
   if (path === "/api/sistu/subscopes") return send({ options: [], selected: { subscope: "", measurement: "" }, rows: [], coverage: [], monthly: [], notes: [] });
   if (path === "/api/sistu/maintenance") return send({ items: originalPlans.filter(plan => plan.kind === query.get("kind")), assets: inventoryAssets, notes: [] });

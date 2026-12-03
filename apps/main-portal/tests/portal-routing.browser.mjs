@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
-import { accountFor, contextCookie, cooperationRecord, inventoryAssets, kimia, massaLab, originalPlans, respondToFixture, sessionCookie, singlePlanId, upRecord } from "./fixtures/portal-routing.mjs";
+import { accountFor, contextCookie, cooperationRecord, environmentSeries, feedback, inventoryAssets, kimia, massaLab, missingEnvironmentID, originalPlans, respondToFixture, sessionCookie, singlePlanId, upRecord } from "./fixtures/portal-routing.mjs";
 
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
 
@@ -146,13 +146,31 @@ try {
     await view(page, "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: asset.id, tab: "calibration" }), asset.name);
     pathIs(page, `${labPath}/equipment/${asset.id}/calibration`);
     assert.equal(await page.getByRole("tab", { name: "Kalibrasi", exact: true }).getAttribute("aria-selected"), "true");
+    assert.equal(await page.getByRole("navigation", { name: "Bagian Peralatan" }).count(), 0, "Asset detail keeps its own tabs without a second task menu");
     const listParams = { year: "2026", q: "Vacuum" };
+    const register = `${labPath}/recalibration`;
+    await view(page, register + "?" + new URLSearchParams(listParams));
+    await page.getByText(plan.data.name, { exact: true }).waitFor();
+    const equipment = page.getByRole("navigation", { name: "Bagian Peralatan" });
+    const taskPaths = ["/equipment", "/recalibration", "/movements", "/maintenance"].map(path => labPath + path);
+    if (width === 390) {
+      assert.deepEqual(await equipment.getByRole("link").evaluateAll(links => links.map(link => new URL(link.href).pathname)), taskPaths);
+      assert.equal(await equipment.getByRole("link", { name: "Rekalibrasi", exact: true }).getAttribute("aria-current"), "page");
+    } else {
+      assert.equal(await equipment.count(), 0, "Desktop uses the sidebar for equipment destinations");
+      const navigation = page.getByRole("navigation", { name: "Navigasi utama" });
+      for (const [index, label] of ["Inventaris alat", "Rekalibrasi", "Alat keluar & kembali", "Pemeliharaan"].entries()) {
+        const link = navigation.getByRole("link", { name: label, exact: true });
+        await link.waitFor();
+        assert.equal(new URL(await link.getAttribute("href"), app).pathname, taskPaths[index]);
+      }
+      assert.equal(await navigation.getByRole("link", { name: "Rekalibrasi", exact: true }).getAttribute("aria-current"), "page");
+    }
+    await capture(page, "sistu-recalibration-register-" + width);
     const legacy = "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: singlePlanId, ...listParams });
     await view(page, legacy, plan.data.name);
     pathIs(page, `${labPath}/recalibration/${singlePlanId}`, listParams);
-    const equipment = page.getByRole("navigation", { name: "Bagian Peralatan" });
-    assert.equal(await equipment.getByRole("link").count(), 4);
-    assert.equal(await equipment.getByRole("link", { name: /Rekalibrasi/ }).getAttribute("aria-current"), "page");
+    assert.equal(await equipment.count(), 0, "Plan detail retains its return link without a second task menu");
     await page.getByText("Sumber dan riwayat pencatatan", { exact: true }).click();
     await page.getByText("Kalender Rekal · baris 23", { exact: true }).waitFor();
     await capture(page, "sistu-plan-read-" + width);
@@ -169,10 +187,57 @@ try {
     await capture(page, "sistu-plan-process-" + width);
     await process.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();
-    await page.waitForURL(url => url.pathname === labPath + "/recalibration");
-    pathIs(page, labPath + "/recalibration", listParams);
+    await page.waitForURL(url => url.pathname === register);
+    pathIs(page, register, listParams);
     await page.getByText(plan.data.name, { exact: true }).waitFor();
     assert.ok(requests.some(request => request.path === "/api/sistu/maintenance" && request.query.lab === massaLab.id && request.query.q === "Vacuum"));
+    completed.push(failureStep);
+    await context.close();
+  }
+
+  failureStep = "feedback-field";
+  {
+    const { context, page } = await newPage("lab");
+    const offset = requests.length;
+    const filters = { year: "2026", explore: "register" };
+    await view(page, `${labPath}/feedback?${new URLSearchParams(filters)}`, "Apa tindak lanjut masukan layanan?");
+    pathIs(page, labPath + "/feedback", filters);
+    await page.getByText(feedback.comment, { exact: true }).waitFor();
+    assert.equal(await page.getByRole("combobox", { name: "Laboratorium", exact: true }).count(), 0, "Lab feedback keeps its laboratory in the path");
+    const labReads = requests.slice(offset).filter(request => request.path === "/api/feedback-followup");
+    assert.ok(labReads.length > 0);
+    assert.ok(labReads.every(request => request.query.field === "massa" && !Object.hasOwn(request.query, "lab")), "The Go feedback API receives its canonical field, never the lab UUID or an unscoped query");
+    await context.close();
+    const service = await newPage("service");
+    const serviceOffset = requests.length;
+    await view(service.page, "/service-desk?lab=massa", "Daftar kerja Tim Layanan");
+    assert.equal(await service.page.getByRole("combobox", { name: "Laboratorium", exact: true }).inputValue(), "massa");
+    assert.ok(requests.slice(serviceOffset).some(request => request.path === "/api/feedback-followup" && request.query.field === "massa"), "The service workspace still sends its own selectable field");
+    await service.context.close();
+    completed.push(failureStep);
+  }
+
+  failureStep = "missing-environment-series";
+  {
+    const { context, page } = await newPage("lab");
+    const offset = requests.length;
+    const filters = { year: "2026", parameter: "TEMPERATURE" };
+    const environment = `${labPath}/environment`;
+    await view(page, `${environment}/${missingEnvironmentID}?${new URLSearchParams(filters)}`, "Pengamatan ruangan");
+    await page.getByRole("alert").filter({ hasText: "Seri pengamatan tidak tersedia dalam cakupan laboratorium ini." }).waitFor();
+    await page.waitForLoadState("networkidle");
+    pathIs(page, environment + "/" + missingEnvironmentID, filters);
+    assert.equal(await page.getByRole("region", { name: "Grafik pengamatan", exact: true }).count(), 0, "A missing explicit series cannot display the other series");
+    const reads = requests.slice(offset);
+    assert.ok(reads.some(request => request.path === "/api/sistu/environment" && request.query.lab === massaLab.id));
+    assert.ok(!reads.some(request => request.path.startsWith("/api/sistu/environment/")), "The unavailable series and its alternatives do not trigger detail reads");
+    await page.getByRole("link", { name: "Kembali ke daftar pengamatan", exact: true }).click();
+    await page.waitForURL(url => url.pathname === environment);
+    pathIs(page, environment, filters);
+    const series = page.getByRole("combobox", { name: "Seri pada grafik", exact: true });
+    await series.waitFor();
+    assert.equal(await series.inputValue(), environmentSeries.id);
+    await page.getByRole("img", { name: /Pengamatan Suhu/ }).waitFor();
     completed.push(failureStep);
     await context.close();
   }

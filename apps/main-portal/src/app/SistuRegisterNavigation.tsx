@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useCallback, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { registerPagination } from "../lib/sistu-register";
@@ -16,7 +16,8 @@ export function useSistuRegisterFocus(page: number, ready: boolean, context = ""
     if (!next) return;
     if (next.context !== context || page !== next.page && page !== next.from) { intent.current = null; return; }
     if (!ready || page !== next.page) return;
-    const heading = anchor.current?.closest("section")?.querySelector<HTMLElement>("h2, h3");
+    const register = anchor.current?.closest("section");
+    const heading = register?.hasAttribute("data-page-heading") ? register.closest("main")?.querySelector<HTMLElement>("h1") : register?.querySelector<HTMLElement>("h2, h3");
     if (!heading) return;
     intent.current = null;
     heading.tabIndex = -1;

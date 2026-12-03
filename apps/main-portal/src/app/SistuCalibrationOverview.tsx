@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useId, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useSistuRequest } from "../lib/use-sistu";

@@ -6,6 +6,7 @@ import { pagesForProfile, navigationForProfile, profileLabel } from "../lib/exec
 import { analysisRoutePage } from "../lib/analysis-pages";
 import PortalShell from "./PortalShell";
 import PortalAccount, { usePortalAccount } from "./PortalAccount";
+import { PortalRoutingProvider, RouteAccessBoundary, usePathname as useFeaturePathname } from "./PortalRouting";
 
 // The shared layout keeps navigation mounted while only its page content changes.
 export default function PortalFrame({ children }: { children: React.ReactNode }) {
@@ -14,11 +15,15 @@ export default function PortalFrame({ children }: { children: React.ReactNode })
   return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}><PortalAccount><AccountFrame>{children}</AccountFrame></PortalAccount></Suspense>;
 }
 function AccountFrame({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const { user, error } = usePortalAccount();
   // The server has no account context. Keep its first frame identical to the
   // client's first frame; mount role-dependent navigation after authentication.
   if (!user) return <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>;
+  return <PortalRoutingProvider account={user}><RoutedAccountFrame>{children}</RoutedAccountFrame></PortalRoutingProvider>;
+}
+function RoutedAccountFrame({ children }: { children: React.ReactNode }) {
+  const pathname = useFeaturePathname();
+  const { user } = usePortalAccount();
   const [, section, slug] = pathname.split("/");
   const page = user && analysisRoutePage(pagesForProfile(user.profile), section, slug);
   const group = user && navigationForProfile(user.profile).find(item => item.section === page?.section);
@@ -27,5 +32,5 @@ function AccountFrame({ children }: { children: React.ReactNode }) {
   const akipContext = pathname === "/akip" || pathname.startsWith("/akip/") || user?.profile === "akip" && pathname === "/";
   const title = reportIndex ? "Pelaporan" : page?.label ?? (user?.profile === "cooperation" ? "Ruang kerja sama SNSU" : user?.profile === "lab" ? "Ruang kerja laboratorium" : user?.profile === "mrb" ? "Dashboard Kinerja SNSU MRB" : user?.profile === "tk" ? "Dashboard SNSU TK" : user?.profile === "deputy" ? "Dashboard Deputi SNSU" : "Dashboard SNSU");
   const subtitle = user?.profile === "cooperation" ? "Perjanjian, representasi dan kegiatan · MRB dan TK" : user?.profile === "lab" ? user.laboratories?.map(lab => lab.name).join(" · ") : reportIndex ? `Dokumen dan rekap laporan · ${label}` : page ? `${group?.label ?? "Analisis"} · ${label}` : user?.profile === "mrb" ? undefined : "Ringkasan layanan, sertifikat, dan pelanggan.";
-  return <PortalShell title={akipContext ? "Kinerja AKIP SNSU" : user?.profile === "service" && !page ? "Ruang kerja Tim Layanan" : title} subtitle={akipContext ? "Target, realisasi, bukti dukung dan pembaruan data." : user?.profile === "service" ? "Tanggapan, tindakan, dan riwayat masukan · SNSU MRB" : subtitle} section={akipContext ? "akip" : reportIndex ? "reports" : page?.section ?? (user?.profile === "cooperation" ? "cooperation" : undefined)}>{children}</PortalShell>;
+  return <PortalShell title={akipContext ? "Kinerja AKIP SNSU" : user?.profile === "service" && !page ? "Ruang kerja Tim Layanan" : title} subtitle={akipContext ? "Target, realisasi, bukti dukung dan pembaruan data." : user?.profile === "service" ? "Tanggapan, tindakan, dan riwayat masukan · SNSU MRB" : subtitle} section={akipContext ? "akip" : reportIndex ? "reports" : page?.section ?? (user?.profile === "cooperation" ? "cooperation" : undefined)}><RouteAccessBoundary>{children}</RouteAccessBoundary></PortalShell>;
 }

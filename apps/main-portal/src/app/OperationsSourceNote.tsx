@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useEffect, useState } from "react";
 import { directorPeriodSource } from "../lib/director-period";
 import { apiFetch } from "../lib/portal-api";

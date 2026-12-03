@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { customerTypeQuery, readCustomerType, type CustomerType } from "../lib/customer-type";
 import styles from "./quick-customer-filter.module.css";
 

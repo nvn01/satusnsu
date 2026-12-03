@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter } from "./PortalRouting";
 import { Table2 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import DashboardSection from "./DashboardSection";

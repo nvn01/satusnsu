@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useEffect, useId, useRef, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
 import type { DocumentDetail } from "../lib/sistu";

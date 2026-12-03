@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "../app/PortalRouting";
 import { dashboardDestination } from "./analysis-pages";
 import { startPortalNavigation } from "../app/NavigationFeedback";
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useSearchParams } from "./PortalRouting";
 import { ArrowRight, Table2 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { serviceComparisonHref, serviceComparisonSource } from "../lib/service-subscopes";

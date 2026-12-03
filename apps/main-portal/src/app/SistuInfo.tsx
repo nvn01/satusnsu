@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "./PortalRouting";
 import { Info, X, type LucideIcon } from "lucide-react";
 import styles from "./sistu.module.css";
 

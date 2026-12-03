@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter } from "./PortalRouting";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { apiFetch } from "../lib/portal-api";
 import { maintenanceAxis, maintenanceColors, maintenanceCoverage, maintenanceDetailHref, maintenanceMillions, maintenanceMoney, maintenanceNumber as count, maintenanceStatus, type MaintenanceFilters, type MaintenanceReview } from "../lib/maintenance-insights";

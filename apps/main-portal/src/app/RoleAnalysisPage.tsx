@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import type { ReactNode } from "react";
 import { pagesForProfile, type Directorate } from "../lib/executive-pages";
 import { usePortalAccount } from "./PortalAccount";
@@ -26,7 +26,7 @@ import { customerTypeContext } from "../lib/customer-type";
 import { backlogV2Metric } from "../lib/service-backlog";
 import QuickCustomerFilter from "./QuickCustomerFilter";
 import RecalibrationCalendar from "./RecalibrationCalendar";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "./PortalRouting";
 import styles from "./analysis-detail.module.css";
 
 export default function RoleAnalysisPage({ section, slug, initial }: { section: string; slug: string; initial: { chart: string; lab: string; year: string; snapshot: string; directorate: string; form?: string; explore?: string; cmc?: string; feedback?: string; status?: string; q?: string; p?: string } }) {

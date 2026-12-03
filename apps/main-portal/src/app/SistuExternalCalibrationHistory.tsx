@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { scheduleCost } from "../lib/recalibration-calendar";
 import { sistuDate } from "../lib/sistu";
 import { evidenceDestination } from "../lib/sistu-capabilities";

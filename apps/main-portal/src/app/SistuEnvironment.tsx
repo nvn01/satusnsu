@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { ClipboardPen, Upload } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";

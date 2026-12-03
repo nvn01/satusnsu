@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
 import { sistuDate, type AssetDetail, type LabAsset } from "../lib/sistu";

@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import type { ReactNode } from "react";
 import { FileText, Users, Wrench, ClipboardCheck, ArrowRight } from "lucide-react";
 import { sistuDate } from "../lib/sistu";

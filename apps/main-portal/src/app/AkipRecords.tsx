@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { ArrowRight, Download, Plus, Search } from "lucide-react";
 import { akipDownload } from "../lib/akip-api";
 import { akipDate, akipDisplayValue, akipQuery, akipScopeLabel, akipWorkStatus, type AkipAccess, type AkipFilters, type AkipKind, type AkipRecord, type AkipRecordList } from "../lib/akip";

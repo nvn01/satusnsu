@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { directorPeriodSource } from "../lib/director-period";
 import { withServiceContext } from "../lib/service-subscopes";

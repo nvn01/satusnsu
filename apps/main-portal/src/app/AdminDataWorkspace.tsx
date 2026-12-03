@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, ArrowRight, Check, ChevronLeft, ChevronRight, FileText, LoaderCircle, RefreshCw, Upload, X } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";

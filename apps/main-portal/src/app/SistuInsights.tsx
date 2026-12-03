@@ -1,7 +1,7 @@
 "use client";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useEffect, useTransition } from "react";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import type { OverviewSummary } from "../lib/sistu-overview";
 import { useSistuRequest } from "../lib/use-sistu";
 import SistuRecap from "./SistuRecap";

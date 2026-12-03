@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useSearchParams } from "./PortalRouting";
 import { useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
 import { sistuDate, sourceHref, stateLabels } from "../lib/sistu";

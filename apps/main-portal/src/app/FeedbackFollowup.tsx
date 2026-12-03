@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter } from "./PortalRouting";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
 import { cmcDate, cmcSourceLink } from "../lib/cmc-tracking";

@@ -5,7 +5,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { REQUEST_OUTCOME_CHART, legacyRequestOutcomePath } from "../src/lib/request-outcomes.ts";
 import { analysisDetailPath, analysisSource } from "../src/lib/analysis-pages.ts";
 import { buildInsightCatalogue, searchInsights } from "../src/lib/insight-search.ts";
-const source = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
+const source = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages.ts"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
 const { pagesForProfile, laboratoriesFor } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
 
 test("MRB, TK and deputy have one dedicated outcome page and retain Operations charts", () => {

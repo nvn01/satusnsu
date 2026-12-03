@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { ArrowRight, ChartNoAxesCombined, Search, X } from "lucide-react";
 import { laboratoriesFor, navigationForProfile, pagesForProfile, type PortalProfile } from "../lib/executive-pages";
 import { buildInsightCatalogue, searchInsights } from "../lib/insight-search";

@@ -6,7 +6,7 @@ import { subscopePresentationViews, selectedSubscopeView, serviceSubscopeQuery, 
 import { analysisCohortContext } from "../src/lib/customer-type.ts";
 import { directorAnalysisSource } from "../src/lib/director-period.ts";
 import { serviceTimingOptions } from "../src/lib/service-timing.ts";
-const pagesSource = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
+const pagesSource = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages.ts"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
 const { pagesForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(pagesSource)).toString("base64"));
 
 test("director Sistu recap excludes service views while operational recap remains combined", () => {

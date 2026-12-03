@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { ArrowRight, ChevronDown, Download, FileCheck2, Users, ClipboardList, Clock3 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";

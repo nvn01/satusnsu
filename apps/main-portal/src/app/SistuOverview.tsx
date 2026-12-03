@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useState, useTransition, type FormEvent } from "react";
-import { ArrowRight, ClipboardPen, FileText, FolderOpen, History, ListChecks, Search, Truck, Wrench } from "lucide-react";
+import { ArrowRight, ClipboardPen, FileText, FolderOpen, History, ListChecks, Search, Wrench } from "lucide-react";
 import { defaultSistuLab, filterAssets, filterDocuments, parameterLabels, sistuDate, type SistuCatalog, type SistuLab } from "../lib/sistu";
 import { changeLabels, objectLabels, recentHref, type OverviewSummary, type Workbench } from "../lib/sistu-overview";
 import { changeSubscopeFilter, sistuScopeHref, scopeParameters } from "../lib/sistu-subscopes";
@@ -75,7 +75,7 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
           {[
             { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", hint: "Hasil pengamatan", icon: ClipboardPen, url: href("environment", { new: "1" }) },
             { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", hint: "Jadwal & bukti", icon: Wrench, url: href("equipment") },
-            { label: "Alat keluar & kembali", detail: "Catat pemeriksaan alat dan tautkan berita acara di kegiatan insitu.", hint: "Kegiatan insitu", icon: Truck, url: href("equipment", { view: "insitu" }) },
+            { label: "Lanjutkan rekalibrasi", detail: "Buka rencana, perbarui tahap, dan periksa bukti kalibrasi.", hint: "Rencana & proses", icon: ListChecks, url: href("recalibration") },
             { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", hint: "Folder & berkas", icon: FolderOpen, url: href("documents") },
           ].map(({ label, detail, hint, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
             <span className={styles.taskIcon}><TaskIcon size={20} aria-hidden="true" /></span>

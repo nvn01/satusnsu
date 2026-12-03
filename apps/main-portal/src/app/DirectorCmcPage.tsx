@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { cmcDate, cmcStatuses } from "../lib/cmc-tracking";
 import { cmcLabName, cmcReportingYears, cmcStatusCounts, cmcStockTotal, cmcSubmissionRows, type DirectorCmcData } from "../lib/cmc-director";

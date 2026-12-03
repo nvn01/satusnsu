@@ -38,6 +38,6 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
     <details className={styles.workSection}><summary>Bukti penawaran dan sertifikat ({current.proofs.length})</summary>
       <SistuCalibrationProofs lab={lab} proofs={current.proofs} evidence={[...evidence, ...addedEvidence]} disabled={disabled} onBusy={busy => { setProofBusy(busy); onBusy(busy); }} onChange={(proofs, added) => { if (added) setAddedEvidence(items => [...items, added]); field("proofs", proofs); }} />
     </details>
-    {!value && <p className={styles.note}>Tahap dan rincian baru belum dicatat. Isian sumber lama tetap tersedia di bawah.</p>}
+    {!value && <p className={styles.note}>Tahap dan rincian proses belum dicatat. Data sumber lama tetap tersedia melalui Edit rencana.</p>}
   </section>;
 }

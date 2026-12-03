@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter } from "./PortalRouting";
 import { cmcWorkspaceHref } from "../lib/sistu-capabilities";
 import type { CmcInitial } from "../lib/cmc-tracking";
 import { usePortalAccount } from "./PortalAccount";

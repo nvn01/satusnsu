@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { scopeLabel, type Directorate } from "../lib/executive-pages";
 import { cmcCurrent, cmcDate, cmcQuery, cmcSourceLink, cmcStatuses, type CmcData, type CmcInitial, type CmcRecord } from "../lib/cmc-tracking";

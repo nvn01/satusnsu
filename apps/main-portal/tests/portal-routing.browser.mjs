@@ -95,14 +95,16 @@ function pathIs(page, path, query = {}) {
   assert.deepEqual(Object.fromEntries(current.searchParams), query);
 }
 async function capture(page, name, homeMarker) {
-  await page.waitForLoadState("networkidle");
-  await page.evaluate(() => document.fonts.ready);
   assert.deepEqual(errors, [], "Errors before capturing " + name);
+  const content = page.locator("#page-content");
+  await content.waitFor();
+  const surfaces = page.locator("#page-content, dialog[open]");
+  await surfaces.locator('[aria-busy="true"]:visible').first().waitFor({ state: "hidden" });
+  await surfaces.getByRole("status").filter({ hasText: /^\s*Memuat\b/i }).first().waitFor({ state: "hidden" });
+  if (homeMarker) await content.getByRole("heading", { name: homeMarker, exact: true }).first().waitFor();
+  await page.waitForFunction(() => document.fonts.status === "loaded", undefined, { timeout: 5000 });
+  assert.deepEqual(errors, [], "Errors after settling " + name);
   assert.equal(await page.getByRole("heading", { name: /This page couldn.t load|Application error/i }).count(), 0);
-  if (homeMarker) {
-    await page.locator('#page-content [aria-busy="true"]:visible').first().waitFor({ state: "hidden" });
-    await page.getByRole("heading", { name: homeMarker, exact: true }).first().waitFor();
-  }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "No page overflow in " + name);
   const screenshot = await page.screenshot({ animations: "disabled" });
   assert.deepEqual(errors, [], "Errors while capturing " + name);
@@ -139,7 +141,7 @@ try {
     await view(page, "/", marker);
     pathIs(page, home);
     assert.equal(await page.locator("a.brand-home").getAttribute("href"), home);
-    if (profile === "lab") await page.getByRole("heading", { name: "Tahap rekalibrasi eksternal", exact: true }).waitFor();
+    if (profile === "lab") await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).waitFor();
     if (profile === "up") await page.getByText("Belum ada transaksi yang sesuai filter ini.", { exact: true }).waitFor();
     await capture(page, failureStep + "-1440", marker);
     completed.push(failureStep);
@@ -150,7 +152,7 @@ try {
     failureStep = "sistu-" + width;
     const { page, context } = await newPage("lab", width);
     await view(page, labPath, "Mulai kerja");
-    await page.getByRole("heading", { name: "Tahap rekalibrasi eksternal", exact: true }).waitFor();
+    await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).waitFor();
     await capture(page, "home-lab-" + width, "Mulai kerja");
     await deny(page, "/labs/snsu-panjang/equipment", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     await deny(page, "/sistu/equipment?lab=SNSU-PANJANG", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);

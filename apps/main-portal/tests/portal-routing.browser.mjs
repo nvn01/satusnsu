@@ -79,7 +79,7 @@ async function newPage(profile, width = 1440) {
   if (profile) await context.addCookies([{ name: sessionCookie, value: "fixture-" + profile, url: app }]);
   const page = await context.newPage();
   failurePage = page;
-  page.on("pageerror", error => errors.push(error.message));
+  page.on("pageerror", error => errors.push(`${page.url()}\n${error.stack || error.message}`));
   page.on("response", response => {
     if (response.status() >= 400 && new URL(response.url()).pathname.startsWith("/api/")) errors.push(`HTTP ${response.status()} ${response.url()}`);
   });
@@ -94,10 +94,19 @@ function pathIs(page, path, query = {}) {
   assert.equal(current.pathname, path);
   assert.deepEqual(Object.fromEntries(current.searchParams), query);
 }
-async function capture(page, name) {
+async function capture(page, name, homeMarker) {
+  await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(errors, [], "Errors before capturing " + name);
+  assert.equal(await page.getByRole("heading", { name: /This page couldn.t load|Application error/i }).count(), 0);
+  if (homeMarker) {
+    await page.locator('#page-content [aria-busy="true"]:visible').first().waitFor({ state: "hidden" });
+    await page.getByRole("heading", { name: homeMarker, exact: true }).first().waitFor();
+  }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "No page overflow in " + name);
-  await page.screenshot({ path: `${evidence}/${name}.png`, animations: "disabled" });
+  const screenshot = await page.screenshot({ animations: "disabled" });
+  assert.deepEqual(errors, [], "Errors while capturing " + name);
+  writeFileSync(`${evidence}/${name}.png`, screenshot);
 }
 async function deny(page, path, marker, prohibited) {
   const offset = requests.length;
@@ -130,7 +139,9 @@ try {
     await view(page, "/", marker);
     pathIs(page, home);
     assert.equal(await page.locator("a.brand-home").getAttribute("href"), home);
-    await capture(page, failureStep + "-1440");
+    if (profile === "lab") await page.getByRole("heading", { name: "Tahap rekalibrasi eksternal", exact: true }).waitFor();
+    if (profile === "up") await page.getByText("Belum ada transaksi yang sesuai filter ini.", { exact: true }).waitFor();
+    await capture(page, failureStep + "-1440", marker);
     completed.push(failureStep);
     await context.close();
   }
@@ -138,8 +149,9 @@ try {
   for (const width of [1440, 390]) {
     failureStep = "sistu-" + width;
     const { page, context } = await newPage("lab", width);
-    await view(page, labPath, "Tahap rekalibrasi eksternal");
-    await capture(page, "home-lab-" + width);
+    await view(page, labPath, "Mulai kerja");
+    await page.getByRole("heading", { name: "Tahap rekalibrasi eksternal", exact: true }).waitFor();
+    await capture(page, "home-lab-" + width, "Mulai kerja");
     await deny(page, "/labs/snsu-panjang/equipment", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     await deny(page, "/sistu/equipment?lab=SNSU-PANJANG", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     const asset = inventoryAssets[0], plan = originalPlans[0];
@@ -343,6 +355,22 @@ try {
     pathIs(page, "/akip/ro", filters);
     assert.equal(await page.getByLabel("Cari pekerjaan", { exact: true }).inputValue(), "foo");
     assert.ok(requests.some(request => request.path === "/api/akip/records" && Object.entries(filters).every(([key, value]) => request.query[key] === value)));
+    const openEdit = page.getByRole("button", { name: "Edit " + akipRecord.title, exact: true });
+    await openEdit.click();
+    const editor = page.getByRole("dialog", { name: "Perbarui kegiatan ro", exact: true });
+    const title = editor.getByRole("textbox", { name: "Judul rekaman", exact: true });
+    await title.waitFor();
+    assert.equal(await title.inputValue(), akipRecord.title);
+    pathIs(page, "/akip/ro", { ...detailFilters, edit: "1" });
+    await page.reload();
+    await title.waitFor();
+    assert.equal(await title.inputValue(), akipRecord.title);
+    pathIs(page, "/akip/ro", { ...detailFilters, edit: "1" });
+    await page.goBack();
+    await openEdit.waitFor();
+    await editor.waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    pathIs(page, "/akip/ro", filters);
     await context.close();
 
     const executive = await newPage("mrb");

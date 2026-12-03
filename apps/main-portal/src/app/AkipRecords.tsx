@@ -4,13 +4,22 @@ import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "./PortalRouting";
 import { ArrowRight, Download, Plus, Search } from "lucide-react";
 import { akipDownload } from "../lib/akip-api";
-import { akipDate, akipDisplayValue, akipQuery, akipScopeLabel, akipWorkStatus, type AkipAccess, type AkipFilters, type AkipKind, type AkipRecord, type AkipRecordList } from "../lib/akip";
-import { AkipMessage, AkipPagination, AkipStatus, useAkipResource } from "./AkipShared";
+import { akipDate, akipDisplayValue, akipQuery, akipScopeLabel, akipWorkStatus, type AkipAccess, type AkipFilters, type AkipKind, type AkipRecordDetail, type AkipRecordList } from "../lib/akip";
+import { AkipMessage, AkipPagination, AkipPanel, AkipStatus, useAkipResource } from "./AkipShared";
 import AkipEditor from "./AkipEditor";
 import AkipRecordDetails from "./AkipRecordDetails";
 import { WorkspaceRegister } from "./WorkspaceLayout";
 import layout from "./workspace-layout.module.css";
 import styles from "./akip.module.css";
+
+function ExistingRecordEditor({ id, filters, kinds, onClose, onSaved }: { id: string; filters: AkipFilters; kinds: AkipKind[]; onClose: () => void; onSaved: (id: string) => void }) {
+  const resource = useAkipResource<AkipRecordDetail>(`/api/akip/records/${id}`, 0), data = resource.data;
+  if (!data || !data.access.canEdit) return <AkipPanel title="Perbarui rekaman AKIP" onClose={onClose}>
+    <AkipMessage busy={resource.busy} error={resource.error} />
+    {data && <p role="alert">Rekaman ini tidak tersedia untuk diperbarui dalam akses akun Anda.</p>}
+  </AkipPanel>;
+  return <AkipEditor key={data.record.id + ":" + data.record.revision} record={data.record} initialKind={data.record.kind} access={data.access} kinds={kinds} filters={filters} onClose={onClose} onSaved={onSaved} />;
+}
 
 export default function AkipRecords({ section, access, filters, kinds, refresh, onChanged }: { section: "ro" | "evidence"; access: AkipAccess; filters: AkipFilters; kinds: AkipKind[]; refresh: number; onChanged: () => void }) {
   const availableKinds = kinds.filter(item => section === "ro" ? item.code.startsWith("RO_") : item.code !== "INDICATOR" && !item.code.startsWith("RO_"));
@@ -22,8 +31,9 @@ export default function AkipRecords({ section, access, filters, kinds, refresh, 
   const page = Number.isInteger(pageValue) && pageValue >= 1 && pageValue <= 10000 ? pageValue : 1;
   const query = (params.get("q") || "").slice(0, 200);
   const detail = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.get("record") || "") ? params.get("record") : null;
-  const [editingRecord, setEditingRecord] = useState<AkipRecord | null>(null), [message, setMessage] = useState(""), [error, setError] = useState(""), [downloading, setDownloading] = useState(false);
-  const editing = access.canEdit ? editingRecord || (!detail && params.get("new") === "1" ? "new" : null) : null;
+  const [message, setMessage] = useState(""), [error, setError] = useState(""), [downloading, setDownloading] = useState(false);
+  const editing = access.canEdit && !!detail && params.get("edit") === "1";
+  const creating = access.canEdit && !detail && params.get("new") === "1";
   const currentKind = availableKinds.some(item => item.code === kind) ? kind : availableKinds[0]?.code || kind;
   const resource = useAkipResource<AkipRecordList>("/api/akip/records?" + akipQuery(filters, { kind: currentKind, q: query, state, page }), refresh), data = resource.data;
   const title = availableKinds.find(item => item.code === currentKind)?.label || currentKind;
@@ -36,9 +46,8 @@ export default function AkipRecords({ section, access, filters, kinds, refresh, 
     if (replace) router.replace(href, { scroll: false }); else router.push(href, { scroll: false });
   }
   function changeKind(next: string) {
-    setEditingRecord(null);
     setMessage("");
-    navigate({ kind: next, q: null, page: null, record: null, new: null });
+    navigate({ kind: next, q: null, page: null, record: null, new: null, edit: null });
   }
   async function download() {
     if (downloading) return; setDownloading(true); setError("");
@@ -55,7 +64,7 @@ export default function AkipRecords({ section, access, filters, kinds, refresh, 
       description={financial ? "Rencana, realisasi, dan tahap sesuai catatan sumber." : section === "ro" ? "Perkembangan kegiatan dan bukti pendukung." : "Rekaman dan bukti pada jenis pekerjaan yang dipilih."}
       actions={<>
         <button type="button" disabled={downloading || resource.busy} onClick={() => void download()}><Download size={14} aria-hidden="true" />{downloading ? "Menyiapkan…" : "Unduh Excel"}</button>
-        {access.canEdit && <button type="button" className={styles.primary} onClick={() => { setEditingRecord(null); navigate({ record: null, new: "1" }); }}><Plus size={14} aria-hidden="true" />{addLabel}</button>}
+        {access.canEdit && <button type="button" className={styles.primary} onClick={() => navigate({ record: null, new: "1", edit: null })}><Plus size={14} aria-hidden="true" />{addLabel}</button>}
       </>}
       filters={<div className={styles.recordTools}>
         {section === "evidence" && <label className={styles.kindSelect}>Jenis pekerjaan<select value={currentKind} onChange={event => changeKind(event.target.value)} disabled={resource.busy}>{availableKinds.map(item => <option value={item.code} key={item.code}>{item.label}</option>)}</select></label>}
@@ -77,13 +86,14 @@ export default function AkipRecords({ section, access, filters, kinds, refresh, 
             </td>
           </> : <td data-label="Perkembangan / bukti">{akipWorkStatus(row.data.status)}<small>{row.data.evidence?.length ? `${row.data.evidence.length} bukti pendukung` : "Bukti belum ditambahkan"}</small></td>}
           <td data-label="Review AKIP"><AkipStatus value={row.state} /><small>{akipDate(row.updatedAt)} · versi {row.revision}</small></td>
-          <td><div className={`${styles.actions} ${styles.recordActions}`}><button type="button" disabled={resource.busy} aria-label={"Lihat rincian " + row.title} onClick={() => navigate({ record: row.id, new: null })}>Rincian <ArrowRight size={13} aria-hidden="true" /></button>{access.canEdit && <button type="button" disabled={resource.busy} aria-label={"Edit " + row.title} onClick={() => { navigate({ record: null, new: null }, true); setEditingRecord(row); }}>Edit</button>}</div></td>
+          <td><div className={`${styles.actions} ${styles.recordActions}`}><button type="button" disabled={resource.busy} aria-label={"Lihat rincian " + row.title} onClick={() => navigate({ record: row.id, new: null, edit: null })}>Rincian <ArrowRight size={13} aria-hidden="true" /></button>{access.canEdit && <button type="button" disabled={resource.busy} aria-label={"Edit " + row.title} onClick={() => navigate({ record: row.id, new: null, edit: "1" })}>Edit</button>}</div></td>
         </tr>)}</tbody>
       </table></div>
       <AkipPagination page={data.page} pageSize={data.pageSize} total={data.total} busy={resource.busy} onPage={value => navigate({ page: value === 1 ? null : String(value), record: null })} />
     </> : <div className={styles.emptyState}><h3>{query || state ? "Tidak ada pekerjaan sesuai filter" : "Belum ada " + title.toLocaleLowerCase("id-ID")}</h3><p>{query || state ? "Ubah pencarian atau status review untuk melihat pekerjaan lainnya." : "Catat pekerjaan pertama beserta perkembangannya. Berkas dapat langsung disimpan di aplikasi."}</p>{(query || state) && <button type="button" onClick={() => navigate({ q: null, state: null, page: null, record: null })}>Reset filter daftar</button>}</div>)}
     </WorkspaceRegister>
-    {detail && !editing && <AkipRecordDetails key={detail} id={detail} onClose={() => navigate({ record: null })} onEdit={record => { navigate({ record: null }, true); setEditingRecord(record); }} onChanged={onChanged} />}
-    {editing && <AkipEditor record={editing === "new" ? null : editing} initialKind={currentKind} access={access} kinds={kinds} filters={filters} onClose={() => { setEditingRecord(null); if (params.get("new") === "1") navigate({ new: null }); }} onSaved={id => { setEditingRecord(null); navigate({ new: null, record: id }, true); setMessage("Draf tersimpan dan tersedia untuk review. Riwayat sebelumnya dipertahankan."); onChanged(); }} />}
+    {detail && !editing && <AkipRecordDetails key={detail} id={detail} onClose={() => navigate({ record: null, edit: null })} onEdit={record => navigate({ record: record.id, edit: "1", new: null })} onChanged={onChanged} />}
+    {editing && detail && <ExistingRecordEditor key={detail} id={detail} filters={filters} kinds={kinds} onClose={() => navigate({ edit: null })} onSaved={id => { navigate({ new: null, edit: null, record: id }, true); setMessage("Draf tersimpan dan tersedia untuk review. Riwayat sebelumnya dipertahankan."); onChanged(); }} />}
+    {creating && <AkipEditor key={currentKind} record={null} initialKind={currentKind} access={access} kinds={kinds} filters={filters} onClose={() => navigate({ new: null })} onSaved={id => { navigate({ new: null, edit: null, record: id }, true); setMessage("Draf tersimpan dan tersedia untuk review. Riwayat sebelumnya dipertahankan."); onChanged(); }} />}
   </div>;
 }

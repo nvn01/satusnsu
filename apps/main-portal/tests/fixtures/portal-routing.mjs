@@ -118,7 +118,7 @@ export function respondToFixture({ path, query, account }, send) {
   if (path === "/api/certificates/history") return send({ years: [certificateYear] });
   if (path === "/api/sparta/insights") return send(sparta);
   if (path === "/api/analytics/mrb-performance") return send({ charts: [], unavailable: [], checks: { personnelDetail: 0, educationManualSummary: 0, functionalDetail: 0 }, source: { label: "Fixture", sourceRows: 0, sheets: 0, cutoff } });
-  if (path === "/api/table-view") return send({ chart: { title: "Fixture CI", type: "bar", group: query.get("group"), points: [] }, period: { years: ["2026"] }, total: 0, records: [], metrics: [] });
+  if (path === "/api/table-view") return send({ chart: { title: "Fixture CI", type: "bar", group: query.get("group"), points: [] }, period: { label: "Tahun sumber 2026", basis: "Tahun sumber", years: ["2026"] }, total: 0, records: [], metrics: [] });
   if (path === "/api/feedback-followup") {
     const field = query.get("field");
     if (field && !["massa", "panjang"].includes(field)) return send({ error: "Laboratorium tidak valid" }, 400);
@@ -179,7 +179,7 @@ export function respondToFixture({ path, query, account }, send) {
   }
   if (path === "/api/manual-up/summary") return send({ reviewedRecords: 0, registeredRecords: 0, certificates: 0, unknownRegistrationDates: 0, unknownApprovalDates: 0, quarters: [], notices: [] });
   if (path === "/api/sistu/workspaces") return send({ laboratories: account.laboratories });
-  if (path === "/api/sistu/workbench") return send({ review: [], reviewTotal: 0 });
+  if (path === "/api/sistu/workbench") return send({ review: [], reviewTotal: 0, recent: [] });
   if (path === "/api/sistu/works") return send({ items: [], total: 0, page: 1, pages: 1, fields: [], years: [] });
   if (path === "/api/sistu/recalibration/overview") return send(overview);
   if (path === "/api/sistu/environment") return send({ items: [environmentSeries] });

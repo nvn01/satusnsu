@@ -180,7 +180,7 @@ try {
     const linkedSummary = single.getByRole("region", { name: "Rencana yang diperbarui", exact: true });
     await linkedSummary.evaluate(node => node.scrollIntoView({ block: "start" }));
     assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /INV-SERIAL-001/ }).isVisible(), true, "The selected identity remains visible while its correction picker is collapsed");
-    assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /Penulisan .*sumber dan inventaris berbeda/ }).isVisible(), true, "The opening summary retains the mismatch warning while its correction picker is collapsed");
+    await linkedSummary.getByText("Nama, Merek, Nomor seri sumber dan inventaris berbeda. Tinjau di Ubah tautan inventaris; data sumber tetap disimpan.", { exact: true }).waitFor();
     await openHistoricalFields(single);
     const cost = single.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
     await cost.fill(""); await cost.pressSequentially("1234567", { delay: 20 });

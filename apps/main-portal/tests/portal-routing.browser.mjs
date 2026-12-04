@@ -168,11 +168,13 @@ async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
     const rect = element => element.getBoundingClientRect().toJSON();
     return {
       dialog: rect(panel),
+      dialogMaxHeight: getComputedStyle(panel).maxHeight,
       footer: rect(footer),
       reason: rect(input),
       controls: Array.from(footer.querySelectorAll("button"), action => ({ label: action.textContent.trim(), rect: rect(action) })),
       scroll: rect(scroll),
       footerOutsideScroll: !scroll.contains(footer),
+      visualViewportHeight: visualViewport?.height,
       viewport: { top: 0, left: 0, right: innerWidth, bottom: innerHeight },
     };
   }, reasonLabel);
@@ -216,7 +218,50 @@ async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
   if (viewport?.width === 390) {
     await page.setViewportSize({ width: 390, height: 500 });
     try {
-      await checkScrollBounds(true);
+      checkpoint("settle the resized maintenance dialog");
+      await bounded("Reduced viewport paint",
+        () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))), 5000);
+      await page.waitForFunction(() => {
+        const panel = document.querySelector("dialog[open]");
+        if (!panel) return false;
+        const bounds = panel.getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= innerHeight + 1;
+      }, undefined, { timeout: 5000 });
+      if (saveLabel === "Simpan proses") {
+        const stageLabel = "Tahap rekalibrasi eksternal";
+        const stage = scrollArea.getByRole("combobox", { name: stageLabel, exact: true });
+        async function verifyOpeningField(field, label) {
+          checkpoint(`check ${label} without scrolling in reduced viewport 390×500`);
+          await bounded("Opening process field geometry", async () => {
+            await scrollArea.evaluate(body => body.scrollTo({ top: 0, behavior: "instant" }));
+            const geometry = await field.evaluate(input => {
+              const body = input.closest("[data-maintenance-scroll]");
+              return { field: input.getBoundingClientRect().toJSON(), body: body.getBoundingClientRect().toJSON(), scrollTop: body.scrollTop };
+            });
+            assert.equal(geometry.scrollTop, 0);
+            assert.ok(inside(geometry.field, geometry.body), `${label} is fully visible without scrolling: ${JSON.stringify(geometry)}`);
+          }, 5000);
+        }
+        await verifyOpeningField(stage, stageLabel);
+        const originalStage = await stage.inputValue();
+        try {
+          await stage.selectOption("PLANNING");
+          const dateLabel = "Perencanaan · tanggal";
+          await verifyOpeningField(stage, stageLabel);
+          await verifyOpeningField(scrollArea.getByLabel(dateLabel, { exact: true }), dateLabel);
+          await checkScrollBounds(true);
+        } finally {
+          await stage.selectOption(originalStage);
+        }
+        assert.equal(await stage.inputValue(), originalStage);
+      } else {
+        await checkScrollBounds(true);
+      }
+    } catch (error) {
+      await bounded("Reduced viewport failure screenshot",
+        () => page.screenshot({ path: evidence + "/reduced-viewport-failure.png", animations: "disabled", timeout: 4500 }), 5000)
+        .catch(cause => console.error(cause.message));
+      throw error;
     } finally {
       await page.setViewportSize(viewport);
     }

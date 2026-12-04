@@ -291,6 +291,19 @@ async function waitForLoginForm(page) {
   await page.getByLabel("Kata sandi", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Masuk", exact: true }).waitFor();
 }
+async function switchTaskContext(page, button, role) {
+  checkpoint("switch task context to " + role);
+  // The action reloads the same URL. Verify its API response and destination
+  // content explicitly, without coupling the click to a generic load event.
+  const [response] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/context", { timeout: 15000 }),
+    page.getByRole("button", { name: button, exact: true }).click({ noWaitAfter: true, timeout: 15000 }),
+  ]);
+  checkpoint("verify selected task context " + role);
+  assert.equal(response.status(), 200);
+  const selected = await bounded("Read selected task context", () => response.json(), 5000);
+  assert.equal(selected.role, role);
+}
 
 try {
   mkdirSync(evidence, { recursive: true });
@@ -675,8 +688,9 @@ try {
     pathIs(mrb.page, cooperationPath, parameters);
     await settlePaint(mrb.page);
     assert.ok(!requests.slice(before).some(request => request.path === "/api/auth/context" || request.path.startsWith("/api/cooperation/records")));
-    await mrb.page.getByRole("button", { name: "Buka sebagai Tim Kerja Sama MRB", exact: true }).click();
-    await mrb.page.getByRole("dialog", { name: cooperationRecord.current.data.title, exact: true }).waitFor();
+    await switchTaskContext(mrb.page, "Buka sebagai Tim Kerja Sama MRB", "cooperation_mrb");
+    checkpoint("read the cooperation record after the context reload");
+    await mrb.page.getByRole("dialog", { name: cooperationRecord.current.data.title, exact: true }).waitFor({ timeout: 15000 });
     pathIs(mrb.page, cooperationPath, parameters);
     await mrb.context.close();
 
@@ -687,10 +701,9 @@ try {
     await settlePaint(admin.page);
     assert.ok(!requests.slice(fromAdmin).some(request => request.path === "/api/auth/context" || request.path.startsWith("/api/manual-up/")));
     assert.equal(await admin.page.getByRole("button", { name: "Buka sebagai Tim AKIP", exact: true }).count(), 0);
-    const switched = admin.page.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/context");
-    await admin.page.getByRole("button", { name: "Buka sebagai PIC UP", exact: true }).click();
-    assert.equal((await (await switched).json()).role, "up_pic");
-    await admin.page.getByRole("dialog", { name: "Rincian UP manual", exact: true }).getByText("Referensi UP CI", { exact: true }).waitFor();
+    await switchTaskContext(admin.page, "Buka sebagai PIC UP", "up_pic");
+    checkpoint("read the UP record after the context reload");
+    await admin.page.getByRole("dialog", { name: "Rincian UP manual", exact: true }).getByText("Referensi UP CI", { exact: true }).waitFor({ timeout: 15000 });
     pathIs(admin.page, upPath, { p: "2" });
     await admin.context.close();
   });

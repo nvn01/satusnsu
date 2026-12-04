@@ -202,7 +202,7 @@ jobs:
           if-no-files-found: error
 
       - name: Verify equipment and recalibration link journeys in the compiled portal
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/sistu-recalibration-links.browser.mjs
 
@@ -231,7 +231,7 @@ jobs:
       - name: Verify completion form, errors and retries in the compiled portal
         # Completion UI fixtures exercise deterministic errors and retries;
         # the separate real-stack job below verifies Go/PostgreSQL persistence.
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/sistu-completion.browser.mjs
 
@@ -245,7 +245,7 @@ jobs:
 
       - name: Verify Sistu register navigation and immutable review sources
         id: sistu_register_browser
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/sistu-register.browser.mjs
 
@@ -259,7 +259,7 @@ jobs:
 
       - name: Verify portal routing and task journeys across all profiles
         id: portal_routing_browser
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/portal-routing.browser.mjs
 
@@ -272,13 +272,13 @@ jobs:
           if-no-files-found: error
 
       - name: Verify service subscope filters in the compiled portal
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/service-subscopes.browser.mjs
 
       - name: Verify Massa V2 service standards and backlog in the compiled portal
         id: service_standards_browser
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && steps.frontend_build.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: node tests/service-standards.browser.mjs
 

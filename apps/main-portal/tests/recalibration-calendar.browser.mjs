@@ -238,10 +238,14 @@ try {
     });
     await check("error recovery", async () => {
       const failure = await open(390, 900, "error");
-      await failure.getByRole("alert").waitFor();
+      const calendar = failure.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true });
+      const alert = calendar.getByRole("alert").filter({ hasText: "Jadwal rekalibrasi belum dapat dimuat" });
+      checkpoint("wait for the calendar's API error alert");
+      await alert.waitFor();
       checkpoint("retry the intentional first calendar API failure");
-      await failure.getByRole("button", { name: "Muat ulang", exact: true }).click();
-      await failure.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
+      await alert.getByRole("button", { name: "Muat ulang", exact: true }).click();
+      await calendar.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
+      await alert.waitFor({ state: "hidden" });
       assert.equal(await records(failure).count(), 11);
     });
     scenario = "final-validation";

@@ -302,7 +302,6 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
       <small>SHA256 {data.sourceChecksum}</small>
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}</>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}
     {processOnly && <p className={styles.note}>Simpan proses untuk kembali ke rincian. Setelah penerimaan dan bukti lengkap, kalibrasi aktual dapat dicatat dari rincian rencana.</p>}
     {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
       <strong>Versi {h.revision} · {externalPlan ? externalCalibrationStageLabel(h.data.externalCalibration?.stage) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
@@ -310,7 +309,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
       <p>{maintenancePeriod(h.data)} · {externalPlan && "Sumber lama: " + maintenanceStatus(h.data) + " · "}{recordedCost(h.data)} · {maintenanceCostKinds[h.data.costKind]}</p><p className={styles.note}>{h.data.source}</p>
     </article>)}</div></SistuInfo>}
   </div><div className={styles.maintenanceFooter} data-maintenance-footer>
-    <label className={styles.maintenanceReason}><span>{processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"}<small className={styles.requiredHint} aria-hidden="true">Wajib diisi</small></span><input aria-label={processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"} required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>
+    <div className={styles.maintenanceReason}><label><span>{processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"}<small className={styles.requiredHint} aria-hidden="true">Wajib diisi</small></span><input aria-label={processOnly ? "Alasan pembaruan proses" : "Alasan pencatatan / koreksi"} required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>{error && <p role="alert" className={styles.error}>{error}</p>}</div>
     <div className={`${styles.actions} ${styles.maintenanceSave}`}><button type="button" className={styles.button} disabled={busy || proofBusy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy || proofBusy}>{busy ? "Menyimpan…" : processOnly ? "Simpan proses" : "Simpan versi"}</button></div>
   </div></form></SistuModal>;
 }

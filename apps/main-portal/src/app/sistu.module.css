@@ -766,6 +766,8 @@ form.filters { margin-bottom:16px; }
 .maintenanceFields { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; scrollbar-gutter: stable; }
 .maintenanceFooter { flex: none; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 10px 18px; padding: 12px 24px; background: #fff; border-top: 1px solid var(--sistu-line); }
 .maintenanceReason { display: grid; gap: 5px; min-width: 0; color: var(--sistu-muted); font-size: 12px; }
+.maintenanceReason > label { display: grid; gap: 5px; }
+.maintenanceReason .error { margin: 0; }
 .maintenanceReason input { width: 100%; }
 .dialog .maintenanceSave { margin: 0; padding: 0; }
 @media (max-width: 700px) {

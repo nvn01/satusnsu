@@ -185,6 +185,7 @@ jobs:
           retention-days: 2
 
       - name: Verify recalibration calendar in the compiled portal
+        id: recalibration_calendar_browser
         if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
         run: |
@@ -193,7 +194,7 @@ jobs:
           node tests/recalibration-calendar.browser.mjs
 
       - name: Save recalibration browser screenshots
-        if: github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal' && steps.recalibration_calendar_browser.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: recalibration-calendar-screenshots

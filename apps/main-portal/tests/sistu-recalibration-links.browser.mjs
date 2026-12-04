@@ -92,31 +92,47 @@ try {
     }
     async function assertSaveVisible(dialog) {
       const geometry = await dialog.evaluate(node => {
-        const form = node.querySelector("[data-editor-intent]"), body = form?.querySelector("[data-maintenance-scroll]");
+        const form = node.querySelector("[data-editor-intent]");
+        const body = form?.querySelector("[data-maintenance-scroll]");
+        const footer = form?.querySelector("[data-maintenance-footer]");
+        const reason = footer?.querySelector('input[aria-label^="Alasan "]');
         const controls = [...(form?.querySelectorAll("button") || [])].filter(button => /^(Batal|Simpan versi)$/.test(button.textContent.trim()));
-        const box = element => { const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width, height: rect.height }; };
-        return { dialog: box(node), viewport: { width: innerWidth, height: innerHeight }, scrollBody: !!body,
-          buttons: controls.map(button => ({ name: button.textContent.trim(), insideScrollBody: !!body?.contains(button), box: box(button) })) };
+        const rect = element => element.getBoundingClientRect().toJSON();
+        return {
+          dialog: rect(node),
+          viewport: { top: 0, left: 0, right: innerWidth, bottom: innerHeight },
+          scroll: body && rect(body),
+          footer: footer && rect(footer),
+          footerOutsideScroll: !!body && !!footer && !body.contains(footer),
+          reason: reason && { rect: rect(reason), required: reason.required },
+          buttons: controls.map(button => ({ name: button.textContent.trim(), inFooter: !!footer?.contains(button), rect: rect(button) })),
+        };
       });
-      assert.equal(geometry.scrollBody, true, "Maintenance fields use the dedicated scroll body");
+      assert.equal(geometry.footerOutsideScroll, true, "The maintenance footer stays outside the dedicated scroll body");
+      assert.ok(geometry.scroll.bottom <= geometry.footer.top + 1, "The footer does not overlap the scrolling fields");
       assert.equal(geometry.buttons.length, 2, "Both cancel and save actions remain available");
+      assert.equal(geometry.reason?.required, true, "The reason is required and stays in the footer");
+      const inside = (rect, area) => rect.width > 0 && rect.height > 0 &&
+        rect.top >= area.top - 1 && rect.left >= area.left - 1 && rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
+      const fullyVisible = rect => [geometry.dialog, geometry.footer, geometry.viewport].every(area => inside(rect, area));
+      assert.ok(fullyVisible(geometry.reason.rect), "The reason input is fully visible: " + JSON.stringify(geometry));
       for (const button of geometry.buttons) {
-        const { box } = button;
-        assert.equal(button.insideScrollBody, false, button.name + " remains outside the scrolling fields");
-        assert.ok(box.width > 0 && box.height > 0 && box.top >= Math.max(0, geometry.dialog.top) - 1 && box.bottom <= Math.min(geometry.viewport.height, geometry.dialog.bottom) + 1 && box.left >= Math.max(0, geometry.dialog.left) - 1 && box.right <= Math.min(geometry.viewport.width, geometry.dialog.right) + 1, button.name + " border is fully inside the dialog and viewport: " + JSON.stringify(geometry));
+        assert.ok(button.inFooter && fullyVisible(button.rect), button.name + " is fully inside the footer, dialog and viewport: " + JSON.stringify(geometry));
+        assert.ok(geometry.reason.rect.bottom <= button.rect.top + 1 || (geometry.viewport.right > 700 && geometry.reason.rect.right <= button.rect.left + 1),
+          "The reason input precedes without overlapping " + button.name);
       }
     }
-    async function assertReasonUncovered(dialog) {
-      const reason = dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true });
-      await reason.evaluate(node => node.scrollIntoView({ block: "center" }));
-      const geometry = await reason.evaluate(node => {
-        const form = node.closest("form"), body = node.closest("[data-maintenance-scroll]");
-        const save = [...form.querySelectorAll("button")].find(button => button.textContent.trim() === "Simpan versi");
-        const box = element => { const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom }; };
-        return { reason: box(node), body: body && box(body), footer: save && box(save.parentElement) };
-      });
-      assert.ok(geometry.body && geometry.footer && geometry.reason.bottom > geometry.reason.top && geometry.reason.top >= geometry.body.top - 1 && geometry.reason.bottom <= Math.min(geometry.body.bottom, geometry.footer.top) + 1, "The full required reason input scrolls above the footer without overlap: " + JSON.stringify(geometry));
-      await assertSaveVisible(dialog);
+    async function assertFooterWhileScrolling(dialog) {
+      const body = dialog.locator("[data-maintenance-scroll]");
+      const top = await body.evaluate(node => node.scrollTop);
+      try {
+        for (const edge of ["top", "bottom"]) {
+          await body.evaluate((node, edge) => node.scrollTo({ top: edge === "top" ? 0 : node.scrollHeight, behavior: "instant" }), edge);
+          await assertSaveVisible(dialog);
+        }
+      } finally {
+        await body.evaluate((node, top) => node.scrollTo({ top, behavior: "instant" }), top);
+      }
     }
     async function openAssetLinkEditor(dialog) {
       const disclosure = dialog.locator("[data-asset-link-editor]");
@@ -130,7 +146,7 @@ try {
     }
     async function save(dialog, reason) {
       await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill(reason);
-      await assertReasonUncovered(dialog);
+      await assertFooterWhileScrolling(dialog);
       const response = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
       await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
       assert.equal((await response).status(), 200);
@@ -249,7 +265,7 @@ try {
     await page.screenshot({ path: evidence + "/group-plan-" + width + ".png", animations: "disabled" });
     await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => node.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: evidence + "/group-member-" + width + ".png", animations: "disabled" });
-    await assertReasonUncovered(group);
+    await assertFooterWhileScrolling(group);
     await page.screenshot({ path: evidence + "/group-footer-" + width + ".png", animations: "disabled" });
     const savedGroup = await save(group, "Tautkan empat fungsi sumber pada alat inventaris yang dipilih");
     assert.equal(savedGroup.data.assetId, "");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
@@ -32,6 +32,37 @@ const items = [
   schedule("j", "Referensi tanpa periode", "mass"),
 ];
 let errorAttempts = 0;
+const errors = [], completed = [];
+let server, browser, activePage, scenario = "startup", step = "prepare standalone build";
+
+function checkpoint(label) {
+  step = label;
+  writeFileSync(screenshotDir + "/progress.json", JSON.stringify({ scenario, step, url: activePage?.url(), completed, errors }, null, 2));
+  console.log(`[calendar: ${scenario}] ${step}`);
+}
+async function bounded(label, action, milliseconds) {
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out after ${milliseconds / 1000}s at ${scenario} / ${step}`)), milliseconds);
+    });
+    return await Promise.race([timeout, Promise.resolve().then(action)]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function check(name, action, milliseconds = 35000) {
+  scenario = name;
+  activePage = undefined;
+  checkpoint("start");
+  await bounded(name, async () => {
+    await action();
+    checkpoint("close browser context");
+    await activePage?.context().close();
+  }, milliseconds);
+  completed.push(name);
+  checkpoint("passed");
+}
 
 const mock = createServer((request, response) => {
   const url = new URL(request.url, apiURL);
@@ -69,119 +100,171 @@ const mock = createServer((request, response) => {
 });
 
 async function expectReady(page) {
+  checkpoint("wait for the annual register");
   await page.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
   for (const id of ["mrb-recalibration", "mrb-recalibration-lab"]) {
+    checkpoint("load chart " + id);
     const chart = page.locator('[data-chart="' + id + '"]');
     await chart.scrollIntoViewIfNeeded();
     await chart.locator("svg").first().waitFor();
-    await page.waitForFunction(chartID => ["pie", "column"].includes(document.querySelector('[data-chart="' + chartID + '"]')?.getAttribute("data-visual-type")), id);
+    await page.waitForFunction(chartID => ["pie", "column"].includes(document.querySelector('[data-chart="' + chartID + '"]')?.getAttribute("data-visual-type")), id, { timeout: 10000 });
   }
-  await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
+  checkpoint("settle fonts and return to page heading");
+  await page.waitForFunction(() => document.fonts.status === "loaded", undefined, { timeout: 5000 });
+  await bounded("Scroll calendar to page heading", () => page.evaluate(() => window.scrollTo(0, 0)), 5000);
 }
 
-let server, browser;
+async function capture(page, name) {
+  checkpoint("capture " + name);
+  await bounded("Screenshot " + name, () => page.screenshot({ path: `${screenshotDir}/${name}.png`, fullPage: true, timeout: 10000 }), 12000);
+}
+
+async function open(width, height, fixture = "production") {
+  checkpoint("open " + fixture + " fixture at " + width + "px");
+  const context = await browser.newContext({ viewport: { width, height }, locale: "id-ID", timezoneId: "Asia/Jakarta", isMobile: width < 500 });
+  await context.addCookies([{ name: "satusnsu_main_session", value: "ci-mrb-fixture", url: appURL },
+    { name: "calendar_case", value: fixture, url: appURL }]);
+  const page = activePage = await context.newPage();
+  page.on("pageerror", error => errors.push(`${page.url()}\n${error.stack || error.message}`));
+  await page.clock.setFixedTime(new Date("2026-11-10T03:00:00Z"));
+  await page.goto(appURL + "/scientific/recalibration?year=2026", { waitUntil: "domcontentloaded" });
+  if (fixture !== "error") await expectReady(page);
+  return page;
+}
+
+const records = page => page.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true }).locator('ul[aria-label^="Jadwal "] > li');
+
 try {
   mkdirSync(screenshotDir, { recursive: true });
+  checkpoint("prepare standalone build");
   cpSync(".next/static", ".next/standalone/.next/static", { recursive: true });
   if (existsSync("public")) cpSync("public", ".next/standalone/public", { recursive: true });
-  await new Promise((resolve, reject) => {
+  checkpoint("start fixture API");
+  await bounded("Start fixture API", () => new Promise((resolve, reject) => {
     mock.once("error", reject);
     mock.listen(8080, "127.0.0.1", resolve);
-  });
+  }), 5000);
+  checkpoint("start compiled portal");
   server = spawn(process.execPath, [".next/standalone/server.js"], {
     env: { ...process.env, PORT: "3400", HOSTNAME: "127.0.0.1", API_INTERNAL_URL: apiURL }, stdio: "inherit",
   });
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(appURL + "/login").then(response => response.ok).catch(() => false)) break;
-    if (i === 99 || server.exitCode !== null) throw new Error("The compiled portal did not start.");
-    await pause(200);
-  }
-  browser = await chromium.launch({ headless: true });
-  const errors = [];
-  async function open(width, height, fixture = "production") {
-    const context = await browser.newContext({ viewport: { width, height }, locale: "id-ID", timezoneId: "Asia/Jakarta", isMobile: width < 500 });
-    await context.addCookies([{ name: "satusnsu_main_session", value: "ci-mrb-fixture", url: appURL },
-      { name: "calendar_case", value: fixture, url: appURL }]);
-    const page = await context.newPage();
-    page.on("pageerror", error => errors.push(error.message));
-    await page.clock.setFixedTime(new Date("2026-11-10T03:00:00Z"));
-    await page.goto(appURL + "/scientific/recalibration?year=2026");
-    if (fixture !== "error") await expectReady(page);
-    return page;
-  }
-  const desktop = await open(1440, 1080);
-  await desktop.screenshot({ path: screenshotDir + "/desktop.png", fullPage: true });
-  const calendar = desktop.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true });
-  const records = page => page.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true }).locator('ul[aria-label^="Jadwal "] > li');
-  assert.equal(await calendar.getByRole("grid").count(), 0);
-  assert.equal(await records(desktop).count(), 11);
-  assert.equal(await calendar.getByRole("group", { name: "Tahun jadwal", exact: true }).getByRole("button").count(), 8);
-  await calendar.getByRole("button", { name: /Vacuum Gauge.*100 Torr/ }).click();
-  await desktop.getByRole("dialog").getByText("100 Torr", { exact: true }).waitFor();
-  await desktop.keyboard.press("Escape");
-  await desktop.getByRole("dialog").waitFor({ state: "hidden" });
-  await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("100 Torr"));
-  await calendar.getByRole("button", { name: /Molbloc-L.*4 baris alat/ }).click();
-  assert.equal(await desktop.getByRole("dialog").getByRole("listitem").count(), 4);
-  await desktop.keyboard.press("Escape");
-  // Closing the dialog restores focus on the next animation frame.
-  await desktop.getByRole("dialog").waitFor({ state: "hidden" });
-  await desktop.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-  await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("Molbloc-L"));
-  const nextYear = calendar.getByRole("button", { name: "2027, 5 jadwal", exact: true });
-  await nextYear.press("Enter");
-  await desktop.getByRole("heading", { name: "Jadwal 2027", exact: true }).waitFor();
-  assert.equal(await nextYear.getAttribute("aria-pressed"), "true");
-  assert.equal(await records(desktop).count(), 5);
-  await calendar.getByRole("button", { name: "2026, 11 jadwal", exact: true }).click();
-  await calendar.getByLabel("Cari alat", { exact: true }).fill("100 Torr");
-  await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 1);
-  await calendar.getByRole("button", { name: "Hapus filter", exact: true }).click();
-  await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 11);
-  await desktop.getByRole("combobox", { name: "Tahun riwayat" }).selectOption("2025");
-  await desktop.waitForURL(url => url.pathname === "/dashboard/mrb/scientific/recalibration" && url.searchParams.get("year") === "2025");
-  await calendar.waitFor();
-  await calendar.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
-  for (const chart of ["mrb-recalibration", "mrb-recalibration-lab"]) {
-    await desktop.locator('[data-chart="' + chart + '"]').getByRole("link", { name: /Lihat data/ }).click();
-    await desktop.waitForURL(new RegExp("[?&]chart=" + chart + "(&|$)"));
-    await calendar.waitFor({ state: "hidden" });
-    await desktop.goBack();
-    await calendar.waitFor();
-  }
-  const mobile = await open(390, 900);
-  await mobile.screenshot({ path: screenshotDir + "/mobile.png", fullPage: true });
-  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  assert.equal(await records(mobile).count(), 11);
-  await mobile.getByRole("button", { name: "2025, 14 jadwal", exact: true }).click();
-  await mobile.getByRole("heading", { name: "Jadwal 2025", exact: true }).waitFor();
-  assert.equal(await records(mobile).count(), 14);
-  const tablet = await open(768, 1080);
-  await tablet.screenshot({ path: screenshotDir + "/tablet.png", fullPage: true });
-  assert.ok(await tablet.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  const fine = await open(1440, 1080, "precision");
-  await fine.getByRole("button", { name: /Standar massa E0.*18 Nov 2026/ }).waitFor();
-  await fine.getByRole("button", { name: /Set sensor gaya.*November 2026/ }).waitFor();
-  await fine.getByRole("button", { name: /^Periode belum tercatat/ }).click();
-  await fine.getByRole("heading", { name: "Periode belum tercatat", exact: true }).waitFor();
-  assert.equal(await fine.getByText("Belum dijadwalkan", { exact: true }).count(), 0);
-  assert.equal(await records(fine).count(), 1);
-  await fine.getByRole("button", { name: /Referensi tanpa periode/ }).waitFor();
-  await fine.screenshot({ path: screenshotDir + "/unscheduled.png", fullPage: true });
-  const empty = await open(390, 900, "empty");
-  await empty.getByText("Belum ada jadwal tercatat untuk 2026.", { exact: true }).waitFor();
-  await empty.getByText("Jadwal akan tampil setelah rencana dicatat melalui register lab.", { exact: true }).waitFor();
-  assert.equal(await empty.getByText("Pilih tahun lain untuk melihat rencana yang sudah tercatat.", { exact: true }).count(), 0);
-  await empty.screenshot({ path: screenshotDir + "/empty.png", fullPage: true });
-  const failure = await open(390, 900, "error");
-  await failure.getByRole("alert").waitFor();
-  await failure.getByRole("button", { name: "Muat ulang", exact: true }).click();
-  await failure.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
-  assert.equal(await records(failure).count(), 11);
-  assert.deepEqual(errors, []);
+  await bounded("Start compiled portal", async () => {
+    while (server.exitCode === null && server.signalCode === null) {
+      if (await fetch(appURL + "/healthz", { signal: AbortSignal.timeout(1000) }).then(response => response.ok).catch(() => false)) return;
+      await pause(200);
+    }
+    throw new Error("The compiled portal exited before becoming ready.");
+  }, 25000);
+  checkpoint("launch Chromium");
+  browser = await chromium.launch({ headless: true, timeout: 15000 });
+  await bounded("Calendar browser suite", async () => {
+    await check("desktop register", async () => {
+      const desktop = await open(1440, 1080);
+      await capture(desktop, "desktop");
+      const calendar = desktop.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true });
+      assert.equal(await calendar.getByRole("grid").count(), 0);
+      assert.equal(await records(desktop).count(), 11);
+      assert.equal(await calendar.getByRole("group", { name: "Tahun jadwal", exact: true }).getByRole("button").count(), 8);
+      checkpoint("read single and grouped plans and verify keyboard focus restoration");
+      await calendar.getByRole("button", { name: /Vacuum Gauge.*100 Torr/ }).click();
+      await desktop.getByRole("dialog").getByText("100 Torr", { exact: true }).waitFor();
+      await desktop.keyboard.press("Escape");
+      await desktop.getByRole("dialog").waitFor({ state: "hidden" });
+      await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("100 Torr"));
+      await calendar.getByRole("button", { name: /Molbloc-L.*4 baris alat/ }).click();
+      assert.equal(await desktop.getByRole("dialog").getByRole("listitem").count(), 4);
+      await desktop.keyboard.press("Escape");
+      // Closing the dialog restores focus on the next animation frame.
+      await desktop.getByRole("dialog").waitFor({ state: "hidden" });
+      await bounded("Paint after closing grouped plan", () => desktop.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve))), 5000);
+      await desktop.waitForFunction(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.textContent?.includes("Molbloc-L"));
+      checkpoint("change schedule year and search exact source precision");
+      const nextYear = calendar.getByRole("button", { name: "2027, 5 jadwal", exact: true });
+      await nextYear.press("Enter");
+      await desktop.getByRole("heading", { name: "Jadwal 2027", exact: true }).waitFor();
+      assert.equal(await nextYear.getAttribute("aria-pressed"), "true");
+      assert.equal(await records(desktop).count(), 5);
+      await calendar.getByRole("button", { name: "2026, 11 jadwal", exact: true }).click();
+      await calendar.getByLabel("Cari alat", { exact: true }).fill("100 Torr");
+      await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 1);
+      await calendar.getByRole("button", { name: "Hapus filter", exact: true }).click();
+      await desktop.waitForFunction(() => document.querySelectorAll('ul[aria-label^="Jadwal "] > li').length === 11);
+      checkpoint("change analysis history year without changing the schedule");
+      await desktop.getByRole("combobox", { name: "Tahun riwayat" }).selectOption("2025");
+      await desktop.waitForURL(url => url.pathname === "/dashboard/mrb/scientific/recalibration" && url.searchParams.get("year") === "2025", { waitUntil: "domcontentloaded" });
+      await calendar.waitFor();
+      await calendar.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
+      for (const chart of ["mrb-recalibration", "mrb-recalibration-lab"]) {
+        checkpoint("open and return from " + chart + " source chart");
+        await desktop.locator('[data-chart="' + chart + '"]').getByRole("link", { name: /Lihat data/ }).click();
+        await desktop.waitForURL(new RegExp("[?&]chart=" + chart + "(&|$)"), { waitUntil: "domcontentloaded" });
+        await calendar.waitFor({ state: "hidden" });
+        await desktop.goBack({ waitUntil: "domcontentloaded" });
+        await calendar.waitFor();
+      }
+    }, 60000);
+    await check("mobile register", async () => {
+      const mobile = await open(390, 900);
+      await capture(mobile, "mobile");
+      assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      assert.equal(await records(mobile).count(), 11);
+      await mobile.getByRole("button", { name: "2025, 14 jadwal", exact: true }).click();
+      await mobile.getByRole("heading", { name: "Jadwal 2025", exact: true }).waitFor();
+      assert.equal(await records(mobile).count(), 14);
+    });
+    await check("tablet register", async () => {
+      const tablet = await open(768, 1080);
+      await capture(tablet, "tablet");
+      assert.ok(await tablet.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    });
+    await check("source precision", async () => {
+      const fine = await open(1440, 1080, "precision");
+      checkpoint("inspect exact, month-only, and absent schedule periods");
+      await fine.getByRole("button", { name: /Standar massa E0.*18 Nov 2026/ }).waitFor();
+      await fine.getByRole("button", { name: /Set sensor gaya.*November 2026/ }).waitFor();
+      await fine.getByRole("button", { name: /^Periode belum tercatat/ }).click();
+      await fine.getByRole("heading", { name: "Periode belum tercatat", exact: true }).waitFor();
+      assert.equal(await fine.getByText("Belum dijadwalkan", { exact: true }).count(), 0);
+      assert.equal(await records(fine).count(), 1);
+      await fine.getByRole("button", { name: /Referensi tanpa periode/ }).waitFor();
+      await capture(fine, "unscheduled");
+    });
+    await check("empty calendar", async () => {
+      const empty = await open(390, 900, "empty");
+      await empty.getByText("Belum ada jadwal tercatat untuk 2026.", { exact: true }).waitFor();
+      await empty.getByText("Jadwal akan tampil setelah rencana dicatat melalui register lab.", { exact: true }).waitFor();
+      assert.equal(await empty.getByText("Pilih tahun lain untuk melihat rencana yang sudah tercatat.", { exact: true }).count(), 0);
+      await capture(empty, "empty");
+    });
+    await check("error recovery", async () => {
+      const failure = await open(390, 900, "error");
+      await failure.getByRole("alert").waitFor();
+      checkpoint("retry the intentional first calendar API failure");
+      await failure.getByRole("button", { name: "Muat ulang", exact: true }).click();
+      await failure.getByRole("heading", { name: "Jadwal 2026", exact: true }).waitFor();
+      assert.equal(await records(failure).count(), 11);
+    });
+    scenario = "final-validation";
+    checkpoint("verify runtime errors and completed scenarios");
+    assert.deepEqual(errors, []);
+  }, 180000);
   console.log("Annual register, 70-slot fixture, source precision, keyboard, empty/error states and unchanged history links passed in the compiled Next.js application.");
+} catch (error) {
+  writeFileSync(screenshotDir + "/failure.json", JSON.stringify({ scenario, step, url: activePage?.url(), error: error.stack || String(error), completed, errors }, null, 2));
+  if (activePage && !activePage.isClosed()) {
+    await bounded("Failure screenshot", () => activePage.screenshot({ path: screenshotDir + "/failure.png", animations: "disabled", timeout: 4500 }), 5000)
+      .catch(cause => console.error(cause.message));
+  }
+  throw error;
 } finally {
-  await browser?.close();
   server?.kill();
   mock.close();
+  mock.closeAllConnections();
+  if (browser) {
+    if (!existsSync(screenshotDir + "/failure.json")) checkpoint("close Chromium");
+    await bounded("Browser cleanup", () => browser.close(), 5000).catch(cause => {
+      console.error(cause.message);
+      process.exit(1);
+    });
+  }
 }

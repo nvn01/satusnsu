@@ -149,39 +149,78 @@ async function capture(page, name, homeMarker) {
   writeFileSync(`${evidence}/${name}.png`, screenshot);
   checkpoint("captured " + name);
 }
-async function verifyMaintenanceFooter(dialog, saveLabel, reasonLabel) {
+async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
   checkpoint("check footer and reason geometry for " + saveLabel);
   const scrollArea = dialog.locator("[data-maintenance-scroll]");
-  const save = dialog.getByRole("button", { name: saveLabel, exact: true });
-  const reason = scrollArea.getByRole("textbox", { name: reasonLabel, exact: true });
+  const footer = dialog.locator("[data-maintenance-footer]");
+  const save = footer.getByRole("button", { name: saveLabel, exact: true });
+  const cancel = footer.getByRole("button", { name: "Batal", exact: true });
+  const reason = footer.getByRole("textbox", { name: reasonLabel, exact: true });
   await save.waitFor();
+  await cancel.waitFor();
   await reason.waitFor();
-  const bounds = () => save.evaluate(button => {
+  assert.equal(await reason.evaluate(input => input.required), true, reasonLabel + " is required");
+  const bounds = () => save.evaluate((button, label) => {
     const panel = button.closest("dialog");
-    const form = button.form;
+    const footer = button.closest("[data-maintenance-footer]");
+    const scroll = button.form.querySelector("[data-maintenance-scroll]");
+    const input = footer.querySelector('input[aria-label="' + label + '"]');
+    const rect = element => element.getBoundingClientRect().toJSON();
     return {
-      button: button.getBoundingClientRect().toJSON(),
-      dialog: panel.getBoundingClientRect().toJSON(),
-      footer: button.parentElement.getBoundingClientRect().toJSON(),
-      scroll: form.querySelector("[data-maintenance-scroll]").getBoundingClientRect().toJSON(),
-      viewport: { width: innerWidth, height: innerHeight },
+      dialog: rect(panel),
+      footer: rect(footer),
+      reason: rect(input),
+      controls: Array.from(footer.querySelectorAll("button"), action => ({ label: action.textContent.trim(), rect: rect(action) })),
+      scroll: rect(scroll),
+      footerOutsideScroll: !scroll.contains(footer),
+      viewport: { top: 0, left: 0, right: innerWidth, bottom: innerHeight },
     };
-  });
-  function fullSaveButton({ button, dialog: panel, viewport }) {
-    assert.ok(
-      button.top >= Math.max(0, panel.top) - 1 && button.left >= Math.max(0, panel.left) - 1
-      && button.bottom <= Math.min(viewport.height, panel.bottom) + 1 && button.right <= Math.min(viewport.width, panel.right) + 1,
-      `${saveLabel} is fully inside the dialog and viewport`,
-    );
+  }, reasonLabel);
+  const inside = (rect, area) => rect.width > 0 && rect.height > 0 &&
+    rect.top >= area.top - 1 && rect.left >= area.left - 1 && rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
+  async function checkScrollBounds(reducedViewport) {
+    const initialTop = await scrollArea.evaluate(body => body.scrollTop);
+    try {
+      for (const edge of ["top", "bottom"]) {
+        checkpoint(`check ${saveLabel} and reason with fields at ${edge}${reducedViewport ? " in reduced viewport 390×500" : ""}`);
+        await bounded("Maintenance footer geometry", async () => {
+          const scrolled = await scrollArea.evaluate((body, edge) => {
+            const bottom = body.scrollHeight - body.clientHeight;
+            body.scrollTo({ top: edge === "top" ? 0 : bottom, behavior: "instant" });
+            return { top: body.scrollTop, bottom };
+          }, edge);
+          if (reducedViewport) assert.ok(scrolled.bottom > 1, "The fields can scroll at viewport 390×500");
+          assert.ok(Math.abs(scrolled.top - (edge === "top" ? 0 : scrolled.bottom)) <= 1, "The fields reached " + edge);
+          const geometry = await bounds();
+          if (reducedViewport) assert.equal(geometry.viewport.bottom, 500);
+          assert.equal(geometry.footerOutsideScroll, true, "The footer is outside the scrollable fields");
+          assert.ok(geometry.scroll.bottom <= geometry.footer.top + 1, "The footer does not overlap the scrolling fields");
+          const { reason, controls, viewport } = geometry;
+          assert.deepEqual(controls.map(control => control.label), ["Batal", saveLabel]);
+          assert.ok([geometry.footer, geometry.dialog, viewport].every(area => inside(reason, area)),
+            `${reasonLabel} is fully inside the footer, dialog and viewport: ${JSON.stringify(geometry)}`);
+          for (const { label, rect } of controls) {
+            assert.ok([geometry.footer, geometry.dialog, viewport].every(area => inside(rect, area)),
+              `${label} is fully inside the footer, dialog and viewport: ${JSON.stringify(geometry)}`);
+            assert.ok(reason.bottom <= rect.top + 1 || (viewport.right > 700 && reason.right <= rect.left + 1),
+              `The reason input precedes ${label} without overlap`);
+          }
+        }, 5000);
+      }
+    } finally {
+      await bounded("Restore maintenance field scroll", () => scrollArea.evaluate((body, top) => body.scrollTo({ top, behavior: "instant" }), initialTop), 5000);
+    }
   }
-  await bounded("Initial footer geometry", async () => fullSaveButton(await bounds()), 5000);
-  checkpoint("reveal and measure the reason field for " + saveLabel);
-  await reason.scrollIntoViewIfNeeded();
-  const geometry = await bounded("Scrolled footer geometry", bounds, 5000);
-  const field = await bounded("Reason field geometry", () => reason.evaluate(input => input.getBoundingClientRect().toJSON()), 5000);
-  assert.ok(field.top >= geometry.scroll.top - 1 && field.bottom <= Math.min(geometry.scroll.bottom, geometry.footer.top) + 1,
-    `${reasonLabel} scrolls fully into view above the save footer`);
-  fullSaveButton(geometry);
+  await checkScrollBounds(false);
+  const viewport = page.viewportSize();
+  if (viewport?.width === 390) {
+    await page.setViewportSize({ width: 390, height: 500 });
+    try {
+      await checkScrollBounds(true);
+    } finally {
+      await page.setViewportSize(viewport);
+    }
+  }
 }
 async function settlePaint(page) {
   // The access marker confirms the branch rendered. Flush its paint and any
@@ -294,7 +333,7 @@ try {
     assert.equal(await source.locator("[data-completion-action]").count(), 0, "The source editor has no calibration completion action");
     assert.equal(await source.getByRole("button", { name: /Selesaikan.*catat kalibrasi/ }).count(), 0);
     await capture(page, "sistu-plan-source-" + width);
-    await verifyMaintenanceFooter(source, "Simpan versi", "Alasan pencatatan / koreksi");
+    await verifyMaintenanceFooter(page, source, "Simpan versi", "Alasan pencatatan / koreksi");
     await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
     await picker.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).waitFor();
     await source.getByRole("button", { name: "Tutup formulir" }).click();
@@ -310,7 +349,7 @@ try {
       .filter(control => control instanceof HTMLButtonElement && control.type === "submit")
       .map(button => button.textContent.trim())), ["Simpan proses"]);
     await capture(page, "sistu-plan-process-" + width);
-    await verifyMaintenanceFooter(process, "Simpan proses", "Alasan pembaruan proses");
+    await verifyMaintenanceFooter(page, process, "Simpan proses", "Alasan pembaruan proses");
     checkpoint("close process and return to filtered register");
     await process.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();

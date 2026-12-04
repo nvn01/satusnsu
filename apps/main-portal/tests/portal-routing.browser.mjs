@@ -301,8 +301,12 @@ async function switchTaskContext(page, button, role) {
   ]);
   checkpoint("verify selected task context " + role);
   assert.equal(response.status(), 200);
-  const selected = await bounded("Read selected task context", () => response.json(), 5000);
-  assert.equal(selected.role, role);
+  // Reload can abort the original fetch body after its Set-Cookie was applied.
+  // The context request shares browser cookies and verifies the active session.
+  const session = await page.context().request.get(app + "/api/auth/me", { timeout: 10000 });
+  assert.equal(session.status(), 200);
+  assert.equal((await session.json()).role, role);
+  await session.dispose();
 }
 
 try {

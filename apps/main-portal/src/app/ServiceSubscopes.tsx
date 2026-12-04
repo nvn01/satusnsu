@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useId, useTransition, type ReactNode } from "react";
 import type { OverviewSummary } from "../lib/sistu-overview";
 import { measurementOptions, scopeOptions } from "../lib/sistu-subscopes";

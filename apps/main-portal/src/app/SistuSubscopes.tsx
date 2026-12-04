@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { useState, type ReactNode } from "react";
 import { CalendarDays, ChartNoAxesColumn, Coins, Download, ListChecks, Table2 } from "lucide-react";
 import { coverageKindLabels, changeSubscopeFilter, elapsedDays, measurementOptions, monthlyServiceTotals, scopeOptions, scopeParameters, sistuScopeHref, type SubscopeOption, type SubscopeSummary } from "../lib/sistu-subscopes";
@@ -26,9 +26,9 @@ export function SubscopeFilters({ options, lab, pending = false, onChange, child
 // Shared navigation for the existing operational modules. The API applies the
 // selected stable codes; the browser never infers membership from a title.
 export function SubscopeContext({ lab }: { lab: string }) {
-  const params = useSearchParams(), router = useRouter();
+  const params = useSearchParams(), router = useRouter(), pathname = usePathname();
   const { data, error } = useSistuRequest<SubscopeSummary>("/api/sistu/subscopes?" + new URLSearchParams({ lab, year: "0" }));
-  function change(key: string, value: string) { const next = changeSubscopeFilter(params.toString(), key, value); router.replace(window.location.pathname + "?" + next, { scroll: false }); }
+  function change(key: string, value: string) { const next = changeSubscopeFilter(params.toString(), key, value); router.replace(pathname + "?" + next, { scroll: false }); }
   return <div className={styles.compactScope}>
     {error ? <p role="alert" className={styles.error}>{error}</p> : <SubscopeFilters options={data?.options || []} lab={lab} onChange={change} pending={!data} compact />}
     <Link className={layout.link} href={sistuScopeHref("overview", params, { lab, recap: "subscopes" })}>Rekap sublingkup →</Link>

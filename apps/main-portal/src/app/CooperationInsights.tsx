@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { cooperationStatus, cooperationTimeline, type CooperationCount, type CooperationSummary } from "../lib/cooperation";
 import { usePortalAccount } from "./PortalAccount";

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { useState } from "react";
 import { Download, FileText, Plus } from "lucide-react";
 import { documentFileType, documentVersionLabel } from "../lib/document-presentation";
@@ -16,6 +16,7 @@ import SistuDocumentSources from "./SistuDocumentSources";
 import SistuDocumentFolders from "./SistuDocumentFolders";
 import SistuEditor, { type SistuForm } from "./SistuEditor";
 import styles from "./sistu.module.css";
+import { equipmentDestinations } from "../lib/portal-routes";
 import SistuInfo from "./SistuInfo";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import SistuPersonnel from "./SistuPersonnel";
@@ -58,9 +59,9 @@ function History({ events }: { events: SistuEvent[] }) {
 }
 
 export default function SistuWorkspace({ module = "overview" }: { module?: string }) {
-  return module === "overview" ? <SistuOverview /> : <SistuWorkspaceBody module={module} />;
+  return module === "overview" ? <SistuOverview /> : <SistuWorkspaceBody module={["recalibration", "maintenance", "insitu"].includes(module) ? "equipment" : module} equipmentModule={module} />;
 }
-function SistuWorkspaceBody({ module }: { module: string }) {
+function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equipmentModule: string }) {
   const { user } = usePortalAccount();
   const params = useSearchParams();
   const router = useRouter();
@@ -79,7 +80,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) }), refresh * 2 + Number(sourceView));
   const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
   const selectedDocument = module === "documents" ? params.get("document") || "" : "";
-  const showRecord = Boolean(selectedAsset || selectedDocument || module === "quality" && params.get("work") || module === "equipment" && params.get("work") || module === "personnel" && params.get("person") || module === "capabilities" && params.get("record"));
+  const showRecord = Boolean(selectedAsset || selectedDocument || module === "quality" && params.get("work") || module === "equipment" && (params.get("work") || params.get("plan") || params.get("record")) || module === "personnel" && params.get("person") || module === "capabilities" && (params.get("record") || params.get("cmc")));
   const labQuery = "?" + new URLSearchParams({ lab });
   const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) + labQuery : null, refresh);
   const documentDetail = useSistuRequest<DocumentDetail>(selectedDocument ? "/api/sistu/documents/" + encodeURIComponent(selectedDocument) + labQuery : null, refresh);
@@ -93,7 +94,7 @@ function SistuWorkspaceBody({ module }: { module: string }) {
   const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
   function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }
   const fields = [...new Set([...(catalog.data?.assets.flatMap(a => a.fields) ?? []), ...(catalog.data?.documents.flatMap(d => d.fields) ?? [])])].sort();
-  const base = "/sistu/" + module;
+  const base = pathname.startsWith("/sistu/") ? pathname : "/sistu/" + module;
   function navigate(patch: Record<string, string>, target = base) {
     const next = new URLSearchParams(params.toString());
     Object.entries(patch).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
@@ -119,14 +120,14 @@ function SistuWorkspaceBody({ module }: { module: string }) {
     finally { setDownloading(false); }
   }
   return <section className={styles.page} aria-label="Ruang kerja Sistu">
-    <WorkspaceHeading title={module === "equipment" && params.get("view") === "insitu" ? "Alat keluar & kembali" : sistuModules.find(item => item.slug === module)?.label || "Ruang kerja Sistu"}
+    <WorkspaceHeading title={module === "equipment" ? equipmentDestinations.find(item => item.module === equipmentModule)?.title || (params.get("view") === "insitu" ? "Alat keluar & kembali" : "Inventaris alat") : sistuModules.find(item => item.slug === module)?.label || "Ruang kerja Sistu"}
       context={selectedLab ? `Sistu · ${selectedLab.name}` : "Sistu · Ruang kerja laboratorium"}
       description={!["equipment", "documents"].includes(module) ? moduleDescriptions[module] : undefined}
       tools={<>
         {catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => {
           setForm(null);
           const next = changeSubscopeFilter(params.toString(), "lab", e.target.value);
-          for (const key of ["kind", "due", "state"]) next.delete(key);
+          for (const key of ["due", "state"]) next.delete(key);
           router.replace(base + "?" + next, { scroll: false });
         }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
         {selectedLab && !showRecord && !sourceView && !folderView && !maintenanceView && <SubscopeContext lab={selectedLab.id} />}
@@ -137,11 +138,10 @@ function SistuWorkspaceBody({ module }: { module: string }) {
       {module === "environment" && selectedLab && <SistuEnvironment key={lab} lab={selectedLab} documents={catalog.data.documents} assets={catalog.data.assets} />}
       {module === "capabilities" && selectedLab && <SistuCapabilities key={lab} lab={selectedLab} />}
       {module === "quality" && selectedLab && <SistuWorks key={lab} lab={selectedLab} />}
-      {module === "equipment" && <nav className={styles.workTabs} aria-label="Bagian Peralatan"><Link aria-current={!["insitu", "maintenance"].includes(params.get("view") || "") ? "page" : undefined} href={destination("equipment", { view: "" })}>Inventaris</Link><Link aria-current={params.get("view") === "insitu" ? "page" : undefined} href={destination("equipment", { view: "insitu" })}>Alat keluar &amp; kembali</Link><Link aria-current={params.get("view") === "maintenance" ? "page" : undefined} href={destination("equipment", { view: "maintenance", asset: "" })}>Pemeliharaan &amp; Rekal</Link></nav>}
-      {module === "equipment" && params.get("view") === "maintenance" && selectedLab?.canEdit && <SistuMaintenance key={selectedLab.id} lab={selectedLab.id} calendarEnabled={selectedLab.directorate === "SNSU_MRB"} assetLinksEnabled={selectedLab.code === "SNSU-MASSA"} />}
+      {module === "equipment" && params.get("view") === "maintenance" && selectedLab?.canEdit && <SistuMaintenance key={[selectedLab.id, params.get("kind"), params.get("plan"), params.get("record")].join(":")} lab={selectedLab.id} catalogAssets={catalog.data.assets} calendarEnabled={selectedLab.directorate === "SNSU_MRB"} assetLinksEnabled={selectedLab.code === "SNSU-MASSA"} />}
       {module === "equipment" && params.get("view") === "insitu" && selectedLab && <SistuWorks key={lab} lab={selectedLab} insitu />}
       {module === "equipment" && !["insitu", "maintenance"].includes(params.get("view") || "") && (selectedAsset ? <>{assetDetail.error ? <p className={styles.error} role="alert">{assetDetail.error}</p> : !assetDetail.data ? <p role="status">Memuat rincian alat…</p> : <EquipmentDetail detail={assetDetail.data} assetLinksEnabled={selectedLab?.code === "SNSU-MASSA"} initialTab={params.get("tab") || ""} back={destination("equipment", Object.fromEntries([...params].filter(([key]) => !["asset", "tab", "lab"].includes(key))))} documentHref={id => destination("documents", { document: id })} planHref={id => recalibrationPlanHref(assetDetail.data!.item.laboratoryId, id, params)} onEdit={() => setForm({ type: "asset", asset: assetDetail.data!.item })} onCalibration={() => setForm({ type: "calibration", asset: assetDetail.data!.item })} onDocument={() => setForm({ type: "document", assetId: assetDetail.data!.item.id })} onLink={() => setForm({ type: "link", asset: assetDetail.data!.item, linked: assetDetail.data!.documents.map(d => d.id) })} />}</> : <>
-        <WorkspaceRegister title="Inventaris alat" count={total} countLabel="alat" compactActions
+        <WorkspaceRegister hideTitle title="Inventaris alat" count={total} countLabel="alat" compactActions
           description="Kondisi tercatat dan jadwal kalibrasi per alat."
           actions={<><button className={styles.button} disabled={downloading} aria-label={downloading ? "Menyiapkan Excel" : "Unduh Excel"} title="Unduh Excel" onClick={() => download("assets")}><Download size={16} aria-hidden="true" /><span className={styles.compactActionLabel}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</span><span className={styles.mobileActionLabel} aria-hidden="true">Excel</span></button>{canEdit && <button className={styles.primary} aria-label="Tambah alat" title="Tambah alat" onClick={() => setForm({ type: "asset" })}><Plus size={17} aria-hidden="true" /><span className={styles.compactActionLabel}>Tambah alat</span><span className={styles.mobileActionLabel} aria-hidden="true">Tambah</span></button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />}>
@@ -227,7 +227,9 @@ function Filters({ filter, fields, equipment = false, onChange }: { filter: Sist
 function EquipmentDetail({ detail, assetLinksEnabled, initialTab, back, documentHref, planHref, onEdit, onCalibration, onDocument, onLink }: { detail: AssetDetail; assetLinksEnabled: boolean; initialTab: string; back: string; documentHref: (id: string) => string; planHref: (id: string) => string; onEdit: () => void; onCalibration: () => void; onDocument: () => void; onLink: () => void }) {
   const a = detail.item;
   const relatedPlans = [...new Map((detail.relatedPlans || []).map(plan => [plan.id, plan])).values()];
-  const [tab, setTab] = useState(initialTab === "calibration" ? "calibration" : "identity");
+  const router = useRouter(), pathname = usePathname(), params = useSearchParams();
+  const tab = ["identity", "calibration", "documents", "label"].includes(initialTab) ? initialTab : "identity";
+  function setTab(value: string) { const next = new URLSearchParams(params); if (value === "identity") next.delete("tab"); else next.set("tab", value); router.replace(pathname + "?" + next, { scroll: false }); }
   const assetTabs = [["identity", "Identitas"], ["calibration", "Kalibrasi"], ["documents", "Dokumen"], ["label", "Label"]];
   function moveTab(key: string, current: number) { const next = key === "Home" ? 0 : key === "End" ? assetTabs.length - 1 : key === "ArrowRight" ? (current + 1) % assetTabs.length : key === "ArrowLeft" ? (current + assetTabs.length - 1) % assetTabs.length : -1; if (next < 0) return false; setTab(assetTabs[next][0]); document.getElementById("asset-tab-" + assetTabs[next][0])?.focus(); return true; }
   function printLabel() { document.body.classList.add("sistu-print-label"); window.print(); document.body.classList.remove("sistu-print-label"); }

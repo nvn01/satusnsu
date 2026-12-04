@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { ClipboardPen, Upload } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
@@ -20,24 +20,41 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
   const params = useSearchParams(), router = useRouter();
   const [filterPending, startFilterTransition] = useTransition();
   const [refresh, setRefresh] = useState(0), [form, setForm] = useState<"entry" | "import" | "state" | null>(params.get("new") === "1" ? "entry" : null), [notice, setNotice] = useState("");
-  const [view, setView] = useState<"chart" | "values">("chart");
+  const view = params.get("display") === "values" ? "values" : "chart";
+  const requestedSeries = params.get("series") || "";
+  const validSeries = !requestedSeries || /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestedSeries);
+  const explicitDetail = useSistuRequest<EnvironmentDetail>(requestedSeries && validSeries ? "/api/sistu/environment/" + requestedSeries + "?" + new URLSearchParams({ lab: lab.id }) : null, refresh);
   const catalog = useSistuRequest<{ items: EnvironmentSeries[] }>("/api/sistu/environment?" + new URLSearchParams({ lab: lab.id, ...scopeParameters(params) }), refresh);
   const items = catalog.data?.items ?? [];
   const room = params.get("room") || "", state = params.get("state") || "", month = params.get("month") || "";
   const years = [...new Set(items.map(item => item.year))].sort((a, b) => b - a);
   const available = items.filter(item => state ? item.state === state : item.state !== "ARCHIVED");
   const newest = available.reduce((year, item) => Math.max(year, item.year), 0);
-  const year = params.get("year") || String(newest || years[0] || new Date().getFullYear());
+  const year = params.get("year") || String(newest || years[0] || explicitDetail.data?.item.year || new Date().getFullYear());
   const inYear = available.filter(item => item.year === Number(year));
-  const parameter = params.get("parameter") || (inYear.some(item => item.parameter === "TEMPERATURE") ? "TEMPERATURE" : inYear[0]?.parameter || "TEMPERATURE");
+  const parameter = params.get("parameter") || (inYear.some(item => item.parameter === "TEMPERATURE") ? "TEMPERATURE" : inYear[0]?.parameter || explicitDetail.data?.item.parameter || "TEMPERATURE");
   const series = items.filter(s => s.year === Number(year) && s.parameter === parameter && (!room || s.room === room) && (state ? s.state === state : s.state !== "ARCHIVED") && (!month || s.month === Number(month)));
-  const selected = items.find(s => s.id === params.get("series")) ?? series[0];
-  const outsideFilters = Boolean(selected && !series.some(item => item.id === selected.id));
-  const detail = useSistuRequest<EnvironmentDetail>(selected ? "/api/sistu/environment/" + selected.id + "?" + new URLSearchParams({ lab: lab.id }) : null, refresh);
-  function navigate(patch: Record<string, string>) { const next = new URLSearchParams(params); Object.entries(patch).forEach(([k, v]) => v ? next.set(k, v) : next.delete(k)); startFilterTransition(() => router.replace("/sistu/environment?" + next, { scroll: false })); }
+  const implicitDetail = useSistuRequest<EnvironmentDetail>(!requestedSeries && series[0] ? "/api/sistu/environment/" + series[0].id + "?" + new URLSearchParams({ lab: lab.id }) : null, refresh);
+  const detail = requestedSeries ? explicitDetail : implicitDetail;
+  const explicitItem = explicitDetail.data?.item;
+  const selected = requestedSeries ? explicitItem && explicitItem.id.toLowerCase() === requestedSeries.toLowerCase() && explicitItem.laboratoryId === lab.id ? explicitItem : undefined : series[0];
+  const selectedNotListed = Boolean(selected && !series.some(item => item.id === selected.id));
+  const outsideFilters = Boolean(catalog.data && selectedNotListed);
+  const loadingSelection = requestedSeries ? !selected : !catalog.data;
+  function destination(patch: Record<string, string>) {
+    const next = new URLSearchParams(params);
+    Object.entries(patch).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
+    return "/sistu/environment?" + next;
+  }
+  function navigate(patch: Record<string, string>) { startFilterTransition(() => router.replace(destination(patch), { scroll: false })); }
+  function display(value: "chart" | "values") { router.push(destination({ display: value === "values" ? "values" : "" }), { scroll: false }); }
   function filter(key: string, value: string) { navigate({ [key]: value, series: "" }); }
   function open(s: EnvironmentSeries) { navigate({ series: s.id }); }
   async function download() { if (!selected) return; try { await sistuDownload("/api/sistu/environment/" + selected.id + "/export", "lingkungan-sistu.xlsx"); setNotice("Unduhan seluruh pengamatan seri telah dimulai."); } catch (cause) { setNotice(cause instanceof Error ? cause.message : "Unduhan gagal."); } }
+  if (requestedSeries && (!validSeries || explicitDetail.error || explicitDetail.data && !selected)) return <section>
+    <p role="alert" className={styles.error}>{!validSeries ? "Tautan seri pengamatan tidak valid." : explicitDetail.error ? "Rincian seri tidak dapat dibuka: " + explicitDetail.error : "Seri pengamatan tidak tersedia dalam laboratorium ini."}</p>
+    <Link className={styles.back} href={destination({ series: "", new: "" })}>Kembali ke daftar pengamatan</Link>
+  </section>;
   return <>
     <WorkspaceRegister title="Seri pengamatan" count={catalog.data ? series.length : undefined}
       description="Pilih ruang dan parameter, lalu buka grafik atau tabel nilai dari rekaman."
@@ -52,20 +69,21 @@ export default function SistuEnvironment({ lab, documents, assets }: { lab: Sist
         </SistuFilterDetails>
       </div>}>
     {notice && <p role="status" className={styles.notice}>{notice}</p>}
+    {requestedSeries && selected && catalog.error && <p role="alert" className={styles.error}>Daftar seri belum dapat dimuat: {catalog.error}</p>}
     <div className={styles.environmentContent}>
-    {catalog.error || detail.error ? <p role="alert" className={styles.error}>{catalog.error || detail.error}</p> : !catalog.data ? <p role="status">Memuat pemantauan lingkungan…</p> : !selected ? <p className={styles.empty}>Belum ada pengamatan terstruktur pada filter ini. Laporan asli tersedia di Dokumen.</p> : <>
+    {(!requestedSeries && catalog.error) || detail.error ? <p role="alert" className={styles.error}>{catalog.error || detail.error}</p> : loadingSelection ? <p role="status">Memuat pemantauan lingkungan…</p> : !selected ? <p className={styles.empty}>Belum ada pengamatan terstruktur pada filter ini. Laporan asli tersedia di Dokumen.</p> : <>
       <section className={styles.environmentChart} aria-label="Grafik pengamatan">
         <div className={styles.environmentPlotHead}>
           <label className={styles.seriesPicker}>Seri pada grafik<select value={selected.id} disabled={filterPending} onChange={event => navigate({ series: event.target.value })}>
-            {(outsideFilters ? [selected, ...series] : series).map(item => <option key={item.id} value={item.id}>{monthLabels[item.month]} {item.year} · {item.room}{item.sensor ? " · " + item.sensor : ""}</option>)}
+            {(selectedNotListed && selected ? [selected, ...series] : series).map(item => <option key={item.id} value={item.id}>{monthLabels[item.month]} {item.year} · {item.room}{item.sensor ? " · " + item.sensor : ""}</option>)}
           </select></label>
         </div>
         <p className={styles.seriesMeta}>{parameterLabels[selected.parameter]} ({selected.unit}) · {selected.sensor || "Sensor belum dicantumkan"} <span className={styles.tag} data-state={selected.state}>{stateLabels[selected.state]}</span>{outsideFilters && <span>Seri dari tautan · di luar filter daftar</span>}</p>
         {!detail.data ? <p role="status">Memuat grafik pengamatan…</p> : <>
         <div className={styles.statLine}><div><strong>{selected.valid}</strong><span>nilai numerik</span></div><div><strong>{selected.count - selected.valid}</strong><span>nilai kosong</span></div><div><strong>{selected.lower !== null || selected.upper !== null ? selected.outside : "—"}</strong><span>di luar batas sumber</span></div></div>
         <div className={styles.seriesViews} role="group" aria-label="Tampilan pengamatan">
-          <button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")}>Grafik</button>
-          <button type="button" aria-pressed={view === "values"} onClick={() => setView("values")}>Tabel nilai</button>
+          <button type="button" aria-pressed={view === "chart"} onClick={() => display("chart")}>Grafik</button>
+          <button type="button" aria-pressed={view === "values"} onClick={() => display("values")}>Tabel nilai</button>
         </div>
         {view === "chart" ? <EnvironmentPlot series={detail.data.item} points={detail.data.points} /> : <>
           <div className={styles.observationValues} tabIndex={0} role="region" aria-label="Nilai pengamatan">

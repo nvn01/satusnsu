@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
+import Link from "./PortalRouting";
 import { ArrowLeft } from "lucide-react";
 import { type AnalysisPage } from "../lib/analysis-pages";
 import { directorPeriodQuery, directorResponseYears, directorYearOptions, directorYearRequests } from "../lib/director-period";

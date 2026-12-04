@@ -82,6 +82,19 @@ try {
     const page = await context.newPage(); failurePage = page; failureWidth = width; page.on("pageerror", error => errors.push(error.message));
     const path = id => origin + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id });
     const action = dialog => dialog.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true });
+    async function viewPlan(id) {
+      await page.goto(path(id));
+      await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + id && !url.searchParams.has("lab") && !url.searchParams.has("plan"));
+      await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
+      await page.getByRole("heading", { level: 2, name: plans.find(plan => plan.id === id).data.name, exact: true }).waitFor();
+      assert.equal(await page.getByRole("dialog").count(), 0, "Direct navigation opens read-first details, including completed plans");
+    }
+    async function editPlan(id) {
+      await viewPlan(id);
+      await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
+      await editor.waitFor(); return editor;
+    }
     async function captureEntry(dialog, name) {
       await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).focus();
       await dialog.evaluate(node => { node.scrollTop = 0; });
@@ -94,24 +107,28 @@ try {
       assert.equal(await dialog.evaluate(node => node.scrollTop), 0, "Entry captures include the modal heading and first instructions");
       await page.screenshot({ path: evidence + "/" + name + "-" + width + ".png", animations: "disabled" });
     }
-    await page.goto(path(singlePlanId));
-    let editor = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
-    await editor.waitFor(); assert.equal(await action(editor).isDisabled(), true);
-    await page.goto(path(groupPlanId)); editor = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
-    await action(editor).waitFor(); assert.equal(await action(editor).isEnabled(), true);
+    await viewPlan(singlePlanId);
+    assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).count(), 0, "An ineligible plan cannot start completion from details");
+    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
+    let editor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
+    await editor.waitFor(); assert.equal(await action(editor).count(), 0, "Source correction has no alternate completion entry");
+    editor = await editPlan(groupPlanId);
+    assert.equal(await action(editor).count(), 0, "Eligible plans are completed from read details, not the source editor");
     await editor.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Alasan saja bukan perubahan rencana");
+    assert.equal(await action(editor).count(), 0);
     await editor.getByRole("textbox", { name: "Catatan", exact: true }).fill("Draf perubahan belum disimpan");
-    assert.equal(await action(editor).isDisabled(), true);
-    await editor.getByText("Simpan perubahan rencana terlebih dahulu sebelum menyelesaikan dan mencatat kalibrasi.", { exact: true }).waitFor();
+    assert.equal(await page.locator("[data-completion-form]").count(), 0, "Unsaved source edits cannot open a calibration form behind the modal");
     assert.equal(writes.length, startWrites, "Opening and reviewing cannot auto-save plans or actual calibrations");
+    await editor.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    assert.deepEqual(plans[1].data, before, "Closing an unsaved source correction preserves the persisted plan");
+    assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).isEnabled(), true);
 
     async function prepare(capture = false) {
-      await page.goto(path(groupPlanId));
-      editor = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true });
-      await action(editor).click();
+      await viewPlan(groupPlanId);
+      await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Selesaikan dan catat kalibrasi", exact: true });
       await dialog.locator('[data-completion-form]').waitFor();
-      assert.equal(await page.locator("dialog[open]").count(), 1, "Completion replaces the editor dialog");
+      assert.equal(await page.locator("dialog[open]").count(), 1, "Explicit completion opens exactly one dialog from read-first details");
       assert.equal(await dialog.locator("[data-completion-record]").count(), 4, "Only one default row per asset; no automatic function expansion");
       if (capture) await captureEntry(dialog, "completion-entry");
       const first = dialog.locator('[data-completion-asset="' + assets[0].id + '"]');
@@ -145,8 +162,15 @@ try {
     await page.screenshot({ path: evidence + "/completion-second-function-" + width + ".png", animations: "disabled" });
     const stale = page.waitForResponse(response => response.url().endsWith("/complete")); await action(dialog).click(); assert.equal((await stale).status(), 409);
     await dialog.getByRole("alert").filter({ hasText: /Revisi alat berubah/ }).waitFor(); assert.equal(actuals.length, 0);
+    const refreshedPlan = page.waitForResponse(response => response.request().method() === "GET" && new URL(response.url()).pathname.endsWith("/api/sistu/maintenance/" + groupPlanId));
     await dialog.getByRole("button", { name: "Muat ulang rincian rencana", exact: true }).click();
-    await page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true }).waitFor();
+    assert.equal((await refreshedPlan).status(), 200);
+    const reloadedForm = page.locator("[data-completion-form]");
+    await reloadedForm.waitFor();
+    await page.waitForFunction(() => document.querySelectorAll("[data-completion-record]").length === 4);
+    assert.equal(await reloadedForm.locator("[data-completion-record]").count(), 4, "Conflict reload requires a fresh review of one default row per asset");
+    assert.equal(await reloadedForm.getByRole("checkbox", { name: /Saya telah memeriksa alat/ }).isChecked(), false);
+    assert.equal(actuals.length, 0, "Reloading a stale plan cannot create actual calibrations");
     dialog = await prepare();
     const lost = page.waitForResponse(response => response.url().endsWith("/complete"));
     await action(dialog).evaluate(node => { node.click(); node.click(); });
@@ -164,8 +188,12 @@ try {
     assert.ok(await receipt.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     assert.deepEqual(plans[1].data, before, "Completion does not alter stage, costs, calendar/source dates or old source metadata");
     await receipt.getByRole("button", { name: "Tutup", exact: true }).click();
-    await page.goto(path(groupPlanId)); await receipt.waitFor(); assert.equal(await page.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).count(), 0);
+    await viewPlan(groupPlanId);
+    assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Bukti penyelesaian", exact: true }).click();
+    await receipt.waitFor(); assert.equal(await page.getByRole("button", { name: "Selesaikan dan catat kalibrasi", exact: true }).count(), 0);
     await receipt.getByRole("link", { name: "Lihat catatan alat →", exact: true }).first().click();
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + assets[0].id + "/calibration" && !url.searchParams.has("asset") && !url.searchParams.has("lab"));
     await page.getByRole("tabpanel", { name: "Kalibrasi", exact: true }).getByText("CI-SERT-0-0", { exact: false }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await context.close();

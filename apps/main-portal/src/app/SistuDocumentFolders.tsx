@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useEffect, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { documentSourceRead, sourceStatusLabels, type SourceCatalogue, type SourceFile } from "../lib/sistu-document-sources";

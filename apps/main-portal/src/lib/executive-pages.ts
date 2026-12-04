@@ -1,4 +1,4 @@
-import { analysisPages, mrbLaboratories, quarterlyCertificates, customerComposition, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages";
+import { analysisPages, mrbLaboratories, quarterlyCertificates, customerComposition, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages.ts";
 
 export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation" | "admin" | "akip" | "up";
 export type Directorate = "" | "mrb" | "tk";
@@ -47,6 +47,9 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
     { section: "sistu", slug: "overview", label: "Ringkasan Sistu", charts: [] },
     { section: "sistu", slug: "personnel", label: "Personel", charts: [] },
     { section: "sistu", slug: "equipment", label: "Peralatan", charts: [] },
+    { section: "sistu", slug: "recalibration", label: "Rekalibrasi", charts: [] },
+    { section: "sistu", slug: "maintenance", label: "Pemeliharaan", charts: [] },
+    { section: "sistu", slug: "insitu", label: "Alat keluar & kembali", charts: [] },
     { section: "sistu", slug: "environment", label: "Lingkungan", charts: [] },
     { section: "sistu", slug: "capabilities", label: "Kapabilitas & Metode", charts: [] },
     { section: "sistu", slug: "quality", label: "Tindakan Mutu", charts: [] },

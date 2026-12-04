@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { akipDisplayValue, akipHref, akipMonths, akipQuery, akipReadonlyAccess, akipScopeLabel, akipSections, type AkipAccessResponse, type AkipFilters, type AkipKind, type AkipSection, type AkipSummary } from "../lib/akip";

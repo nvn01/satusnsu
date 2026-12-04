@@ -1,12 +1,13 @@
 type UIEvent = "page_view" | "frontend_error" | "export_requested";
+import { portalObservationPage } from "./portal-routes.ts";
 const recent = new Map<string, number>();
 
 // Only route names and fixed codes leave the browser. No form content, query,
 // exception message, stack, document name or user identity is collected here.
 export function reportUI(event: UIEvent, code = "", requestId = "") {
   if (typeof window === "undefined") return;
-  const page = window.location.pathname;
-  if (!(page === "/" || page === "/admin-data" || page === "/cooperation" || /^\/(scientific|qms|services|financial|cooperation|sistu|admin-data)\/[a-z][a-z-]{0,47}$/.test(page))) return;
+  const page = portalObservationPage(window.location.pathname);
+  if (!page) return;
   const key = `${event}:${page}:${code}:${requestId}`;
   const now = Date.now();
   if (event === "frontend_error" && now - (recent.get(key) || 0) < 30000) return;

@@ -98,31 +98,96 @@ try {
   browser = await chromium.launch({ headless: true });
   for (const width of [1440, 390]) {
     reset();
-    const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "id-ID", isMobile: width < 500 });
+    const context = await browser.newContext({ viewport: { width, height: width < 500 ? 844 : 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-workflow-fixture", url: appURL }]);
     const page = await context.newPage(); page.on("pageerror", error => errors.push(error.message));
-    async function openPlan(id) {
+    async function openPlan(id, intent = "process") {
       await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id }));
-      const dialog = page.getByRole("dialog", { name: "Rincian dan koreksi rekaman", exact: true }); await dialog.waitFor(); return dialog;
+      await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + id && !url.searchParams.has("lab") && !url.searchParams.has("plan"));
+      await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
+      const action = page.getByRole("button", { name: intent === "process" ? "Perbarui proses" : "Edit rencana", exact: true });
+      await action.waitFor();
+      assert.equal(await page.getByRole("dialog").count(), 0, "A direct plan link opens read-first details");
+      await action.click();
+      const dialog = page.getByRole("dialog", { name: intent === "process" ? "Perbarui proses rekalibrasi" : "Edit rencana rekalibrasi", exact: true });
+      await dialog.waitFor();
+      assert.equal(await dialog.locator('[data-editor-intent="' + intent + '"]').count(), 1);
+      assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Actual calibration completion starts only from the read-first plan details");
+      if (intent === "process") {
+        assert.equal(await dialog.getByLabel("Nama pada sumber jadwal", { exact: true }).count(), 0);
+        assert.equal(await dialog.locator("[data-maintenance-asset-picker], [data-asset-link-editor], [data-historical-plan-fields]").count(), 0, "Daily process updates omit source correction controls");
+      } else assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source correction preserves the process without rendering its editor");
+      await page.evaluate(() => document.fonts.ready);
+      await assertSaveVisible(dialog);
+      return dialog;
+    }
+    async function assertSaveVisible(dialog) {
+      const geometry = await dialog.evaluate(node => {
+        const form = node.querySelector("[data-editor-intent]");
+        const body = form?.querySelector("[data-maintenance-scroll]");
+        const footer = form?.querySelector("[data-maintenance-footer]");
+        const reason = footer?.querySelector('input[aria-label^="Alasan "]');
+        const controls = [...(form?.querySelectorAll("button") || [])].filter(button => /^(Batal|Simpan (versi|proses))$/.test(button.textContent.trim()));
+        const rect = element => element.getBoundingClientRect().toJSON();
+        return {
+          dialog: rect(node),
+          viewport: { top: 0, left: 0, right: innerWidth, bottom: innerHeight },
+          scroll: body && rect(body),
+          footer: footer && rect(footer),
+          footerOutsideScroll: !!body && !!footer && !body.contains(footer),
+          reason: reason && { rect: rect(reason), required: reason.required },
+          buttons: controls.map(button => ({ name: button.textContent.trim(), inFooter: !!footer?.contains(button), rect: rect(button) })),
+        };
+      });
+      assert.equal(geometry.footerOutsideScroll, true, "The maintenance footer stays outside the dedicated scroll body");
+      assert.ok(geometry.scroll.bottom <= geometry.footer.top + 1, "The footer does not overlap the scrolling fields");
+      assert.equal(geometry.buttons.length, 2, "Both cancel and save actions remain available");
+      assert.equal(geometry.reason?.required, true, "The reason is required and stays in the footer");
+      const inside = (rect, area) => rect.width > 0 && rect.height > 0 &&
+        rect.top >= area.top - 1 && rect.left >= area.left - 1 && rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
+      const fullyVisible = rect => [geometry.dialog, geometry.footer, geometry.viewport].every(area => inside(rect, area));
+      assert.ok(fullyVisible(geometry.reason.rect), "The reason input is fully visible: " + JSON.stringify(geometry));
+      for (const button of geometry.buttons) {
+        assert.ok(button.inFooter && fullyVisible(button.rect), button.name + " is fully inside the footer, dialog and viewport: " + JSON.stringify(geometry));
+        assert.ok(geometry.reason.rect.bottom <= button.rect.top + 1 || (geometry.viewport.right > 700 && geometry.reason.rect.right <= button.rect.left + 1),
+          "The reason input precedes without overlapping " + button.name);
+      }
+    }
+    async function assertFooterWhileScrolling(dialog) {
+      const body = dialog.locator("[data-maintenance-scroll]");
+      const top = await body.evaluate(node => node.scrollTop);
+      try {
+        for (const edge of ["top", "bottom"]) {
+          await body.evaluate((node, edge) => node.scrollTo({ top: edge === "top" ? 0 : node.scrollHeight, behavior: "instant" }), edge);
+          await assertSaveVisible(dialog);
+        }
+      } finally {
+        await body.evaluate((node, top) => node.scrollTo({ top, behavior: "instant" }), top);
+      }
     }
     async function viewport(name, dialog, anchor) {
       await page.evaluate(() => document.fonts.ready);
-      if (anchor) await anchor.evaluate(node => node.scrollIntoView({ block: "start" }));
-      else await dialog.evaluate(node => { node.scrollTop = 0; });
+      if (anchor) await anchor.evaluate(node => { if (!node.closest("[data-editor-intent]") || node.closest("[data-maintenance-scroll]")) node.scrollIntoView({ block: "start" }); });
+      else await dialog.evaluate(node => { (node.querySelector("[data-maintenance-scroll]") || node).scrollTop = 0; });
       assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), name + " does not overflow the dialog");
+      if (await dialog.locator("[data-editor-intent]").count()) await assertSaveVisible(dialog);
       await page.screenshot({ path: evidenceDir + "/" + name + "-" + width + ".png", animations: "disabled" });
     }
     async function save(dialog, reason) {
-      await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill(reason);
+      await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill(reason);
+      await assertFooterWhileScrolling(dialog);
       const waiting = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
-      await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click(); assert.equal((await waiting).status(), 200);
+      await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click(); assert.equal((await waiting).status(), 200);
       await dialog.waitFor({ state: "hidden" }); return mutations.at(-1);
     }
     // No workflow materialization merely by opening/saving a historical plan.
-    let dialog = await openPlan(singlePlanId);
-    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "UNKNOWN");
+    let dialog = await openPlan(singlePlanId, "source");
     assert.equal(await dialog.locator("[data-historical-plan-fields]").getAttribute("open"), null);
+    assert.notEqual(await dialog.locator("[data-asset-link-editor]").getAttribute("open"), null, "A source plan without a linked inventory asset exposes its unresolved link task");
     await viewport("historical-unknown", dialog);
+    await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    dialog = await openPlan(singlePlanId);
+    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "UNKNOWN");
     // An unused, blank attachment draft imposes no file/title/date requirement on a plan.
     const proofSummary = dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ });
     await proofSummary.click();
@@ -131,9 +196,9 @@ try {
     const draftYear = dialog.getByRole("spinbutton", { name: "Tahun", exact: true });
     await draftYear.fill("1800");
     await proofSummary.click();
-    await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Validasi draf bukti tertutup");
+    await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Validasi draf bukti tertutup");
     const beforeDraftInvalid = mutations.length;
-    await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
+    await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
     assert.equal(mutations.length, beforeDraftInvalid);
     assert.equal(await draftYear.evaluate(node => node.closest("details").open && document.activeElement === node), true);
     await draftYear.fill("");
@@ -154,14 +219,17 @@ try {
       else await stage.selectOption(workflowStages[index]);
       await dialog.locator('summary').filter({ hasText: /^Tanggal dan pengiriman$/ }).click();
       const dateInput = dialog.getByLabel(workflowLabels[index] + " · tanggal", { exact: true });
+      assert.equal(await dateInput.evaluate(node => node.closest("details") === null), true, "The selected stage date is available directly beside its stage");
       if (index === 0) {
-        await dateInput.fill("1800-01-01");
+        const historicalDate = dialog.getByLabel(workflowLabels[1] + " · tanggal", { exact: true });
+        await historicalDate.fill("1800-01-01");
         await dialog.locator('summary').filter({ hasText: /^Tanggal dan pengiriman$/ }).click();
-        await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Validasi tanggal tahap tertutup");
+        await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Validasi tanggal tahap tertutup");
         const beforeInvalid = mutations.length;
-        await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
+        await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
         assert.equal(mutations.length, beforeInvalid);
-        assert.equal(await dateInput.evaluate(node => node.closest("details").open && document.activeElement === node), true);
+        assert.equal(await historicalDate.evaluate(node => node.closest("details").open && document.activeElement === node), true);
+        await historicalDate.fill("");
       }
       await dateInput.fill("2026-11-" + String(index + 1).padStart(2, "0"));
       if (index === 2) await dialog.getByLabel("Forwarder pengiriman keluar", { exact: true }).fill("Forwarder keluar tercatat");
@@ -186,6 +254,14 @@ try {
     await viewport("history-planning", historyPanel, planningRevision);
     await historyPanel.getByRole("button", { name: "Tutup rincian", exact: true }).click();
     assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RECEIVED_LAB");
+    await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    dialog = await openPlan(groupPlanId, "source");
+    await dialog.locator('summary').filter({ hasText: /^Status dan biaya pada sumber lama$/ }).click();
+    assert.equal(await dialog.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).inputValue(), "100,958,000");
+    assert.equal(await dialog.getByRole("combobox", { name: "Jenis biaya pada sumber lama", exact: true }).inputValue(), "UNKNOWN");
+    assert.equal(await dialog.getByRole("combobox", { name: "Status pada sumber lama", exact: true }).inputValue(), "REPORTED");
+    await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    dialog = await openPlan(groupPlanId);
     await dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah$/ }).click();
     const fillMoney = (name, value) => dialog.getByRole("textbox", { name, exact: true }).fill(value);
     await fillMoney("Estimasi biaya rekalibrasi", "99,999,999"); await fillMoney("Biaya pada penawaran", "88,888,888");
@@ -195,11 +271,6 @@ try {
     assert.match(await dialog.locator('[data-external-total="actual"]').innerText(), /5\.250\.000/);
     assert.match(await dialog.locator('[data-external-total="shipping"]').innerText(), /250\.000/);
     await viewport("process-costs", dialog, dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah$/ }));
-    await dialog.locator('summary').filter({ hasText: /^Status dan biaya pada sumber lama$/ }).click();
-    assert.equal(await dialog.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).inputValue(), "100,958,000");
-    assert.equal(await dialog.getByRole("combobox", { name: "Jenis biaya pada sumber lama", exact: true }).inputValue(), "UNKNOWN");
-    assert.equal(await dialog.getByRole("combobox", { name: "Status pada sumber lama", exact: true }).inputValue(), "REPORTED");
-    await dialog.locator('summary').filter({ hasText: /^Status dan biaya pada sumber lama$/ }).click();
     await dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }).click();
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "penawaran-asli.pdf", mimeType: "application/pdf", buffer: quoteFile });
@@ -212,7 +283,7 @@ try {
       const focus = await dialog.evaluate(node => {
         const active = document.activeElement;
         return { focus: { tag: active?.tagName, text: active?.textContent?.slice(0, 300), label: active?.getAttribute("aria-label") },
-          dialogScrollTop: node.scrollTop, proofDraftCount: node.querySelectorAll('fieldset legend').length,
+          scrollBodyTop: node.querySelector("[data-maintenance-scroll]")?.scrollTop, proofDraftCount: node.querySelectorAll('fieldset legend').length,
           addButtons: Array.from(node.querySelectorAll("button")).filter(button => button.textContent === "Tambah bukti").map(button => ({ disabled: button.disabled, connected: button.isConnected, expanded: button.getAttribute("aria-expanded"), focused: active === button })) };
       });
       writeFileSync(evidenceDir + "/proof-focus-failure-" + width + ".json", JSON.stringify(focus, null, 2));
@@ -246,17 +317,18 @@ try {
     assert.equal(await dialog.locator("form form").count(), 0);
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await viewport("proof-list", dialog, dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }));
-    await viewport("process-footer", dialog, dialog.getByRole("button", { name: "Simpan versi", exact: true }));
+    await viewport("process-footer", dialog, dialog.getByRole("button", { name: "Simpan proses", exact: true }));
     // A pending plan save cannot start a document upload or change the submitted process.
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
     await dialog.getByRole("combobox", { name: "Sumber bukti", exact: true }).selectOption("upload");
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "unused-during-save.pdf", mimeType: "application/pdf", buffer: quoteFile });
-    await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Rincian biaya dan tiga versi bukti diperiksa");
+    await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Rincian biaya dan tiga versi bukti diperiksa");
+    await assertFooterWhileScrolling(dialog);
     const saveStarted = new Promise(resolve => { signalPlanSave = resolve; });
     const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
     const uploadsBeforePlanSave = uploads.length;
     holdNextPlanSave = true;
-    await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
+    await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
     await Promise.race([saveStarted, pause(10000).then(() => { throw new Error("The delayed plan PUT did not start."); })]);
     await page.waitForFunction(() => document.querySelector('[data-external-calibration-stage] select')?.matches(":disabled"));
     assert.equal(await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).isDisabled(), true);
@@ -292,6 +364,7 @@ try {
     await historyPanel.getByRole("button", { name: "Tutup rincian", exact: true }).click();
     await save(dialog, "Tinjau tautan bukti lama tanpa mengganti versi");
     await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: inventoryAssets[0].id, tab: "calibration" }));
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + inventoryAssets[0].id + "/calibration" && !url.searchParams.has("lab") && !url.searchParams.has("asset") && !url.searchParams.has("tab"));
     await page.getByRole("tabpanel", { name: "Kalibrasi", exact: true }).getByText("Belum diketahui", { exact: true }).waitFor();
     for (const type of ["UNKNOWN", "INTERNAL", "EXTERNAL"]) {
       await page.getByRole("button", { name: "Catat kalibrasi", exact: true }).click();

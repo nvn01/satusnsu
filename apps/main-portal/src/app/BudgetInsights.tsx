@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "./PortalRouting";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { apiFetch } from "../lib/portal-api";
 import { budgetDetailHref, budgetFocus, budgetMoney, budgetOutputFocus, budgetPercent, budgetRoUsageEstimate, budgetVisibleYears, type BudgetReview, type BudgetOutputs } from "../lib/budget-insights";

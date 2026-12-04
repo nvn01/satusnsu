@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useId, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useSistuRequest } from "../lib/use-sistu";
@@ -47,7 +47,6 @@ export default function SistuCalibrationOverview({ lab }: { lab: string }) {
   return <section className={styles.section} aria-labelledby={id + "-title"} data-calibration-overview>
     <div className={styles.heading}><div><h2 id={id + "-title"}>Kalibrasi & rekalibrasi</h2>
       <p>{data ? `${number(data.assets.active)} alat aktif dalam inventaris · diperiksa per ${sistuDate(data.asOf)}` : "Jadwal alat dan perkembangan proses eksternal."}</p></div>
-      <Link href={destination({ view: "maintenance", kind: "RECALIBRATION_PLAN" })}>Buka rencana <ArrowRight size={15} aria-hidden="true" /></Link>
     </div>
     {error ? <div role="alert" className={base.error}><p>{error}</p><button type="button" className={base.button} onClick={() => setRefresh(value => value + 1)}>Coba lagi</button></div> : !data ? <p role="status">Memuat ringkasan rekalibrasi…</p> : <>
       <div className={styles.grid}>

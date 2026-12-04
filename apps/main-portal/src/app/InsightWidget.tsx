@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter } from "./PortalRouting";
 import { ArrowRight, Table2 } from "lucide-react";
 import DashboardChartPreview from "./DashboardChartPreview";
 import { startPortalNavigation } from "./NavigationFeedback";

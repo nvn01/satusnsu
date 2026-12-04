@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useRef, useState } from "react";
 import { useSistuRequest } from "../lib/use-sistu";
 import { parameterLabels, parameterUnits, sistuDate, type SistuCatalog } from "../lib/sistu";

@@ -3,8 +3,8 @@
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, ShieldCheck, Thermometer, Users, Wrench, X } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { usePathname, useSearchParams, usePortalRoute } from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
 import { navigationForProfile, pagesForProfile, profileLabel } from "../lib/executive-pages";
@@ -19,9 +19,14 @@ import { akipNavigationHref, type AkipSection } from "../lib/akip";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial" | "reports" | "equipment";
 const labNavigation = [
+  { title: "Peralatan", links: [
+    { path: "equipment", label: "Inventaris alat", icon: Wrench },
+    { path: "recalibration", label: "Rekalibrasi", icon: ClipboardCheck },
+    { path: "insitu", label: "Alat keluar & kembali", icon: FolderOpen },
+    { path: "maintenance", label: "Pemeliharaan", icon: Wrench },
+  ] },
   { title: "Rekaman lab", links: [
     { path: "documents", label: "Dokumen & bukti", icon: FolderOpen },
-    { path: "equipment", label: "Peralatan", icon: Wrench },
     { path: "environment", label: "Pengamatan ruangan", icon: Thermometer },
     { path: "personnel", label: "Personel", icon: Users },
   ] },
@@ -56,6 +61,7 @@ function Icon({ name }: { name: IconName }) {
 
 export default function PortalShell({ children, title = "Dashboard Kinerja SNSU MRB", subtitle = "Rekap capaian, layanan, dan kegiatan laboratorium.", section }: { children: React.ReactNode; title?: string; subtitle?: string; section?: string }) {
   const pathname = usePathname();
+  const route = usePortalRoute();
   const searchParams = useSearchParams();
   const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
   const [navScrolling, setNavScrolling] = useState(false);
@@ -176,7 +182,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const akipContext = section === "akip";
   const labHome = pathname === "/" || pathname === "/sistu/overview";
   const labRecap = searchParams.has("recap") || searchParams.get("view") === "recap";
-  const labSection = labHome ? labRecap ? "Rekap lab" : "Ruang kerja lab" : labNavigation.flatMap(group => group.links).find(item => pathname === "/sistu/" + item.path)?.label || title;
+  const labSection = route?.label || (labHome ? labRecap ? "Rekap lab" : "Ruang kerja lab" : labNavigation.flatMap(group => group.links).find(item => pathname === "/sistu/" + item.path)?.label || title);
   const sistuOperations = profile === "lab" && (labHome || section === "sistu" && Boolean(currentPage));
   const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
   return <div data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
@@ -185,7 +191,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
       <div className="brand-block"><Link href="/" className="brand-home" title="Buka halaman utama" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>{profile === "lab" ? "Sistem mutu laboratorium" : "Data & Kinerja"}</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}><X size={20} aria-hidden="true" /></button></div>
       <nav className="main-nav" aria-label="Navigasi utama" data-scrolling={navScrolling} onScroll={() => { setNavScrolling(true); clearTimeout(scrollTimeout.current); scrollTimeout.current = setTimeout(() => setNavScrolling(false), 900); }}><p className="nav-label">{profile === "lab" ? "Sistu · Laboratorium" : "Menu utama · " + label}</p>
         {profile === "lab" ? <Link href={sistuScopeHref("overview", searchParams, { lab: labContext, year: "", subscope: "", measurement: "" })} className={`nav-parent${labHome && !labRecap ? " active" : ""}`} aria-current={labHome && !labRecap ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>Ruang kerja lab</span></Link> :
-        profile !== "cooperation" && profile !== "admin" && profile !== "akip" && profile !== "up" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link> : null}
+        profile !== "cooperation" && profile !== "admin" && profile !== "akip" && profile !== "up" && profile !== "service" ? <Link href="/" className={`nav-parent${pathname === "/" ? " active" : ""}`} aria-current={pathname === "/" ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name="dashboard" /></span><span>Dashboard</span></Link> : null}
         {navigationGroups.map(group => {
           if (profile === "akip" && group.section === "akip") return <div key="akip" className="nav-group">{analysisPages.filter(item => item.section === "akip").map(item => {
             const NavIcon = item.slug === "overview" ? LayoutDashboard : item.slug === "indicators" ? ClipboardCheck : item.slug === "ro" ? ListChecks : item.slug === "evidence" ? FolderOpen : FileSpreadsheet;

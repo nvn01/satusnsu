@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter } from "./PortalRouting";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
 import { cmcDate, cmcSourceLink } from "../lib/cmc-tracking";
 import { feedbackAPIQuery, feedbackLabels, feedbackQuery, validateFeedbackDraft, type FeedbackData, type FeedbackEvent, type FeedbackInitial, type FeedbackItem } from "../lib/feedback-followup";
+import { serviceLaboratoryField } from "../lib/service-subscopes";
 import type { Directorate } from "../lib/executive-pages";
 import { usePortalAccount } from "./PortalAccount";
 import styles from "./feedback-followup.module.css";
@@ -80,39 +81,50 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
   const [search, setSearch] = useState(initial.q ?? "");
-  const [showList, setShowList] = useState(user?.profile === "service" || initial.explore === "register" || !!initial.status || !!initial.q);
   const [editing, setEditing] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [navigating, startNavigation] = useTransition();
   const selected = initial.feedback ?? "";
-  const query = feedbackQuery(initial, scope);
-  const apiQuery = feedbackAPIQuery(query).toString();
+  const showList = user?.profile === "service" || initial.explore === "register" || !!initial.status || !!initial.q;
+  const pic = user?.profile === "lab";
+  const workspaceLab = pic ? user.laboratories?.find(lab => lab.id === initial.lab) : undefined;
+  const workspaceField = workspaceLab && serviceLaboratoryField(workspaceLab.code);
+  const scopeUnavailable = pic && !workspaceField;
+  const apiQuery = feedbackAPIQuery(feedbackQuery({ ...initial, lab: workspaceField || initial.lab }, scope)).toString();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (detail && !editing) heading.current?.focus(); }, [detail, editing]);
   useEffect(() => {
+    if (scopeUnavailable) return;
     const abort = new AbortController();
     apiFetch(`/api/feedback-followup?${apiQuery}`, { credentials: "same-origin", cache: "no-store", signal: abort.signal }).then(async response => {
       const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Masukan belum dapat dimuat."); if (!abort.signal.aborted) { setData(body); setError(""); }
     }).catch(cause => { if (!abort.signal.aborted && cause.name !== "AbortError") setError(cause.message); });
     return () => abort.abort();
-  }, [apiQuery, refresh]);
+  }, [apiQuery, refresh, scopeUnavailable]);
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || scopeUnavailable) return;
     const abort = new AbortController();
-    const access = scope ? `?directorate=${scope}` : "";
-    apiFetch(`/api/feedback-followup/${selected}${access}`, { credentials: "same-origin", cache: "no-store", signal: abort.signal }).then(async response => {
-      const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rincian belum dapat dimuat."); if (!abort.signal.aborted) { setDetail(body); setDetailError(""); heading.current?.focus(); }
+    const access = new URLSearchParams();
+    if (scope) access.set("directorate", scope);
+    if (workspaceField) access.set("field", workspaceField);
+    apiFetch(`/api/feedback-followup/${selected}${access.size ? "?" + access : ""}`, { credentials: "same-origin", cache: "no-store", signal: abort.signal }).then(async response => {
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "Rincian belum dapat dimuat.");
+      // The detail API checks all lab grants. This workspace has one selected laboratory.
+      if (workspaceField && (body.item?.key !== selected || body.item.field !== workspaceField)) throw new Error("Masukan tidak tersedia dalam laboratorium ini.");
+      if (!abort.signal.aborted) { setDetail(body); setDetailError(""); heading.current?.focus(); }
     }).catch(cause => { if (!abort.signal.aborted && cause.name !== "AbortError") setDetailError(cause.message); });
     return () => abort.abort();
-  }, [selected, scope, refresh]);
-  function navigate(changes: Record<string, string>) {
+  }, [selected, scope, refresh, scopeUnavailable, workspaceField]);
+  function navigate(changes: Record<string, string>, push = false) {
     if (navigating) return;
-    startNavigation(() => router.replace(`/services/feedback-followup?${feedbackQuery(initial, scope, changes)}`, { scroll: false }));
+    startNavigation(() => { const href = `/services/feedback-followup?${feedbackQuery(initial, scope, changes)}`; if (push) router.push(href, { scroll: false }); else router.replace(href, { scroll: false }); });
   }
   function openStatus(status: string) { navigate({ status, p: "1", feedback: "", explore: "register" }); }
   async function download() {
+    if (scopeUnavailable) return;
     setDownloading(true); setError("");
     try {
       const response = await apiFetch(`/api/feedback-followup/export?${apiQuery}`, { credentials: "same-origin", cache: "no-store" });
@@ -122,6 +134,7 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
     finally { setDownloading(false); }
   }
   const service = user?.profile === "service";
+  if (scopeUnavailable) return <p className={styles.error} role="alert">Cakupan survei SPARTA untuk laboratorium ini belum tersedia.</p>;
   const tracked = data ? data.cohortTotal - (data.statuses.find(s => s.code === "UNTRACKED")?.count ?? 0) : 0;
   const max = Math.max(1, ...(data?.statuses.map(s => s.count) ?? []));
   return <section className={styles.page} aria-label="Tindak lanjut masukan layanan" aria-busy={navigating}>
@@ -129,7 +142,7 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
     {!selected && <div className={styles.filters}>
       {user?.profile === "deputy" && !unifiedYear && <label>Direktorat<select disabled={navigating} value={scope} onChange={e => navigate({ directorate: e.target.value, lab: "", p: "1" })}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}
       {user?.profile !== "mrb" && !unifiedYear && <label>Tahun survei<select disabled={navigating} value={initial.year || "2026"} onChange={e => navigate({ year: e.target.value, p: "1" })}><option value="0">Semua tahun</option>{[...new Set(["2026", ...(data?.years ?? [])])].map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
-      <label>Laboratorium<select disabled={navigating} value={initial.lab} onChange={e => navigate({ lab: e.target.value, p: "1" })}><option value="">Semua dalam akses akun</option>{data?.laboratories.map(l => <option key={l.id} value={l.field}>{l.name}</option>)}</select></label>
+      {workspaceLab ? <p className={styles.note}>{workspaceLab.name}</p> : <label>Laboratorium<select disabled={navigating} value={initial.lab} onChange={e => navigate({ lab: e.target.value, p: "1" })}><option value="">Semua dalam akses akun</option>{data?.laboratories.map(l => <option key={l.id} value={l.field}>{l.name}</option>)}</select></label>}
       <p className={styles.note}>{scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : user?.profile === "lab" ? "Cakupan sesuai keanggotaan lab" : "SNSU MRB dan TK"} · sumber survei SPARTA</p>
     </div>}
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p>}
@@ -140,10 +153,10 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
         <div className={styles.statement}><h3>{number(tracked)} dari {number(data.cohortTotal)} masukan memiliki catatan tindak lanjut</h3><p>“Belum ada catatan” berarti riwayat penanganannya belum dicatat di portal. Ini tidak membuktikan bahwa pelanggan belum ditanggapi.</p></div>
         <div className={styles.plots}>
           <section><h3>Perkembangan yang tercatat</h3><p className={styles.note}>Jumlah masukan · klik status untuk membuka daftarnya</p><div className={styles.statusPlot}>{data.statuses.map(s => <button type="button" key={s.code} disabled={navigating} className={styles.barRow} onClick={() => openStatus(s.code)} aria-label={`${s.label}: ${s.count} masukan`}><span>{s.label}</span><span className={styles.track} aria-hidden="true"><i className={s.code === "UNTRACKED" ? styles.unknown : s.code === "DONE" ? styles.done : undefined} style={{ width: `${s.count / max * 100}%` }} /></span><strong>{number(s.count)}</strong></button>)}</div></section>
-          <section><h3>Catatan menurut laboratorium</h3><p className={styles.note}>Masukan dengan catatan / seluruh masukan dalam filter</p><div className={styles.labPlot}>{data.laboratories.filter(l => !initial.lab || l.field === initial.lab).map(l => <button type="button" key={l.id} disabled={navigating} className={styles.labRow} onClick={() => navigate({ lab: l.field, p: "1", status: "", explore: "register" })}><span>{l.name}</span><strong>{number(l.tracked)} / {number(l.count)}</strong></button>)}</div><p className={styles.note}>Tanggapan berbeda dari penyelesaian tindakan. Masukan yang tidak memerlukan tindakan dicatat beserta alasannya.</p></section>
+          <section><h3>Catatan menurut laboratorium</h3><p className={styles.note}>Masukan dengan catatan / seluruh masukan dalam filter</p><div className={styles.labPlot}>{data.laboratories.filter(l => workspaceLab ? l.id === workspaceLab.id : !initial.lab || l.field === initial.lab).map(l => <button type="button" key={l.id} disabled={navigating} className={styles.labRow} onClick={() => navigate({ lab: workspaceLab?.id || l.field, p: "1", status: "", explore: "register" })}><span>{l.name}</span><strong>{number(l.tracked)} / {number(l.count)}</strong></button>)}</div><p className={styles.note}>Tanggapan berbeda dari penyelesaian tindakan. Masukan yang tidak memerlukan tindakan dicatat beserta alasannya.</p></section>
         </div>
       </>}
-      <div className={styles.listHeading}><h3>{service ? "Daftar kerja Tim Layanan" : "Telusuri masukan dan riwayatnya"}</h3><div className={styles.actions}>{!showList && <button type="button" disabled={navigating} onClick={() => setShowList(true)}>Buka daftar masukan ({number(data.total)})</button>}<button type="button" onClick={download} disabled={downloading || navigating}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</button></div></div>
+      <div className={styles.listHeading}><h3>{service ? "Daftar kerja Tim Layanan" : "Telusuri masukan dan riwayatnya"}</h3><div className={styles.actions}>{!showList && <button type="button" disabled={navigating} onClick={() => navigate({ explore: "register" }, true)}>Buka daftar masukan ({number(data.total)})</button>}<button type="button" onClick={download} disabled={downloading || navigating}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</button></div></div>
       {service && <p className={styles.note}>“Belum ada catatan” berarti riwayat penanganan belum dicatat di portal, bukan bukti belum ditanggapi. Buka masukan untuk mencatat telaah, tanggapan, atau tindakan.</p>}
       {showList && <>
         <form className={styles.filters} onSubmit={e => { e.preventDefault(); navigate({ q: search.trim(), p: "1", explore: "register" }); }}><label>Status catatan<select disabled={navigating} value={initial.status ?? ""} onChange={e => openStatus(e.target.value)}><option value="">Semua status</option>{data.statuses.map(s => <option key={s.code} value={s.code}>{s.label}</option>)}</select></label><label className={styles.search}>Cari masukan, order atau PIC<input disabled={navigating} type="search" maxLength={200} value={search} onChange={e => setSearch(e.target.value)} /></label><button disabled={navigating} type="submit">Cari</button>{(initial.q || initial.status) && <button type="button" disabled={navigating} onClick={() => navigate({ q: "", status: "", p: "1", explore: "register" })}>Hapus pencarian dan status</button>}</form>

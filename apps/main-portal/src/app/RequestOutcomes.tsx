@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { Directorate } from "../lib/executive-pages";
 import { REQUEST_OUTCOME_CHART, type RequestOutcomeContext } from "../lib/request-outcomes";

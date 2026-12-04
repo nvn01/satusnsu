@@ -205,6 +205,8 @@ try {
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(appURL + path);
+    const featurePath = new URL(path, appURL).pathname;
+    assert.equal(new URL(page.url()).pathname, `/dashboard/${profile}${featurePath}`);
     await page.waitForFunction(name => document.querySelector('[aria-label="' + CSS.escape(name) + '"]')?.disabled === false, scopeControl);
     return page;
   }
@@ -524,7 +526,7 @@ try {
     assert.equal(await operations.getByRole("heading", { name: "Catatan ekspor kegiatan", exact: true }).count(), 0);
     assert.equal(await operations.locator('[data-chart^="operations-massa-"]').count(), 6);
     await source.getByText("Tautan membuka tahun yang sama untuk seluruh sublingkup, pengukuran, dan jenis pelanggan.", { exact: true }).waitFor();
-    for (const [name, path] of [["Backlog Massa", "/services/backlog-rate"], ["TAT Massa", "/services/turnaround-time"]]) {
+    for (const [name, path] of [["Backlog Massa", "/dashboard/mrb/services/backlog-rate"], ["TAT Massa", "/dashboard/mrb/services/turnaround-time"]]) {
       const href = new URL(await source.getByRole("link", { name, exact: true }).getAttribute("href"), appURL);
       assert.equal(href.pathname, path);
       assert.deepEqual(Object.fromEntries(href.searchParams), { year: "2026", lab: "massa" });
@@ -539,7 +541,7 @@ try {
     await operations.getByRole("link",{name:/Ringkasan Operasional layanan/}).click();
     await operations.waitForURL(url=>!url.searchParams.has("chart") && url.searchParams.get("measurement")==="torsi");
     await source.getByRole("link", { name: "TAT Massa", exact: true }).click();
-    await operations.waitForURL(url => url.pathname === "/services/turnaround-time" && url.searchParams.get("year") === "2026" && url.searchParams.get("lab") === "massa" && !url.searchParams.has("subscope") && !url.searchParams.has("measurement"));
+    await operations.waitForURL(url => url.pathname === "/dashboard/mrb/services/turnaround-time" && url.searchParams.get("year") === "2026" && url.searchParams.get("lab") === "massa" && !url.searchParams.has("subscope") && !url.searchParams.has("measurement"));
     await expectEvents(operations, 4);
     assert.equal(await operations.getByRole("complementary", { name: "Sumber data Operasional Massa", exact: true }).count(), 0);
     const allOperations = await open(width,"mrb","/services/operations?year=2026&lab=massa");
@@ -600,6 +602,7 @@ try {
   await failed.addCookies([{ name: "satusnsu_main_session", value: "ci-fixture", url: appURL }]);
   const failure = await failed.newPage();
   await failure.goto(appURL + "/services/turnaround-time?lab=massa&year=2026&subscope=gaya-torsi");
+  assert.equal(new URL(failure.url()).pathname, "/dashboard/mrb/services/turnaround-time");
   await failure.getByRole("alert").filter({ hasText: "Pilihan sublingkup belum dapat dimuat" }).waitFor();
   assert.equal(await control(failure, "Sublingkup layanan").isDisabled(), true);
   await failure.screenshot({ path: evidence + "/metadata-error-mobile.png", fullPage: true, animations: "disabled" });

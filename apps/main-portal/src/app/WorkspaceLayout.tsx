@@ -17,7 +17,7 @@ export function WorkspaceHeading({ title, context, description, tools }: {
   </header>;
 }
 
-export function WorkspaceRegister({ title, count, countLabel, description, actions, filters, children, compactActions = false }: {
+export function WorkspaceRegister({ title, count, countLabel, description, actions, filters, children, compactActions = false, hideTitle = false }: {
   title: string;
   count?: number;
   countLabel?: string;
@@ -26,10 +26,11 @@ export function WorkspaceRegister({ title, count, countLabel, description, actio
   filters?: ReactNode;
   children: ReactNode;
   compactActions?: boolean;
+  hideTitle?: boolean;
 }) {
-  return <section className={styles.register} aria-label={title} data-compact-actions={compactActions || undefined}>
+  return <section className={styles.register} aria-label={title} data-compact-actions={compactActions || undefined} data-page-heading={hideTitle || undefined}>
     <div className={styles.registerHeading}>
-      <div className={styles.identity}>
+      <div className={hideTitle ? styles.visuallyHidden : styles.identity}>
         <h2>{title}{count != null && <span className={styles.count}>{count.toLocaleString("id-ID")}{countLabel && <span className={styles.countLabel}>{countLabel}</span>}</span>}</h2>
         {description && <p className={styles.description}>{description}</p>}
       </div>

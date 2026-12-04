@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { useState } from "react";
 import { ArrowRight, FolderOpen, Plus } from "lucide-react";
 import { akipDate, akipHref, akipQuery, akipReviewState, akipScopeLabel, type AkipAccess, type AkipFilters, type AkipKind, type AkipRecord, type AkipWorkbench } from "../lib/akip";

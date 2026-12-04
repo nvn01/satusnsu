@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import styles from "./login.module.css";
+import { safeReturnPath } from "../../lib/portal-routes";
 
 const photos = ["/snsu-building.jpg", "/bsn-building.png", "/snsu-office.jpg"];
 
@@ -32,7 +33,7 @@ export default function LoginPage() {
         const body = await response.json().catch(() => null);
         throw new Error(body?.error ?? "Username atau kata sandi tidak cocok.");
       }
-      window.location.replace("/");
+      window.location.replace(safeReturnPath(new URLSearchParams(window.location.search).get("next")) || "/");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tidak dapat masuk. Coba lagi.");
       setBusy(false);

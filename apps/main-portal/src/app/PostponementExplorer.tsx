@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "./PortalRouting";
 import { RotateCcw, X } from "lucide-react";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { directorAnalysisSource } from "../lib/director-period";

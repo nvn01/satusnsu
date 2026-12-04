@@ -47,6 +47,7 @@ export function changeSubscopeFilter(params: URLSearchParams | string, key: stri
   if (value) next.set(key, value); else next.delete(key);
   if (key === "lab" || key === "directorate") next.delete("subscope");
   if (key === "lab" || key === "directorate" || key === "subscope") next.delete("measurement");
+  if (key === "lab" || key === "directorate") for (const k of ["cmc", "source", "folder", "room", "new"]) next.delete(k);
   for (const k of ["asset", "document", "person", "record", "version", "series", "work", "plan", "p", "q", "field", "space"]) next.delete(k);
   return next;
 }

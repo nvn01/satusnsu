@@ -90,6 +90,10 @@ const laboratoryCodes: Record<string, string> = {
   "waktu&frekuensi": "SNSU-WAKTU-FREKUENSI", suhu: "SNSU-SUHU", metkim: "SNSU-KIMIA",
 };
 
+export function serviceLaboratoryField(code: string) {
+  return Object.keys(laboratoryCodes).find(field => laboratoryCodes[field] === code);
+}
+
 export function serviceSubscopeQuery(params: Pick<URLSearchParams, "get">, laboratories?: { id: string; code: string; field?: string }[]): URLSearchParams | null {
   const raw = params.get("lab") || "";
   let lab = raw;
@@ -111,7 +115,7 @@ export function servicesSubscopeHref(params: Pick<URLSearchParams, "get">, labor
   const query = serviceSubscopeQuery(params, laboratories);
   if (!query) return null;
   const lab = laboratories.find(item => item.id === query.get("lab"));
-  if (lab) query.set("lab", lab.field || Object.entries(laboratoryCodes).find(([, code]) => code === lab.code)?.[0] || lab.id);
+  if (lab) query.set("lab", lab.field || serviceLaboratoryField(lab.code) || lab.id);
   const customerType = params.get("customerType");
   if (customerType) query.set("customerType", customerType);
   return "/services/laboratories?" + query;

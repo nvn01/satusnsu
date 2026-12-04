@@ -60,3 +60,8 @@ button, input, select, textarea { font-family: var(--font-ui); }
   .menu-button { width: 42px; height: 42px; flex-basis: 42px; }
   .nav-parent { min-height: 46px; }
 }
+.route-access { max-width: 720px; margin: 32px auto; padding: 24px; background: #fff; border: 1px solid #dfe5ec; border-radius: 12px; color: #233448; }
+.route-access h1 { font-size: 24px; line-height: 1.35; }
+.route-access p { line-height: 1.65; color: #526579; }
+.route-access > :is(a,button) { display: inline-flex; align-items: center; min-height: 44px; margin: 8px 12px 0 0; color: #0875a9; font: inherit; }
+.route-access > button { padding: 8px 14px; border: 1px solid #0875a9; border-radius: 7px; background: #fff; cursor: pointer; }

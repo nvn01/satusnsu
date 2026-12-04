@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { adminDate, adminErrorMessage, adminRemedy, adminStatus, type AdminEvent, type AdminIssue } from "../lib/admin-data";
 import styles from "./admin-data.module.css";

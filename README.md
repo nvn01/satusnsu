@@ -19,6 +19,45 @@ internal Go API. The browser never connects to Oracle's public IP. Operational
 PIC access requires a main-portal grant and current laboratory membership.
 Directorate read scope is separate; PICs cannot expand it through URL filters.
 
+## Portal routing
+
+Each authenticated task context has one explicit home within `apps/main-portal`:
+
+| Context | Home |
+| --- | --- |
+| MRB, TK, Deputy | `/dashboard/mrb`, `/dashboard/tk`, `/dashboard/deputy` |
+| Laboratory PIC | `/labs/{laboratory-code}` |
+| Service follow-up | `/service-desk` |
+| Cooperation operator | `/cooperation` |
+| Data administration | `/admin-data` |
+| AKIP operator | `/akip` |
+| Proficiency testing | `/up` |
+
+Laboratory paths use the exact granted code in lowercase, such as
+`/labs/snsu-massa/recalibration`. API requests continue to use the laboratory UUID.
+Paths identify tasks and supported records; queries retain list filters, pages,
+selected versions and view state. AKIP and Admin import-job details use validated
+query IDs on their existing section routes. Executive AKIP pages remain aggregate
+views; operational details require the appropriate task context.
+
+`src/lib/portal-routes.ts` is the shared route contract. The authentication proxy
+resolves old links after checking the session. `src/app/PortalRouting.tsx` adapts
+feature links and navigation hooks to canonical destinations, while existing
+feature components receive decoded task paths and API scope. New feature links
+should use that adapter, and new destinations should extend the route contract
+and its round-trip/access tests. Server entry points may continue to use native
+Next.js redirects and `notFound`.
+
+An explicit inaccessible lab or task context displays an access message before
+operational components mount. Eligible context switches require a user action
+and preserve the linked destination. Same-origin login return links retain the
+requested task. Go APIs remain responsible for record and membership checks.
+
+The route unit suite covers all nine profiles, aliases and scope precedence.
+The compiled browser suite exercises login/context boundaries, record links,
+filters, reload and Back in GitHub Actions. Read-only visual review uses the
+exact Actions artifact without rebuilding locally.
+
 ## Data
 
 SPARTA is a source, not a separate data domain. The canonical tables store

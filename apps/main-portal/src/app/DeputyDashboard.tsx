@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "./PortalRouting";
+import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { Download, FileCheck2, Users, ClipboardList, Clock3 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { pagesForProfile, scopeLabel, type Directorate } from "../lib/executive-pages";

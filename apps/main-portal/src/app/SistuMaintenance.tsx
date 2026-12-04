@@ -161,7 +161,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
     {data && <div ref={registerRef} className={styles.registerAnchor}>
       <SistuPager page={page} total={data.items.length} position="top" label="Halaman pemeliharaan dan rekalibrasi" onChange={changePage} />
       {data.items.length ? <table className={`${styles.table} ${styles.maintenanceRegister}`}>
-        <thead><tr><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">{kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}</th><th scope="col">Status</th><th scope="col">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? "Biaya sumber & aktual" : "Biaya tercatat"}</th><th scope="col">Aksi</th></tr></thead>
+        <thead><tr><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">{kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}</th><th scope="col">Status</th><th scope="col">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? "Biaya aktual & sumber" : "Biaya tercatat"}</th><th scope="col">Aksi</th></tr></thead>
         <tbody>{data.items.slice((page - 1) * 20, page * 20).map(item => <tr key={item.id}>
           <td><strong>{item.data.name}</strong>{item.data.recalibration?.members?.length ? <small>{item.data.recalibration.members.length} baris alat</small> : <small>{[item.data.manufacturer, item.data.recalibration?.serial && "SN sumber " + item.data.recalibration.serial].filter(Boolean).join(" · ")}</small>}{assetLinksEnabled && kind === "RECALIBRATION_PLAN" && <small>{recalibrationLinkCoverage(item.data).linked}/{recalibrationLinkCoverage(item.data).total} baris sumber tertaut</small>}</td>
           <td data-label={kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}>{maintenancePeriod(item.data)}</td>
@@ -302,7 +302,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, as
       <small>SHA256 {data.sourceChecksum}</small>
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}</>}
-    {processOnly && <p className={styles.note}>Simpan proses untuk kembali ke rincian. Setelah penerimaan dan bukti lengkap, kalibrasi aktual dapat dicatat dari rincian rencana.</p>}
+    {processOnly && <p className={styles.note}>Setelah alat diterima dan bukti lengkap, catat kalibrasi aktual dari rincian.</p>}
     {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
       <strong>Versi {h.revision} · {externalPlan ? externalCalibrationStageLabel(h.data.externalCalibration?.stage) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
       {externalPlan && <SistuExternalCalibrationHistory lab={lab} value={h.data.externalCalibration} evidence={h.workflowEvidence} />}

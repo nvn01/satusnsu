@@ -21,7 +21,7 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
       <label>Tahap rekalibrasi eksternal<select value={current.stage} onChange={event => field("stage", event.target.value as ExternalCalibration["stage"])}><option value="UNKNOWN">Tahap belum diketahui</option>{externalCalibrationStages.map(stage => <option key={stage.code} value={stage.code}>{stage.label}</option>)}</select></label>
       {selectedStage && <label>{selectedStage.label} · tanggal<input type="date" min="1900-01-01" max="2200-12-31" value={current.dates[selectedStage.date]} onChange={event => field("dates", { ...current.dates, [selectedStage.date]: event.target.value })} /></label>}
     </div>
-    <p className={styles.note}>Catat tahap dan tanggal yang diketahui. Tanggal lain, biaya, dan bukti dapat diperbarui di bagian berikut sesuai catatan yang tersedia.</p>
+    <p className={styles.note}>Isi tahap dan tanggal sesuai catatan yang tersedia.</p>
     <details className={styles.workSection}><summary>Tanggal dan pengiriman</summary>
       <div className={styles.formGrid}>{externalCalibrationStages.filter(stage => stage.code !== current.stage).map(stage => <label key={stage.code}>{stage.label} · tanggal<input type="date" min="1900-01-01" max="2200-12-31" value={current.dates[stage.date]} onChange={event => field("dates", { ...current.dates, [stage.date]: event.target.value })} /></label>)}
         <label>Forwarder pengiriman keluar<input value={current.outboundForwarder} maxLength={240} onChange={event => field("outboundForwarder", event.target.value)} /></label>
@@ -40,6 +40,6 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
     <details className={styles.workSection}><summary>Bukti penawaran dan sertifikat ({current.proofs.length})</summary>
       <SistuCalibrationProofs lab={lab} proofs={current.proofs} evidence={[...evidence, ...addedEvidence]} disabled={disabled} onBusy={busy => { setProofBusy(busy); onBusy(busy); }} onChange={(proofs, added) => { if (added) setAddedEvidence(items => [...items, added]); field("proofs", proofs); }} />
     </details>
-    {!value && <p className={styles.note}>Tahap dan rincian proses belum dicatat. Data sumber lama tetap tersedia melalui Edit rencana.</p>}
+    {!value && <p className={styles.note}>Tahap dan rincian proses belum dicatat.</p>}
   </section>;
 }

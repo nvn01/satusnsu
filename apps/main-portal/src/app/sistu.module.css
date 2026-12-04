@@ -756,7 +756,9 @@ form.filters { margin-bottom:16px; }
 .planMembers ul { padding-left: 18px; margin: 6px 0; }
 .linkedPlanAsset { margin: 16px 0; }
 .planCosts { display: grid; gap: 7px; }
-.planCosts > div { display: grid; grid-template-columns: minmax(64px,.8fr) minmax(0,1.2fr); gap: 6px; align-items: baseline; }
+.planCosts > div { display: grid; grid-template-columns: minmax(96px,1fr) minmax(0,1.2fr); gap: 6px; align-items: baseline; }
+.maintenanceDetail { max-width: 960px; }
+.maintenanceForm [aria-label="Proses rekalibrasi eksternal"] > h3 { margin: 0 0 12px; }
 :global(.lab-shell) .maintenanceRegister th:nth-child(4) { width: 24%; }
 .requiredHint { color: #435b70; font-size: 12px; font-weight: 550; margin-left: 8px; }
 .table .planCosts small { margin: 0 0 2px; }

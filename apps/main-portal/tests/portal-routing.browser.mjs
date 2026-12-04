@@ -511,7 +511,7 @@ try {
     assert.equal(await page.getByLabel("Cari rekaman").inputValue(), "fixture");
     await page.getByLabel("Pencatatan").selectOption("ARCHIVED");
     await page.waitForURL(url => url.searchParams.get("state") === "ARCHIVED");
-    const { p: _page, ...rest } = filters;
+    const rest = Object.fromEntries(Object.entries(filters).filter(([key]) => key !== "p"));
     pathIs(page, "/cooperation", { ...rest, state: "ARCHIVED" });
     const start = requests.length;
     await view(page, "/cooperation/" + cooperationRecord.id + "?scope=INVALID", "Register kerja sama");

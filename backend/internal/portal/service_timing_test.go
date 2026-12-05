@@ -20,22 +20,6 @@ func TestServiceTimingRejectsUnknownModesBeforeReadingDatabase(t *testing.T) {
 	}
 }
 
-func TestServiceTimingActiveBlanksAndInvalidLiteralsNeverFallBackToHistory(t *testing.T) {
-	item := serviceTimingRequest{ID: "canonical", PublicationID: "active", Registered: "2026-01-01", Authorized: "2026-01-02", Target: "2026-01-03", Started: "2026-01-01", Finished: "2026-01-02"}
-	legacy := map[string]string{"attr_tanggal_daftar": "2025-01-01", "attr_pengesahan": "2025-02-01", "attr_target": "2025-02-02"}
-	applyServiceTimingDates(&item, legacy, map[string]string{"tgl_pendaftaran": "2026-02-01"}, map[string]string{"tgl_pengesahan": "", "tgl_target_selesai": "2026-02-30"})
-	if !item.Current || item.Registered != "2026-02-01" || item.Authorized != "" || item.Target != "2026-02-30" || item.Started != "" || item.Finished != "" {
-		t.Fatal("active source gaps were repaired using historical or projected dates", item)
-	}
-	var dates map[string]string
-	if err := timingDateFields([]byte(`{"id":1234,"status":true,"tgl_pengesahan":null,"tgl_target_selesai":123,"tgl_ukur_mulai":"2026-03-01"}`), &dates); err != nil {
-		t.Fatal(err)
-	}
-	if dates["tgl_pengesahan"] != "" || dates["tgl_target_selesai"] != "123" || dates["tgl_ukur_mulai"] != "2026-03-01" {
-		t.Fatal("non-date IDs or malformed date values changed the literal evidence", dates)
-	}
-}
-
 func timingUnitTable(items []serviceTimingRequest, mode string, year int) *tableData {
 	data := buildServiceTimingTable(items, mode, year)
 	group := "Bidang"

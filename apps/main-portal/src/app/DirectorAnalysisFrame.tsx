@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import Link from "./PortalRouting";
 import { ArrowLeft } from "lucide-react";
 import { type AnalysisPage } from "../lib/analysis-pages";
-import { directorPeriodQuery, directorResponseYears, directorYearOptions, directorYearRequests } from "../lib/director-period";
+import { directorPeriodQuery, directorResponseYears, directorYearOptions, directorYearRequests, directorTimingYearResults } from "../lib/director-period";
 import { apiFetch } from "../lib/portal-api";
 import styles from "./director-period.module.css";
 import YearFilter from "./YearFilter";
@@ -31,11 +31,13 @@ export default function DirectorAnalysisFrame({ page, year, children, deputy = f
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
-    void Promise.allSettled((JSON.parse(requests) as string[]).map(sourceYears)).then(results => {
+    const urls = JSON.parse(requests) as string[];
+    const loading = page.slug === "turnaround-time" ? directorTimingYearResults(urls, sourceYears, () => active) : Promise.allSettled(urls.map(sourceYears));
+    void loading.then(results => {
       if (active) setState({ key: requests, years: results.flatMap(result => result.status === "fulfilled" ? result.value : []), incomplete: results.some(result => result.status === "rejected") });
     });
     return () => { active = false; };
-  }, [requests, revision]);
+  }, [requests, revision, page.slug]);
   const current = state?.key === requests ? state : undefined;
   const years = directorYearOptions([year, ...(current?.years ?? [])]);
   const stageDetail = page.slug === "turnaround-time" && params.get("chart") === "standards-delays";

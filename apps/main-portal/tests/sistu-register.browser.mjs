@@ -6,8 +6,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
 import { massaLab, inventoryAssets, originalPlans } from "./fixtures/sistu-recalibration-links.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const origin = "http://127.0.0.1:3413", api = "http://127.0.0.1:8080", evidence = "sistu-register-browser-evidence";
+assertBrowserTestEnvironment([origin, api]);
 const errors = [], writes = [], reads = [];
 const assets = Array.from({ length: 41 }, (_, index) => ({ ...inventoryAssets[0], id: "20000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"), name: "Alat fixture " + String(index + 1).padStart(2, "0"), serial: "CI-REGISTER-" + (index + 1), fields: ["Tekanan"], state: "DRAFT", source: "Fixture navigasi; bukan data produksi" }));
 const proof = (id, title) => ({ documentVersionId: id, purpose: "SOURCE", section: "Baris pada inventaris", target: { id, kind: "DOCUMENT", title, label: "Sumber " + "a".repeat(64), parentId: id.replace(/^5/, "4"), state: "DRAFT", source: "Fixture sumber; bukan produksi", revision: 1, checksum: "a".repeat(64), sourceUrl: "", hasFile: true } });

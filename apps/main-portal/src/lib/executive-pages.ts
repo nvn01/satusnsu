@@ -32,6 +32,21 @@ const executivePages: AnalysisPage[] = [
   { section: "reports", slug: "coverage", label: "Rekap & cakupan data", charts: [], note: "Format laporan mengikuti template Pak Kris. Rekap5/6 tidak tersedia pada berkas sumber; tambahan data diberi nama jelas dan tidak menebak isi lembar yang hilang." },
 ];
 const manualUPPage: AnalysisPage = { section: "services", slug: "manual-up", label: "UP Kimia & Biologi · input manual", charts: [] };
+
+function withDirectorate(page: AnalysisPage, scope: Directorate): AnalysisPage {
+  const pnbp = page.slug === "pnbp";
+  const directorate = scope === "tk" ? "TK" : scope === "mrb" ? "MRB" : "SNSU";
+  return {
+    ...page,
+    ...(pnbp ? { note: "PNBP pelaporan mengikuti direktorat dan sel sumber yang dipilih. Cakupan waktu TK belum dikonfirmasi; nilai kosong dan nol dibedakan." } : {}),
+    charts: page.charts.map(chart => ({
+      ...chart,
+      ...(pnbp ? { title: chart.title.replace("PNBP MRB", "PNBP " + directorate) } : {}),
+      source: { ...chart.source, directorate: scope },
+    })),
+  };
+}
+
 export function pagesForProfile(profile: PortalProfile, scope: Directorate = profile === "tk" ? "tk" : profile === "mrb" ? "mrb" : ""): AnalysisPage[] {
   if (profile === "admin") return [];
   if (profile === "up") return [manualUPPage];
@@ -61,8 +76,26 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
   if (profile === "lab") return [...sistuPages, { section: "scientific", slug: "cmc", label: "Pengajuan CMC", charts: [] }, customerCMC, followup, manualUPPage];
   const sistuSummary: AnalysisPage = { section: "sistu", slug: "overview", label: "Rekap Sistu laboratorium", charts: [] };
   if (profile === "mrb") return [...analysisPages, customerCMC, sistuSummary, ...akip, followup, manualUPPage];
-  return [...executivePages, ...analysisPages.filter(page => page.section === "financial" && page.slug === "pnbp"), customerCMC, ...analysisPages.filter(page => page.section === "cooperation"), sistuSummary, ...akip, followup, manualUPPage].filter(page => profile === "deputy" || page.section !== "overview").map(page => ({ ...page, ...(page.slug === "pnbp" ? { note: "PNBP pelaporan mengikuti direktorat dan sel sumber yang dipilih. Cakupan waktu TK belum dikonfirmasi; nilai kosong dan nol dibedakan." } : {}), charts: page.charts.map(chart => ({ ...chart, ...(page.slug === "pnbp" ? { title: chart.title.replace("PNBP MRB", "PNBP " + (scope === "tk" ? "TK" : scope === "mrb" ? "MRB" : "SNSU")) } : {}), source: { ...chart.source, directorate: scope } })) }));
+  return [
+    ...executivePages,
+    ...analysisPages.filter(page => page.section === "financial" && page.slug === "pnbp"),
+    customerCMC,
+    ...analysisPages.filter(page => page.section === "cooperation"),
+    sistuSummary,
+    ...akip,
+    followup,
+    manualUPPage,
+  ].filter(page => profile === "deputy" || page.section !== "overview").map(page => withDirectorate(page, scope));
 }
+
+// Menu visibility is independent of access to previously authorized bookmarks.
+export function visiblePagesForProfile(profile: PortalProfile, scope?: Directorate): AnalysisPage[] {
+  const pages = pagesForProfile(profile, scope);
+  return profile === "mrb" || profile === "tk"
+    ? pages.filter(page => page.section !== "sistu" && page.slug !== "manual-up")
+    : pages;
+}
+
 type NavigationGroup = { label: string; section: string; icon: "science" | "qms" | "service" | "cooperation" | "financial" | "reports"; href?: string };
 export function navigationForProfile(profile: PortalProfile, laboratories: readonly { code: string }[] = []): readonly NavigationGroup[] {
   const akip: NavigationGroup = { label: "AKIP", section: "akip", icon: "financial" };
@@ -80,13 +113,14 @@ export function navigationForProfile(profile: PortalProfile, laboratories: reado
   if (profile === "service") return [followup];
   if (profile === "cooperation") return [{ label: "Register kerja sama", section: "cooperation", icon: "cooperation", href: "/cooperation/manage" }];
   if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, followup, ...(laboratories.some(lab => ["SNSU-KIMIA","SNSU-BIOLOGI"].includes(lab.code)) ? [manualUP] : [])];
-  return profile === "mrb" ? [...navigationGroups, sistu, akip, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }] : [
+  if (profile === "mrb") return [...navigationGroups, akip, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }];
+  return [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
     { label: "Layanan", section: "services", icon: "service" as const },
     { label: "Pelanggan", section: "customers", icon: "cooperation" as const },
     { label: "Kerja sama", section: "cooperation", icon: "cooperation" as const },
-    { label: "Finansial", section: "financial", icon: "financial" as const },
-    sistu,
+    { label: "Keuangan", section: "financial", icon: "financial" as const },
+    ...(profile === "deputy" ? [sistu] : []),
     akip,
     { label: "Pelaporan", section: "reports", icon: "reports" as const, href: "/reports/" },
   ];

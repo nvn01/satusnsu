@@ -88,7 +88,7 @@ export const analysisPages: AnalysisPage[] = [
   { section: "scientific", slug: "new-development", label: "New Development", charts: [mrb("development", "Pengembangan kemampuan · status catatan", "stacked-column"), { ...mrb("development", "Topik pengembangan menurut laboratorium", "column"), id: "mrb-development-lab", group: "Laboratorium" }], note: "Topik pengembangan belum dapat dihitung sebagai layanan baru yang sudah tersedia. Target PK dan tanggal layanan mulai tersedia perlu dilengkapi." },
   { section: "scientific", slug: "recalibration", label: "Recalibration", charts: [mrb("recalibration", "Rekalibrasi · tahap pelaksanaan", "stacked-column"), { ...mrb("recalibration", "Catatan rekalibrasi per lab", "column"), id: "mrb-recalibration-lab", group: "Laboratorium" }] },
   { section: "scientific", slug: "snsu-guideline", label: "SNSU Guideline", charts: [mrb("guidelines", "Panduan SNSU yang telah diterbitkan", "column")], note: "Sumber sekarang memuat stok panduan dan catatan rencana review per lab; belum ada daftar lengkap judul dan berkas setiap panduan." },
-  { section: "scientific", slug: "scientific-paper", label: "Scientific Paper", charts: [mrb("papers", "Catatan karya ilmiah per lab dan tahun", "grouped-column"), { ...mrb("papers", "Status karya ilmiah", "bar"), id: "mrb-papers-status", group: "Status / Keterangan" }], note: "Judul, penulis, dan status tersedia pada Rincian. Catatan karya ilmiah mencakup yang terbit, dipresentasikan, dan status yang belum diisi." },
+  { section: "scientific", slug: "scientific-paper", label: "Karya ilmiah", charts: [mrb("papers", "Catatan karya ilmiah per lab dan tahun", "grouped-column"), { ...mrb("papers", "Status karya ilmiah", "bar"), id: "mrb-papers-status", group: "Status / Keterangan" }], note: "Judul, penulis, dan status tersedia pada Rincian. Catatan karya ilmiah mencakup yang terbit, dipresentasikan, dan status yang belum diisi." },
   { section: "scientific", slug: "sni", label: "Dukungan SNI", charts: [mrb("sni", "Dukungan perumusan SNI", "column")] },
   { section: "qms", slug: "compliance", label: "Compliance", charts: [], pending: "Sumber QMS compliance belum memuat hasil penilaian. Persentase compliance belum dapat dihitung." },
   { section: "qms", slug: "human-resources", label: "Human Resources", charts: [mrb("personnel", "Jumlah personel per tim", "column"), mrb("gender", "Gender per tim", "grouped-column"), mrb("education", "Kualifikasi pendidikan", "pie"), mrb("positions", "Jabatan fungsional", "column", false), mrb("training", "Pengembangan kompetensi SDM", "column", false)] },
@@ -133,18 +133,18 @@ export const analysisPages: AnalysisPage[] = [
   { section: "cooperation", slug: "national-cooperation", label: "Kerja sama nasional", charts: [] },
   { section: "cooperation", slug: "international-cooperation", label: "Kerja sama internasional", charts: [] },
   { section: "financial", slug: "performance", label: "Perjanjian Kinerja & IKU", charts: [mrb("iku", "Capaian IKU terhadap target", "bullet", false)], note: "Target dan realisasi mengikuti enam indikator pada Renstra & IKU. Pemetaan lima IKU PK yang diminta Pak Ian masih perlu konfirmasi; nilai yang belum diisi tetap kosong." },
-  { section: "financial", slug: "budget", label: "Budget", periodYears: ["2026", "2025", "2024", "2023", "2022"], charts: [mrb("budget", "Anggaran PNBP MRB · pagu dan penggunaan", "grouped-column", false), { id:"budget-ro", title:"Serapan dan output per RO", source:{view:"budget-outputs",chartType:"bar"},group:"Rincian Output",years:true,overview:false }], note: "Pagu dan penggunaan pada rekap PNBP adalah anggaran bersumber PNBP. Angka ini belum mewakili seluruh anggaran direktorat." },
+  { section: "financial", slug: "budget", label: "Anggaran", periodYears: ["2026", "2025", "2024", "2023", "2022"], charts: [mrb("budget", "Anggaran PNBP MRB · pagu dan penggunaan", "grouped-column", false), { id:"budget-ro", title:"Serapan dan output per RO", source:{view:"budget-outputs",chartType:"bar"},group:"Rincian Output",years:true,overview:false }], note: "Pagu dan penggunaan pada rekap PNBP adalah anggaran bersumber PNBP. Angka ini belum mewakili seluruh anggaran direktorat." },
   { section: "financial", slug: "pnbp", label: "PNBP", periodYears: ["2026", "2025", "2024", "2023", "2022", "2021", "2020"], charts: [mrb("pnbp-quarterly", "PNBP MRB per triwulan", "grouped-column", false), mrb("pnbp-monthly", "PNBP MRB per bulan", "line", false), mrb("pnbp", "PNBP dilaporkan · target dan capaian", "grouped-column", false)], note: "Rekap ini mencakup Direktorat MRB. Capaian bulanan menjumlahkan Massa, Panjang, Akustik dan Vibrasi, Radiasi Pengion, serta Biologi. Tagihan SPARTA belum otomatis menjadi penerimaan kas." },
-  { section: "financial", slug: "grant", label: "Grant", charts: [], pending: "Data hibah MRB belum tersedia dalam sumber yang diimpor." },
-  { section: "financial", slug: "maintenance", label: "Maintenance", periodYears: ["2026", "2025"], charts: [mrb("maintenance", "Status pemeliharaan sarana dan prasarana", "stacked-column", false), mrb("maintenance-estimates", "Estimasi biaya pemeliharaan", "bar", false)] },
+  { section: "financial", slug: "grant", label: "Hibah", charts: [], pending: "Data hibah MRB belum tersedia dalam sumber yang diimpor." },
+  { section: "financial", slug: "maintenance", label: "Pemeliharaan", periodYears: ["2026", "2025"], charts: [mrb("maintenance", "Status pemeliharaan sarana dan prasarana", "stacked-column", false), mrb("maintenance-estimates", "Estimasi biaya pemeliharaan", "bar", false)] },
 ].map(page => ({ ...page, ...(page.section === "services" && page.slug === "customers" ? { charts: [customerOrders, ...page.charts] } : {}), note: pageDataNotes[page.slug] ?? page.note }));
 
 export const navigationGroups = [
-  { label: "Scientific", section: "scientific", icon: "science" },
-  { label: "QMS", section: "qms", icon: "qms" },
-  { label: "Services", section: "services", icon: "service" },
-  { label: "Cooperation", section: "cooperation", icon: "cooperation" },
-  { label: "Financial", section: "financial", icon: "financial" },
+  { label: "Ilmiah", section: "scientific", icon: "science" },
+  { label: "Sistem mutu", section: "qms", icon: "qms" },
+  { label: "Layanan", section: "services", icon: "service" },
+  { label: "Kerja sama", section: "cooperation", icon: "cooperation" },
+  { label: "Keuangan", section: "financial", icon: "financial" },
 ] as const;
 export const analysisPath = (page: AnalysisPage) => "/" + page.section + "/" + page.slug;
 export const findAnalysisPage = (section: string, slug: string) => analysisPages.find(page => page.section === section && page.slug === slug);

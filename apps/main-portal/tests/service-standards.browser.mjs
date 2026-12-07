@@ -7,8 +7,9 @@ import { chromium } from "playwright";
 import { productionServiceTimingResult, serviceTimingResult } from "./fixtures/service-timing.mjs";
 import { assertTimingCards } from "./service-timing.browser-helpers.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const appURL = "http://127.0.0.1:3402", apiURL = "http://127.0.0.1:8080", evidence = "service-standards-browser-evidence";
+assertBrowserTestEnvironment([appURL, apiURL]);
 const fixture = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standards-massa-pilot.json", "utf8"));
 const history = JSON.parse(readFileSync("../../backend/internal/portal/testdata/service-standard-target-history-pilot.json", "utf8"));
 const productionFixture = JSON.parse(readFileSync("tests/fixtures/tat-production-presentation.json", "utf8"));

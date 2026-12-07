@@ -12,7 +12,12 @@
   },
   "dependencies": {
     "dotenv": "17.2.2",
-    "prisma": "7.10.0"
+    "prisma": "7.10.1"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   },
   "engines": {
     "node": ">=22.12.0"

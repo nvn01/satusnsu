@@ -6,8 +6,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
 import { futurePlanId, groupPlanId, inventoryAssets, massaLab, originalPlans, panjangLab, singlePlanId } from "./fixtures/sistu-recalibration-links.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const appURL = "http://127.0.0.1:3403", apiURL = "http://127.0.0.1:8080", evidence = "sistu-recalibration-links-browser-evidence";
+assertBrowserTestEnvironment([appURL, apiURL]);
 const mutations = [], errors = [], requests = [];
 let records = structuredClone(originalPlans);
 let histories = new Map(records.map(record => [record.id, [{ revision: record.revision, reason: "Impor fixture sumber", data: structuredClone(record.data), recordedAt: record.recordedAt }]]));

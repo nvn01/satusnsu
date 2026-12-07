@@ -3,9 +3,11 @@
 // exact production prerequisites and must not be fabricated to test new DDL.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const url = new URL(process.env.DATABASE_URL || "");
-if (process.env.GITHUB_ACTIONS !== "true" || !["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/satusnsu_ci") throw new Error("CI migration adapter is restricted to GitHub's empty local satusnsu_ci database");
+if ((process.env.GITHUB_ACTIONS !== "true" && process.env.SATUSNSU_LOCAL_TESTS !== "true") || !["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/satusnsu_ci") throw new Error("Migration adapter requires an empty loopback satusnsu_ci database and an explicit CI/local test mode");
+const prisma = fileURLToPath(new URL("../node_modules/prisma/build/index.js", import.meta.url));
 const sourceImports = [
  "20261019050100_cmc_tracking_source_seed",
  "20261020010100_sistu_r051_source_candidates",
@@ -19,7 +21,7 @@ const sourceImports = [
 ];
 for (const migration of sourceImports) {
  if (!existsSync(`migrations/${migration}/migration.sql`)) throw new Error(`Historical source import missing: ${migration}`);
- console.log(`CI only: source-specific data import not executed: ${migration}`);
- execFileSync("npx",["--no-install","prisma","migrate","resolve","--applied",migration,"--config","prisma.config.ts"],{stdio:"inherit"});
+ console.log(`Test database: source-specific data import not executed: ${migration}`);
+ execFileSync(process.execPath,[prisma,"migrate","resolve","--applied",migration,"--config","prisma.config.ts"],{stdio:"inherit"});
 }
-execFileSync("npm",["run","migrate:deploy"],{stdio:"inherit"});
+execFileSync(process.execPath,[prisma,"migrate","deploy","--config","prisma.config.ts"],{stdio:"inherit"});

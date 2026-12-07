@@ -7,8 +7,9 @@ import { chromium } from "playwright";
 import { serviceTimingResult, timingKinds } from "./fixtures/service-timing.mjs";
 import { assertTimingCards } from "./service-timing.browser-helpers.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const appURL = "http://127.0.0.1:3401", apiURL = "http://127.0.0.1:8080";
+assertBrowserTestEnvironment([appURL, apiURL]);
 const evidence = "service-subscope-browser-evidence";
 const labs = [
   { id: "10000000-0000-4000-8000-000000000002", code: "SNSU-MASSA", name: "Laboratorium SNSU Massa", field: "massa" },

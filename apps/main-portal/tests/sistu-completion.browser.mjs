@@ -6,8 +6,9 @@ import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
 import { massaLab, originalPlans, groupPlanId, singlePlanId, inventoryAssets } from "./fixtures/sistu-recalibration-links.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const origin = "http://127.0.0.1:3405", api = "http://127.0.0.1:8080", evidence = "sistu-completion-browser-evidence";
+assertBrowserTestEnvironment([origin, api]);
 const errors = [], completeBodies = [], writes = [];
 const proofId = "51000000-0000-4000-8000-000000000003";
 const proof = { purpose: "CERTIFICATE", documentVersionId: proofId, target: { id: proofId, kind: "DOCUMENT", title: "Sertifikat fixture empat alat", label: "Versi asli tersimpan", parentId: "41000000-0000-4000-8000-000000000002", source: "Fixture uji penyelesaian; bukan produksi", state: "RECORDED", revision: 1, checksum: "d".repeat(64), sourceUrl: "", hasFile: true } };

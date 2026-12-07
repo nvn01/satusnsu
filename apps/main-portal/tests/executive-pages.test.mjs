@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { analysisSource, analysisDetailPath } from "../src/lib/analysis-pages.ts";
 const source = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages.ts"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
-const { pagesForProfile, laboratoriesFor, navigationForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
+const { pagesForProfile, visiblePagesForProfile, laboratoriesFor, navigationForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
 
 test("V2 Massa monitoring never enters the certificate population charts", () => {
   for (const profile of ["mrb", "tk", "deputy"]) {
@@ -83,9 +83,12 @@ test("lab PIC uses the same portal for CMC and reading service follow-up", () =>
   assert.deepEqual(navigationForProfile("lab").map(group => group.href), [undefined, "/services/feedback-followup"]);
   assert.equal(navigationForProfile("lab",[{code:"SNSU-MASSA"}]).some(group=>group.href==="/services/manual-up"),false);
   assert.equal(navigationForProfile("lab",[{code:"SNSU-KIMIA"}]).some(group=>group.href==="/services/manual-up"),true);
-  for (const profile of ["mrb", "tk", "deputy"]) {
-    assert.deepEqual(pagesForProfile(profile).filter(p => p.section === "sistu").map(p => p.slug), ["overview"]);
-    assert.equal(navigationForProfile(profile).find(g => g.section === "sistu").href, "/sistu/overview");
+  assert.deepEqual(pagesForProfile("deputy").filter(p => p.section === "sistu").map(p => p.slug), ["overview"]);
+  assert.equal(navigationForProfile("deputy").find(g => g.section === "sistu").href, "/sistu/overview");
+  for (const profile of ["mrb", "tk"]) {
+    assert.equal(visiblePagesForProfile(profile).some(page => page.section === "sistu" || page.slug === "manual-up"), false);
+    assert.equal(pagesForProfile(profile).some(page => page.section === "sistu"), true, "Authorized bookmarks remain available");
+    assert.equal(navigationForProfile(profile).some(group => group.section === "sistu" || group.href === "/services/manual-up"), false);
   }
 });
 

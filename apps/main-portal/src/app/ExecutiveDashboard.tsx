@@ -5,7 +5,7 @@ import Link from "./PortalRouting";
 import { ArrowRight, ChevronDown, Download, FileCheck2, Users, ClipboardList, Clock3 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
-import { pagesForProfile, scopeLabel, type PortalProfile, type Directorate } from "../lib/executive-pages";
+import { visiblePagesForProfile, scopeLabel, type PortalProfile, type Directorate } from "../lib/executive-pages";
 import { analysisDetailPath } from "../lib/analysis-pages";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./executive-dashboard.module.css";
@@ -56,7 +56,7 @@ function DirectorDashboard({ profile, initialScope, coverage = false }: { profil
     } catch (cause) { setExportError(cause instanceof Error ? cause.message : "Ekspor belum tersedia"); }
     finally { setExporting(false); }
   }
-  const pages = pagesForProfile(profile, scope);
+  const pages = visiblePagesForProfile(profile, scope);
   const detail = (slug: string, group?: string) => {
     const page = pages.find(item => item.slug === slug)!;
     const chart = page.charts.find(item => !group || item.group === group) ?? page.charts[0];

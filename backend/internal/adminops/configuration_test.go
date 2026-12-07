@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,12 @@ func TestHostObservationAndBuildAdmission(t *testing.T) {
 	}
 	_ = file.Close()
 	release, e := acquireBuildLease(h.cfg.BuildLockPath)
+	if runtime.GOOS != "linux" {
+		if e == nil || release != nil {
+			t.Fatal("non-Linux runtime admitted coordinated heavy processing")
+		}
+		return
+	}
 	if e != nil {
 		t.Fatal(e)
 	}

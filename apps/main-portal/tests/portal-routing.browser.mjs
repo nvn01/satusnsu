@@ -6,9 +6,10 @@ import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
 import { accountFor, adminJob, akipRecord, contextCookie, cooperationRecord, environmentSeries, feedback, inventoryAssets, kimia, massaLab, missingEnvironmentID, originalPlans, respondToFixture, sessionCookie, singlePlanId, upRecord } from "./fixtures/portal-routing.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions portal only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 
 const app = "http://127.0.0.1:3418", api = "http://127.0.0.1:8080", evidence = "portal-routing-browser-evidence";
+assertBrowserTestEnvironment([app, api]);
 const requests = [], unexpected = [], writes = [], errors = [], completed = [];
 const labPath = "/labs/snsu-massa";
 const homes = [

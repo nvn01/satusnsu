@@ -8,12 +8,15 @@ import { chromium } from "playwright";
 import { certificateFile, evidenceOption, existingCertificateVersionId, groupPlanId, inventoryAssets, massaLab, panjangLab, quoteFile, quoteVersionId, singlePlanId,
   sourcePlans, uploadedCertificateVersionId, workflowDateKeys, workflowDocuments, workflowLabels, workflowStages } from "./fixtures/sistu-recalibration-workflow.mjs";
 
-if (process.env.GITHUB_ACTIONS !== "true") throw new Error("Use the compiled GitHub Actions build only.");
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const appURL = "http://127.0.0.1:3404", apiURL = "http://127.0.0.1:8080", evidenceDir = "sistu-recalibration-workflow-browser-evidence";
-const mutations = [], uploads = [], calibrations = [], errors = [];
+assertBrowserTestEnvironment([appURL, apiURL]);
+const mutations = [], uploads = [], calibrations = [], calibrationAttempts = [], errors = [];
 let plans, documents, histories, failUploadedRead = false, holdNextPlanSave = false, pendingPlanSave = null, signalPlanSave;
+let failNextCalibrationSave = false, holdNextCalibrationSave = false, pendingCalibrationSave = null, signalCalibrationSave;
 function reset() {
   plans = structuredClone(sourcePlans); documents = workflowDocuments(); failUploadedRead = false; holdNextPlanSave = false; pendingPlanSave = null;
+  failNextCalibrationSave = false; holdNextCalibrationSave = false; pendingCalibrationSave = null;
   histories = new Map(plans.map(plan => [plan.id, [{ revision: plan.revision, data: structuredClone(plan.data), reason: "Catatan sumber tetap", recordedAt: plan.recordedAt, workflowEvidence: [] }]]));
 }
 reset();
@@ -77,7 +80,13 @@ const mock = createServer((request, response) => {
     const parts = path.split("/"), asset = inventoryAssets.find(asset => asset.id === parts[4]);
     if (!asset) return send({ error: "Alat tidak tersedia." }, 404);
     if (request.method === "POST" && parts[5] === "calibrations") {
-      readBody(body => { calibrations.push(body); send({ id: asset.id, revision: 2 }, 201); }); return;
+      readBody(body => {
+        calibrationAttempts.push(body);
+        if (failNextCalibrationSave) { failNextCalibrationSave = false; return send({ error: "Penyimpanan sementara gagal. Coba lagi." }, 503); }
+        const finish = () => { calibrations.push(body); send({ id: asset.id, revision: 2 }, 201); };
+        if (holdNextCalibrationSave) { holdNextCalibrationSave = false; pendingCalibrationSave = finish; signalCalibrationSave?.(); }
+        else finish();
+      }); return;
     }
     return send({ item: asset, calibrations: [{ id: "old-calibration", calibratedAt: "", calibratedYear: 2025, dueAt: "", dueYear: 0, dueText: "–", certificate: "SERTIFIKAT-SUMBER-LAMA", provider: "Penyedia sumber", result: "", source: "Sumber historis", notes: "", recordedAt: "2026-11-24T00:00:00Z" }], documents: [], history: [], canEdit: true, relatedPlans: [] });
   }
@@ -168,7 +177,7 @@ try {
     async function viewport(name, dialog, anchor) {
       await page.evaluate(() => document.fonts.ready);
       if (anchor) await anchor.evaluate(node => { if (!node.closest("[data-editor-intent]") || node.closest("[data-maintenance-scroll]")) node.scrollIntoView({ block: "start" }); });
-      else await dialog.evaluate(node => { (node.querySelector("[data-maintenance-scroll]") || node).scrollTop = 0; });
+      else await dialog.evaluate(node => { (node.querySelector("[data-maintenance-scroll], [data-editor-scroll]") || node).scrollTop = 0; });
       assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), name + " does not overflow the dialog");
       if (await dialog.locator("[data-editor-intent]").count()) await assertSaveVisible(dialog);
       await page.screenshot({ path: evidenceDir + "/" + name + "-" + width + ".png", animations: "disabled" });
@@ -366,9 +375,51 @@ try {
     await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: inventoryAssets[0].id, tab: "calibration" }));
     await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + inventoryAssets[0].id + "/calibration" && !url.searchParams.has("lab") && !url.searchParams.has("asset") && !url.searchParams.has("tab"));
     await page.getByRole("tabpanel", { name: "Kalibrasi", exact: true }).getByText("Belum diketahui", { exact: true }).waitFor();
+    // Escape can close an untouched form, but edited input requires a deliberate discard.
+    const calibrationTrigger = page.getByRole("button", { name: "Catat kalibrasi", exact: true });
+    await calibrationTrigger.click();
+    let editingCalibration = page.getByRole("dialog", { name: "Catat kalibrasi", exact: true });
+    await page.keyboard.press("Escape");
+    await editingCalibration.waitFor({ state: "hidden" });
+    assert.equal(await calibrationTrigger.evaluate(button => document.activeElement === button), true, "Closing returns keyboard focus to the opening action");
+    await calibrationTrigger.click();
+    editingCalibration = page.getByRole("dialog", { name: "Catat kalibrasi", exact: true });
+    await editingCalibration.getByLabel("Nomor sertifikat", { exact: true }).fill("CI-UNSAVED-CERTIFICATE");
+    const writesBeforeEscape = calibrations.length;
+    page.once("dialog", async confirmation => { assert.equal(confirmation.type(), "confirm"); assert.match(confirmation.message(), /isian yang belum disimpan/); await confirmation.dismiss(); });
+    await page.keyboard.press("Escape");
+    assert.equal(await editingCalibration.isVisible(), true);
+    assert.equal(await editingCalibration.getByLabel("Nomor sertifikat", { exact: true }).inputValue(), "CI-UNSAVED-CERTIFICATE");
+    page.once("dialog", async confirmation => { await confirmation.accept(); });
+    await page.keyboard.press("Escape");
+    await editingCalibration.waitFor({ state: "hidden" });
+    assert.equal(calibrations.length, writesBeforeEscape, "Cancelling a form never submits a calibration");
+    assert.equal(await calibrationTrigger.evaluate(button => document.activeElement === button), true);
     for (const type of ["UNKNOWN", "INTERNAL", "EXTERNAL"]) {
       await page.getByRole("button", { name: "Catat kalibrasi", exact: true }).click();
       const actual = page.getByRole("dialog", { name: "Catat kalibrasi", exact: true });
+      async function editorActionsVisible() {
+        const bounds = await actual.evaluate(node => {
+          const footer = node.querySelector('[data-editor-footer]');
+          const scroll = node.querySelector('[data-editor-scroll]');
+          return { dialog: node.getBoundingClientRect().toJSON(), footer: footer.getBoundingClientRect().toJSON(), scroll: scroll.getBoundingClientRect().toJSON(), actions: [...footer.querySelectorAll('button')].map(button => button.getBoundingClientRect().toJSON()), width: innerWidth, height: innerHeight };
+        });
+        for (const action of bounds.actions) {
+          assert.ok(action.top >= bounds.footer.top && action.bottom <= bounds.footer.bottom + 1);
+          assert.ok(action.left >= 0 && action.right <= bounds.width + 1 && action.top >= 0 && action.bottom <= bounds.height + 1, JSON.stringify(bounds));
+        }
+        assert.ok(bounds.scroll.bottom <= bounds.footer.top + 1, "Editor actions stay outside the scrolling fields");
+        assert.ok(Math.abs(bounds.footer.bottom - bounds.dialog.bottom) <= 2, "The action footer ends at the dialog boundary: " + JSON.stringify(bounds));
+      }
+      await editorActionsVisible();
+      if (type === "UNKNOWN" && width === 390) {
+        await page.setViewportSize({ width, height: 500 });
+        await editorActionsVisible();
+        await actual.locator('[data-editor-scroll]').evaluate(node => { node.scrollTop = node.scrollHeight; });
+        await editorActionsVisible();
+        await page.screenshot({ path: evidenceDir + "/actual-calibration-short-390.png", animations: "disabled" });
+        await page.setViewportSize({ width, height: 844 });
+      }
       assert.equal(await actual.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).inputValue(), "UNKNOWN");
       await actual.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).selectOption(type);
       await actual.getByLabel("Nomor sertifikat", { exact: true }).fill("CI-ACTUAL-" + type);
@@ -387,8 +438,33 @@ try {
       assert.equal(await actual.locator('[data-external-calibration-stage]').count(), 0);
       await viewport("actual-calibration-" + type.toLowerCase(), actual);
       if (type === "EXTERNAL") await viewport("actual-calibration-footer", actual, actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }));
-      const waiting = page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/calibrations"));
-      await actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click(); assert.equal((await waiting).status(), 201);
+      const calibrationResponse = () => page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/calibrations"));
+      if (type === "UNKNOWN") {
+        failNextCalibrationSave = true;
+        const failed = calibrationResponse();
+        await actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click();
+        assert.equal((await failed).status(), 503);
+        await actual.getByRole("alert").filter({ hasText: "Penyimpanan sementara gagal" }).waitFor();
+        assert.equal(await actual.getByLabel("Nomor sertifikat", { exact: true }).isEnabled(), true);
+        assert.equal(await actual.getByLabel("Nomor sertifikat", { exact: true }).inputValue(), "CI-ACTUAL-UNKNOWN");
+        const failedRequest = calibrationAttempts.at(-1).requestId;
+        holdNextCalibrationSave = true;
+        const started = new Promise(resolve => { signalCalibrationSave = resolve; });
+        const waiting = calibrationResponse();
+        await actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click();
+        await Promise.race([started, pause(10000).then(() => { throw new Error("The delayed calibration POST did not start."); })]);
+        assert.equal(await actual.getByLabel("Nomor sertifikat", { exact: true }).isDisabled(), true);
+        assert.equal(await actual.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).isDisabled(), true);
+        await page.keyboard.press("Escape");
+        assert.equal(await actual.isVisible(), true, "Saving cannot discard the active form");
+        pendingCalibrationSave(); pendingCalibrationSave = null; signalCalibrationSave = undefined;
+        assert.equal((await waiting).status(), 201);
+        assert.equal(calibrationAttempts.at(-1).requestId, failedRequest, "Retry preserves the idempotency key");
+      } else {
+        const waiting = calibrationResponse();
+        await actual.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click();
+        assert.equal((await waiting).status(), 201);
+      }
       await actual.waitFor({ state: "hidden" });
       assert.equal(calibrations.at(-1).calibrationType, type); assert.equal(calibrations.at(-1).source, "SPARTA REF-TEXT-" + type);
       const actualRecord = calibrations.at(-1);
@@ -402,4 +478,4 @@ try {
   assert.deepEqual(errors, []);
   writeFileSync(evidenceDir + "/journey-summary.json", JSON.stringify({ stagesSaved: mutations.filter(mutation => mutation.data.externalCalibration).map(mutation => mutation.data.externalCalibration.stage), uploadRequests: uploads.length, actualTypes: calibrations.map(item => item.calibrationType) }, null, 2));
   console.log("Sistu calibration kinds, eight explicit stages, source preservation, nullable actual totals, file-first immutable evidence, dedup/retry, group costs, and keyboard/mobile journeys passed.");
-} finally { await browser?.close(); server?.kill(); mock.close(); }
+} finally { await browser?.close(); server?.kill(); mock.closeAllConnections(); mock.close(); }

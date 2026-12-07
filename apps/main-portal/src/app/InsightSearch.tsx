@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "./PortalRouting";
 import { ArrowRight, ChartNoAxesCombined, Search, X } from "lucide-react";
-import { laboratoriesFor, navigationForProfile, pagesForProfile, type PortalProfile } from "../lib/executive-pages";
+import { laboratoriesFor, navigationForProfile, visiblePagesForProfile, type PortalProfile } from "../lib/executive-pages";
 import { buildInsightCatalogue, searchInsights } from "../lib/insight-search";
 import styles from "./insight-search.module.css";
 
@@ -14,7 +14,7 @@ function SearchPanel({ profile, close }: { profile: Exclude<PortalProfile, "lab"
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const catalogue = useMemo(() => buildInsightCatalogue(pagesForProfile(profile)), [profile]);
+  const catalogue = useMemo(() => buildInsightCatalogue(visiblePagesForProfile(profile)), [profile]);
   const labs = laboratoriesFor(profile === "deputy" ? "" : profile);
   const results = searchInsights(catalogue, query, labs, section);
   const sections = navigationForProfile(profile).filter(group => catalogue.some(item => item.section === group.section));

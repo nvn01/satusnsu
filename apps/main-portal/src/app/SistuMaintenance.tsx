@@ -148,7 +148,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
         {item.data.externalCalibration && <SistuExternalCalibrationHistory lab={lab} value={item.data.externalCalibration} evidence={item.workflowEvidence} />}
         <details className={styles.source}><summary>Sumber dan riwayat pencatatan</summary><p>{item.data.source || "Sumber belum tercatat"}</p>{item.data.sourceSheet && <p>{item.data.sourceSheet} · baris {item.data.sourceRow || "belum tercatat"}</p>}<ol>{detail.data?.history.map(version => <li key={version.revision}>Versi {version.revision} · {version.reason || "Alasan belum tercatat"}</li>)}</ol></details>
       </article>}
-      {item && editing && <MaintenanceEditor key={item.id + ":" + item.revision + ":" + editing + ":" + processFocus} item={item} lab={lab} kind={kind} intent={editing} focusTarget={processFocus} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={catalogAssets} onClose={closeEditor} onSaved={() => changed("Perubahan tersimpan pada rekaman ini.")} />}
+      {item && editing && <MaintenanceEditor key={item.id + ":" + item.revision + ":" + editing + ":" + processFocus} item={item} lab={lab} kind={kind} intent={editing} focusTarget={processFocus} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={catalogAssets} onClose={closeEditor} onSaved={(_id, linksChanged) => changed(linksChanged ? "Proses dan tautan bukti tersimpan." : "Perubahan tersimpan pada rekaman ini.")} />}
       {item && completionFor === item.id && <SistuCompleteCalibration key={item.id + ":" + item.revision} item={item} assets={catalogAssets} onClose={closeEditor} onBack={() => setCompletionFor("")} onReload={() => setRefresh(value => value + 1)} onCompleted={() => { setNotice("Rencana selesai dan catatan kalibrasi aktual tersimpan."); setRefresh(value => value + 1); }} />}
     </section>;
   }
@@ -195,10 +195,12 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
   </section>;
 }
 type Precision = "none" | "year" | "month" | "date";
-function MaintenanceEditor({ item, lab, kind, intent = "source", focusTarget, canSchedule, assetLinksEnabled, assets, onClose, onSaved }: { item: MaintenanceRecord | null; lab: string; kind: string; intent?: EditorIntent; focusTarget?: ProcessFocus; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: (id: string) => void }) {
+function MaintenanceEditor({ item, lab, kind, intent = "source", focusTarget, canSchedule, assetLinksEnabled, assets, onClose, onSaved }: { item: MaintenanceRecord | null; lab: string; kind: string; intent?: EditorIntent; focusTarget?: ProcessFocus; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: (id: string, linksChanged?: boolean) => void }) {
   const [data, setData] = useState<MaintenanceData>(() => item?.data ?? { ...emptyMaintenance(), ...(canSchedule ? { recalibration: {} } : {}) });
   const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [proofBusy, setProofBusy] = useState(false), [error, setError] = useState("");
   const [originalData] = useState(() => JSON.stringify(data));
+  const [originalProofs] = useState(() => JSON.stringify(data.externalCalibration?.proofs || []));
+  const proofsChanged = JSON.stringify(data.externalCalibration?.proofs || []) !== originalProofs;
   const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify(data) !== originalData || !!reason);
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
   const attempt = useRef<Attempt>(null), manualKey = useRef("");
@@ -244,7 +246,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", focusTarget, ca
       if (!item && !manualKey.current) manualKey.current = "manual:" + crypto.randomUUID();
       const body = { laboratoryId: lab, revision: item?.revision || 0, kind: item?.kind || kind, sourceKey: item?.sourceKey || manualKey.current, reason, data };
       const saved = await mutation("/api/sistu/maintenance" + (item ? "/" + item.id : ""), { ...body, requestId: requestId(attempt, JSON.stringify(body)) }, item ? "PUT" : "POST");
-      onSaved(saved.id);
+      onSaved(saved.id, proofsChanged);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Penyimpanan gagal.");
     } finally {
@@ -330,7 +332,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", focusTarget, ca
       <small>SHA256 {data.sourceChecksum}</small>
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}</>}
-    {externalPlan && !item && <details className={styles.optionalProcess}><summary>Proses, biaya dan bukti <span>Opsional saat membuat rencana</span></summary><SistuExternalCalibration lab={lab} value={data.externalCalibration} disabled={busy} onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} /></details>}
+    {externalPlan && !item && <details className={styles.optionalProcess}><summary>Proses, biaya dan bukti <span>Opsional saat membuat rencana</span></summary><SistuExternalCalibration lab={lab} value={data.externalCalibration} disabled={busy} saveLabel="Simpan rencana" onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} /></details>}
     {processOnly && <p className={styles.note}>Setelah alat diterima dan bukti lengkap, catat kalibrasi aktual dari rincian.</p>}
     {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
       <strong>Versi {h.revision} · {externalPlan ? externalCalibrationStageLabel(h.data.externalCalibration?.stage) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
@@ -338,7 +340,7 @@ function MaintenanceEditor({ item, lab, kind, intent = "source", focusTarget, ca
       <p>{maintenancePeriod(h.data)} · {externalPlan && "Sumber lama: " + maintenanceStatus(h.data) + " · "}{recordedCost(h.data)} · {maintenanceCostKinds[h.data.costKind]}</p><p className={styles.note}>{h.data.source}</p>
     </article>)}</div></SistuInfo>}
   </div><div className={styles.maintenanceFooter} data-maintenance-footer>
-    <div className={styles.maintenanceReason}><label><span>{processOnly ? "Alasan pembaruan proses" : !item && kind === "RECALIBRATION_PLAN" ? "Alasan pencatatan rencana" : "Alasan pencatatan / koreksi"}<small className={styles.requiredHint} aria-hidden="true">Wajib diisi</small></span><input aria-label={processOnly ? "Alasan pembaruan proses" : !item && kind === "RECALIBRATION_PLAN" ? "Alasan pencatatan rencana" : "Alasan pencatatan / koreksi"} placeholder={!item && kind === "RECALIBRATION_PLAN" ? "Contoh: Jadwal dari dokumen lab." : undefined} required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>{error && <p role="alert" className={styles.error}>{error}</p>}</div>
+    <div className={styles.maintenanceReason}><label><span>{processOnly ? "Alasan pembaruan proses" : !item && kind === "RECALIBRATION_PLAN" ? "Alasan pencatatan rencana" : "Alasan pencatatan / koreksi"}<small className={styles.requiredHint} aria-hidden="true">Wajib diisi</small></span><input aria-label={processOnly ? "Alasan pembaruan proses" : !item && kind === "RECALIBRATION_PLAN" ? "Alasan pencatatan rencana" : "Alasan pencatatan / koreksi"} placeholder={!item && kind === "RECALIBRATION_PLAN" ? "Contoh: Jadwal dari dokumen lab." : undefined} required value={reason} maxLength={2000} onChange={e => setReason(e.target.value)} /></label>{proofsChanged && <p className={styles.pendingProof} role="status">Perubahan tautan bukti belum disimpan.</p>}{error && <p role="alert" className={styles.error}>{error}</p>}</div>
     <div className={`${styles.actions} ${styles.maintenanceSave}`}><button type="button" className={styles.button} disabled={busy || proofBusy} onClick={requestClose}>Batal</button><button className={styles.primary} disabled={busy || proofBusy}>{busy ? "Menyimpan…" : processOnly ? "Simpan proses" : !item && kind === "RECALIBRATION_PLAN" ? "Simpan rencana" : "Simpan versi"}</button></div>
   </div></form></SistuModal>;
 }

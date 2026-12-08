@@ -12,14 +12,15 @@ import { useSistuRequest } from "../lib/use-sistu";
 import SistuDocumentUpload from "./SistuDocumentUpload";
 import styles from "./sistu.module.css";
 
-type Props = { lab: string; proofs: RecalibrationProof[]; evidence: WorkflowEvidence[]; disabled?: boolean; initiallyAdding?: boolean; initialPurpose?: RecalibrationProof["purpose"]; onChange: (proofs: RecalibrationProof[], added?: WorkflowEvidence) => void; onBusy: (busy: boolean) => void };
-export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled = false, initiallyAdding = false, initialPurpose = "QUOTATION", onChange, onBusy }: Props) {
+type Props = { lab: string; proofs: RecalibrationProof[]; evidence: WorkflowEvidence[]; disabled?: boolean; initiallyAdding?: boolean; initialPurpose?: RecalibrationProof["purpose"]; saveLabel?: string; onChange: (proofs: RecalibrationProof[], added?: WorkflowEvidence) => void; onBusy: (busy: boolean) => void };
+export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled = false, initiallyAdding = false, initialPurpose = "QUOTATION", saveLabel = "Simpan proses", onChange, onBusy }: Props) {
   const prefix = "calibration-proof-" + useId() + "-";
   const upload = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const attempt = useRef<{ key: string; requestId: string; documentId?: string } | null>(null);
   const [adding, setAdding] = useState(initiallyAdding), [mode, setMode] = useState("upload"), [purpose, setPurpose] = useState<RecalibrationProof["purpose"]>(initialPurpose);
+  const [originalProofKeys] = useState(() => new Set(proofs.map(proof => proof.purpose + ":" + proof.documentVersionId)));
   const [query, setQuery] = useState(""), [selected, setSelected] = useState(""), [section, setSection] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const locked = busy || disabled;
@@ -41,7 +42,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
     if (proofs.some(proof => proof.purpose === purpose && proof.documentVersionId === target.id)) throw new Error("Versi bukti ini sudah ditautkan untuk kegunaan yang sama.");
     const proof: RecalibrationProof = { purpose, documentVersionId: target.id, ...(section.trim() ? { section: section.trim() } : {}) };
     onChange([...proofs, proof], { ...proof, target });
-    setNotice("Versi bukti dipilih. Simpan versi rencana untuk mencatat tautannya."); closeAdding(); setSelected(""); setSection("");
+    setNotice((mode === "upload" ? "Berkas sudah tersimpan di Dokumen lab." : "Bukti sudah dipilih.") + " Tautan ke rencana belum disimpan. Tekan " + saveLabel + " untuk menyimpan tautannya."); closeAdding(); setSelected(""); setSection("");
   }
   async function storeFile() {
     if (locked || !upload.current) return;
@@ -84,6 +85,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
       const target = evidence.find(item => item.purpose === proof.purpose && item.documentVersionId === proof.documentVersionId)?.target;
       return <li key={proof.purpose + ":" + proof.documentVersionId}><div><strong>{purposeLabel(proof.purpose)} · {target?.title || "Versi bukti tersimpan"}</strong>
         <p>{target ? evidenceVersionLabel(target.label) : "Versi bukti tersimpan"}{proof.section && " · " + proof.section}</p>
+        {!originalProofKeys.has(proof.purpose + ":" + proof.documentVersionId) && <p className={styles.pendingProof}>Tautan ke rencana belum disimpan.</p>}
         <details className={styles.evidenceSource}><summary>Rincian sumber bukti</summary><p>{target?.label || proof.documentVersionId}{target?.source && " — " + target.source}</p></details>
         <div className={`${styles.actions} ${styles.calibrationProofActions}`}>
         {target && <Link href={evidenceDestination(target, lab)} target="_blank" rel="noopener noreferrer">Buka versi bukti ↗</Link>}
@@ -91,6 +93,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
         </div>
       </div></li>;
     })}</ul> : <p className={styles.note}>Belum ada versi bukti yang ditautkan.</p>}
+    {(adding || !proofs.length) && <ol className={styles.proofSteps}><li>Unggah berkas atau pilih versi yang sudah tersimpan.</li><li>Tekan <strong>{saveLabel}</strong> untuk menyimpan tautannya pada rencana.</li></ol>}
     <button ref={addButton} type="button" className={styles.button} disabled={locked || proofs.length >= 20} aria-expanded={adding} onClick={() => { setAdding(!adding); setError(""); }}>Tambah bukti</button>
     {adding && <fieldset ref={upload} className={`${styles.fields} ${styles.record}`} disabled={locked}>
       <legend>Tambahkan versi bukti</legend><div className={styles.formGrid}>
@@ -100,6 +103,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
       {mode === "upload" ? <>
         <div className={styles.formGrid}><label className={styles.spanAll}>Judul dokumen<input name={prefix + "title"} maxLength={240} /></label></div>
         <SistuDocumentUpload prefix={prefix} required={false} />
+        <p className={styles.note}>Berkas yang sudah diunggah tetap tersimpan di Dokumen lab meskipun formulir ini ditutup.</p>
       </> : <div className={styles.formGrid}>
         <label className={styles.spanAll}>Cari versi dokumen<input type="search" value={query} maxLength={200} placeholder="Judul, versi, atau sumber" onChange={event => setQuery(event.target.value)} /></label>
         <label className={styles.spanAll}>Versi dokumen tersimpan<select value={selected} onChange={event => setSelected(event.target.value)}><option value="">Pilih versi bukti</option>{options.data?.items.filter(item => item.hasFile && item.state !== "ARCHIVED").map(item => <option key={item.id} value={item.id}>{item.title} · {evidenceVersionLabel(item.label)} · #{item.id.slice(-6)}</option>)}</select></label>

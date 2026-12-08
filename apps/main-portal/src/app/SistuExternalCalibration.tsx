@@ -8,7 +8,7 @@ import SistuCalibrationProofs from "./SistuCalibrationProofs";
 import SistuRupiahInput from "./SistuRupiahInput";
 import styles from "./sistu.module.css";
 
-export default function SistuExternalCalibration({ lab, value, evidence = [], disabled = false, openCertificate = false, onChange, onBusy }: { lab: string; value?: ExternalCalibration; evidence?: WorkflowEvidence[]; disabled?: boolean; openCertificate?: boolean; onChange: (value: ExternalCalibration) => void; onBusy: (busy: boolean) => void }) {
+export default function SistuExternalCalibration({ lab, value, evidence = [], disabled = false, openCertificate = false, saveLabel = "Simpan proses", onChange, onBusy }: { lab: string; value?: ExternalCalibration; evidence?: WorkflowEvidence[]; disabled?: boolean; openCertificate?: boolean; saveLabel?: string; onChange: (value: ExternalCalibration) => void; onBusy: (busy: boolean) => void }) {
   const current = externalCalibrationValue(value);
   const selectedStage = externalCalibrationStages.find(stage => stage.code === current.stage);
   const [addedEvidence, setAddedEvidence] = useState<WorkflowEvidence[]>([]), [proofBusy, setProofBusy] = useState(false);
@@ -39,7 +39,7 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
     </details>
     </fieldset>
     <details className={styles.workSection} data-process-proofs open={openCertificate || undefined}><summary>Bukti penawaran dan sertifikat ({current.proofs.length})</summary>
-      <SistuCalibrationProofs lab={lab} proofs={current.proofs} evidence={[...evidence, ...addedEvidence]} disabled={disabled} initialPurpose={openCertificate ? "CERTIFICATE" : undefined} initiallyAdding={openCertificate} onBusy={busy => { setProofBusy(busy); onBusy(busy); }} onChange={(proofs, added) => { if (added) setAddedEvidence(items => [...items, added]); field("proofs", proofs); }} />
+      <SistuCalibrationProofs lab={lab} proofs={current.proofs} evidence={[...evidence, ...addedEvidence]} disabled={disabled} initialPurpose={openCertificate ? "CERTIFICATE" : undefined} initiallyAdding={openCertificate} saveLabel={saveLabel} onBusy={busy => { setProofBusy(busy); onBusy(busy); }} onChange={(proofs, added) => { if (added) setAddedEvidence(items => [...items, added]); field("proofs", proofs); }} />
     </details>
     {!value && <p className={styles.note}>Tahap dan rincian proses belum dicatat.</p>}
   </section>;

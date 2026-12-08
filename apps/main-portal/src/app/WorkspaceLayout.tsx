@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import styles from "./workspace-layout.module.css";
 
-export function WorkspaceHeading({ title, context, description, tools }: {
+export function WorkspaceHeading({ title, context, description, tools, compact = false }: {
   title: string;
   context: string;
   description?: string;
   tools?: ReactNode;
+  compact?: boolean;
 }) {
-  return <header className={styles.heading}>
+  return <header className={styles.heading} data-record-heading={compact || undefined}>
     <div className={styles.identity}>
       <p className={styles.context}>{context}</p>
       <h1>{title}</h1>

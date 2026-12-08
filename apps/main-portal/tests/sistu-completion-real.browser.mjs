@@ -62,9 +62,9 @@ try {
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).selectOption("INTERNAL");
   await dialog.getByLabel("Fungsi / parameter yang dikalibrasi", { exact: true }).fill("Massa");
-  await dialog.getByRole("combobox", { name: "Kalibrasi · ketelitian", exact: true }).selectOption("year");
+  await dialog.getByRole("combobox", { name: "Tanggal kalibrasi yang diketahui", exact: true }).selectOption("year");
   await dialog.locator('[name="calibratedYear"]').fill("2026");
-  await dialog.getByLabel("Referensi sumber / SPARTA (jika ada)", { exact: true }).fill("Synthetic CI internal reference");
+  await dialog.getByLabel("Referensi bukti", { exact: true }).fill("Synthetic CI internal reference");
   await dialog.getByRole("button", { name: "Simpan catatan kalibrasi", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   let details = await get("/api/sistu/assets/" + fixture.internalAssetId + "?lab=" + fixture.laboratoryId);

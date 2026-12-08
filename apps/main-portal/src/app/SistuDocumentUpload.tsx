@@ -5,7 +5,8 @@ import styles from "./sistu.module.css";
 
 export function SistuDatePart({ label, name, required = true }: { label: string; name: string; required?: boolean }) {
   const [precision, setPrecision] = useState("unknown");
-  return <div className={styles.formGrid}><label>{label} · ketelitian<select value={precision} onChange={event => setPrecision(event.target.value)}><option value="unknown">Belum diketahui / tidak dicantumkan</option><option value="date">Tanggal lengkap</option><option value="year">Tahun saja</option></select></label>{precision === "date" ? <label>{label}<input type="date" name={name + "At"} min="1900-01-01" max="2200-12-31" required={required} /></label> : precision === "year" ? <label>Tahun<input type="number" inputMode="numeric" name={name + "Year"} min="1900" max="2200" required={required} placeholder="2026" /></label> : <span className={styles.note}>Nilai kosong tetap tidak diketahui.</span>}</div>;
+  const precisionLabel = label === "Kalibrasi" ? "Tanggal kalibrasi yang diketahui" : label === "Jadwal" ? "Jadwal berikutnya yang diketahui" : label + " yang diketahui";
+  return <div className={styles.formGrid}><label>{precisionLabel}<select value={precision} onChange={event => setPrecision(event.target.value)}><option value="unknown">Belum diketahui / tidak dicantumkan</option><option value="date">Tanggal lengkap</option><option value="year">Tahun saja</option></select></label>{precision === "date" ? <label>{label}<input type="date" name={name + "At"} min="1900-01-01" max="2200-12-31" required={required} /></label> : precision === "year" ? <label>Tahun<input type="number" inputMode="numeric" name={name + "Year"} min="1900" max="2200" required={required} placeholder="2026" /></label> : <span className={styles.note}>Nilai kosong tetap tidak diketahui.</span>}</div>;
 }
 
 export default function SistuDocumentUpload({ prefix = "", required = true }: { prefix?: string; required?: boolean }) {

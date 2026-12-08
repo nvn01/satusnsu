@@ -119,10 +119,11 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
     catch(cause) { setNotice(cause instanceof Error ? cause.message : "Berkas belum dapat diunduh."); }
     finally { setDownloading(false); }
   }
-  return <section className={styles.page} aria-label="Ruang kerja Sistu">
+  return <section className={styles.page} aria-label="Ruang kerja Sistu" data-record-view={showRecord || undefined}>
     <WorkspaceHeading title={module === "equipment" ? equipmentDestinations.find(item => item.module === equipmentModule)?.title || (params.get("view") === "insitu" ? "Alat keluar & kembali" : "Inventaris alat") : sistuModules.find(item => item.slug === module)?.label || "Ruang kerja Sistu"}
       context={selectedLab ? `Sistu · ${selectedLab.name}` : "Sistu · Ruang kerja laboratorium"}
-      description={!["equipment", "documents"].includes(module) ? moduleDescriptions[module] : undefined}
+      description={!showRecord && !["equipment", "documents"].includes(module) ? moduleDescriptions[module] : undefined}
+      compact={showRecord}
       tools={<>
         {catalog.data && catalog.data.laboratories.length > 1 && <label>Laboratorium<select value={selectedLab?.id ?? ""} onChange={e => {
           setForm(null);

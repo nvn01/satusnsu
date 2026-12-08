@@ -190,8 +190,8 @@ type Precision = "none" | "year" | "month" | "date";
 function MaintenanceEditor({ item, lab, kind, intent = "source", canSchedule, assetLinksEnabled, assets, onClose, onSaved }: { item: MaintenanceRecord | null; lab: string; kind: string; intent?: EditorIntent; canSchedule: boolean; assetLinksEnabled: boolean; assets: LabAsset[]; onClose: () => void; onSaved: (id: string) => void }) {
   const [data, setData] = useState<MaintenanceData>(() => item?.data ?? { ...emptyMaintenance(), ...(canSchedule ? { recalibration: {} } : {}) });
   const [reason, setReason] = useState(""), [busy, setBusy] = useState(false), [proofBusy, setProofBusy] = useState(false), [error, setError] = useState("");
-  const originalData = useRef(JSON.stringify(data));
-  const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify(data) !== originalData.current || !!reason);
+  const [originalData] = useState(() => JSON.stringify(data));
+  const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify(data) !== originalData || !!reason);
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
   const attempt = useRef<Attempt>(null), manualKey = useRef("");
   const memberHeading = useRef<HTMLHeadingElement>(null);

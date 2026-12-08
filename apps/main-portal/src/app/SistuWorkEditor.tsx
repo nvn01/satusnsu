@@ -15,8 +15,8 @@ export default function SistuWorkEditor({lab,insitu,inventoryReview,work,version
  const [equipment,setEquipment]=useState<WorkEquipment[]>(v?.equipment||[]),[orders,setOrders]=useState<WorkOrder[]>(v?.orders||[]),[proofs,setProofs]=useState<WorkProof[]>(v?.proofs||[]),[origin,setOrigin]=useState<EvidenceOption|undefined>(v?.origin||undefined),[originKind,setOriginKind]=useState(v?.origin?.kind||"ASSET"),[originOpen,setOriginOpen]=useState(false);
  const [proofOpen,setProofOpen]=useState(false),[proofPurpose,setProofPurpose]=useState("SOURCE"),[proofSection,setProofSection]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const retry=useRef({body:"",id:crypto.randomUUID()});
- const originalChoices=useRef(JSON.stringify({equipment,orders,proofs,origin}));
- const {markChanged,requestClose}=useSistuFormGuard(onClose,JSON.stringify({equipment,orders,proofs,origin})!==originalChoices.current);
+ const [originalChoices]=useState(()=>JSON.stringify({equipment,orders,proofs,origin}));
+ const {markChanged,requestClose}=useSistuFormGuard(onClose,JSON.stringify({equipment,orders,proofs,origin})!==originalChoices);
  function patchEquipment(index:number,key:keyof WorkEquipment,value:string){setEquipment(rows=>rows.map((r,i)=>i===index?{...r,[key]:value}:r));}
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(busy)return;const f=new FormData(e.currentTarget),get=(k:string)=>String(f.get(k)||"").trim();

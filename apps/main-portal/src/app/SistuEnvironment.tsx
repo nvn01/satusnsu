@@ -119,8 +119,8 @@ function EnvironmentForm({ type, series, lab, documents, assets, roomOptions, on
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [state, setState] = useState(series?.state || "DRAFT"), [parameter, setParameter] = useState("TEMPERATURE"), [precision, setPrecision] = useState("DATETIME"), [csv, setCSV] = useState(""), [preview, setPreview] = useState<Preview | null>(null);
   const retry = useRef({ body: "", id: crypto.randomUUID() }), previewBody = useRef("");
   const [entries, setEntries] = useState<ObservationEntry[]>([{time:"",value:"",label:""}]);
-  const originalEntries = useRef(JSON.stringify({ entries, csv }));
-  const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify({ entries, csv }) !== originalEntries.current);
+  const [originalEntries] = useState(() => JSON.stringify({ entries, csv }));
+  const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify({ entries, csv }) !== originalEntries);
   const [entryUnit,setEntryUnit] = useState(parameterUnits.TEMPERATURE[0]);
   const creating = type !== "state";
   function updateEntry(index: number, key: keyof ObservationEntry, value: string) { setEntries(rows=>rows.map((row,i)=>i===index ? {...row,[key]:value} : row)); setPreview(null); }

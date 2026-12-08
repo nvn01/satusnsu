@@ -12,14 +12,14 @@ import { useSistuRequest } from "../lib/use-sistu";
 import SistuDocumentUpload from "./SistuDocumentUpload";
 import styles from "./sistu.module.css";
 
-type Props = { lab: string; proofs: RecalibrationProof[]; evidence: WorkflowEvidence[]; disabled?: boolean; onChange: (proofs: RecalibrationProof[], added?: WorkflowEvidence) => void; onBusy: (busy: boolean) => void };
-export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled = false, onChange, onBusy }: Props) {
+type Props = { lab: string; proofs: RecalibrationProof[]; evidence: WorkflowEvidence[]; disabled?: boolean; initiallyAdding?: boolean; initialPurpose?: RecalibrationProof["purpose"]; onChange: (proofs: RecalibrationProof[], added?: WorkflowEvidence) => void; onBusy: (busy: boolean) => void };
+export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled = false, initiallyAdding = false, initialPurpose = "QUOTATION", onChange, onBusy }: Props) {
   const prefix = "calibration-proof-" + useId() + "-";
   const upload = useRef<HTMLFieldSetElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const attempt = useRef<{ key: string; requestId: string; documentId?: string } | null>(null);
-  const [adding, setAdding] = useState(false), [mode, setMode] = useState("upload"), [purpose, setPurpose] = useState<RecalibrationProof["purpose"]>("QUOTATION");
+  const [adding, setAdding] = useState(initiallyAdding), [mode, setMode] = useState("upload"), [purpose, setPurpose] = useState<RecalibrationProof["purpose"]>(initialPurpose);
   const [query, setQuery] = useState(""), [selected, setSelected] = useState(""), [section, setSection] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const locked = busy || disabled;

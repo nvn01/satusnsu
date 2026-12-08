@@ -92,7 +92,7 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
     } catch (cause) { if (!(cause instanceof DOMException && cause.name === "AbortError")) setError(cause instanceof Error ? cause.message : "Perubahan belum dapat disimpan."); }
     finally { setBusy(false); }
   }
-  return <SistuModal title={formTitle(form)} busy={busy} onClose={requestClose} closeText="Tutup" className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} onSubmit={submit} onChangeCapture={markChanged}>
+  return <SistuModal title={formTitle(form)} busy={busy} onClose={requestClose} className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} onSubmit={submit} onChangeCapture={markChanged}>
     <div className={styles.editorFields} data-editor-scroll><fieldset className={styles.editorControls} disabled={busy} aria-label={formTitle(form)}>
     {form.type === "asset" || form.type === "document" ? <MetadataFields form={form} lab={lab} state={state} onState={setState} /> : null}
     {form.type === "document" && !form.document && <SistuDocumentUpload />}

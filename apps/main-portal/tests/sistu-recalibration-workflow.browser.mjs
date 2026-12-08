@@ -201,7 +201,7 @@ try {
     const proofSummary = dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ });
     await proofSummary.click();
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
-    await dialog.getByRole("combobox", { name: "Tanggal dokumen · ketelitian", exact: true }).selectOption("year");
+    await dialog.getByRole("combobox", { name: "Tanggal dokumen yang diketahui", exact: true }).selectOption("year");
     const draftYear = dialog.getByRole("spinbutton", { name: "Tahun", exact: true });
     await draftYear.fill("1800");
     await proofSummary.click();
@@ -425,14 +425,14 @@ try {
       await actual.getByLabel("Nomor sertifikat", { exact: true }).fill("CI-ACTUAL-" + type);
       await actual.getByLabel("Referensi bukti", { exact: true }).fill("SPARTA REF-TEXT-" + type);
       if (type === "INTERNAL") {
-        await actual.getByRole("combobox", { name: "Kalibrasi · ketelitian", exact: true }).selectOption("date");
+        await actual.getByRole("combobox", { name: "Tanggal kalibrasi yang diketahui", exact: true }).selectOption("date");
         await actual.getByLabel("Kalibrasi", { exact: true }).fill("2026-11-25");
-        await actual.getByRole("combobox", { name: "Jadwal · ketelitian", exact: true }).selectOption("year");
+        await actual.getByRole("combobox", { name: "Jadwal berikutnya yang diketahui", exact: true }).selectOption("year");
         await actual.getByRole("spinbutton", { name: "Tahun", exact: true }).fill("2027");
       } else if (type === "EXTERNAL") {
-        await actual.getByRole("combobox", { name: "Kalibrasi · ketelitian", exact: true }).selectOption("year");
+        await actual.getByRole("combobox", { name: "Tanggal kalibrasi yang diketahui", exact: true }).selectOption("year");
         await actual.getByRole("spinbutton", { name: "Tahun", exact: true }).fill("2026");
-        await actual.getByRole("combobox", { name: "Jadwal · ketelitian", exact: true }).selectOption("date");
+        await actual.getByRole("combobox", { name: "Jadwal berikutnya yang diketahui", exact: true }).selectOption("date");
         await actual.getByLabel("Jadwal", { exact: true }).fill("2027-11-25");
       }
       assert.equal(await actual.locator('[data-external-calibration-stage]').count(), 0);

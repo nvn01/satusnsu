@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
-import { FileCheck2, Search } from "lucide-react";
+import { ExternalLink, FileCheck2, Search } from "lucide-react";
+import Link from "./PortalRouting";
 import type { LabDocument } from "../lib/sistu";
 import styles from "./sistu.module.css";
 
@@ -30,6 +31,7 @@ export default function SistuDocumentPicker({ documents, initialValue = "", labe
     {query && <small className={styles.pickerFeedback} role="status">{matches.length ? `${matches.length} dokumen sesuai pencarian.` : `Tidak ada dokumen yang cocok.${chosen ? " Dokumen yang sedang dipilih tetap terpilih." : " Coba kata lain atau tambahkan bukti melalui Dokumen."}`}</small>}
     {chosen ? <>
       <span className={styles.pickerSelection}><FileCheck2 size={15} aria-hidden="true" />Dokumen terpilih{chosen.latest?.issuedYear ? `, tahun ${chosen.latest.issuedYear}` : chosen.latest?.issuedAt ? `, ${chosen.latest.issuedAt.slice(0, 4)}` : ""}</span>
+      <Link className={styles.selectedEvidenceLink} href={"/sistu/documents?" + new URLSearchParams({ lab: chosen.laboratoryId, document: chosen.id, ...(chosen.latest?.id ? { version: chosen.latest.id } : {}) })} target="_blank" rel="noopener noreferrer">Buka dokumen terpilih<ExternalLink size={13} aria-hidden="true" /></Link>
       <details className={styles.evidenceSource}><summary>Lihat asal dokumen</summary><p>{chosen.latest?.source || "Sumber belum tercatat"}</p></details>
     </> : !query && <small className={styles.note}>{available.length} dokumen tersedia. Bukti baru ditambahkan melalui menu Dokumen.</small>}
   </div>;

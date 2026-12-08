@@ -414,7 +414,11 @@ try {
     await capture(page, "sistu-plan-process-" + width);
     await verifyMaintenanceFooter(page, process, "Simpan proses", "Alasan pembaruan proses");
     checkpoint("close process and return to filtered register");
-    await process.getByRole("button", { name: "Tutup formulir" }).click();
+    const discard = confirmation => confirmation.accept();
+    page.on("dialog", discard);
+    try { await process.getByRole("button", { name: "Tutup formulir" }).click(); }
+    finally { page.off("dialog", discard); }
+    await process.waitFor({ state: "hidden" });
     await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();
     await page.waitForURL(url => url.pathname === register);
     pathIs(page, register, listParams);

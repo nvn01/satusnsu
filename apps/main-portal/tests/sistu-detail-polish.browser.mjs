@@ -42,6 +42,8 @@ const mock=createServer((request,response)=>{
  if(path==="/api/sistu/summary")return send(summary);
  if(path==="/api/sistu/subscopes")return send({options:[],selected:{subscope:"",measurement:""},rows:[],coverage:[],monthly:[],periods:{},notes:[]});
  if(path==="/api/sistu/personnel")return send({items:[person]});
+ if(path==="/api/sistu/environment")return send({items:[]});
+ if(path==="/api/sistu/capabilities"||path==="/api/sistu/works")return send({items:[],fields:[],years:[2026],total:0,page:1,pages:1});
  if(path==="/api/sistu/personnel/"+person.id)return send({item:person,competence:[],history:[]});
  if(path==="/api/sistu/assets/"+assets[0].id)return send({item:assets[0],calibrations:[calibration],documents:docs.slice(0,2).map(d=>d.item),history:[],canEdit:true,relatedPlans:[]});
  if(path==="/api/sistu/maintenance")return send({items:plans,assets,notes:[]});
@@ -71,9 +73,9 @@ try{
   await page.getByRole("button",{name:"Edit profil",exact:true}).click();await shot("personnel-edit-top");
   const search=page.getByRole("searchbox",{name:"Cari bukti",exact:true});if(await search.count()){await search.fill("tidak-ada-dokumen");await search.scrollIntoViewIfNeeded();await shot("evidence-empty-search");await search.fill("");}
   await bottom();await shot("personnel-edit-bottom");
-  await page.getByLabel("Nama personel",{exact:true}).fill("Personel contoh — perubahan");
+  await page.getByRole("textbox",{name:"Nama personel",exact:true}).fill("Personel contoh — perubahan");
   await page.locator("dialog[open]").getByRole("button",{name:/^Simpan/}).click();await page.getByRole("alert").filter({hasText:"Koneksi terputus"}).waitFor();await shot("personnel-save-error");
-  assert.equal(await page.getByLabel("Nama personel",{exact:true}).inputValue(),"Personel contoh — perubahan");
+  assert.equal(await page.getByRole("textbox",{name:"Nama personel",exact:true}).inputValue(),"Personel contoh — perubahan");
   await page.locator("dialog[open]").getByRole("button",{name:/^Simpan/}).click();await page.locator("dialog[open]").waitFor({state:"detached"});
   assert.equal(writes.at(-1).requestId,writes.at(-2).requestId,"Failed save retry keeps the idempotency key");checks.push(viewport+": save retry retains values and requestId");
   await page.getByRole("button",{name:/^Tambah rekaman kompetensi$/}).click();await shot("competence-form-top");await bottom();await shot("competence-form-bottom");await close();
@@ -95,6 +97,10 @@ try{
   await bottom();await shot("process-form-bottom");
   if(strict){await page.getByRole("button",{name:"Tambah bukti",exact:true}).click();await page.getByLabel("Sumber bukti",{exact:true}).selectOption("existing");await page.getByLabel("Versi dokumen tersimpan",{exact:true}).selectOption(docs[0].versions[0].id);await bottom();await shot("proof-version-picker");await page.getByRole("button",{name:"Pilih versi bukti",exact:true}).click();checks.push(viewport+": proof selection uses an immutable version");}await close();
   if(strict){await page.getByRole("button",{name:"Edit rencana",exact:true}).click();const input=page.locator("dialog[open] input").first();await input.fill("Perubahan belum disimpan");page.once("dialog",d=>d.dismiss());await page.keyboard.press("Escape");assert.equal(await page.locator("dialog[open]").count(),1,"Dismissing discard keeps form open");checks.push(viewport+": dirty Escape preserves form");await close();}
+  if(strict&&(width===1440||height===500)){
+   await page.goto(origin+"/sistu/environment?"+new URLSearchParams({lab:massaLab.id}));await page.getByRole("button",{name:"Catat pengamatan",exact:true}).click();await shot("environment-form-top");await bottom();await shot("environment-form-bottom");await close();
+   await page.goto(origin+"/sistu/capabilities?"+new URLSearchParams({lab:massaLab.id,view:"methods"}));await page.getByRole("button",{name:"Tambah metode",exact:true}).click();await shot("method-form-top");await bottom();await shot("method-form-bottom");await close();
+  }
   await context.close();
  }
  assert.deepEqual(errors,[],"No app JavaScript errors");

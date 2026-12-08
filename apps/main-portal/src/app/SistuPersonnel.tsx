@@ -46,8 +46,9 @@ export default function SistuPersonnel({ lab, documents }: { lab: SistuLab; docu
       <div role="tablist" aria-label="Bagian rekaman personel" className={styles.tabs}>{personnelTabs.map(([key, label], index) => <button role="tab" key={key} id={tabID + "-tab-" + key} tabIndex={tab === key ? 0 : -1} aria-controls={tabID + "-panel-" + key} aria-selected={tab === key} onKeyDown={event => { if (moveTab(event.key, index)) event.preventDefault(); }} onClick={() => setTab(key)}>{label}</button>)}</div>
       <div role="tabpanel" tabIndex={0} id={tabID + "-panel-profile"} aria-labelledby={tabID + "-tab-profile"} hidden={tab !== "profile"}>
         <dl className={styles.facts}><div><dt>Lingkup tercatat</dt><dd>{detail.data.item.fields.join(" · ") || "Belum ditinjau"}</dd></div><div><dt>Tahun sumber profil</dt><dd>{detail.data.item.year || "Belum tercantum"}</dd></div></dl>
-        <details className={styles.recordDisclosure}><summary>Catatan PIC dan sumber profil</summary>
-          <dl className={styles.facts}><div className={styles.spanAll}><dt>Catatan PIC</dt><dd>{detail.data.item.notes || "Belum ada catatan"}</dd></div><div><dt>Pembaruan rekaman</dt><dd>{sistuDate(detail.data.item.updatedAt)}</dd></div><div className={styles.spanAll}><dt>Sumber profil</dt><dd>{detail.data.item.source || "Belum tercatat"}</dd></div></dl>
+        {detail.data.item.notes && <div className={styles.recordNote}><span>Catatan PIC</span><p>{detail.data.item.notes}</p></div>}
+        <details className={styles.recordDisclosure}><summary>Sumber profil dan pembaruan</summary>
+          <dl className={styles.facts}><div><dt>Pembaruan rekaman</dt><dd>{sistuDate(detail.data.item.updatedAt)}</dd></div><div className={styles.spanAll}><dt>Sumber profil</dt><dd>{detail.data.item.source || "Belum tercatat"}</dd></div></dl>
         </details>
         <p className={styles.recordHint}>Profil kerja tidak menetapkan keaktifan pegawai atau otorisasi teknis. Dokumen pribadi dan penilaian hanya tersedia untuk pengelola lab.</p>
       </div>

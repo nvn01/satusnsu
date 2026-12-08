@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { apiFetch } from "../lib/portal-api";
 import type { DocumentDetail } from "../lib/sistu";
 import { sistuDocumentEvidence } from "../lib/sistu-documents";
-import { documentVersionLabel } from "../lib/document-presentation";
+import { evidenceVersionLabel } from "../lib/document-presentation";
 import { evidenceDestination, type EvidenceOption } from "../lib/sistu-capabilities";
 import type { RecalibrationProof, WorkflowEvidence } from "../lib/sistu-calibration-workflow";
 import { useSistuRequest } from "../lib/use-sistu";
@@ -82,7 +82,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
     {proofs.length ? <ul className={styles.reviewList}>{proofs.map(proof => {
       const target = evidence.find(item => item.purpose === proof.purpose && item.documentVersionId === proof.documentVersionId)?.target;
       return <li key={proof.purpose + ":" + proof.documentVersionId}><div><strong>{purposeLabel(proof.purpose)} · {target?.title || "Versi bukti tersimpan"}</strong>
-        <p>{target ? documentVersionLabel(target.label) : "Versi bukti tersimpan"}{proof.section && " · " + proof.section}</p>
+        <p>{target ? evidenceVersionLabel(target.label) : "Versi bukti tersimpan"}{proof.section && " · " + proof.section}</p>
         <details className={styles.evidenceSource}><summary>Rincian sumber bukti</summary><p>{target?.label || proof.documentVersionId}{target?.source && " — " + target.source}</p></details>
         <div className={`${styles.actions} ${styles.calibrationProofActions}`}>
         {target && <Link href={evidenceDestination(target, lab)} target="_blank" rel="noopener noreferrer">Buka versi bukti ↗</Link>}
@@ -101,7 +101,8 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
         <SistuDocumentUpload prefix={prefix} required={false} />
       </> : <div className={styles.formGrid}>
         <label className={styles.spanAll}>Cari versi dokumen<input type="search" value={query} maxLength={200} placeholder="Judul, versi, atau sumber" onChange={event => setQuery(event.target.value)} /></label>
-        <label className={styles.spanAll}>Versi dokumen tersimpan<select value={selected} onChange={event => setSelected(event.target.value)}><option value="">Pilih versi bukti</option>{options.data?.items.filter(item => item.hasFile && item.state !== "ARCHIVED").map(item => <option key={item.id} value={item.id}>{item.title} · {documentVersionLabel(item.label)} · #{item.id.slice(-6)}</option>)}</select></label>
+        <label className={styles.spanAll}>Versi dokumen tersimpan<select value={selected} onChange={event => setSelected(event.target.value)}><option value="">Pilih versi bukti</option>{options.data?.items.filter(item => item.hasFile && item.state !== "ARCHIVED").map(item => <option key={item.id} value={item.id}>{item.title} · {evidenceVersionLabel(item.label)} · #{item.id.slice(-6)}</option>)}</select></label>
+        {selected && <details className={`${styles.spanAll} ${styles.evidenceSource}`}><summary>Asal versi yang dipilih</summary><p>{options.data?.items.find(item => item.id === selected)?.source || "Sumber belum tercatat"}</p></details>}
         {options.data?.more && <p className={styles.note}>Hasil dibatasi 100 versi. Persempit pencarian untuk menemukan bukti.</p>}
         {options.error && <p className={styles.error} role="alert">{options.error}</p>}
       </div>}

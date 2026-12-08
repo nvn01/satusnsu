@@ -819,6 +819,10 @@ form.filters { margin-bottom:16px; }
 .page .recordHint { color: #627585; font-size: 12px; line-height: 1.6; margin: 18px 0 0; max-width: 850px; }
 .page .recordDisclosure { margin-top: 8px; }
 .page .recordDisclosure > summary { font-weight: 550; }
+.page .recordNote { margin: 0 0 20px; max-width: 960px; }
+.recordNote > span { color: #5d7181; font-size: 12px; }
+.page .recordNote > p { margin: 5px 0 0; font-size: 13px; line-height: 1.65; color: #3c566b; overflow-wrap: anywhere; }
+.personnelDetail [role="tabpanel"]:focus-visible { outline: 2px solid #168fdb; outline-offset: 5px; border-radius: 4px; }
 .personnelDetail .tabs { margin: 0 0 22px; gap: 26px; }
 .page[data-record-view] .planSummary { padding: 18px; background: #f6f9fb; border-radius: 8px; margin: 18px 0 24px; }
 .page[data-record-view] .maintenanceDetail { max-width: 1160px; }
@@ -840,12 +844,16 @@ form.filters { margin-bottom:16px; }
 .dialogHeading h2 { font-size: 20px; line-height: 1.4; }
 .dialogHeading > button { min-height: 36px; min-width: 36px; padding: 5px 10px; border-color: #d2dfe8; border-radius: 7px; font-size: 14px; }
 .editorFields { padding: 22px 24px; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.editorFields,.maintenanceFields { scrollbar-width: thin; scrollbar-color: #a9bdca #f3f7fa; }
+.editorFields::-webkit-scrollbar,.maintenanceFields::-webkit-scrollbar { width: 8px; }
+.editorFields::-webkit-scrollbar-track,.maintenanceFields::-webkit-scrollbar-track { background: #f3f7fa; }
+.editorFields::-webkit-scrollbar-thumb,.maintenanceFields::-webkit-scrollbar-thumb { background: #a9bdca; border: 2px solid #f3f7fa; border-radius: 8px; }
 .dialog .formSection { border: 0; border-top: 1px solid #e5ecf1; margin: 22px 0 0; padding: 20px 0 0; min-width: 0; }
 .dialog .formSection:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .dialog .formSection > header { margin-bottom: 14px; }
 .dialog .formSection > header > h3 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.45; color: #203c51; }
 .dialog .formSection > header > p { margin: 4px 0 0; font-size: 12px; color: #627585; line-height: 1.5; }
-.dialog .formGrid { gap: 16px 20px; min-width: 0; }
+.dialog .formGrid { gap: 16px 20px; min-width: 0; align-items: start; }
 .dialog .formGrid > label, .dialog .documentPicker > label { font-size: 13px; line-height: 1.45; color: #435c70; gap: 7px; }
 .dialog .formGrid input, .dialog .formGrid select, .dialog .formGrid textarea, .dialog .documentPicker input, .dialog .documentPicker select { min-height: 42px; padding: 9px 11px; font-size: 14px; line-height: 1.45; min-width: 0; box-sizing: border-box; }
 .dialog .formGrid textarea { min-height: 76px; }

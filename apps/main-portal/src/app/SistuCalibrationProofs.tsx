@@ -24,6 +24,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const locked = busy || disabled;
   const options = useSistuRequest<{ items: EvidenceOption[]; more: boolean }>(adding && mode === "existing" ? "/api/sistu/evidence/options?" + new URLSearchParams({ lab, kind: "DOCUMENT", q: query }) : null);
+  const selectedVersion = options.data?.items.find(item => item.id === selected);
   const purposeLabel = (value: string) => value === "QUOTATION" ? "Penawaran" : "Sertifikat";
   useEffect(() => {
     if (!returnFocus.current || adding || locked) return;
@@ -102,6 +103,7 @@ export default function SistuCalibrationProofs({ lab, proofs, evidence, disabled
       </> : <div className={styles.formGrid}>
         <label className={styles.spanAll}>Cari versi dokumen<input type="search" value={query} maxLength={200} placeholder="Judul, versi, atau sumber" onChange={event => setQuery(event.target.value)} /></label>
         <label className={styles.spanAll}>Versi dokumen tersimpan<select value={selected} onChange={event => setSelected(event.target.value)}><option value="">Pilih versi bukti</option>{options.data?.items.filter(item => item.hasFile && item.state !== "ARCHIVED").map(item => <option key={item.id} value={item.id}>{item.title} · {evidenceVersionLabel(item.label)} · #{item.id.slice(-6)}</option>)}</select></label>
+        {selectedVersion && <div className={`${styles.spanAll} ${styles.selectedProof}`} role="status"><small>Versi terpilih</small><strong>{selectedVersion.title}</strong><span>{evidenceVersionLabel(selectedVersion.label)} · #{selectedVersion.id.slice(-6)}</span></div>}
         {selected && <details className={`${styles.spanAll} ${styles.evidenceSource}`}><summary>Asal versi yang dipilih</summary><p>{options.data?.items.find(item => item.id === selected)?.source || "Sumber belum tercatat"}</p></details>}
         {options.data?.more && <p className={styles.note}>Hasil dibatasi 100 versi. Persempit pencarian untuk menemukan bukti.</p>}
         {options.error && <p className={styles.error} role="alert">{options.error}</p>}

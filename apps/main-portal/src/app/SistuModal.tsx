@@ -42,7 +42,7 @@ export default function SistuModal({ title, busy, onClose, onCancel = onClose, c
     event.preventDefault();
     if (!busy) onCancel();
   }}>
-    <div className={styles.dialogHeading}><h2 id={titleID}>{title}</h2><button type="button" disabled={busy} onClick={onClose} aria-label={closeLabel}>{closeText || <X size={18} aria-hidden="true" />}</button></div>
+    <div className={styles.dialogHeading}><div><h2 id={titleID}>{title}</h2><span className={styles.formScrollHint} aria-hidden="true">Masih ada isian di bawah ↓</span></div><button type="button" disabled={busy} onClick={onClose} aria-label={closeLabel}>{closeText || <X size={18} aria-hidden="true" />}</button></div>
     {children}
   </dialog>, document.body);
 }

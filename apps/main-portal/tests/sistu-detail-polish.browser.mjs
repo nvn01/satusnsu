@@ -97,6 +97,8 @@ try{
   }
   await page.getByRole("button",{name:"Perbarui proses",exact:true}).click();await shot("process-form-top");
   const processSection=page.locator("[data-external-calibration-stage]");await processSection.locator("select").first().selectOption("CALIBRATION");
+  await shot("process-form-with-date");
+  if(strict&&height===500){assert.equal(await processSection.locator('[data-process-stage],[data-process-date="calibration"]').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>{const r=n.getBoundingClientRect(),b=n.closest('[data-maintenance-scroll]').getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;})),true,"Process stage and its date both fit at 390x500");}
   await processSection.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await processSection.getByText("Rincian biaya rupiah",{exact:true}).scrollIntoViewIfNeeded();await shot("process-costs");
   await bottom();await shot("process-form-bottom");
   if(strict){await page.getByRole("button",{name:"Tambah bukti",exact:true}).click();await page.getByRole("combobox",{name:"Sumber bukti",exact:true}).selectOption("existing");const versions=page.getByRole("combobox",{name:"Versi dokumen tersimpan",exact:true});await versions.locator('option[value="'+docs[0].versions[0].id+'"]').waitFor({state:"attached"});await versions.selectOption(docs[0].versions[0].id);await bottom();await shot("proof-version-picker");await page.getByRole("button",{name:"Pilih versi bukti",exact:true}).click();checks.push(viewport+": proof selection uses an immutable version");}await close();
@@ -104,6 +106,7 @@ try{
   if(strict&&(width===1440||height===500)){
    await page.goto(origin+"/sistu/environment?"+new URLSearchParams({lab:massaLab.id}));await page.getByRole("button",{name:"Catat pengamatan",exact:true}).click();await shot("environment-form-top");await bottom();await shot("environment-form-bottom");await close();
    await page.goto(origin+"/sistu/capabilities?"+new URLSearchParams({lab:massaLab.id,view:"methods"}));await page.getByRole("button",{name:"Tambah metode",exact:true}).click();await shot("method-form-top");await bottom();await shot("method-form-bottom");await close();
+   await page.goto(origin+"/sistu/quality?"+new URLSearchParams({lab:massaLab.id}));await page.getByRole("button",{name:"Tambah tindakan",exact:true}).click();await shot("quality-form-top");await bottom();await shot("quality-form-bottom");await close();
   }
   await context.close();
  }

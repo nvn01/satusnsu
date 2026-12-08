@@ -9,6 +9,7 @@ import { assuranceLabels, capabilityViews, methodSourceLabels, outcomeLabels, st
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import CmcInsights from "./CmcInsights";
 import SistuModal from "./SistuModal";
+import { useSistuFormGuard } from "./SistuFormSection";
 import SistuEvidence from "./SistuEvidence";
 import styles from "./sistu.module.css";
 import { scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
@@ -91,6 +92,7 @@ export default function SistuCapabilities({ lab }: { lab: SistuLab }) {
 function Fact({ label, value }: { label: string; value?: string }) { return <div><dt>{label}</dt><dd className={styles.preserve}>{value || "Belum dicantumkan"}</dd></div>; }
 
 function CapabilityForm({ kind, lab, item, initial: v, onClose, onSaved }: { kind: CapabilityKind; lab: SistuLab; item?: Capability; initial?: CapabilityVersion | null; onClose: () => void; onSaved: (id: string) => void }) {
+ const { markChanged, requestClose } = useSistuFormGuard(onClose);
  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [state, setState] = useState(v?.state || "DRAFT"), [precision, setPrecision] = useState(v?.date ? "date" : v?.year ? "year" : "unknown"), [outcome, setOutcome] = useState(v?.outcome || "NOT_EVALUATED");
  const retry = useRef({ body: "", id: crypto.randomUUID() });
  async function submit(e: FormEvent<HTMLFormElement>) {
@@ -103,7 +105,7 @@ function CapabilityForm({ kind, lab, item, initial: v, onClose, onSaved }: { kin
   setBusy(true); setError(""); try { const response = await apiFetch("/api/sistu/capabilities" + (item ? "/" + item.id : ""), { method: item ? "PUT" : "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-SatuSNSU-Request": "sistu" }, body: JSON.stringify(input) }); const result = await response.json(); if (!response.ok) throw new Error(result.error || "Rekaman belum tersimpan."); onSaved(result.id); } catch (e) { setError(e instanceof Error ? e.message : "Penyimpanan gagal."); } finally { setBusy(false); }
  }
  const field = (name: keyof CapabilityVersion, label: string, required = false) => <label>{label}<input name={name} defaultValue={String(v?.[name] ?? "")} maxLength={name === "title" ? 500 : 1000} required={required} /></label>;
- return <SistuModal title={item ? "Catat versi / perbaikan" : "Tambah " + (kind === "METHOD" ? "metode" : kind === "ASSURANCE" ? "hasil" : "lingkup KAN")} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={submit}><div className={styles.formGrid}>
+ return <SistuModal title={item ? "Catat versi / perbaikan" : "Tambah " + (kind === "METHOD" ? "metode" : kind === "ASSURANCE" ? "hasil" : "lingkup KAN")} busy={busy} onClose={requestClose} className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} onSubmit={submit} onChangeCapture={markChanged}><div className={styles.editorFields} data-editor-scroll><fieldset className={styles.editorControls} disabled={busy}><div className={styles.formGrid}>
   <label>Kode identitas<input name="code" defaultValue={item?.code} maxLength={128} readOnly={!!item} required /></label>{field("title", "Judul", true)}
   <fieldset className={styles.fields + " " + styles.spanAll}><legend>Lingkup pengukuran</legend><div className={styles.checkboxes}>{[...new Set([...massaFields, ...v?.fields ?? []])].map(f => <label key={f}><input type="checkbox" name="fields" value={f} defaultChecked={v?.fields.includes(f)} />{f}</label>)}</div></fieldset>
   {field("label", "Label versi / edisi sesuai sumber")}<label>Status rekaman<select value={state} onChange={e => setState(e.target.value as typeof state)}>{Object.entries(stateLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
@@ -114,5 +116,5 @@ function CapabilityForm({ kind, lab, item, initial: v, onClose, onSaved }: { kin
   {kind === "SCOPE" && <><label>Tahap sesuai bukti<select name="stage" defaultValue={v?.stage || "PROPOSAL"}>{Object.entries(stageLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>{field("uncertainty", "Ketidakpastian & satuan (teks sumber)")}</>}
   {field("range", "Rentang sesuai sumber")}{field("unit", "Satuan rentang")}{field("referenceMethod", "Metode / standar acuan")}
   <label className={styles.spanAll}>Sumber (dokumen, halaman / sel)<textarea name="source" defaultValue={v?.source} maxLength={2000} required /></label><label className={styles.spanAll}>{state === "ARCHIVED" ? "Alasan pengarsipan" : "Catatan / alasan perbaikan"}<textarea name="notes" defaultValue={v?.notes} maxLength={4000} required={state === "ARCHIVED"} /></label>
- </div><p className={styles.note}>Simpan versi ini, lalu tautkan bukti yang sesuai pada tab Bukti terkait. Perubahan tidak menimpa versi lama.</p>{error && <p className={styles.error} role="alert">{error}</p>}<div className={styles.formFooter}><button type="button" className={styles.button} disabled={busy} onClick={onClose}>Batal</button><button className={styles.primary} disabled={busy}>{busy ? "Menyimpan…" : "Simpan versi"}</button></div></form></SistuModal>;
+ </div><p className={styles.note}>Simpan versi ini, lalu tautkan bukti yang sesuai pada tab Bukti terkait. Perubahan tidak menimpa versi lama.</p></fieldset></div><div className={styles.editorFooter} data-editor-footer>{error && <p className={styles.error} role="alert">{error}</p>}<div className={styles.formFooter}><button type="button" className={styles.button} disabled={busy} onClick={requestClose}>Batal</button><button className={styles.primary} disabled={busy}>{busy ? "Menyimpan…" : "Simpan versi"}</button></div></div></form></SistuModal>;
 }

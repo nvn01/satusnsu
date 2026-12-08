@@ -267,7 +267,7 @@ jobs:
         id: sistu_detail_polish_browser
         if: always() && !cancelled() && steps.portal_browser_dependencies.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
         working-directory: apps/main-portal
-        run: node tests/sistu-detail-polish.browser.mjs
+        run: node tests/sistu-detail-polish.browser.mjs --assert-polish
 
       - name: Save Sistu detail and form review evidence
         if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal' && steps.sistu_detail_polish_browser.outcome != 'skipped'

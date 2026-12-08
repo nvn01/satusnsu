@@ -797,3 +797,123 @@ form.filters { margin-bottom:16px; }
   .maintenanceForm[data-editor-intent="process"] [aria-label="Proses rekalibrasi eksternal"] .formGrid { gap: 10px; }
   .maintenanceForm[data-editor-intent="process"] [aria-label="Proses rekalibrasi eksternal"] .formGrid label { font-size: 12px; line-height: 1.4; gap: 4px; }
 }
+
+/* Operational records: identity first, then readable facts and source on demand. */
+.page[data-record-view] .back { min-height: 32px; margin: 0 0 10px; font-size: 13px; }
+.page[data-record-view] .detailHeading { gap: 16px 24px; align-items: flex-start; margin-bottom: 18px; }
+.page[data-record-view] .detailHeading > div:first-child { min-width: 0; }
+.page[data-record-view] .detailHeading h2 { font-size: 22px; line-height: 1.35; font-weight: 650; margin: 0 0 5px; overflow-wrap: anywhere; }
+.page[data-record-view] .detailHeading h2:focus { outline: none; }
+.page[data-record-view] .detailHeading p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--sistu-muted); }
+.page[data-record-view] .detailHeading .actions { flex-shrink: 0; gap: 8px; }
+.page[data-record-view] .recordSurface { padding: 22px 24px; max-width: 1160px; border-radius: 12px; }
+.page[data-record-view] > .detailHeading { padding: 22px 24px 16px; margin: 0; background: white; border: 1px solid var(--sistu-line); border-bottom: 0; border-radius: 12px 12px 0 0; }
+.page[data-record-view] > .tabs { margin: 0; padding: 0 24px; gap: 26px; background: white; border: 1px solid var(--sistu-line); border-top: 0; }
+.page[data-record-view] > [role="tabpanel"] { border-top: 0; border-radius: 0 0 12px 12px; padding: 22px 24px; }
+.page[data-record-view] .facts { gap: 20px 32px; margin: 0 0 22px; }
+.page[data-record-view] .facts dt { font-size: 12px; margin-bottom: 5px; color: #5d7181; }
+.page[data-record-view] .facts dd { font-size: 14px; line-height: 1.6; color: var(--sistu-ink); overflow-wrap: anywhere; }
+.page[data-record-view] .record { padding: 18px 0; }
+.page[data-record-view] .record:first-of-type { padding-top: 0; }
+.page[data-record-view] .record h4 { font-size: 15px; }
+.page .recordHint { color: #627585; font-size: 12px; line-height: 1.6; margin: 18px 0 0; max-width: 850px; }
+.page .recordDisclosure { margin-top: 8px; }
+.page .recordDisclosure > summary { font-weight: 550; }
+.personnelDetail .tabs { margin: 0 0 22px; gap: 26px; }
+.page[data-record-view] .planSummary { padding: 18px; background: #f6f9fb; border-radius: 8px; margin: 18px 0 24px; }
+.page[data-record-view] .maintenanceDetail { max-width: 1160px; }
+.maintenanceDetail .reviewList li { padding: 12px 0; gap: 16px; }
+.maintenanceDetail .reviewList li strong { font-size: 14px; font-weight: 600; }
+.page .maintenanceDetail .reviewList li p { margin: 3px 0 0; font-size: 13px; line-height: 1.5; }
+.maintenanceDetail .reviewList a { flex-shrink: 0; font-size: 13px; }
+.page .completionChecklist { margin: 20px 0 14px; background: #f8fafc; }
+.completionChecklist > summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; font-weight: 600; }
+.completionChecklist > summary::before { content: "›"; color: var(--sistu-blue); }
+.completionChecklist > summary span { margin-left: auto; font-size: 12px; color: #617689; font-weight: 400; }
+.completionChecklist ul { padding: 0; list-style: none; margin: 0 0 8px; }
+.completionChecklist li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #e3eaf0; font-size: 13px; }
+.completionChecklist .quiet { flex-shrink: 0; }
+
+/* One form rhythm shared by person, equipment, calibration and plan editors. */
+.dialog { width: min(800px, calc(100vw - 32px)); }
+.dialogHeading { padding: 17px 24px; background: #fff; gap: 16px; }
+.dialogHeading h2 { font-size: 20px; line-height: 1.4; }
+.dialogHeading > button { min-height: 36px; min-width: 36px; padding: 5px 10px; border-color: #d2dfe8; border-radius: 7px; font-size: 14px; }
+.editorFields { padding: 22px 24px; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.dialog .formSection { border: 0; border-top: 1px solid #e5ecf1; margin: 22px 0 0; padding: 20px 0 0; min-width: 0; }
+.dialog .formSection:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.dialog .formSection > header { margin-bottom: 14px; }
+.dialog .formSection > header > h3 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.45; color: #203c51; }
+.dialog .formSection > header > p { margin: 4px 0 0; font-size: 12px; color: #627585; line-height: 1.5; }
+.dialog .formGrid { gap: 16px 20px; min-width: 0; }
+.dialog .formGrid > label, .dialog .documentPicker > label { font-size: 13px; line-height: 1.45; color: #435c70; gap: 7px; }
+.dialog .formGrid input, .dialog .formGrid select, .dialog .formGrid textarea, .dialog .documentPicker input, .dialog .documentPicker select { min-height: 42px; padding: 9px 11px; font-size: 14px; line-height: 1.45; min-width: 0; box-sizing: border-box; }
+.dialog .formGrid textarea { min-height: 76px; }
+.dialog .formGrid label > small { font-size: 12px; font-weight: 400; color: #627585; line-height: 1.5; }
+.dialog .requiredHint { font-size: 11px; color: #6d7f8e; font-weight: 400; margin-left: 7px; }
+.dialog .formContext { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 18px; padding: 11px 13px; background: #f3f7fa; border-radius: 7px; color: #29465c; font-size: 14px; }
+.dialog .formContext span { font-size: 12px; color: #627585; }
+.dialog .scopeChoices { margin-top: 18px; }
+.dialog .scopeChoices legend { font-size: 13px; color: #435c70; margin-bottom: 9px; }
+.dialog .checkboxes { gap: 8px; }
+.dialog .checkboxes label { padding: 8px 10px; min-height: 38px; border: 1px solid #d9e3eb; border-radius: 7px; font-size: 13px; line-height: 1.4; }
+.dialog .checkboxes label:has(input:checked) { background: #eef7fc; border-color: #acd3e7; color: #086d97; }
+.dialog .checkboxes input { min-height: 16px; height: 16px; width: 16px; padding: 0; flex: 0 0 16px; }
+.editorFooter { padding: 14px 24px; box-shadow: 0 -5px 16px #17344b04; }
+.dialog .editorFooter .formFooter { padding: 0; margin: 0; }
+.dialog .editorFooter .formFooter button { min-height: 42px; padding: 9px 15px; font-size: 13px; }
+.editorFooter .error { font-size: 13px; line-height: 1.5; max-height: 120px; overflow: auto; }
+.dialog .externalProcess { margin: 0; padding: 0; min-width: 0; }
+.dialog .externalProcess > h3 { margin: 0 0 14px; font-size: 15px; font-weight: 650; }
+.dialog .externalProcess > .note { margin: 10px 0 16px; }
+.dialog .costGroupHeading { margin: 20px 0 12px; font-size: 13px; font-weight: 600; }
+.dialog .externalCostTotals { padding: 13px; background: #f3f7fa; border-radius: 7px; margin: 16px 0 12px; }
+.dialog .optionalProcess { margin-top: 20px; }
+.optionalProcess > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.optionalProcess > summary span { color: #718391; font-size: 11px; font-weight: 400; }
+.dialog .optionalProcess .externalProcess { padding-bottom: 12px; }
+.documentPicker { gap: 8px; }
+.pickerSearch { position: relative; display: flex; align-items: center; min-width: 0; }
+.pickerSearch svg { position: absolute; left: 12px; color: #7b8e9c; pointer-events: none; }
+.dialog .pickerSearch input { padding-left: 36px; }
+.pickerFeedback { color: #687e8e; font-size: 12px; line-height: 1.5; }
+.pickerSelection { display: flex; align-items: center; gap: 6px; color: #37765c; font-size: 12px; }
+.dialog .documentPicker .evidenceSource { margin: 0; border: 0; padding: 0; }
+.dialog .documentPicker .evidenceSource > summary { min-height: 28px; padding: 3px 0; margin: 0; border: 0; font-size: 12px; color: #687e8e; }
+.evidenceSource > p { overflow-wrap: anywhere; margin: 6px 0 0; padding: 10px 12px; background: #f5f8fa; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+.registerUtilityMenu { left: 0; right: auto; width: 220px; max-width: calc(100vw - 64px); gap: 2px; padding: 6px; }
+:global(.lab-shell) .page .registerUtilityMenu > button { border: 0; background: transparent; min-height: 40px; border-radius: 5px; padding: 8px 11px; gap: 9px; color: #34566d; font-size: 13px; }
+:global(.lab-shell) .page .registerUtilityMenu > button:hover { background: #edf5fa; }
+@media (max-width: 700px) {
+  .page[data-record-view] .recordSurface { padding: 18px; }
+  .page[data-record-view] .detailHeading { gap: 13px; }
+  .page[data-record-view] .detailHeading h2 { font-size: 21px; }
+  .page[data-record-view] .detailHeading .actions { width: 100%; }
+  .page[data-record-view] .detailHeading .actions .primary { flex: 1; }
+  .page[data-record-view] > .detailHeading { padding: 18px 18px 14px; }
+  .page[data-record-view] > .tabs { padding: 0 18px; gap: 24px; }
+  .page[data-record-view] > [role="tabpanel"] { padding: 18px; }
+  .page[data-record-view] .facts { gap: 18px; }
+  .page[data-record-view] .planSummary { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .personnelDetail .tabs { gap: 22px; margin-bottom: 18px; }
+  .completionChecklist li { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .completionChecklist > summary span { margin-left: 0; }
+  .dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .dialogHeading { padding: 14px 18px; }
+  .dialogHeading h2 { font-size: 18px; }
+  .editorFields { padding: 18px; }
+  .dialog .formGrid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .dialog .scopeChoices .checkboxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dialog .checkboxes label { padding: 8px; font-size: 12px; }
+  .editorFooter { padding: 12px 18px; }
+  .dialog .editorFooter .formFooter { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .dialog .editorFooter .formFooter button { min-height: 44px; }
+  .dialog .editorFooter .formFooter button:nth-child(3):last-child { grid-column: 1 / -1; }
+  .optionalProcess > summary { align-items: flex-start; flex-direction: column; gap: 3px; }
+}
+@media (max-height: 600px) {
+  .dialogHeading { padding-top: 11px; padding-bottom: 11px; }
+  .editorFields { padding-top: 14px; padding-bottom: 14px; }
+  .editorFooter { padding-top: 10px; padding-bottom: 10px; }
+  .dialog .formSection { margin-top: 18px; padding-top: 16px; }
+}

@@ -8,6 +8,7 @@ import { monthLabels, parameterLabels, parameterUnits, parseObservationCSV, stat
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { EnvironmentPlot } from "./SistuCharts";
 import SistuModal from "./SistuModal";
+import { useSistuFormGuard } from "./SistuFormSection";
 import SistuDocumentPicker from "./SistuDocumentPicker";
 import styles from "./sistu.module.css";
 import SistuInfo from "./SistuInfo";
@@ -118,6 +119,8 @@ function EnvironmentForm({ type, series, lab, documents, assets, roomOptions, on
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [state, setState] = useState(series?.state || "DRAFT"), [parameter, setParameter] = useState("TEMPERATURE"), [precision, setPrecision] = useState("DATETIME"), [csv, setCSV] = useState(""), [preview, setPreview] = useState<Preview | null>(null);
   const retry = useRef({ body: "", id: crypto.randomUUID() }), previewBody = useRef("");
   const [entries, setEntries] = useState<ObservationEntry[]>([{time:"",value:"",label:""}]);
+  const originalEntries = useRef(JSON.stringify({ entries, csv }));
+  const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify({ entries, csv }) !== originalEntries.current);
   const [entryUnit,setEntryUnit] = useState(parameterUnits.TEMPERATURE[0]);
   const creating = type !== "state";
   function updateEntry(index: number, key: keyof ObservationEntry, value: string) { setEntries(rows=>rows.map((row,i)=>i===index ? {...row,[key]:value} : row)); setPreview(null); }
@@ -148,7 +151,7 @@ function EnvironmentForm({ type, series, lab, documents, assets, roomOptions, on
       if (creating && !saving) { setPreview(body); previewBody.current = serialized; } else onSaved(body.id, { ...(creating ? { year: String(input.year), parameter: String(input.parameter), month: input.month ? String(input.month) : "", room: String(input.room) } : {}), state: state === "ARCHIVED" ? "ARCHIVED" : "" });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Belum dapat diproses."); } finally { setBusy(false); }
   }
-  return <SistuModal title={type === "entry" ? "Catat pengamatan lingkungan" : type === "import" ? "Impor pengamatan lingkungan" : "Status dan catatan seri"} busy={busy} onClose={onClose}><form className={styles.form} onSubmit={submit} onChange={() => setPreview(null)}><fieldset disabled={busy} className={styles.fields}>
+  return <SistuModal title={type === "entry" ? "Catat pengamatan lingkungan" : type === "import" ? "Impor pengamatan lingkungan" : "Status dan catatan seri"} busy={busy} onClose={requestClose} className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} onSubmit={submit} onChangeCapture={markChanged} onChange={() => setPreview(null)}><div className={styles.editorFields} data-editor-scroll><fieldset disabled={busy} className={styles.editorControls}>
     {creating && <>
       <p className={styles.note}>Catat satu parameter untuk satu ruang dalam satu sesi.</p>
       <div className={`${styles.formGrid} ${styles.entryContext}`}>
@@ -188,6 +191,5 @@ function EnvironmentForm({ type, series, lab, documents, assets, roomOptions, on
     </details> : <><div className={styles.formGrid}><label>Status rekaman<select value={state} onChange={e => setState(e.target.value as typeof state)}>{Object.entries(stateLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className={styles.spanAll}>Catatan / alasan pengarsipan<textarea name="notes" defaultValue={series?.notes} required={state === "ARCHIVED"} maxLength={4000} /></label></div></>}
     {type === "state" && <p className={styles.sourceNote}>Status hanya mengatur rekaman. Nilai, waktu, sumber dan batas seri dipertahankan. Untuk koreksi pengamatan, arsipkan seri lama dan catat atau impor sesi koreksi dengan sumber yang jelas.</p>}
     {preview && <div className={styles.preview} role="status"><strong>Pratinjau: {preview.count} pengamatan</strong><p>{preview.valid} numerik · {preview.missing} kosong · {preview.outside} di luar batas yang diisi</p>{preview.existingId ? <p>Pengamatan yang sama sudah tersimpan. <button className={styles.quiet} type="button" onClick={() => onSaved(preview.existingId)}>Buka seri yang ada →</button></p> : <p>Sumber dan pemetaan siap disimpan. Pratinjau belum mengubah database.</p>}<ol>{preview.preview.slice(0, 3).map(p => <li key={p.sequence}>{p.label}: {p.value ?? "kosong"}</li>)}</ol></div>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    </fieldset><div className={styles.formFooter}><button className={styles.button} type="button" disabled={busy} onClick={onClose}>Batal</button>{creating && <button className={styles.button} disabled={busy} value="preview">{busy ? "Memeriksa…" : "Periksa sebelum simpan"}</button>}<button className={styles.primary} disabled={busy || creating && (!preview || !!preview.existingId)} value="save">{busy ? "Memproses…" : "Simpan rekaman"}</button></div></form></SistuModal>;
+    </fieldset></div><div className={styles.editorFooter} data-editor-footer>{error && <p className={styles.error} role="alert">{error}</p>}<div className={styles.formFooter}><button className={styles.button} type="button" disabled={busy} onClick={requestClose}>Batal</button>{creating && <button className={styles.button} disabled={busy} value="preview">{busy ? "Memeriksa…" : "Periksa sebelum simpan"}</button>}<button className={styles.primary} disabled={busy || creating && (!preview || !!preview.existingId)} value="save">{busy ? "Memproses…" : "Simpan rekaman"}</button></div></div></form></SistuModal>;
 }

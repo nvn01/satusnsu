@@ -423,7 +423,7 @@ try {
       assert.equal(await actual.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).inputValue(), "UNKNOWN");
       await actual.getByRole("combobox", { name: "Jenis pelaksanaan kalibrasi", exact: true }).selectOption(type);
       await actual.getByLabel("Nomor sertifikat", { exact: true }).fill("CI-ACTUAL-" + type);
-      await actual.getByLabel("Referensi sumber / SPARTA (jika ada)", { exact: true }).fill("SPARTA REF-TEXT-" + type);
+      await actual.getByLabel("Referensi bukti", { exact: true }).fill("SPARTA REF-TEXT-" + type);
       if (type === "INTERNAL") {
         await actual.getByRole("combobox", { name: "Kalibrasi · ketelitian", exact: true }).selectOption("date");
         await actual.getByLabel("Kalibrasi", { exact: true }).fill("2026-11-25");

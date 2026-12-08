@@ -88,8 +88,8 @@ try{
   await page.locator("dialog[open] details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await bottom();await shot("new-plan-bottom");await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration/"+groupPlanId);await page.getByRole("heading",{name:"Molbloc-L Laminar Element",exact:true}).waitFor();await shot("recalibration-detail");
   await page.getByRole("button",{name:"Perbarui proses",exact:true}).click();await shot("process-form-top");
-  const process=page.locator("[data-external-calibration-stage]");await process.locator("select").first().selectOption("CALIBRATION");
-  await process.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await process.getByText("Rincian biaya rupiah",{exact:true}).scrollIntoViewIfNeeded();await shot("process-costs");
+  const processSection=page.locator("[data-external-calibration-stage]");await processSection.locator("select").first().selectOption("CALIBRATION");
+  await processSection.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await processSection.getByText("Rincian biaya rupiah",{exact:true}).scrollIntoViewIfNeeded();await shot("process-costs");
   await bottom();await shot("process-form-bottom");await close();
   if(strict){await page.getByRole("button",{name:"Edit rencana",exact:true}).click();const input=page.locator("dialog[open] input").first();await input.fill("Perubahan belum disimpan");const confirmation=page.waitForEvent("dialog");await page.keyboard.press("Escape");const dialog=await confirmation;await dialog.dismiss();assert.equal(await page.locator("dialog[open]").count(),1,"Dismissing discard keeps form open");checks.push(viewport+": dirty Escape preserves form");await close();}
   await context.close();

@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { setTimeout as pause } from "node:timers/promises";
+import { chromium } from "playwright";
+import { massaLab, inventoryAssets, originalPlans, groupPlanId } from "./fixtures/sistu-recalibration-links.mjs";
+import { workflowDocuments, evidenceOption } from "./fixtures/sistu-recalibration-workflow.mjs";
+import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
+
+// Compiled app, explicitly synthetic records, loopback API. No production requests.
+const origin="http://127.0.0.1:3416",api="http://127.0.0.1:8080",out="sistu-detail-polish-browser-evidence";
+assertBrowserTestEnvironment([origin,api]);
+const strict=process.argv.includes("--assert-polish"),errors=[],captures=[],checks=[],writes=[];
+const assets=structuredClone(inventoryAssets.filter(a=>a.laboratoryId===massaLab.id));
+Object.assign(assets[0],{name:"Barometer",manufacturer:"Ahlborn",model:"ALMEMO",serial:"CI-16090299",location:"R.1.25",fields:["Massa","Aliran"],notes:"Sumber inventaris belum menetapkan jenis pelaksanaan kalibrasi.",source:"6.4 Peralatan/1. Daftar Peralatan/Massa/Daftar standar dan alat.docx | tabel 1 baris 51"});
+const docs=workflowDocuments().filter(d=>d.item.laboratoryId===massaLab.id);
+for(let i=0;i<14;i++){
+ const d=structuredClone(docs[0]);d.item.id="42000000-0000-4000-8000-"+String(i+1).padStart(12,"0");
+ d.item.title=i<2?"Salinan profil personel laboratorium.pdf":"Bukti kompetensi laboratorium "+(i+1)+".pdf";
+ d.item.latest={...d.item.latest,id:d.item.id.replace(/^4/,"5"),source:"Salinan byte-identik versi katalog a315683b-78c9-5c8d-95fc-c1ad2aca2cda; sumber: 6.2 Personel/1. CV/"+d.item.title+"; unggahan: b7f3ad8f-1105-5541-89ee-33f7e5b83dbf/"+d.item.title};
+ d.versions=[d.item.latest];docs.push(d);
+}
+const person={id:"90000000-0000-4000-8000-000000000001",laboratoryId:massaLab.id,name:"Personel contoh",role:"",fields:["Gaya & Torsi"],year:2023,state:"DRAFT",revision:1,documentId:docs[3].item.id,source:"6.2 Personel/1. CV/Salinan profil personel laboratorium.pdf",notes:"Kandidat identitas dari arsip personel; nama/periode, keaktifan, peran dan lingkup perlu ditinjau PIC. Tidak diturunkan menjadi akun atau kewenangan teknis.",competenceCount:0,updatedAt:"2026-11-06T00:00:00Z"};
+const calibration={id:"a0000000-0000-4000-8000-000000000001",function:"Tekanan",calibratedAt:"",calibratedYear:2025,dueAt:"",dueYear:2027,dueText:"2027",calibrationType:"UNKNOWN",certificate:"S.25-1985",provider:"",result:"",source:assets[0].source,notes:"Kalibrasi/jadwal terlapor pada inventaris sumber. Tahun saja tetap tahun; kelayakan dan hasil belum dinyatakan.",recordedAt:"2026-11-04T00:00:00Z"};
+assets[0].schedules=[calibration];
+const plans=structuredClone(originalPlans);
+Object.assign(plans[1].data,{name:"Molbloc-L Laminar Element",dueYear:2029,provider:"KRISS KOREA",costRupiah:60543846,notes:"Satu rencana gabungan memiliki satu jadwal dan biaya."});
+plans[1].data.recalibration.members.forEach((m,i)=>Object.assign(m,{name:"Molbloc-L Laminar Element",manufacturer:"Fluke Calibration",serial:["8208","8207","8206","4422"][i],specification:i<3?"0–30 LPM":"100 sccm",assetId:assets[i%2].id}));
+const summary={laboratories:[massaLab],labs:[],years:[2026,2027,2029],year:2026,schedule:[],environment:[],subscopes:{options:[]}};
+let failSave=true;
+const mock=createServer((request,response)=>{
+ const url=new URL(request.url,api),path=url.pathname.replace(/^\/main-portal/,"");
+ const send=(body,status=200)=>{response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});response.end(JSON.stringify(body));};
+ if(request.method!=="GET"){
+  if(path==="/api/sistu/personnel/"+person.id){let raw="";request.on("data",c=>raw+=c);request.on("end",()=>{const body=JSON.parse(raw);writes.push(body);if(failSave){failSave=false;return send({error:"Koneksi terputus. Isian belum tersimpan; coba simpan kembali."},503);}return send({id:person.id});});return;}
+  return send({error:"Fixture hanya mengizinkan jalur simpan profil uji."},405);
+ }
+ if(path==="/api/auth/me")return send({username:"ci-details",displayName:"PIC laboratorium contoh",profile:"lab",role:"laboratory_manager",laboratories:[massaLab],sessionExpiresAt:"2099-12-31T00:00:00Z"});
+ if(path==="/api/sistu")return send({laboratories:[massaLab],assets,documents:docs.map(d=>d.item)});
+ if(path==="/api/sistu/workspaces")return send({laboratories:[massaLab]});
+ if(path==="/api/sistu/summary")return send(summary);
+ if(path==="/api/sistu/subscopes")return send({options:[],selected:{subscope:"",measurement:""},rows:[],coverage:[],monthly:[],periods:{},notes:[]});
+ if(path==="/api/sistu/personnel")return send({items:[person]});
+ if(path==="/api/sistu/personnel/"+person.id)return send({item:person,competence:[],history:[]});
+ if(path==="/api/sistu/assets/"+assets[0].id)return send({item:assets[0],calibrations:[calibration],documents:docs.slice(0,2).map(d=>d.item),history:[],canEdit:true,relatedPlans:[]});
+ if(path==="/api/sistu/maintenance")return send({items:plans,assets,notes:[]});
+ if(path.startsWith("/api/sistu/maintenance/")){const item=plans.find(p=>p.id===path.split("/")[4]);return send({item,history:[{revision:1,reason:"Source fixture preserved",data:item.data,recordedAt:item.recordedAt}]});}
+ if(path==="/api/sistu/evidence/options")return send({items:docs.flatMap(d=>d.versions.map(v=>evidenceOption(d,v))),more:false});
+ if(path.startsWith("/api/sistu/documents/")){const d=docs.find(d=>d.item.id===path.split("/")[4]);return send(d||{});}
+ return send({});
+});
+let server,browser,lastPage;
+try{
+ mkdirSync(out,{recursive:true});cpSync(".next/static",".next/standalone/.next/static",{recursive:true});if(existsSync("public"))cpSync("public",".next/standalone/public",{recursive:true});
+ await new Promise((resolve,reject)=>{mock.once("error",reject);mock.listen(8080,"127.0.0.1",resolve);});
+ server=spawn(process.execPath,[".next/standalone/server.js"],{env:{...process.env,PORT:"3416",HOSTNAME:"127.0.0.1",API_INTERNAL_URL:api},stdio:"inherit"});
+ for(let i=0;i<120;i++){if(await fetch(origin+"/login").then(r=>r.ok).catch(()=>false))break;if(i===119||server.exitCode!==null)throw Error("Compiled app did not start");await pause(200);}
+ browser=await chromium.launch({headless:true});
+ for(const [width,height]of [[1440,900],[1366,768],[390,844],[390,500]]){
+  const viewport=width+"x"+height;failSave=true;
+  const context=await browser.newContext({viewport:{width,height},locale:"id-ID",reducedMotion:"reduce"});
+  await context.addCookies([{name:"satusnsu_main_session",value:"ci-details-fixture",url:origin}]);
+  const page=await context.newPage();lastPage=page;page.on("pageerror",e=>errors.push(e.message));
+  async function ready(){await page.locator("main h1").waitFor();await page.waitForFunction(()=>document.fonts.status==="loaded");await pause(150);}
+  async function shot(name){await ready();await page.mouse.move(1,1);const file=out+"/"+name+"-"+viewport+".png";await page.screenshot({path:file,animations:"disabled"});const geometry=await page.evaluate(()=>({url:location.pathname,viewport:[innerWidth,innerHeight],pageWidth:document.documentElement.scrollWidth,dialog:!!document.querySelector("dialog[open]"),buttons:[...document.querySelectorAll("dialog[open] button")].filter(n=>/^(Batal|Simpan)/.test(n.textContent.trim())).map(n=>{const r=n.getBoundingClientRect();return{text:n.textContent.trim(),visible:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth};})}));captures.push({name,file,...geometry});if(strict){assert.ok(geometry.pageWidth<=width+1,"No page overflow at "+name);if(geometry.dialog&&geometry.buttons.length)assert.ok(geometry.buttons.every(b=>b.visible),"Save and cancel visible at "+name+" "+viewport);}writeFileSync(out+"/captures.json",JSON.stringify({source:process.env.GITHUB_SHA,synthetic:true,captures,checks,errors},null,2));}
+  async function close(){page.once("dialog",d=>d.accept());await page.locator("dialog[open]").getByRole("button",{name:/^(Tutup|×)/}).first().click();await page.locator("dialog[open]").waitFor({state:"detached"});}
+  async function bottom(){const d=page.locator("dialog[open]");const scroll=d.locator("[data-editor-scroll],[data-maintenance-scroll]").first();await(scroll.count().then(n=>n?scroll:d)).then(l=>l.evaluate(n=>n.scrollTo(0,n.scrollHeight)));await pause(80);}
+  await page.goto(origin+"/sistu/personnel?"+new URLSearchParams({lab:massaLab.id,person:person.id}));await page.getByRole("heading",{name:person.name,exact:true}).waitFor();await shot("personnel-detail");
+  await page.getByRole("button",{name:"Edit profil",exact:true}).click();await shot("personnel-edit-top");
+  const search=page.getByRole("searchbox",{name:"Cari bukti",exact:true});if(await search.count()){await search.fill("tidak-ada-dokumen");await search.scrollIntoViewIfNeeded();await shot("evidence-empty-search");await search.fill("");}
+  await bottom();await shot("personnel-edit-bottom");
+  await page.getByLabel("Nama personel",{exact:true}).fill("Personel contoh — perubahan");
+  await page.locator("dialog[open]").getByRole("button",{name:/^Simpan/}).click();await page.getByRole("alert").filter({hasText:"Koneksi terputus"}).waitFor();await shot("personnel-save-error");
+  assert.equal(await page.getByLabel("Nama personel",{exact:true}).inputValue(),"Personel contoh — perubahan");
+  await page.locator("dialog[open]").getByRole("button",{name:/^Simpan/}).click();await page.locator("dialog[open]").waitFor({state:"detached"});
+  assert.equal(writes.at(-1).requestId,writes.at(-2).requestId,"Failed save retry keeps the idempotency key");checks.push(viewport+": save retry retains values and requestId");
+  await page.getByRole("button",{name:/^Tambah rekaman kompetensi$/}).click();await shot("competence-form-top");await bottom();await shot("competence-form-bottom");await close();
+  await page.goto(origin+"/sistu/equipment?"+new URLSearchParams({lab:massaLab.id,asset:assets[0].id}));await page.getByRole("heading",{name:"Barometer",exact:true}).waitFor();await shot("equipment-detail");
+  await page.getByRole("button",{name:"Edit identitas",exact:true}).click();await shot("equipment-edit");await close();
+  await page.getByRole("tab",{name:"Kalibrasi",exact:true}).click();await shot("equipment-calibration-history");
+  await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");await bottom();await shot("calibration-form-bottom");await close();
+  await page.goto(origin+"/labs/snsu-massa/recalibration");await page.getByRole("button",{name:"Buat rencana",exact:true}).waitFor();await shot("recalibration-register");
+  await page.getByText("Ekspor & impor",{exact:true}).click();await shot("recalibration-utilities");
+  if(strict){const menu=page.locator("details[open]").filter({hasText:"Unduh Excel"}).first();const b=await menu.locator("div").first().boundingBox();assert.ok(b&&b.x>=0&&b.x+b.width<=width,"Utility menu stays inside viewport");}
+  await page.getByText("Ekspor & impor",{exact:true}).click();
+  await page.getByRole("button",{name:"Buat rencana",exact:true}).click();await shot("new-plan-top");
+  await page.locator("dialog[open] details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await bottom();await shot("new-plan-bottom");await close();
+  await page.goto(origin+"/labs/snsu-massa/recalibration/"+groupPlanId);await page.getByRole("heading",{name:"Molbloc-L Laminar Element",exact:true}).waitFor();await shot("recalibration-detail");
+  await page.getByRole("button",{name:"Perbarui proses",exact:true}).click();await shot("process-form-top");
+  const process=page.locator("[data-external-calibration-stage]");await process.locator("select").first().selectOption("CALIBRATION");
+  await process.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await process.getByText("Rincian biaya rupiah",{exact:true}).scrollIntoViewIfNeeded();await shot("process-costs");
+  await bottom();await shot("process-form-bottom");await close();
+  if(strict){await page.getByRole("button",{name:"Edit rencana",exact:true}).click();const input=page.locator("dialog[open] input").first();await input.fill("Perubahan belum disimpan");const confirmation=page.waitForEvent("dialog");await page.keyboard.press("Escape");const dialog=await confirmation;await dialog.dismiss();assert.equal(await page.locator("dialog[open]").count(),1,"Dismissing discard keeps form open");checks.push(viewport+": dirty Escape preserves form");await close();}
+  await context.close();
+ }
+ assert.deepEqual(errors,[],"No app JavaScript errors");
+ writeFileSync(out+"/result.json",JSON.stringify({source:process.env.GITHUB_SHA,synthetic:true,strict,captures:captures.length,checks,errors,personnelSaveAttempts:writes.length},null,2));
+}catch(error){if(lastPage)await lastPage.screenshot({path:out+"/failure.png"}).catch(()=>{});throw error;}
+finally{await browser?.close();server?.kill();await new Promise(resolve=>mock.close(resolve));}

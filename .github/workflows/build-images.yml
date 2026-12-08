@@ -263,6 +263,20 @@ jobs:
           path: apps/main-portal/sistu-register-browser-evidence/
           if-no-files-found: error
 
+      - name: Review Sistu detail pages and form states
+        id: sistu_detail_polish_browser
+        if: always() && !cancelled() && steps.portal_browser_dependencies.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'
+        working-directory: apps/main-portal
+        run: node tests/sistu-detail-polish.browser.mjs
+
+      - name: Save Sistu detail and form review evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal' && steps.sistu_detail_polish_browser.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sistu-detail-polish-screenshots
+          path: apps/main-portal/sistu-detail-polish-browser-evidence/
+          if-no-files-found: error
+
       - name: Verify portal routing and task journeys across all profiles
         id: portal_routing_browser
         if: always() && !cancelled() && steps.portal_browser_dependencies.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.verify_only && matrix.application == 'main-portal'

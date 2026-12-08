@@ -114,7 +114,7 @@ function PersonnelForm({ type, person, lab, documents, onClose, onSaved }: { typ
             <label>Status rekaman<select value={state} onChange={e => setState(e.target.value as typeof state)}>{Object.entries(stateLabels).filter(([k]) => type === "person" || k !== "ARCHIVED").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><small>“Dicatat” tidak berarti sudah mendapat otorisasi teknis.</small></label>
             {type === "person" && <label>Tahun sumber profil<input name="year" type="number" min="1900" max="2200" defaultValue={person?.year || ""} /></label>}
             <SistuDocumentPicker documents={documents} initialValue={type === "person" ? person?.documentId : ""} />
-            <label className={styles.spanAll}><span>Referensi sumber<RequiredField /></span><input name="source" required maxLength={2000} defaultValue={type === "person" ? person?.source : ""} placeholder="Nama dokumen dan halaman / bagian yang relevan" /><small>Nama dokumen dan halaman/bagian yang mendukung rekaman ini. Pilihan di atas menautkan berkasnya.</small></label>
+            <label className={styles.spanAll}><span>Referensi sumber<RequiredField /></span><input name="source" required maxLength={2000} defaultValue={type === "person" ? person?.source : ""} placeholder="Dokumen dan halaman/bagian" /><small>Nama dokumen dan halaman/bagian yang mendukung rekaman ini. Pilihan di atas menautkan berkasnya.</small></label>
             {type === "person" && <label className={styles.spanAll}>{state === "ARCHIVED" ? "Alasan pengarsipan" : "Catatan PIC"}<textarea name="notes" required={state === "ARCHIVED"} defaultValue={person?.notes} maxLength={4000} rows={2} /></label>}
           </div>
         </SistuFormSection>

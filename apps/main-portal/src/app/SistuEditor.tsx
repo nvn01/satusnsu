@@ -92,7 +92,7 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
     } catch (cause) { if (!(cause instanceof DOMException && cause.name === "AbortError")) setError(cause instanceof Error ? cause.message : "Perubahan belum dapat disimpan."); }
     finally { setBusy(false); }
   }
-  return <SistuModal title={formTitle(form)} busy={busy} onClose={requestClose} className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} onSubmit={submit} onChangeCapture={markChanged}>
+  return <SistuModal title={formTitle(form)} busy={busy} onClose={requestClose} className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} data-editor-kind={form.type} onSubmit={submit} onChangeCapture={markChanged}>
     <div className={styles.editorFields} data-editor-scroll><fieldset className={styles.editorControls} disabled={busy} aria-label={formTitle(form)}>
     {form.type === "asset" || form.type === "document" ? <MetadataFields form={form} lab={lab} state={state} onState={setState} /> : null}
     {form.type === "document" && !form.document && <SistuDocumentUpload />}
@@ -101,7 +101,7 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
       <p className={styles.formContext}><strong>{form.asset?.name}</strong> <span>{form.asset?.serial ? "SN " + form.asset.serial : form.asset?.assetCode}</span></p>
       <SistuFormSection title="Kegiatan kalibrasi"><div className={styles.formGrid}>
         {massaPilot && <label>Jenis pelaksanaan kalibrasi<select name="calibrationType" defaultValue="UNKNOWN">{Object.entries(calibrationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
-        <label className={styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" list={functionsID} maxLength={240} placeholder="Pilih fungsi yang sudah ada atau ketik fungsi lain" /></label>
+        <label className={styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" list={functionsID} maxLength={240} placeholder="Pilih atau ketik fungsi" /></label>
         <datalist id={functionsID}>{knownFunctions.map(name => <option key={name} value={name} />)}</datalist>
       </div></SistuFormSection>
       <SistuFormSection title="Tanggal kalibrasi"><DatePart label="Kalibrasi" name="calibrated" /></SistuFormSection>

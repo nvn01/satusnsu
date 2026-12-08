@@ -82,7 +82,7 @@ try{
   await page.goto(origin+"/sistu/equipment?"+new URLSearchParams({lab:massaLab.id,asset:assets[0].id}));await page.getByRole("heading",{name:"Barometer",exact:true}).waitFor();await shot("equipment-detail");
   await page.getByRole("button",{name:"Edit identitas",exact:true}).click();await shot("equipment-edit");await close();
   await page.getByRole("tab",{name:"Kalibrasi",exact:true}).click();await shot("equipment-calibration-history");
-  await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");await bottom();await shot("calibration-form-bottom");await close();
+  await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");if(strict&&height===500){assert.equal(await page.getByRole("combobox",{name:"Tanggal kalibrasi yang diketahui",exact:true}).evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-editor-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"Calibration date choice visible at 390x500");}await bottom();await shot("calibration-form-bottom");await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration");await page.getByRole("button",{name:"Buat rencana",exact:true}).waitFor();await shot("recalibration-register");
   await page.getByText("Ekspor & impor",{exact:true}).click();await shot("recalibration-utilities");
   if(strict){const menu=page.locator("details[open]").filter({hasText:"Unduh Excel"}).first();const b=await menu.locator("div").first().boundingBox();assert.ok(b&&b.x>=0&&b.x+b.width<=width,"Utility menu stays inside viewport");}

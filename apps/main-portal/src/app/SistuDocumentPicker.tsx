@@ -20,7 +20,7 @@ export default function SistuDocumentPicker({ documents, initialValue = "", labe
   const repeated = new Set(documents.filter(d => documents.some(other => other.id !== d.id && other.title === d.title)).map(d => d.title));
   return <div className={styles.documentPicker}>
     <label htmlFor={id}>{label}{required && <small className={styles.requiredHint} aria-hidden="true">Wajib</small>}</label>
-    {documents.length > 12 && <div className={styles.pickerSearch}><Search size={16} aria-hidden="true" /><input type="search" aria-label="Cari bukti" value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari judul, kode, atau sumber dokumen" maxLength={200} /></div>}
+    {documents.length > 12 && <div className={styles.pickerSearch}><Search size={16} aria-hidden="true" /><input type="search" aria-label="Cari bukti" value={query} onChange={e => setQuery(e.target.value)} placeholder="Judul, kode, atau sumber" maxLength={200} /></div>}
     <select id={id} name="documentId" value={selected} required={required} onChange={e => setSelected(e.target.value)}>
       <option value="">Belum ditautkan</option>{available.map(d => {
         const context = documentContext(d);

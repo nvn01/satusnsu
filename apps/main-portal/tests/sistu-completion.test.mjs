@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { completionAssetIds, completionDate, completionEligibility, completionFunctions, completionLatestDate, completionProblems, initialCompletionRecords } from "../src/lib/sistu-completion.ts";
+import { completionAssetIds, completionDate, completionEligibility, completionFunctions, completionLatestDate, completionProblems, completionProofs, initialCompletionRecords } from "../src/lib/sistu-completion.ts";
 
 const certificate = { purpose: "CERTIFICATE", documentVersionId: "certificate-v1", target: { id: "certificate-v1", kind: "DOCUMENT", hasFile: true, state: "RECORDED" } };
 function plan(members) {
@@ -22,6 +22,29 @@ test("eligibility requires persisted received stage/date, stored certificate byt
     { ...item, workflowEvidence: [{ ...certificate, purpose: "QUOTATION" }] },
     { ...item, completion: { id: "already-completed" } },
   ]) assert.ok(completionEligibility(changed).issues.length);
+});
+
+test("saved processes with omitted empty proofs stay readable and cannot use an unpinned certificate", () => {
+  for (const stage of ["UNKNOWN", "PLANNING", "QUOTATION", "OUTBOUND_SHIPPING", "CALIBRATION", "CALIBRATION_COMPLETE", "CERTIFICATE_ISSUED", "RETURN_SHIPPING", "RECEIVED_LAB"]) {
+    for (const proofs of [undefined, null, []]) {
+      const item = plan();
+      item.data.externalCalibration.stage = stage;
+      // The Go API serializes an empty proof list with json:"proofs,omitempty".
+      if (proofs === undefined) delete item.data.externalCalibration.proofs;
+      else item.data.externalCalibration.proofs = proofs;
+      const before = JSON.stringify(item);
+      assert.deepEqual(completionProofs(item), [], "An active evidence option alone is not a pinned plan proof");
+      const eligibility = completionEligibility(item);
+      assert.ok(eligibility.issues.some(issue => issue.includes("bukti Sertifikat")), "Missing proofs must still block completion");
+      assert.deepEqual(eligibility.proofs, []);
+      assert.equal(JSON.stringify(item), before, "Reading eligibility must not rewrite the saved process/source");
+    }
+  }
+  for (const dates of [undefined, null]) {
+    const item = plan();
+    item.data.externalCalibration.dates = dates;
+    assert.ok(completionEligibility(item).issues.some(issue => issue.includes("tanggal Diterima lab")), "A partial process cannot supply a missing receipt date");
+  }
 });
 
 test("group assets are deduplicated without selecting or generating historical functions", () => {

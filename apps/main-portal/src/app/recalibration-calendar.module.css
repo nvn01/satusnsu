@@ -38,6 +38,9 @@
 .badge[data-state="IN_PROGRESS"] { background: #fff1d6; color: #754b18; }
 .badge:is([data-state="REALIZATION_REPORTED"], [data-state="COMPLETED"]) { background: #e4f2e9; color: #275b46; }
 .badge[data-state="CANCELLED"] { background: #f8eded; color: #843e42; }
+.badge:is([data-state="PLANNING"], [data-state="QUOTATION"], [data-state="OUTBOUND_SHIPPING"], [data-state="CERTIFICATE_ISSUED"], [data-state="RETURN_SHIPPING"]) { background: #e6f2f8; color: #07577a; }
+.badge[data-state="CALIBRATION"] { background: #fff1d6; color: #754b18; }
+.badge:is([data-state="CALIBRATION_COMPLETE"], [data-state="RECEIVED_LAB"]) { background: #e4f2e9; color: #275b46; }
 .columns, .row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 155px 16px; gap: 16px; }
 .columns { padding: 0 12px 9px; color: var(--calendar-muted); font-size: 11px; }
 .labGroup { margin-bottom: 12px; }
@@ -115,4 +118,36 @@
   .footer { font-size: 11px; padding-top: 0; }
   .detail { padding: 15px; }
   .detail dl { grid-template-columns: minmax(0, 1fr); }
+}
+.costSummary { margin: 28px 0 0; padding: 24px; border-top: 1px solid var(--ui-line); color: var(--ui-ink); min-width: 0; }
+.costHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.costHeading h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.4; font-weight: 600; }
+.costHeading p { margin: 0; color: var(--ui-muted); font-size: 13px; }
+.costHeading > label { display: grid; gap: 7px; flex: none; color: var(--ui-muted); font-size: 12px; }
+.costHeading select { width: 224px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 7px; color: var(--ui-ink); background: #fff; font: inherit; font-size: 14px; }
+.costDescription { margin: 20px 0; font-size: 13px; line-height: 1.65; color: var(--ui-muted); }
+.costMetrics { display: grid; grid-template-columns: 1.3fr 1fr 1fr; margin: 0 0 20px; padding: 18px 0; border-top: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line); gap: 20px; }
+.costMetrics dt { font-size: 12px; line-height: 1.6; color: var(--ui-muted); }
+.costMetrics dd { margin: 8px 0 0; font-size: 22px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
+.costMetrics dd small { font-size: 12px; color: var(--ui-muted); font-weight: 400; }
+.costRows { display: grid; gap: 22px; margin: 26px 0; padding: 0; list-style: none; }
+.costRows > li { display: grid; grid-template-columns: minmax(140px,1fr) minmax(80px,2fr) minmax(120px,auto); align-items: center; gap: 22px; min-width: 0; }
+.costLab { display: grid; gap: 6px; min-width: 0; }
+.costLab strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.costLab small { font-size: 12px; line-height: 1.5; color: var(--ui-muted); }
+.costTrack { height: 12px; border-radius: 3px; background: #edf2f6; overflow: hidden; }
+.costTrack > span { display: block; height: 100%; background: var(--ui-accent); border-radius: 3px; }
+.costTrack[data-missing] { border: 1px dashed #c6d3df; background: transparent; height: 10px; }
+.costAmount { font-size: 14px; text-align: right; font-weight: 600; white-space: nowrap; }
+.costFootnote { margin: 14px 0 0; font-size: 12px; line-height: 1.65; color: var(--ui-muted); }
+@container (max-width: 640px) {
+  .costSummary { padding: 20px 16px; margin-top: 20px; }
+  .costHeading { display: grid; gap: 16px; }
+  .costHeading > label, .costHeading select { width: 100%; }
+  .costMetrics { grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+  .costMetrics > div:first-child { grid-column: 1/-1; }
+  .costMetrics dd { font-size: 20px; }
+  .costRows > li { grid-template-columns: minmax(0,1fr) auto; gap: 10px 12px; }
+  .costTrack { grid-column: 1/-1; grid-row: 2; }
+  .costAmount { align-self: start; max-width: 180px; white-space: normal; overflow-wrap: anywhere; }
 }

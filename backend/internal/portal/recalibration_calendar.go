@@ -17,22 +17,30 @@ type calendarMember struct {
 	Specification string `json:"specification"`
 }
 
+type calendarActualCosts struct {
+	Calibration      *int64 `json:"calibration"`
+	OutboundShipping *int64 `json:"outboundShipping"`
+	ReturnShipping   *int64 `json:"returnShipping"`
+}
+
 // Only these fields cross from the operational register into the MRB page.
 type calendarSchedule struct {
-	ID            string           `json:"id"`
-	LaboratoryID  string           `json:"laboratoryId"`
-	LabName       string           `json:"labName"`
-	Name          string           `json:"name"`
-	Specification string           `json:"specification"`
-	Provider      string           `json:"provider"`
-	State         string           `json:"state"`
-	DueAt         string           `json:"dueAt"`
-	DueYear       int              `json:"dueYear"`
-	Month         int              `json:"month"`
-	ActualAt      string           `json:"actualAt"`
-	CostKind      string           `json:"costKind"`
-	CostRupiah    *int64           `json:"costRupiah"`
-	Members       []calendarMember `json:"members"`
+	ID            string              `json:"id"`
+	LaboratoryID  string              `json:"laboratoryId"`
+	LabName       string              `json:"labName"`
+	Name          string              `json:"name"`
+	Specification string              `json:"specification"`
+	Provider      string              `json:"provider"`
+	State         string              `json:"state"`
+	DueAt         string              `json:"dueAt"`
+	DueYear       int                 `json:"dueYear"`
+	Month         int                 `json:"month"`
+	ActualAt      string              `json:"actualAt"`
+	CostKind      string              `json:"costKind"`
+	CostRupiah    *int64              `json:"costRupiah"`
+	Members       []calendarMember    `json:"members"`
+	Stage         string              `json:"stage"`
+	ActualCosts   calendarActualCosts `json:"actualCosts"`
 }
 
 const calendarSchedulesSQL = `
@@ -46,7 +54,13 @@ SELECT r.id::text, l.id::text, l.nama, v.data->>'name', COALESCE(v.data->>'speci
   COALESCE((
     SELECT jsonb_agg(jsonb_build_object('name', item->>'name', 'specification', COALESCE(item->>'specification','')) ORDER BY member_order)
     FROM jsonb_array_elements(COALESCE(v.data->'recalibration'->'members', '[]'::jsonb)) WITH ORDINALITY AS m(item, member_order)
-  ), '[]'::jsonb)
+  ), '[]'::jsonb),
+  COALESCE(NULLIF(v.data->'externalCalibration'->>'stage',''), 'UNKNOWN'),
+  jsonb_build_object(
+    'calibration', v.data->'externalCalibration'->'costs'->'calibration',
+    'outboundShipping', v.data->'externalCalibration'->'costs'->'outboundShipping',
+    'returnShipping', v.data->'externalCalibration'->'costs'->'returnShipping'
+  )
 FROM rencana_pemeliharaan_lab r
 JOIN laboratorium l ON l.id=r.laboratorium_id
 JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi
@@ -109,7 +123,7 @@ func (api *spartaAPI) recalibrationCalendar(w http.ResponseWriter, r *http.Reque
 	for schedules.Next() {
 		var item calendarSchedule
 		if err = schedules.Scan(&item.ID, &item.LaboratoryID, &item.LabName, &item.Name, &item.Specification, &item.Provider,
-			&item.State, &item.DueAt, &item.DueYear, &item.Month, &item.ActualAt, &item.CostKind, &item.CostRupiah, &item.Members); err != nil {
+			&item.State, &item.DueAt, &item.DueYear, &item.Month, &item.ActualAt, &item.CostKind, &item.CostRupiah, &item.Members, &item.Stage, &item.ActualCosts); err != nil {
 			unavailable()
 			return
 		}

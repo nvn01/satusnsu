@@ -103,11 +103,20 @@ func TestCIRecalibrationCalendarJourney(t *testing.T) {
 	}
 	body["revision"], body["requestId"] = 1, feedbackTestID()
 	data["recalibration"].(map[string]any)["month"] = 8
+	data["externalCalibration"] = map[string]any{"stage": "OUTBOUND_SHIPPING", "dates": map[string]any{"outboundShipping": "2026-07-11"},
+		"costs": map[string]any{"calibration": 12000, "outboundShipping": 0}, "outboundForwarder": "Forwarder-private-fixture"}
 	call(foreign, "PUT", register+"/"+id, body, 403, nil)
 	call(pic, "PUT", register+"/"+id, body, 200, &saved)
 	call(director, "GET", calendar+"?year=2026&lab="+mass, nil, 200, &result)
 	if saved.Revision != 2 || len(result.Items) != 1 || result.Items[0].Month != 8 {
 		t.Fatal("month update not reflected")
+	}
+	output = call(director, "GET", calendar+"?year=2026&lab="+mass, nil, 200, &result)
+	projected := result.Items[0]
+	if projected.Stage != "OUTBOUND_SHIPPING" || projected.ActualCosts.Calibration == nil || *projected.ActualCosts.Calibration != 12000 ||
+		projected.ActualCosts.OutboundShipping == nil || *projected.ActualCosts.OutboundShipping != 0 || projected.ActualCosts.ReturnShipping != nil ||
+		projected.CostRupiah == nil || *projected.CostRupiah != 0 || strings.Contains(output, "private-fixture") {
+		t.Fatal("director projection changed missing/zero costs, source amount, workflow stage or private boundaries", output)
 	}
 	body["requestId"] = feedbackTestID()
 	call(pic, "PUT", register+"/"+id, body, 409, nil)

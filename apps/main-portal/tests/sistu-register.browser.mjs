@@ -135,9 +135,27 @@ try {
     await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + plans[20].id && !url.searchParams.has("plan"));
     await page.getByRole("heading", { level: 2, name: "Rencana fixture 21", exact: true }).waitFor();
     assert.equal(await page.getByRole("dialog").count(), 0, "Opening a record starts with read-first details");
-    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
-    const planEditor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
-    await planEditor.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    assert.equal(await page.getByRole("button", { name: /^(Perbarui proses|Edit rencana)$/ }).count(), 0, "A plan exposes one editing action");
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+    const planEditor = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
+    await planEditor.locator('[data-editor-intent="recalibration"]').waitFor();
+    assert.equal(await planEditor.getByRole("textbox", { name: "Nama alat / standar", exact: true }).inputValue(), plans[20].data.name);
+    assert.equal(await planEditor.locator("[data-process-stage]").count(), 1);
+    assert.equal(await planEditor.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).count(), 1);
+    assert.equal(await planEditor.getByLabel("Alasan perubahan", { exact: true }).evaluate(input => input.required && !!input.closest("[data-maintenance-scroll]")), true);
+    assert.equal(await planEditor.locator("[data-maintenance-footer]").getByRole("textbox").count(), 0);
+    const picker = planEditor.locator("[data-maintenance-asset-picker]");
+    const search = picker.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true });
+    await search.fill(assets[20].serial);
+    assert.equal(await picker.getByRole("combobox").count(), 0);
+    assert.equal(await picker.locator(`button[data-asset-id="${assets[20].id}"]`).count(), 1, "Equipment can be located directly by serial from a later register page");
+    assert.equal(await picker.locator("[data-selected-identity]").count(), 0, "Searching does not choose or persist a link");
+    await search.fill("");
+    const discard = confirmation => confirmation.accept();
+    page.on("dialog", discard);
+    try {
+      await planEditor.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    } finally { page.off("dialog", discard); }
     await page.getByRole("link", { name: "← Kembali ke daftar rekalibrasi", exact: true }).click();
     await maintenance.getByText("Rencana fixture 21", { exact: true }).waitFor();
     assert.equal(new URL(page.url()).pathname, "/labs/snsu-massa/recalibration");

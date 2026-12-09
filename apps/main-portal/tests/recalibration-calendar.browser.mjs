@@ -18,21 +18,33 @@ const labs = [
 ];
 const schedule = (id, name, laboratoryId, fields = {}) => ({
   id, name, laboratoryId, labName: labs.find(lab => lab.id === laboratoryId).name, dueAt: "", dueYear: 0,
-  month: 0, actualAt: "", state: "PLANNED", provider: "", specification: "", costKind: "ESTIMATE", costRupiah: null, members: [], ...fields,
+  month: 0, actualAt: "", state: "PLANNED", stage: "UNKNOWN", provider: "", specification: "", costKind: "ESTIMATE", costRupiah: null, members: [],
+  actualCosts: { calibration: null, outboundShipping: null, returnShipping: null }, ...fields,
 });
+// Synthetic precision cases stay separate from the unchanged source snapshot.
+// In 2026: realization 100M; estimate 62M; known actual components 48M.
+// Five plans have actual components: three complete and two partial.
 const items = [
-  schedule("a", "Standar massa E0", "mass", { dueAt: "2026-11-18", costRupiah: 0, provider: "NMI tujuan contoh" }),
-  schedule("b", "Interferometer laser", "length", { dueAt: "2026-11-18", state: "IN_PROGRESS" }),
-  schedule("c", "Set sensor gaya", "mass", { dueYear: 2026, month: 11, members: [{ name: "Sensor gaya", specification: "1 kN" }, { name: "Sensor pembanding", specification: "2 kN" }] }),
-  schedule("d", "Pembanding akustik", "av", { dueYear: 2026, state: "REALIZATION_REPORTED" }),
-  schedule("e", "Piston gauge", "mass", { dueAt: "2026-11-25" }),
-  schedule("f", "Standar dosis radiasi", "radiation", { dueYear: 2026 }),
-  schedule("g", "Meter panjang", "length", { dueAt: "2026-12-03" }),
-  schedule("h", "Kalibrator mikrofon", "av", { dueAt: "2027-01-14" }),
-  schedule("j", "Referensi tanpa periode", "mass"),
+  schedule("a", "Standar massa E0", "mass", { dueAt: "2026-11-18", stage: "PLANNING", costRupiah: 0, provider: "NMI tujuan contoh", actualCosts: { calibration: 0, outboundShipping: 0, returnShipping: 0 } }),
+  schedule("b", "Interferometer laser", "length", { dueAt: "2026-11-18", state: "IN_PROGRESS", stage: "OUTBOUND_SHIPPING", costRupiah: 20_000_000, actualCosts: { calibration: 12_000_000, outboundShipping: 0, returnShipping: null } }),
+  schedule("c", "Set sensor gaya", "mass", { dueYear: 2026, month: 11, stage: "QUOTATION", costRupiah: 42_000_000, members: [{ name: "Sensor gaya", specification: "1 kN" }, { name: "Sensor pembanding", specification: "2 kN" }], actualCosts: { calibration: 30_000_000, outboundShipping: 2_000_000, returnShipping: 3_000_000 } }),
+  schedule("d", "Pembanding akustik", "av", { dueYear: 2026, state: "REALIZATION_REPORTED", costKind: "REALIZATION", costRupiah: 50_000_000 }),
+  schedule("e", "Piston gauge", "mass", { dueAt: "2026-11-25", stage: "CALIBRATION", costKind: "REALIZATION", costRupiah: 50_000_000, actualCosts: { calibration: null, outboundShipping: 1_000_000, returnShipping: null } }),
+  schedule("f", "Standar dosis radiasi", "radiation", { dueYear: 2026, costKind: "UNKNOWN", costRupiah: 17_000_000 }),
+  schedule("g", "Meter panjang", "length", { dueAt: "2026-12-03", stage: "RECEIVED_LAB", costKind: "REALIZATION", costRupiah: 0, actualCosts: { calibration: 0, outboundShipping: 0, returnShipping: 0 } }),
+  schedule("h", "Kalibrator mikrofon", "av", { dueAt: "2027-01-14", stage: "PLANNING", costRupiah: 9_000_000 }),
+  schedule("j", "Referensi tanpa periode", "mass", { stage: "PLANNING", costKind: "REALIZATION", costRupiah: 8_000_000 }),
 ];
 let errorAttempts = 0;
-const errors = [], completed = [];
+const errors = [], completed = [], costCaptures = [];
+const costModes = [
+  { value: "REALIZATION", label: "Realisasi sumber", amount: 100_000_000, known: 3 },
+  { value: "ESTIMATE", label: "Estimasi sumber", amount: 62_000_000, known: 3 },
+  { value: "PROCESS", label: "Subtotal aktual proses", amount: 48_000_000, known: 5 },
+];
+const expectedStages = ["Semua tahap", "Tahap belum diketahui", "Perencanaan", "Penawaran", "Pengiriman keluar", "Proses kalibrasi", "Kalibrasi selesai", "Sertifikat terbit", "Pengiriman kembali", "Diterima lab", "Dibatalkan"];
+const money = amount => amount === null ? "Belum tercatat" : new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount);
+const normalized = value => value.replace(/\s+/g, " ").trim();
 let server, browser, activePage, scenario = "startup", step = "prepare standalone build";
 
 function checkpoint(label) {
@@ -125,6 +137,8 @@ async function open(width, height, fixture = "production") {
   await context.addCookies([{ name: "satusnsu_main_session", value: "ci-mrb-fixture", url: appURL },
     { name: "calendar_case", value: fixture, url: appURL }]);
   const page = activePage = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(15000);
   page.on("pageerror", error => errors.push(`${page.url()}\n${error.stack || error.message}`));
   await page.clock.setFixedTime(new Date("2026-11-10T03:00:00Z"));
   await page.goto(appURL + "/scientific/recalibration?year=2026", { waitUntil: "domcontentloaded" });
@@ -133,6 +147,48 @@ async function open(width, height, fixture = "production") {
 }
 
 const records = page => page.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true }).locator('ul[aria-label^="Jadwal "] > li');
+const costSummary = page => page.locator("[data-recalibration-cost-summary]");
+
+async function noHorizontalOverflow(page) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "page has horizontal overflow");
+  assert.ok(await costSummary(page).evaluate(element => element.scrollWidth <= element.clientWidth + 1), "cost summary has horizontal overflow");
+}
+
+async function expectCosts(page, basis, { amount, count, known, rows, complete, partial }) {
+  const summary = costSummary(page), mode = costModes.find(item => item.value === basis);
+  await summary.getByRole("combobox", { name: "Dasar biaya", exact: true }).selectOption(basis);
+  const list = summary.getByRole("list", { name: mode.label + " per laboratorium", exact: true });
+  await list.waitFor();
+  await page.waitForFunction(({ amount, known, count }) => {
+    const metrics = [...document.querySelectorAll("[data-recalibration-cost-summary] dl > div dd")].map(item => item.textContent.replace(/\s+/g, " ").trim());
+    return metrics[0] === amount && metrics[1] === `${known} dari ${count} rencana`;
+  }, { amount: normalized(money(amount)), known, count }, { timeout: 5000 });
+  const metrics = summary.locator("dl > div");
+  assert.equal(normalized(await metrics.nth(0).locator("dd").innerText()), normalized(money(amount)));
+  assert.equal(normalized(await metrics.nth(1).locator("dd").innerText()), `${known} dari ${count} rencana`);
+  assert.equal(normalized(await metrics.nth(2).locator("dd").innerText()), `${count - known} rencana`);
+  if (rows) {
+    assert.equal(await list.getByRole("listitem").count(), rows.length);
+    for (const expected of rows) {
+      const row = list.getByRole("listitem").filter({ has: page.getByText(expected.lab, { exact: true }) });
+      assert.equal(await row.count(), 1, `missing cost row for ${expected.lab}`);
+      assert.equal(normalized(await row.locator(":scope > strong").innerText()), normalized(money(expected.amount)));
+      assert.equal(await row.locator("[data-missing]").count(), expected.amount === null ? 1 : 0);
+      if (expected.coverage) assert.ok(normalized(await row.innerText()).includes(expected.coverage));
+    }
+  }
+  if (basis === "PROCESS" && complete !== undefined) {
+    await summary.getByText(`${complete} rencana memiliki ketiga biaya aktual; ${partial} rencana masih parsial. Subtotal belum menjadi total biaya lengkap untuk rencana yang parsial.`, { exact: true }).waitFor();
+  }
+  await noHorizontalOverflow(page);
+}
+
+async function captureCosts(page, width, basis) {
+  const name = `cost-summary-${width}-${basis.toLowerCase()}`;
+  checkpoint("capture cropped " + name);
+  await bounded("Screenshot " + name, () => costSummary(page).screenshot({ path: `${screenshotDir}/${name}.png`, animations: "disabled", timeout: 7000 }), 9000);
+  costCaptures.push({ file: name + ".png", viewport: page.viewportSize(), basis, fixture: "precision", cropped: true });
+}
 
 try {
   mkdirSync(screenshotDir, { recursive: true });
@@ -217,6 +273,68 @@ try {
       await capture(tablet, "tablet");
       assert.ok(await tablet.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     });
+    for (const [width, height] of [[1440, 1080], [768, 1080], [390, 900]]) {
+      await check("cost modes at " + width + "px", async () => {
+        const page = await open(width, height, "precision");
+        const calendar = page.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true });
+        const stage = calendar.getByRole("combobox", { name: "Status jadwal", exact: true });
+        checkpoint("verify canonical stages and the initial source-realization mode");
+        assert.deepEqual(await stage.locator("option").allTextContents(), expectedStages);
+        assert.equal(await costSummary(page).getByRole("combobox", { name: "Dasar biaya", exact: true }).inputValue(), "REALIZATION");
+        for (const mode of costModes) {
+          checkpoint("verify and capture " + mode.label);
+          const rows = mode.value === "REALIZATION"
+            ? [{ lab: "Akustik dan Vibrasi", amount: 50_000_000 }, { lab: "Massa", amount: 50_000_000 }, { lab: "Panjang", amount: 0 }, { lab: "Radiasi Pengion", amount: null }]
+            : mode.value === "ESTIMATE"
+              ? [{ lab: "Akustik dan Vibrasi", amount: null }, { lab: "Massa", amount: 42_000_000 }, { lab: "Panjang", amount: 20_000_000 }, { lab: "Radiasi Pengion", amount: null }]
+              : [{ lab: "Akustik dan Vibrasi", amount: null }, { lab: "Massa", amount: 36_000_000, coverage: "3/3 rencana memiliki nominal · 2 lengkap, 1 parsial" }, { lab: "Panjang", amount: 12_000_000, coverage: "2/2 rencana memiliki nominal · 1 lengkap, 1 parsial" }, { lab: "Radiasi Pengion", amount: null }];
+          await expectCosts(page, mode.value, { amount: mode.amount, known: mode.known, count: 7, rows, ...(mode.value === "PROCESS" ? { complete: 3, partial: 2 } : {}) });
+          await captureCosts(page, width, mode.value);
+        }
+        await capture(page, "costs-full-" + width);
+        if (width !== 1440) return;
+
+        checkpoint("year and undated filters keep cost bases separate");
+        await calendar.getByRole("button", { name: "2027, 1 jadwal", exact: true }).click();
+        await calendar.getByRole("heading", { name: "Jadwal 2027", exact: true }).waitFor();
+        await expectCosts(page, "REALIZATION", { amount: null, count: 1, known: 0 });
+        await expectCosts(page, "ESTIMATE", { amount: 9_000_000, count: 1, known: 1 });
+        await expectCosts(page, "PROCESS", { amount: null, count: 1, known: 0, complete: 0, partial: 0 });
+        await calendar.getByRole("button", { name: /^Periode belum tercatat/ }).click();
+        await expectCosts(page, "REALIZATION", { amount: 8_000_000, count: 1, known: 1 });
+        await calendar.getByRole("button", { name: "2026, 7 jadwal", exact: true }).click();
+
+        checkpoint("combine lab, canonical stage and member-specification search");
+        await calendar.getByRole("combobox", { name: "Laboratorium", exact: true }).selectOption("mass");
+        await expectCosts(page, "PROCESS", { amount: 36_000_000, count: 3, known: 3, complete: 2, partial: 1, rows: [{ lab: "Massa", amount: 36_000_000 }] });
+        await stage.selectOption("CALIBRATION");
+        await expectCosts(page, "REALIZATION", { amount: 50_000_000, count: 1, known: 1 });
+        await expectCosts(page, "PROCESS", { amount: 1_000_000, count: 1, known: 1, complete: 0, partial: 1 });
+        await calendar.getByLabel("Cari alat", { exact: true }).fill("2 kN");
+        await costSummary(page).getByText("Belum ada rencana pada tahun dan filter yang dipilih.", { exact: true }).waitFor();
+        assert.equal(await records(page).count(), 0);
+        await noHorizontalOverflow(page);
+        await stage.selectOption("QUOTATION");
+        await expectCosts(page, "ESTIMATE", { amount: 42_000_000, count: 1, known: 1 });
+        await expectCosts(page, "PROCESS", { amount: 35_000_000, count: 1, known: 1, complete: 1, partial: 0 });
+        assert.equal(await records(page).count(), 1, "the two-member plan must stay one plan");
+        await calendar.getByRole("button", { name: "Hapus filter", exact: true }).click();
+        await expectCosts(page, "REALIZATION", { amount: 100_000_000, count: 7, known: 3 });
+
+        checkpoint("legacy realization status never fabricates a workflow stage or unknown cost kind");
+        await stage.selectOption("UNKNOWN");
+        await expectCosts(page, "REALIZATION", { amount: 50_000_000, count: 2, known: 1 });
+        await expectCosts(page, "ESTIMATE", { amount: null, count: 2, known: 0 });
+        await calendar.getByLabel("Cari alat", { exact: true }).fill("radiasi");
+        await expectCosts(page, "REALIZATION", { amount: null, count: 1, known: 0 });
+        await expectCosts(page, "PROCESS", { amount: null, count: 1, known: 0, complete: 0, partial: 0 });
+        await calendar.getByRole("button", { name: "Hapus filter", exact: true }).click();
+        await calendar.getByLabel("Cari alat", { exact: true }).fill("Standar massa E0");
+        await expectCosts(page, "ESTIMATE", { amount: 0, count: 1, known: 1, rows: [{ lab: "Massa", amount: 0 }] });
+        await expectCosts(page, "PROCESS", { amount: 0, count: 1, known: 1, complete: 1, partial: 0, rows: [{ lab: "Massa", amount: 0 }] });
+        await expectCosts(page, "REALIZATION", { amount: null, count: 1, known: 0, rows: [{ lab: "Massa", amount: null }] });
+      }, width === 1440 ? 45000 : 25000);
+    }
     await check("source precision", async () => {
       const fine = await open(1440, 1080, "precision");
       checkpoint("inspect exact, month-only, and absent schedule periods");
@@ -251,8 +369,10 @@ try {
     scenario = "final-validation";
     checkpoint("verify runtime errors and completed scenarios");
     assert.deepEqual(errors, []);
+    assert.equal(costCaptures.length, 9);
+    writeFileSync(screenshotDir + "/result.json", JSON.stringify({ completed, errors, costCaptures, precisionPlans: items.length, sourceSnapshotPlans: productionFixture.items.length }, null, 2));
   }, 180000);
-  console.log("Annual register, 70-slot fixture, source precision, keyboard, empty/error states and unchanged history links passed in the compiled Next.js application.");
+  console.log("Annual register, unchanged source snapshot, canonical stages, three independent cost bases, combined filters, precision/zero/partial cases, cropped desktop/tablet/mobile evidence, keyboard, empty/error states and history links passed in the compiled Next.js application.");
 } catch (error) {
   writeFileSync(screenshotDir + "/failure.json", JSON.stringify({ scenario, step, url: activePage?.url(), error: error.stack || String(error), completed, errors }, null, 2));
   if (activePage && !activePage.isClosed()) {

@@ -92,9 +92,12 @@ try {
     }
     async function editPlan(id) {
       await viewPlan(id);
-      await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
-      const editor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
-      await editor.waitFor(); return editor;
+      await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+      const editor = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
+      await editor.locator('[data-editor-intent="recalibration"]').waitFor();
+      assert.equal(await editor.locator("[data-process-stage]").count(), 1, "The same editor contains identity, schedule and process");
+      assert.equal(await editor.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).count(), 1);
+      return editor;
     }
     async function captureEntry(dialog, name) {
       await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).focus();
@@ -110,18 +113,28 @@ try {
     }
     await viewPlan(singlePlanId);
     assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).count(), 0, "An ineligible plan cannot start completion from details");
-    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
-    let editor = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
-    await editor.waitFor(); assert.equal(await action(editor).count(), 0, "Source correction has no alternate completion entry");
+    assert.equal(await page.getByRole("button", { name: /^(Perbarui proses|Edit rencana)$/ }).count(), 0);
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+    let editor = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
+    await editor.waitFor(); assert.equal(await action(editor).count(), 0, "The unified editor has no alternate completion entry");
     editor = await editPlan(groupPlanId);
-    assert.equal(await action(editor).count(), 0, "Eligible plans are completed from read details, not the source editor");
-    await editor.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Alasan saja bukan perubahan rencana");
+    assert.equal(await action(editor).count(), 0, "Eligible plans are completed from saved read details");
+    const reason = editor.getByLabel("Alasan perubahan", { exact: true });
+    assert.equal(await reason.evaluate(input => input.required && !!input.closest("[data-maintenance-scroll]")), true, "The audit reason is required within the scrolling draft");
+    assert.equal(await editor.locator("[data-maintenance-footer]").getByRole("textbox").count(), 0);
+    await reason.fill("Alasan saja bukan perubahan rencana");
     assert.equal(await action(editor).count(), 0);
     await editor.getByRole("textbox", { name: "Catatan", exact: true }).fill("Draf perubahan belum disimpan");
-    assert.equal(await page.locator("[data-completion-form]").count(), 0, "Unsaved source edits cannot open a calibration form behind the modal");
+    assert.equal(await page.locator("[data-completion-form]").count(), 0, "Unsaved recalibration edits cannot open a completion form behind the modal");
     assert.equal(writes.length, startWrites, "Opening and reviewing cannot auto-save plans or actual calibrations");
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.keyboard.press("Escape");
+    assert.equal(await editor.count(), 1, "Declining discard keeps the complete draft open");
+    assert.equal(await editor.getByRole("textbox", { name: "Catatan", exact: true }).inputValue(), "Draf perubahan belum disimpan");
+    page.once("dialog", dialog => dialog.accept());
     await editor.getByRole("button", { name: "Tutup formulir", exact: true }).click();
-    assert.deepEqual(plans[1].data, before, "Closing an unsaved source correction preserves the persisted plan");
+    await editor.waitFor({ state: "hidden" });
+    assert.deepEqual(plans[1].data, before, "Discarding a unified draft preserves the persisted plan, stage, costs and evidence");
     assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).isEnabled(), true);
 
     async function prepare(capture = false) {
@@ -183,7 +196,7 @@ try {
     await action(dialog).click(); const replayResponse = await replayed; assert.equal(replayResponse.status(), 200); assert.equal((await replayResponse.json()).replayed, true);
     const receipt = page.getByRole("dialog", { name: "Rekalibrasi sudah diselesaikan", exact: true }); await receipt.waitFor();
     assert.equal(completeBodies.at(-1).requestId, completeBodies.at(-2).requestId, "An identical retry keeps its idempotency key");
-    assert.equal(actuals.length, 5); assert.equal(await receipt.getByRole("button", { name: "Simpan versi", exact: true }).count(), 0);
+    assert.equal(actuals.length, 5); assert.equal(await receipt.getByRole("button", { name: /^(Simpan versi|Simpan rekalibrasi)$/ }).count(), 0);
     await receipt.getByText(/5 catatan kalibrasi aktual telah dibuat/).waitFor();
     await captureEntry(receipt, "completion-receipt");
     assert.ok(await receipt.evaluate(node => node.scrollWidth <= node.clientWidth + 1));

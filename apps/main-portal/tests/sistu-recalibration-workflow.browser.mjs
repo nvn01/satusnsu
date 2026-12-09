@@ -11,11 +11,11 @@ import { certificateFile, evidenceOption, existingCertificateVersionId, groupPla
 import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 const appURL = "http://127.0.0.1:3404", apiURL = "http://127.0.0.1:8080", evidenceDir = "sistu-recalibration-workflow-browser-evidence";
 assertBrowserTestEnvironment([appURL, apiURL]);
-const mutations = [], uploads = [], calibrations = [], calibrationAttempts = [], errors = [];
-let plans, documents, histories, failUploadedRead = false, holdNextPlanSave = false, pendingPlanSave = null, signalPlanSave;
+const mutations = [], planAttempts = [], uploads = [], calibrations = [], calibrationAttempts = [], errors = [];
+let plans, documents, histories, failUploadedRead = false, failNextPlanSave = false, holdNextPlanSave = false, pendingPlanSave = null, signalPlanSave;
 let failNextCalibrationSave = false, holdNextCalibrationSave = false, pendingCalibrationSave = null, signalCalibrationSave;
 function reset() {
-  plans = structuredClone(sourcePlans); documents = workflowDocuments(); failUploadedRead = false; holdNextPlanSave = false; pendingPlanSave = null;
+  plans = structuredClone(sourcePlans); documents = workflowDocuments(); failUploadedRead = false; failNextPlanSave = false; holdNextPlanSave = false; pendingPlanSave = null;
   failNextCalibrationSave = false; holdNextCalibrationSave = false; pendingCalibrationSave = null;
   histories = new Map(plans.map(plan => [plan.id, [{ revision: plan.revision, data: structuredClone(plan.data), reason: "Catatan sumber tetap", recordedAt: plan.recordedAt, workflowEvidence: [] }]]));
 }
@@ -63,6 +63,11 @@ const mock = createServer((request, response) => {
     if (!plan) return send({ error: "Rencana tidak tersedia." }, 404);
     if (request.method === "PUT") {
       readBody(body => {
+        planAttempts.push({ id: plan.id, ...body });
+        assert.equal(body.revision, plan.revision, "The unified draft sends its loaded revision");
+        assert.equal(body.sourceKey, plan.sourceKey);
+        assert.equal(body.laboratoryId, plan.laboratoryId);
+        if (failNextPlanSave) { failNextPlanSave = false; return send({ error: "Penyimpanan rencana sementara gagal. Coba kembali tanpa mengisi ulang." }, 503); }
         const finish = () => {
           mutations.push({ id: plan.id, ...body });
           const next = { ...plan, data: body.data, revision: plan.revision + 1 };
@@ -110,56 +115,58 @@ try {
     const context = await browser.newContext({ viewport: { width, height: width < 500 ? 844 : 1000 }, locale: "id-ID", isMobile: width < 500 });
     await context.addCookies([{ name: "satusnsu_main_session", value: "ci-workflow-fixture", url: appURL }]);
     const page = await context.newPage(); page.on("pageerror", error => errors.push(error.message));
-    async function openPlan(id, intent = "process") {
+    async function openPlan(id) {
+      const writesBeforeOpen = mutations.length;
       await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id }));
       await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + id && !url.searchParams.has("lab") && !url.searchParams.has("plan"));
       await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
-      const action = page.getByRole("button", { name: intent === "process" ? "Perbarui proses" : "Edit rencana", exact: true });
+      const action = page.getByRole("button", { name: "Edit rekalibrasi", exact: true });
       await action.waitFor();
+      assert.equal(await action.count(), 1, "A plan has one explicit recalibration editor action");
+      assert.equal(await page.getByRole("button", { name: /^(Perbarui proses|Edit rencana)$/ }).count(), 0);
       assert.equal(await page.getByRole("dialog").count(), 0, "A direct plan link opens read-first details");
       await action.click();
-      const dialog = page.getByRole("dialog", { name: intent === "process" ? "Perbarui proses rekalibrasi" : "Edit rencana rekalibrasi", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
       await dialog.waitFor();
-      assert.equal(await dialog.locator('[data-editor-intent="' + intent + '"]').count(), 1);
+      assert.equal(await dialog.locator('[data-editor-intent="recalibration"]').count(), 1);
+      assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 1, "Schedule, source identity and process share the same draft");
+      assert.equal(await dialog.getByRole("textbox", { name: /^Nama alat \/ standar/ }).inputValue(), plans.find(plan => plan.id === id).data.name);
+      assert.equal(await dialog.locator("[data-historical-plan-fields]").count(), 1);
       assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Actual calibration completion starts only from the read-first plan details");
-      if (intent === "process") {
-        assert.equal(await dialog.getByLabel("Nama pada sumber jadwal", { exact: true }).count(), 0);
-        assert.equal(await dialog.locator("[data-maintenance-asset-picker], [data-asset-link-editor], [data-historical-plan-fields]").count(), 0, "Daily process updates omit source correction controls");
-      } else assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source correction preserves the process without rendering its editor");
+      assert.equal(mutations.length, writesBeforeOpen, "Opening the unified editor cannot save a plan");
       await page.evaluate(() => document.fonts.ready);
       await assertSaveVisible(dialog);
       return dialog;
     }
     async function assertSaveVisible(dialog) {
       const geometry = await dialog.evaluate(node => {
-        const form = node.querySelector("[data-editor-intent]");
+        const form = node.querySelector('[data-editor-intent="recalibration"]');
         const body = form?.querySelector("[data-maintenance-scroll]");
         const footer = form?.querySelector("[data-maintenance-footer]");
-        const reason = footer?.querySelector('input[aria-label^="Alasan "]');
-        const controls = [...(form?.querySelectorAll("button") || [])].filter(button => /^(Batal|Simpan (versi|proses))$/.test(button.textContent.trim()));
-        const rect = element => element.getBoundingClientRect().toJSON();
+        const reason = [...(body?.querySelectorAll("input") || [])].find(input => [...(input.labels || [])].some(label => label.textContent.includes("Alasan perubahan")));
+        const controls = [...(footer?.querySelectorAll("button") || [])];
+        const rect = element => element?.getBoundingClientRect().toJSON();
         return {
           dialog: rect(node),
           viewport: { top: 0, left: 0, right: innerWidth, bottom: innerHeight },
-          scroll: body && rect(body),
-          footer: footer && rect(footer),
+          scroll: rect(body),
+          footer: rect(footer),
           footerOutsideScroll: !!body && !!footer && !body.contains(footer),
-          reason: reason && { rect: rect(reason), required: reason.required },
-          buttons: controls.map(button => ({ name: button.textContent.trim(), inFooter: !!footer?.contains(button), rect: rect(button) })),
+          reason: reason && { rect: rect(reason), required: reason.required, inBody: body.contains(reason), inFooter: footer.contains(reason) },
+          buttons: controls.map(button => ({ name: button.textContent.trim(), inFooter: footer.contains(button), rect: rect(button) })),
         };
       });
       assert.equal(geometry.footerOutsideScroll, true, "The maintenance footer stays outside the dedicated scroll body");
       assert.ok(geometry.scroll.bottom <= geometry.footer.top + 1, "The footer does not overlap the scrolling fields");
-      assert.equal(geometry.buttons.length, 2, "Both cancel and save actions remain available");
-      assert.equal(geometry.reason?.required, true, "The reason is required and stays in the footer");
+      assert.deepEqual(geometry.buttons.map(button => button.name), ["Batal", "Simpan rekalibrasi"], "One cancel and one save action remain available");
+      assert.equal(geometry.reason?.required, true, "The change reason remains required");
+      assert.equal(geometry.reason?.inBody, true, "The reason is part of the scrolling draft");
+      assert.equal(geometry.reason?.inFooter, false, "The fixed footer does not duplicate the reason field");
       const inside = (rect, area) => rect.width > 0 && rect.height > 0 &&
         rect.top >= area.top - 1 && rect.left >= area.left - 1 && rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
-      const fullyVisible = rect => [geometry.dialog, geometry.footer, geometry.viewport].every(area => inside(rect, area));
-      assert.ok(fullyVisible(geometry.reason.rect), "The reason input is fully visible: " + JSON.stringify(geometry));
       for (const button of geometry.buttons) {
-        assert.ok(button.inFooter && fullyVisible(button.rect), button.name + " is fully inside the footer, dialog and viewport: " + JSON.stringify(geometry));
-        assert.ok(geometry.reason.rect.bottom <= button.rect.top + 1 || (geometry.viewport.right > 700 && geometry.reason.rect.right <= button.rect.left + 1),
-          "The reason input precedes without overlapping " + button.name);
+        assert.ok(button.inFooter && [geometry.dialog, geometry.footer, geometry.viewport].every(area => inside(button.rect, area)),
+          button.name + " is fully inside the footer, dialog and viewport: " + JSON.stringify(geometry));
       }
     }
     async function assertFooterWhileScrolling(dialog) {
@@ -170,6 +177,13 @@ try {
           await body.evaluate((node, edge) => node.scrollTo({ top: edge === "top" ? 0 : node.scrollHeight, behavior: "instant" }), edge);
           await assertSaveVisible(dialog);
         }
+        const reason = dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true });
+        await reason.scrollIntoViewIfNeeded();
+        assert.equal(await reason.evaluate(input => {
+          const rect = input.getBoundingClientRect(), body = input.closest("[data-maintenance-scroll]").getBoundingClientRect();
+          const footer = input.form.querySelector("[data-maintenance-footer]").getBoundingClientRect();
+          return rect.top >= body.top - 1 && rect.bottom <= body.bottom + 1 && rect.bottom <= footer.top + 1 && rect.left >= 0 && rect.right <= innerWidth + 1;
+        }), true, "The required reason can be fully revealed without overlapping the fixed footer");
       } finally {
         await body.evaluate((node, top) => node.scrollTo({ top, behavior: "instant" }), top);
       }
@@ -183,18 +197,40 @@ try {
       await page.screenshot({ path: evidenceDir + "/" + name + "-" + width + ".png", animations: "disabled" });
     }
     async function save(dialog, reason) {
-      await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill(reason);
+      await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill(reason);
       await assertFooterWhileScrolling(dialog);
+      const writesBeforeSave = mutations.length;
       const waiting = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
-      await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click(); assert.equal((await waiting).status(), 200);
-      await dialog.waitFor({ state: "hidden" }); return mutations.at(-1);
+      await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click(); assert.equal((await waiting).status(), 200);
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(mutations.length, writesBeforeSave + 1, "One save creates one plan revision");
+      return mutations.at(-1);
     }
-    // No workflow materialization merely by opening/saving a historical plan.
-    let dialog = await openPlan(singlePlanId, "source");
+    // Opening, cancelling and dismissing a dirty discard must not write or reset the persisted plan.
+    const beforeCancel = structuredClone(plans.find(plan => plan.id === singlePlanId));
+    const cancelWrites = mutations.length, cancelUploads = uploads.length, cancelCalibrations = calibrations.length;
+    let dialog = await openPlan(singlePlanId);
     assert.equal(await dialog.locator("[data-historical-plan-fields]").getAttribute("open"), null);
     assert.notEqual(await dialog.locator("[data-asset-link-editor]").getAttribute("open"), null, "A source plan without a linked inventory asset exposes its unresolved link task");
     await viewport("historical-unknown", dialog);
     await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).evaluate(button => document.activeElement === button), true, "Closing returns focus to the one edit action");
+    dialog = await openPlan(singlePlanId);
+    const cancelledStage = dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true });
+    await cancelledStage.selectOption("QUOTATION");
+    page.once("dialog", confirmation => confirmation.dismiss());
+    await page.keyboard.press("Escape");
+    assert.equal(await dialog.isVisible(), true, "Dismissing discard keeps the unified draft open");
+    assert.equal(await cancelledStage.inputValue(), "QUOTATION");
+    page.once("dialog", confirmation => confirmation.accept());
+    await dialog.getByRole("button", { name: "Batal", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(plans.find(plan => plan.id === singlePlanId), beforeCancel, "Cancelling cannot change persisted identity, schedule, process or evidence");
+    assert.equal(mutations.length, cancelWrites, "Opening/cancelling cannot send a plan PUT");
+    assert.equal(uploads.length, cancelUploads);
+    assert.equal(calibrations.length, cancelCalibrations);
+    // Merely viewing a blank process or saving an untouched historical plan does not materialize it.
     dialog = await openPlan(singlePlanId);
     assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "UNKNOWN");
     // An unused, blank attachment draft imposes no file/title/date requirement on a plan.
@@ -205,9 +241,9 @@ try {
     const draftYear = dialog.getByRole("spinbutton", { name: "Tahun", exact: true });
     await draftYear.fill("1800");
     await proofSummary.click();
-    await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Validasi draf bukti tertutup");
+    await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Validasi draf bukti tertutup");
     const beforeDraftInvalid = mutations.length;
-    await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
+    await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
     assert.equal(mutations.length, beforeDraftInvalid);
     assert.equal(await draftYear.evaluate(node => node.closest("details").open && document.activeElement === node), true);
     await draftYear.fill("");
@@ -233,9 +269,9 @@ try {
         const historicalDate = dialog.getByLabel(workflowLabels[1] + " · tanggal", { exact: true });
         await historicalDate.fill("1800-01-01");
         await dialog.locator('summary').filter({ hasText: /^Tanggal dan pengiriman$/ }).click();
-        await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Validasi tanggal tahap tertutup");
+        await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Validasi tanggal tahap tertutup");
         const beforeInvalid = mutations.length;
-        await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
+        await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
         assert.equal(mutations.length, beforeInvalid);
         assert.equal(await historicalDate.evaluate(node => node.closest("details").open && document.activeElement === node), true);
         await historicalDate.fill("");
@@ -264,14 +300,25 @@ try {
     await historyPanel.getByRole("button", { name: "Tutup rincian", exact: true }).click();
     assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RECEIVED_LAB");
     await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
-    dialog = await openPlan(groupPlanId, "source");
-    await dialog.locator('summary').filter({ hasText: /^Status dan biaya pada sumber lama$/ }).click();
-    assert.equal(await dialog.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).inputValue(), "100,958,000");
-    assert.equal(await dialog.getByRole("combobox", { name: "Jenis biaya pada sumber lama", exact: true }).inputValue(), "UNKNOWN");
-    assert.equal(await dialog.getByRole("combobox", { name: "Status pada sumber lama", exact: true }).inputValue(), "REPORTED");
+    dialog = await openPlan(groupPlanId);
+    const sourceSnapshot = dialog.locator("[data-historical-plan-fields]");
+    await sourceSnapshot.locator("summary").click();
+    assert.equal(await sourceSnapshot.locator("input,select,textarea").count(), 0, "Legacy source state and cost remain read-only");
+    await sourceSnapshot.getByText(/100\.958\.000.*Jenis belum dipastikan/).waitFor();
+    await sourceSnapshot.getByText("Dilaporkan · perlu tinjauan", { exact: true }).waitFor();
+    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RECEIVED_LAB", "Inspecting source metadata cannot reset the saved stage");
     await dialog.getByRole("button", { name: "Tutup formulir", exact: true }).click();
     dialog = await openPlan(groupPlanId);
-    await dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah$/ }).click();
+    const beforeCombined = structuredClone(plans.find(plan => plan.id === groupPlanId));
+    const combinedWrites = mutations.length, combinedHistory = histories.get(groupPlanId).length;
+    const expectedCombinedSource = structuredClone(sourcePlans[1].data);
+    expectedCombinedSource.dueYear = 2027;
+    expectedCombinedSource.recalibration.month = 12;
+    await dialog.getByRole("combobox", { name: "Jadwal yang diketahui", exact: true }).selectOption("month");
+    await dialog.getByRole("spinbutton", { name: "Tahun rencana", exact: true }).fill("2027");
+    await dialog.getByRole("combobox", { name: "Bulan rencana", exact: true }).selectOption("12");
+    await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).selectOption("RETURN_SHIPPING");
+    await dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah/ }).click();
     const fillMoney = (name, value) => dialog.getByRole("textbox", { name, exact: true }).fill(value);
     await fillMoney("Estimasi biaya rekalibrasi", "99,999,999"); await fillMoney("Biaya pada penawaran", "88,888,888");
     await fillMoney("Biaya kalibrasi aktual", "5,000,000"); await fillMoney("Biaya pengiriman keluar aktual", "250,000");
@@ -279,7 +326,7 @@ try {
     await fillMoney("Biaya pengiriman kembali aktual", "0");
     assert.match(await dialog.locator('[data-external-total="actual"]').innerText(), /5\.250\.000/);
     assert.match(await dialog.locator('[data-external-total="shipping"]').innerText(), /250\.000/);
-    await viewport("process-costs", dialog, dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah$/ }));
+    await viewport("process-costs", dialog, dialog.locator('summary').filter({ hasText: /^Rincian biaya rupiah/ }));
     await dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }).click();
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "penawaran-asli.pdf", mimeType: "application/pdf", buffer: quoteFile });
@@ -326,18 +373,34 @@ try {
     assert.equal(await dialog.locator("form form").count(), 0);
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await viewport("proof-list", dialog, dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }));
-    await viewport("process-footer", dialog, dialog.getByRole("button", { name: "Simpan proses", exact: true }));
+    await viewport("process-footer", dialog, dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }));
     // A pending plan save cannot start a document upload or change the submitted process.
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
     await dialog.getByRole("combobox", { name: "Sumber bukti", exact: true }).selectOption("upload");
     await dialog.getByLabel("Unggah berkas", { exact: true }).setInputFiles({ name: "unused-during-save.pdf", mimeType: "application/pdf", buffer: quoteFile });
-    await dialog.getByLabel("Alasan pembaruan proses", { exact: true }).fill("Rincian biaya dan tiga versi bukti diperiksa");
+    await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Rincian biaya dan tiga versi bukti diperiksa");
     await assertFooterWhileScrolling(dialog);
+    assert.equal(mutations.length, combinedWrites, "Schedule, stage, cost and evidence edits remain one unsaved draft");
+    assert.equal(await dialog.getByRole("spinbutton", { name: "Tahun rencana", exact: true }).inputValue(), "2027");
+    assert.equal(await dialog.getByRole("combobox", { name: "Bulan rencana", exact: true }).inputValue(), "12");
+    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RETURN_SHIPPING");
+    failNextPlanSave = true;
+    const failedSave = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
+    await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
+    assert.equal((await failedSave).status(), 503);
+    await dialog.getByRole("alert").filter({ hasText: "Penyimpanan rencana sementara gagal" }).waitFor();
+    assert.equal(mutations.length, combinedWrites);
+    assert.deepEqual(plans.find(plan => plan.id === groupPlanId), beforeCombined, "A failed combined save leaves the persisted plan unchanged");
+    assert.equal(await dialog.getByRole("spinbutton", { name: "Tahun rencana", exact: true }).inputValue(), "2027");
+    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RETURN_SHIPPING");
+    assert.equal(await dialog.getByRole("textbox", { name: "Biaya pengiriman kembali aktual", exact: true }).inputValue(), "0");
+    assert.equal(await dialog.locator('a[href*="version="]').count(), 3);
+    const failedPlanRequest = planAttempts.at(-1).requestId;
     const saveStarted = new Promise(resolve => { signalPlanSave = resolve; });
     const saved = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
     const uploadsBeforePlanSave = uploads.length;
     holdNextPlanSave = true;
-    await dialog.getByRole("button", { name: "Simpan proses", exact: true }).click();
+    await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
     await Promise.race([saveStarted, pause(10000).then(() => { throw new Error("The delayed plan PUT did not start."); })]);
     await page.waitForFunction(() => document.querySelector('[data-external-calibration-stage] select')?.matches(":disabled"));
     assert.equal(await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).isDisabled(), true);
@@ -354,7 +417,14 @@ try {
     const complete = mutations.at(-1);
     assert.deepEqual(complete.data.externalCalibration.proofs.map(proof => proof.documentVersionId), [quoteVersionId, uploadedCertificateVersionId, existingCertificateVersionId]);
     assert.deepEqual(complete.data.externalCalibration.costs, { estimate: 99999999, quotation: 88888888, calibration: 5000000, outboundShipping: 250000, returnShipping: 0 });
-    assert.deepEqual(literal(complete.data), sourcePlans[1].data);
+    assert.equal(mutations.length, combinedWrites + 1, "One successful PUT atomically saves schedule, stage, costs and proof links");
+    assert.equal(planAttempts.at(-1).requestId, failedPlanRequest, "Retrying the unchanged combined draft retains its idempotency key");
+    assert.equal(complete.revision, beforeCombined.revision);
+    assert.deepEqual(literal(complete.data), expectedCombinedSource, "Only the explicitly edited schedule changes; identity, source amounts and member grain are preserved");
+    assert.equal(complete.data.externalCalibration.stage, "RETURN_SHIPPING");
+    assert.deepEqual(complete.data.externalCalibration.dates, beforeCombined.data.externalCalibration.dates, "Changing stage does not erase any known date");
+    assert.equal(histories.get(groupPlanId).length, combinedHistory + 1);
+    assert.deepEqual(histories.get(groupPlanId)[1].data, beforeCombined.data, "The previous immutable version survives the combined update");
     assert.equal(complete.data.recalibration.members.length, 4);
 
     // Reopening pins old evidence despite a newer quote version and later archive.
@@ -362,6 +432,10 @@ try {
     dialog = await openPlan(groupPlanId); await dialog.locator('summary').filter({ hasText: /^Bukti penawaran dan sertifikat/ }).click();
     assert.equal(await dialog.locator('a[href*="version=' + quoteVersionId + '"]').count(), 1);
     assert.equal(await dialog.locator('a[href*="version=51000000-0000-4000-8000-000000000002"]').count(), 0);
+    assert.equal(await dialog.getByRole("spinbutton", { name: "Tahun rencana", exact: true }).inputValue(), "2027");
+    assert.equal(await dialog.getByRole("combobox", { name: "Bulan rencana", exact: true }).inputValue(), "12");
+    assert.equal(await dialog.getByRole("combobox", { name: "Tahap rekalibrasi eksternal", exact: true }).inputValue(), "RETURN_SHIPPING");
+    assert.deepEqual(plans.find(plan => plan.id === groupPlanId).data.externalCalibration.proofs, complete.data.externalCalibration.proofs, "Reopening the combined editor retains every chosen immutable proof version");
     await dialog.getByRole("button", { name: "Riwayat versi", exact: true }).click();
     historyPanel = page.getByRole("dialog", { name: "Riwayat versi", exact: true });
     const proofRevision = historyPanel.locator('[data-history-revision="' + plans.find(plan => plan.id === groupPlanId).revision + '"]');

@@ -55,6 +55,51 @@ try {
   evidence.checks.push("Live overview, search and two function schedules at1440/390");
   await page.setViewportSize({ width: 1440, height: 1050 });
 
+  // Create, update and reload before any evidence exists. Exercise Go's actual
+  // empty-slice serialization, rather than a fixture that always supplies [].
+  await goto(origin + "/labs/snsu-massa/recalibration");
+  await page.getByRole("button", { name: "Buat rencana", exact: true }).click();
+  const newPlan = page.getByRole("dialog");
+  await newPlan.getByRole("textbox", { name: "Nama alat / standar", exact: true }).fill("CI recalibration before certificate exists");
+  await newPlan.getByRole("combobox", { name: /^Jadwal yang diketahui/ }).selectOption("year");
+  await newPlan.getByLabel("Tahun rencana", { exact: true }).fill("2027");
+  await newPlan.getByRole("textbox", { name: "Dokumen acuan jadwal", exact: true }).fill("Synthetic CI empty-proof regression");
+  await newPlan.getByRole("textbox", { name: "Alasan pencatatan", exact: true }).fill("Synthetic CI plan before external process starts");
+  await newPlan.getByRole("button", { name: "Simpan rencana", exact: true }).click();
+  await page.waitForURL(url => /^\/labs\/snsu-massa\/recalibration\/[0-9a-f-]{36}$/.test(url.pathname));
+  await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).waitFor();
+  const prooflessId = new URL(page.url()).pathname.split("/").at(-1);
+  const prooflessBefore = await get("/api/sistu/maintenance/" + prooflessId + "?lab=" + fixture.laboratoryId);
+  await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+  const processEditor = page.getByRole("dialog");
+  await processEditor.locator("[data-process-stage]").selectOption("CALIBRATION");
+  await processEditor.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Synthetic CI starts calibration with no certificate yet");
+  await processEditor.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
+  await processEditor.waitFor({ state: "hidden" });
+  await page.getByText("Proses kalibrasi", { exact: true }).waitFor();
+  const prooflessSaved = await get("/api/sistu/maintenance/" + prooflessId + "?lab=" + fixture.laboratoryId);
+  assert.equal(prooflessSaved.item.revision, prooflessBefore.item.revision + 1);
+  assert.equal(prooflessSaved.item.data.externalCalibration.stage, "CALIBRATION");
+  assert.equal(prooflessSaved.item.data.externalCalibration.proofs, undefined, "Real Go response omits empty proofs");
+  for (const field of ["name", "source", "dueYear", "costKind", "costRupiah", "assetId"]) assert.deepEqual(prooflessSaved.item.data[field], prooflessBefore.item.data[field], field + " survives a process-only update");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 1050 : 844 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByText("Proses kalibrasi", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Selesaikan & catat kalibrasi", exact: true }).count(), 0, "Missing certificate still blocks completion");
+    await contained(); await shot("real-empty-proofs-detail-" + width + ".png");
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+    const reopened = page.getByRole("dialog");
+    assert.equal(await reopened.locator("[data-process-stage]").inputValue(), "CALIBRATION");
+    await reopened.locator("[data-process-proofs] > summary").scrollIntoViewIfNeeded();
+    await reopened.getByText("Bukti penawaran dan sertifikat (0)", { exact: true }).waitFor();
+    await shot("real-empty-proofs-editor-" + width + ".png");
+    await reopened.getByRole("button", { name: "Batal", exact: true }).click();
+    await reopened.waitFor({ state: "hidden" });
+  }
+  evidence.checks.push("Real create/update/reload/reopen with Go-omitted empty proofs preserves source and blocks certificate-free completion at1440/390");
+  await page.setViewportSize({ width: 1440, height: 1050 });
+
   // A real staff entry through the existing internal calibration form.
   await goto(equipment({ asset: fixture.internalAssetId, tab: "calibration" }));
   await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + fixture.internalAssetId + "/calibration" && !url.searchParams.has("lab") && !url.searchParams.has("asset") && !url.searchParams.has("tab"));

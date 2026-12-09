@@ -1,6 +1,7 @@
 import type { AssetDetail } from "./sistu.ts";
 import type { MaintenanceRecord } from "./sistu-maintenance.ts";
 import type { EvidenceOption } from "./sistu-capabilities.ts";
+import { externalCalibrationValue } from "./sistu-calibration-workflow.ts";
 
 export type CompletionRecordInput = { assetId: string; assetRevision: number; function: string; calibratedAt: string; dueAt: string; certificate: string; documentVersionId: string; provider: string; result: string; notes: string };
 export type CalibrationCompletion = { id: string; planId: string; planVersionId: string; planRevision: number; receivedLab: string; recordedAt: string; actor: { id: string; name: string }; reason: string; records: (CompletionRecordInput & { calibrationId: string; source: string; proof: EvidenceOption })[] };
@@ -17,11 +18,12 @@ export function completionAssetIds(item: Pick<MaintenanceRecord, "data">) {
   return [...new Set(ids.filter(Boolean))];
 }
 export function completionProofs(item: Pick<MaintenanceRecord, "data" | "workflowEvidence">) {
-  const ids = new Set(item.data.externalCalibration?.proofs.filter(proof => proof.purpose === "CERTIFICATE").map(proof => proof.documentVersionId));
+  const process = externalCalibrationValue(item.data.externalCalibration);
+  const ids = new Set(process.proofs.filter(proof => proof.purpose === "CERTIFICATE").map(proof => proof.documentVersionId));
   return (item.workflowEvidence || []).filter(proof => proof.purpose === "CERTIFICATE" && ids.has(proof.documentVersionId) && proof.target?.hasFile && proof.target.state !== "ARCHIVED");
 }
 export function completionEligibility(item: MaintenanceRecord) {
-  const issues: string[] = [], process = item.data.externalCalibration;
+  const issues: string[] = [], process = externalCalibrationValue(item.data.externalCalibration);
   if (item.completion) issues.push("Rencana ini sudah diselesaikan dan catatan kalibrasinya sudah dibuat.");
   if (item.kind !== "RECALIBRATION_PLAN" || item.data.state === "ARCHIVED" || item.data.state === "CANCELLED") issues.push("Penyelesaian tersedia untuk rencana rekalibrasi aktif.");
   if (process?.stage !== "RECEIVED_LAB") issues.push("Simpan tahap Diterima lab terlebih dahulu.");

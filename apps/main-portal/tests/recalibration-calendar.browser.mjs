@@ -43,6 +43,9 @@ const costModes = [
   { value: "PROCESS", label: "Subtotal aktual proses", amount: 48_000_000, known: 5 },
 ];
 const expectedStages = ["Semua tahap", "Tahap belum diketahui", "Perencanaan", "Penawaran", "Pengiriman keluar", "Proses kalibrasi", "Kalibrasi selesai", "Sertifikat terbit", "Pengiriman kembali", "Diterima lab", "Dibatalkan"];
+// Capture-only paint suppression: native geometry/overflow assertions run before
+// this temporary screenshot style. Product CSS and full-page captures stay native.
+const costCaptureStyle = ".skip-link, .topbar { visibility: hidden !important; }";
 const money = amount => amount === null ? "Belum tercatat" : new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount);
 const normalized = value => value.replace(/\s+/g, " ").trim();
 let server, browser, activePage, scenario = "startup", step = "prepare standalone build";
@@ -186,8 +189,8 @@ async function expectCosts(page, basis, { amount, count, known, rows, complete, 
 async function captureCosts(page, width, basis) {
   const name = `cost-summary-${width}-${basis.toLowerCase()}`;
   checkpoint("capture cropped " + name);
-  await bounded("Screenshot " + name, () => costSummary(page).screenshot({ path: `${screenshotDir}/${name}.png`, animations: "disabled", timeout: 7000 }), 9000);
-  costCaptures.push({ file: name + ".png", viewport: page.viewportSize(), basis, fixture: "precision", cropped: true });
+  await bounded("Screenshot " + name, () => costSummary(page).screenshot({ path: `${screenshotDir}/${name}.png`, animations: "disabled", style: costCaptureStyle, timeout: 7000 }), 9000);
+  costCaptures.push({ file: name + ".png", viewport: page.viewportSize(), basis, fixture: "precision", cropped: true, screenshotOnlyStyle: costCaptureStyle });
 }
 
 try {

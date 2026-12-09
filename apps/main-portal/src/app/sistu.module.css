@@ -882,6 +882,7 @@ form.filters { margin-bottom:16px; }
 .editorFields::-webkit-scrollbar-thumb,.maintenanceFields::-webkit-scrollbar-thumb { background: #a9bdca; border: 2px solid #f3f7fa; border-radius: 8px; }
 .dialog .formSection { border: 0; border-top: 1px solid #e5ecf1; margin: 22px 0 0; padding: 20px 0 0; min-width: 0; }
 .dialog .formSection:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.dialog .memberLinkSummary + .formSection { border-top: 0; margin-top: 0; padding-top: 0; }
 .dialog .formSection > header { margin-bottom: 14px; }
 .dialog .formSection > header > h3 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.45; color: #203c51; }
 .dialog .formSection > header > p { margin: 4px 0 0; font-size: 12px; color: #627585; line-height: 1.5; }
@@ -912,6 +913,7 @@ form.filters { margin-bottom:16px; }
 .dialog .processContext .planMembers { border: 0; margin: 5px 0 0; padding: 0; background: transparent; }
 .dialog .processContext .planMembers > summary { min-height: 28px; padding: 3px 0; font-size: 12px; }
 .dialog .externalProcess { margin: 0; padding: 0; min-width: 0; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] .externalProcess { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5ecf1; }
 .dialog .externalProcess > h3 { margin: 0 0 14px; font-size: 15px; font-weight: 650; }
 .dialog .externalProcess > .note { margin: 10px 0 16px; }
 .dialog .costGroupHeading { margin: 20px 0 12px; font-size: 13px; font-weight: 600; }

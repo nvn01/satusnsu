@@ -352,6 +352,12 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
   const hasSourceIdentity = !!(source.name || source.serial || source.manufacturer || source.specification);
   const facts = (entries: [string, string | undefined][]) => <dl className={styles.facts}>{entries.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text || "Belum tercatat"}</dd></div>)}</dl>;
   function choose(id: string) { onChange(id); setChoosing(false); setQuery(""); requestAnimationFrame(() => selectedCard.current?.focus({ preventScroll: true })); }
+  function revealSearch() {
+    requestAnimationFrame(() => {
+      const search = searchInput.current?.closest<HTMLElement>("[data-asset-search]"), body = search?.closest<HTMLElement>("[data-maintenance-scroll]");
+      if (search && body) body.scrollTop += search.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
+    });
+  }
   function change() { setChoosing(true); requestAnimationFrame(() => searchInput.current?.focus()); }
   return <div className={styles.documentPicker} data-maintenance-asset-picker>
     {hasSourceIdentity && <div className={styles.assetLinkIdentity} data-source-identity>
@@ -362,8 +368,8 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
       <Check size={18} aria-hidden="true" /><div><small>Inventaris terpilih</small><strong>{selected?.name || "Alat pada tautan tersimpan belum tersedia"}</strong><span>{selected ? [selected.serial && "SN " + selected.serial, selected.location, selected.model].filter(Boolean).join(" · ") || "Nomor seri dan lokasi belum tercatat" : "Tautan tetap disimpan sampai Anda memilih alat lain atau melepasnya."}</span></div>
       <button type="button" className={styles.quiet} onClick={change}>Ganti alat</button>
     </div>}
-    {choosing && <div className={styles.assetSearch}>
-      <label>Cari alat inventaris<span><Search size={17} aria-hidden="true" /><input ref={searchInput} type="search" aria-label={"Cari " + label.toLocaleLowerCase("id-ID")} value={query} maxLength={200} placeholder="Nama, nomor seri, atau ruang" onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "Enter") { event.preventDefault(); firstResult.current?.focus(); } }} /></span></label>
+    {choosing && <div className={styles.assetSearch} data-asset-search>
+      <label>Cari alat inventaris<span><Search size={17} aria-hidden="true" /><input ref={searchInput} type="search" aria-label={"Cari " + label.toLocaleLowerCase("id-ID")} value={query} maxLength={200} placeholder="Nama, nomor seri, atau ruang" onFocus={revealSearch} onChange={event => { setQuery(event.target.value); revealSearch(); }} onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "Enter") { event.preventDefault(); firstResult.current?.focus(); } }} /></span></label>
       <p className={styles.assetSearchCount} role="status">{choices.length ? `${choices.length} alat ditemukan${choices.length > shown.length ? " · ketik lebih lengkap untuk mempersempit hasil" : ""}` : "Alat tidak ditemukan. Coba nama, nomor seri, atau ruang lain."}</p>
       {!!shown.length && <ul className={styles.assetResults} aria-label={label}>{shown.map((asset, index) => <li key={asset.id}><button type="button" ref={index === 0 ? firstResult : undefined} className={styles.assetResult} data-asset-id={asset.id} aria-pressed={asset.id === value} onClick={() => choose(asset.id)}><span><strong>{asset.name}</strong><small>{[asset.serial ? "SN " + asset.serial : "Nomor seri belum tercatat", asset.location, asset.manufacturer, asset.model].filter(Boolean).join(" · ")}</small></span>{asset.id === value ? <Check size={17} aria-hidden="true" /> : <span className={styles.assetChoose}>Pilih</span>}</button></li>)}</ul>}
       {value && <button type="button" className={styles.quiet} onClick={() => setChoosing(false)}>Pertahankan alat terpilih</button>}

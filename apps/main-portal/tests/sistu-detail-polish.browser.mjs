@@ -95,6 +95,8 @@ try{
    assert.equal(await picker.getByRole("combobox").count(),0,"Equipment is chosen directly from search results");
    assert.equal(await picker.locator("[data-selected-identity]").count(),0,"Typing a matching serial does not auto-select equipment");
    await search.scrollIntoViewIfNeeded();await shot("new-plan-asset-results");
+   const firstResult=picker.locator(`button[data-asset-id="${assets[0].id}"]`);
+   assert.equal(await firstResult.evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-maintenance-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"The first equipment result is visible above the footer while searching at "+viewport);
    await picker.locator(`button[data-asset-id="${assets[0].id}"]`).click();
    await picker.locator("[data-selected-identity]").getByText(assets[0].name,{exact:true}).waitFor();
    await shot("new-plan-asset-selected");checks.push(viewport+": explicit equipment result selection replaces the two-control picker");

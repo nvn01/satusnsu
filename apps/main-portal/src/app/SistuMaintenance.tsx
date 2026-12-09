@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { Check, Download, MoreHorizontal, Plus, Search, Upload } from "lucide-react";
 import Link from "./PortalRouting";
@@ -201,6 +201,8 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
   const proofsChanged = JSON.stringify(data.externalCalibration?.proofs || []) !== originalProofs;
   const { markChanged, requestClose } = useSistuFormGuard(onClose, JSON.stringify(data) !== originalData || !!reason);
   const [precision, setPrecision] = useState<Precision>(() => data.dueAt ? "date" : data.recalibration?.month ? "month" : data.dueYear ? "year" : "none");
+  const [assetLinkOpen, setAssetLinkOpen] = useState(() => !assets.some(asset => asset.id === item?.data.assetId));
+  const nameHint = useId();
   const attempt = useRef<Attempt>(null), manualKey = useRef("");
   const memberHeading = useRef<HTMLHeadingElement>(null);
   const fields = useRef<HTMLDivElement>(null);
@@ -275,7 +277,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     </div>}
     {item && calendar && !calendar.members?.length && !!identityDifferences.length && <p className={styles.note}>{identityDifferences.join(", ")} sumber dan inventaris berbeda. Cocokkan identitas sebelum mengganti tautan; data sumber tetap disimpan.</p>}
     <SistuFormSection title={kind === "RECALIBRATION_PLAN" ? "Alat dan jadwal" : "Catatan pemeliharaan"} description={externalPlan ? "Identitas, jadwal, proses, biaya, dan bukti disimpan bersama pada rencana ini." : !item ? "Mulai dari alat yang direncanakan dan waktu yang diketahui." : undefined}><div className={styles.formGrid}>
-    <label><span>{calendar || assetLinksEnabled ? "Nama alat / standar" : "Nama pemeliharaan / standar"}<RequiredField /></span><input required maxLength={500} value={data.name} onChange={e => field("name", e.target.value)} />{assetLinksEnabled && <small>{calendar?.serial ? "SN sumber " + calendar.serial : "Sesuai nama pada jadwal sumber."}</small>}</label>
+    <label><span>{calendar || assetLinksEnabled ? "Nama alat / standar" : "Nama pemeliharaan / standar"}<RequiredField /></span><input required aria-label={calendar || assetLinksEnabled ? "Nama alat / standar" : "Nama pemeliharaan / standar"} aria-describedby={assetLinksEnabled ? nameHint : undefined} maxLength={500} value={data.name} onChange={e => field("name", e.target.value)} />{assetLinksEnabled && <small id={nameHint}>{calendar?.serial ? "SN sumber " + calendar.serial : "Sesuai nama pada jadwal sumber."}</small>}</label>
     {!calendar && <>{!assetLinksEnabled && assetField}{sourcePeriodFields}</>}
     {canSchedule && !item?.data.recalibration && !!item && <label className={styles.orderOption}><input type="checkbox" checked={!!calendar} onChange={e => field("recalibration", e.target.checked ? {} : undefined)} /><span>Tampilkan di Jadwal Rekalibrasi MRB</span></label>}
     {calendar ? <>
@@ -294,7 +296,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     <label className={styles.spanAll}><span>Catatan{(data.state === "CANCELLED" || data.state === "ARCHIVED") && <RequiredField />}</span><textarea rows={2} required={data.state === "CANCELLED" || data.state === "ARCHIVED"} maxLength={6000} value={data.notes} onChange={e => field("notes", e.target.value)} />{(data.state === "CANCELLED" || data.state === "ARCHIVED") && <small>Jelaskan alasan pembatalan atau pengarsipan.</small>}</label></div></SistuFormSection>
     {assetLinksEnabled && !calendar?.members?.length && <section className={styles.linkedPlanAsset} aria-label="Alat inventaris terkait">
       {linkedAsset && (!item || !calendar) && <p className={styles.note}>Inventaris tertaut: {linkedAsset.name}{linkedAsset.serial && " · SN " + linkedAsset.serial}</p>}
-      <details className={styles.workSection} data-asset-link-editor open={!linkedAsset}>
+      <details className={styles.workSection} data-asset-link-editor open={assetLinkOpen} onToggle={event => setAssetLinkOpen(event.currentTarget.open)}>
         <summary>{linkedAsset ? "Ubah tautan inventaris" : "Pilih alat inventaris"}</summary>
         <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
       </details>
@@ -330,7 +332,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     </details>}
     {!calendar && (data.manufacturer || data.specification || data.currencyText || data.foreignFeeText) && <p className={styles.note}>{data.manufacturer} · {data.specification} · Mata uang sumber: {data.currencyText || "belum diketahui"} · Fee sumber: {data.foreignFeeText || "belum tersedia"}</p>}
     {externalPlan && <label className={styles.orderOption}><input type="checkbox" checked={data.state === "CANCELLED"} disabled={busy || data.state === "ARCHIVED"} onChange={event => field("state", event.target.checked ? "CANCELLED" : item?.data.state === "CANCELLED" ? "PLANNED" : item?.data.state || "PLANNED")} /><span>Rencana dibatalkan<small>Isi alasan pembatalan pada Catatan. Tahap dan riwayat proses tetap tersimpan.</small></span></label>}
-    <SistuFormSection title={item ? "Alasan perubahan" : "Alasan pencatatan"}><div className={styles.formGrid}><label className={styles.spanAll}><span>{item ? "Alasan perubahan" : "Alasan pencatatan"}<RequiredField /></span><input required aria-label={item ? "Alasan perubahan" : "Alasan pencatatan"} value={reason} maxLength={2000} placeholder={item ? "Contoh: Memperbarui jadwal dan tahap kalibrasi." : "Contoh: Jadwal dari dokumen lab."} onChange={event => setReason(event.target.value)} /></label></div></SistuFormSection>
+    <SistuFormSection title="Sebelum menyimpan"><div className={styles.formGrid}><label className={styles.spanAll}><span>{item ? "Alasan perubahan" : "Alasan pencatatan"}<RequiredField /></span><input required aria-label={item ? "Alasan perubahan" : "Alasan pencatatan"} value={reason} maxLength={2000} placeholder={item ? "Contoh: Memperbarui jadwal dan tahap kalibrasi." : "Contoh: Jadwal dari dokumen lab."} onChange={event => setReason(event.target.value)} /></label></div></SistuFormSection>
     {history.data && <SistuInfo label="Riwayat versi"><div className={externalPlan ? styles.recalibrationHistory : undefined} data-recalibration-history={externalPlan || undefined}>{history.data.history.map(h => <article className={styles.record} key={h.revision} data-history-revision={h.revision} data-history-stage={h.data.externalCalibration?.stage || "UNKNOWN"}>
       <strong>Versi {h.revision} · {externalPlan ? recalibrationStatusLabel(h.data) : maintenanceStatus(h.data)}</strong><p>{h.reason}</p>
       {externalPlan && <SistuExternalCalibrationHistory lab={lab} value={h.data.externalCalibration} evidence={h.workflowEvidence} />}

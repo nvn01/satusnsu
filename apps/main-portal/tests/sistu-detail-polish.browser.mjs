@@ -11,7 +11,7 @@ import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
 // Compiled app, explicitly synthetic records, loopback API. No production requests.
 const origin="http://127.0.0.1:3416",api="http://127.0.0.1:8080",out="sistu-detail-polish-browser-evidence";
 assertBrowserTestEnvironment([origin,api]);
-const strict=process.argv.includes("--assert-polish"),errors=[],captures=[],checks=[],writes=[];
+const strict=process.argv.includes("--assert-polish"),errors=[],captures=[],checks=[],writes=[],unexpectedWrites=[];
 const assets=structuredClone(inventoryAssets.filter(a=>a.laboratoryId===massaLab.id));
 Object.assign(assets[0],{name:"Barometer",manufacturer:"Ahlborn",model:"ALMEMO",serial:"CI-16090299",location:"R.1.25",fields:["Massa","Aliran"],notes:"Sumber inventaris belum menetapkan jenis pelaksanaan kalibrasi.",source:"6.4 Peralatan/1. Daftar Peralatan/Massa/Daftar standar dan alat.docx | tabel 1 baris 51"});
 const docs=workflowDocuments().filter(d=>d.item.laboratoryId===massaLab.id);
@@ -34,7 +34,7 @@ const mock=createServer((request,response)=>{
  const send=(body,status=200)=>{response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});response.end(JSON.stringify(body));};
  if(request.method!=="GET"){
   if(path==="/api/sistu/personnel/"+person.id){let raw="";request.on("data",c=>raw+=c);request.on("end",()=>{const body=JSON.parse(raw);writes.push(body);if(failSave){failSave=false;return send({error:"Koneksi terputus. Isian belum tersimpan; coba simpan kembali."},503);}return send({id:person.id});});return;}
-  return send({error:"Fixture hanya mengizinkan jalur simpan profil uji."},405);
+  if(path.startsWith("/api/sistu/"))unexpectedWrites.push({method:request.method,path});return send({error:"Fixture hanya mengizinkan jalur simpan profil uji."},405);
  }
  if(path==="/api/auth/me")return send({username:"ci-details",displayName:"PIC laboratorium contoh",profile:"lab",role:"laboratory_manager",laboratories:[massaLab],sessionExpiresAt:"2099-12-31T00:00:00Z"});
  if(path==="/api/sistu")return send({laboratories:[massaLab],assets,documents:docs.map(d=>d.item)});
@@ -88,6 +88,19 @@ try{
   if(strict){const menu=page.locator("details[open]").filter({hasText:"Unduh Excel"}).first();const b=await menu.locator("div").first().boundingBox();assert.ok(b&&b.x>=0&&b.x+b.width<=width,"Utility menu stays inside viewport");}
   await page.getByText("Ekspor & impor",{exact:true}).click();
   await page.getByRole("button",{name:"Buat rencana",exact:true}).click();await shot("new-plan-top");
+  if(strict){
+   const picker=page.locator("dialog[open] [data-maintenance-asset-picker]");
+   const search=picker.getByRole("searchbox",{name:"Cari alat inventaris untuk jadwal",exact:true});
+   await search.fill(assets[0].serial);await picker.locator(`button[data-asset-id="${assets[0].id}"]`).waitFor();
+   assert.equal(await picker.getByRole("combobox").count(),0,"Equipment is chosen directly from search results");
+   assert.equal(await picker.locator("[data-selected-identity]").count(),0,"Typing a matching serial does not auto-select equipment");
+   await search.scrollIntoViewIfNeeded();await shot("new-plan-asset-results");
+   const firstResult=picker.locator(`button[data-asset-id="${assets[0].id}"]`);
+   assert.equal(await firstResult.evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-maintenance-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"The first equipment result is visible above the footer while searching at "+viewport);
+   await picker.locator(`button[data-asset-id="${assets[0].id}"]`).click();
+   await picker.locator("[data-selected-identity]").getByText(assets[0].name,{exact:true}).waitFor();
+   await shot("new-plan-asset-selected");checks.push(viewport+": explicit equipment result selection replaces the two-control picker");
+  }
   await page.locator("dialog[open] details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await bottom();await shot("new-plan-bottom");await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration/"+groupPlanId);await page.getByRole("heading",{name:"Molbloc-L Laminar Element",exact:true}).waitFor();await shot("recalibration-detail");
   if(strict){
@@ -95,14 +108,45 @@ try{
    await checklist.getByRole("button",{name:"Isi tanggal diterima",exact:true}).click();await page.waitForFunction(()=>document.activeElement?.matches('[data-process-date="receivedLab"]'));assert.equal(await page.locator("[data-process-stage]").inputValue(),"UNKNOWN");await shot("prerequisite-received-date");await close();
    await checklist.getByRole("button",{name:"Tautkan sertifikat",exact:true}).click();assert.equal(await page.getByRole("combobox",{name:"Kegunaan bukti",exact:true}).inputValue(),"CERTIFICATE");await shot("prerequisite-certificate");await close();await checklist.locator("summary").click();checks.push(viewport+": prerequisites open the requested date or certificate without changing stage");
   }
-  await page.getByRole("button",{name:"Perbarui proses",exact:true}).click();await shot("process-form-top");
-  const processSection=page.locator("[data-external-calibration-stage]");await processSection.locator("select").first().selectOption("CALIBRATION");
+  assert.equal(await page.getByRole("button",{name:/^(Perbarui proses|Edit rencana)$/}).count(),0,"One action opens the complete recalibration editor");
+  const savedPlan=structuredClone(plans[1].data);
+  await page.getByRole("button",{name:"Edit rekalibrasi",exact:true}).click();
+  const recalibrationEditor=page.getByRole("dialog",{name:"Edit rekalibrasi",exact:true});
+  const recalibrationForm=recalibrationEditor.locator('[data-editor-intent="recalibration"]');await recalibrationForm.waitFor();
+  if(strict){
+   const reason=recalibrationEditor.getByRole("textbox",{name:"Alasan perubahan",exact:true});
+   assert.equal(await reason.evaluate(n=>n.required&&!!n.closest("[data-maintenance-scroll]")),true,"Required change reason belongs to the scrolling draft");
+   assert.equal(await recalibrationEditor.locator("[data-maintenance-footer]").getByRole("textbox").count(),0);
+   assert.equal(await recalibrationEditor.getByRole("textbox",{name:"Nama alat / standar",exact:true}).inputValue(),savedPlan.name);
+   assert.equal(await recalibrationEditor.getByText("Sel sumber Excel",{exact:true}).count(),1,"One editor retains source disclosures alongside process controls");
+   assert.deepEqual(await recalibrationForm.evaluate(form=>[...form.elements].filter(n=>n instanceof HTMLButtonElement&&n.type==="submit").map(n=>n.textContent.trim())),["Simpan rekalibrasi"]);
+  }
+  await shot("recalibration-editor-top");
+  const processSection=recalibrationEditor.locator("[data-external-calibration-stage]");
+  const stage=processSection.locator("[data-process-stage]");
+  async function revealStage(){await stage.evaluate(n=>{const body=n.closest("[data-maintenance-scroll]");body.scrollTop+=n.getBoundingClientRect().top-body.getBoundingClientRect().top-24;});await pause(80);}
+  await revealStage();await shot("process-form-top");await stage.selectOption("CALIBRATION");await revealStage();
   await shot("process-form-with-date");
-  if(strict&&height===500){assert.equal(await processSection.locator('[data-process-stage],[data-process-date="calibration"]').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>{const r=n.getBoundingClientRect(),b=n.closest('[data-maintenance-scroll]').getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;})),true,"Process stage and its date both fit at 390x500");}
-  await processSection.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await processSection.getByText("Rincian biaya rupiah",{exact:true}).scrollIntoViewIfNeeded();await shot("process-costs");
+  if(strict&&height===500){assert.equal(await processSection.locator('[data-process-stage],[data-process-date="calibration"]').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>{const r=n.getBoundingClientRect(),b=n.closest('[data-maintenance-scroll]').getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;})),true,"Process stage and its date both fit in the unified scrolling form at 390x500");}
+  await processSection.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+  const costs=processSection.locator("summary").filter({hasText:/^Rincian biaya rupiah/});
+  await costs.getByText("Belum ada biaya aktual",{exact:true}).waitFor();await costs.scrollIntoViewIfNeeded();await shot("process-costs");
   await bottom();await shot("process-form-bottom");
-  if(strict){await page.getByRole("button",{name:"Tambah bukti",exact:true}).click();await page.getByRole("combobox",{name:"Sumber bukti",exact:true}).selectOption("existing");const versions=page.getByRole("combobox",{name:"Versi dokumen tersimpan",exact:true});await versions.locator('option[value="'+docs[0].versions[0].id+'"]').waitFor({state:"attached"});await versions.selectOption(docs[0].versions[0].id);await bottom();await shot("proof-version-picker");await page.getByRole("button",{name:"Pilih versi bukti",exact:true}).click();await page.locator("[data-maintenance-footer]").getByText("Perubahan tautan bukti belum disimpan.",{exact:true}).waitFor();await bottom();await shot("proof-ready-to-save");checks.push(viewport+": proof selection uses an immutable version and marks its unsaved link");}await close();
-  if(strict){await page.getByRole("button",{name:"Edit rencana",exact:true}).click();const input=page.locator("dialog[open] input").first();await input.fill("Perubahan belum disimpan");page.once("dialog",d=>d.dismiss());await page.keyboard.press("Escape");assert.equal(await page.locator("dialog[open]").count(),1,"Dismissing discard keeps form open");checks.push(viewport+": dirty Escape preserves form");await close();}
+  if(strict){
+   const proofs=processSection.locator("[data-process-proofs]");await proofs.getByRole("button",{name:"Tambah bukti",exact:true}).click();
+   await proofs.getByRole("combobox",{name:"Sumber bukti",exact:true}).selectOption("existing");
+   const versions=proofs.getByRole("combobox",{name:"Versi dokumen tersimpan",exact:true});
+   await versions.locator('option[value="'+docs[0].versions[0].id+'"]').waitFor({state:"attached"});await versions.selectOption(docs[0].versions[0].id);
+   await versions.scrollIntoViewIfNeeded();await shot("proof-version-picker");await proofs.getByRole("button",{name:"Pilih versi bukti",exact:true}).click();
+   await page.locator("[data-maintenance-footer]").getByText("Perubahan tautan bukti belum disimpan.",{exact:true}).waitFor();
+   await proofs.getByText(/Bukti sudah dipilih.*Simpan rekalibrasi/).waitFor();
+   await proofs.locator("li").first().scrollIntoViewIfNeeded();await shot("proof-ready-to-save");
+   assert.equal(await stage.inputValue(),"CALIBRATION","Selecting evidence does not reset the stage");
+   assert.equal(await recalibrationEditor.getByRole("textbox",{name:"Nama alat / standar",exact:true}).inputValue(),savedPlan.name);
+   assert.equal(await recalibrationEditor.getByLabel("Dokumen acuan jadwal",{exact:true}).inputValue(),savedPlan.source);
+   checks.push(viewport+": immutable proof selection marks its unsaved link and preserves identity, source and stage");
+  }await close();assert.deepEqual(plans[1].data,savedPlan,"Discarded unified edits preserve saved schedule, costs, source and evidence");
+  if(strict){await page.getByRole("button",{name:"Edit rekalibrasi",exact:true}).click();const input=page.getByRole("dialog",{name:"Edit rekalibrasi",exact:true}).getByRole("textbox",{name:"Nama alat / standar",exact:true});await input.fill("Perubahan belum disimpan");page.once("dialog",d=>d.dismiss());await page.keyboard.press("Escape");assert.equal(await page.locator("dialog[open]").count(),1,"Dismissing discard keeps form open");assert.equal(await input.inputValue(),"Perubahan belum disimpan");checks.push(viewport+": dirty Escape preserves form");await close();}
   if(strict&&(width===1440||height===500)){
    await page.goto(origin+"/sistu/environment?"+new URLSearchParams({lab:massaLab.id}));await page.getByRole("button",{name:"Catat pengamatan",exact:true}).click();await shot("environment-form-top");await bottom();await shot("environment-form-bottom");await close();
    await page.goto(origin+"/sistu/capabilities?"+new URLSearchParams({lab:massaLab.id,view:"methods"}));await page.getByRole("button",{name:"Tambah metode",exact:true}).click();await shot("method-form-top");await bottom();await shot("method-form-bottom");await close();
@@ -111,6 +155,7 @@ try{
   await context.close();
  }
  assert.deepEqual(errors,[],"No app JavaScript errors");
+ assert.deepEqual(unexpectedWrites,[],"Recalibration selection, evidence and dismiss checks do not auto-save business records");
  writeFileSync(out+"/result.json",JSON.stringify({source:process.env.GITHUB_SHA,synthetic:true,strict,captures:captures.length,checks,errors,personnelSaveAttempts:writes.length},null,2));
 }catch(error){if(lastPage)await lastPage.screenshot({path:out+"/failure.png"}).catch(()=>{});throw error;}
 finally{await browser?.close();server?.kill();await new Promise(resolve=>mock.close(resolve));}

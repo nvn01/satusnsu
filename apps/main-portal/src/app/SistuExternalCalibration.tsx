@@ -13,11 +13,12 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
   const selectedStage = externalCalibrationStages.find(stage => stage.code === current.stage);
   const [addedEvidence, setAddedEvidence] = useState<WorkflowEvidence[]>([]), [proofBusy, setProofBusy] = useState(false);
   const totals = externalCalibrationTotals(current.costs);
+  const knownActualCosts = [current.costs.calibration, current.costs.outboundShipping, current.costs.returnShipping].filter(value => value !== null).length;
   function field<K extends keyof ExternalCalibration>(key: K, next: ExternalCalibration[K]) { onChange({ ...current, [key]: next }); }
   function cost(key: ExternalCalibrationCost, next: number | null) { field("costs", { ...current.costs, [key]: next }); }
   const costField = (label: string, key: ExternalCalibrationCost) => <label>{label}<SistuRupiahInput aria-label={label} value={current.costs[key]} onChange={next => cost(key, next)} /></label>;
   return <section className={styles.externalProcess} aria-label="Proses rekalibrasi eksternal" data-external-calibration-stage={current.stage}>
-    <h3>Rekalibrasi eksternal</h3><fieldset className={styles.fields} disabled={disabled || proofBusy}><div className={styles.formGrid}>
+    <h3>Proses rekalibrasi</h3><fieldset className={styles.fields} disabled={disabled || proofBusy}><div className={styles.formGrid}>
       <label>Tahap rekalibrasi eksternal<select data-process-stage value={current.stage} onChange={event => field("stage", event.target.value as ExternalCalibration["stage"])}><option value="UNKNOWN">Tahap belum diketahui</option>{externalCalibrationStages.map(stage => <option key={stage.code} value={stage.code}>{stage.label}</option>)}</select></label>
       {selectedStage && <label>{selectedStage.label} · tanggal<input data-process-date={selectedStage.date} type="date" min="1900-01-01" max="2200-12-31" value={current.dates[selectedStage.date]} onChange={event => field("dates", { ...current.dates, [selectedStage.date]: event.target.value })} /></label>}
     </div>
@@ -28,7 +29,7 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
         <label>Forwarder pengiriman kembali<input value={current.returnForwarder} maxLength={240} onChange={event => field("returnForwarder", event.target.value)} /></label>
       </div>
     </details>
-    <details className={styles.workSection}><summary>Rincian biaya rupiah</summary>
+    <details className={styles.workSection}><summary>Rincian biaya rupiah <span className={styles.processSectionMeta}>{knownActualCosts ? `${knownActualCosts}/3 biaya aktual dicatat` : "Belum ada biaya aktual"}</span></summary>
       <div className={styles.formGrid}>
         {costField("Estimasi biaya rekalibrasi", "estimate")}{costField("Biaya pada penawaran", "quotation")}
       </div><h4 className={styles.costGroupHeading}>Biaya yang sudah terjadi</h4><div className={styles.formGrid}>

@@ -6,17 +6,18 @@ import { useSistuRequest } from "../lib/use-sistu";
 import { sistuDate } from "../lib/sistu";
 import { maintenanceCostKinds } from "../lib/sistu-maintenance";
 import {
-  annualLabGroups, annualSchedulePeriod, annualYears, jakartaCalendarDate, recalibrationStatuses,
+  annualLabGroups, annualSchedulePeriod, annualYears, jakartaCalendarDate, recalibrationStage, recalibrationStageStatuses,
   scheduleCost, scheduledYear, visibleSchedules, type RecalibrationSchedule,
 } from "../lib/recalibration-calendar";
 import SistuModal from "./SistuModal";
+import RecalibrationCostSummary from "./RecalibrationCostSummary";
 import styles from "./recalibration-calendar.module.css";
 
 type CalendarResponse = { labs: { id: string; name: string }[]; items: RecalibrationSchedule[] };
-const statusOrder = ["PLANNED", "IN_PROGRESS", "REALIZATION_REPORTED", "REPORTED", "COMPLETED", "CANCELLED"];
+const statusOrder = Object.keys(recalibrationStageStatuses);
 
 function ScheduleBadge({ state, count }: { state: string; count?: number }) {
-  return <span className={styles.badge} data-state={state}>{count !== undefined ? count + " " : ""}{recalibrationStatuses[state] ?? "Status belum tercatat"}</span>;
+  return <span className={styles.badge} data-state={state}>{count !== undefined ? count + " " : ""}{recalibrationStageStatuses[state] ?? "Tahap belum diketahui"}</span>;
 }
 
 function equipmentName(item: RecalibrationSchedule) {
@@ -31,7 +32,7 @@ function equipmentSpecification(item: RecalibrationSchedule) {
 function ScheduleDetail({ item, onClose }: { item: RecalibrationSchedule; onClose: () => void }) {
   return <SistuModal title={equipmentName(item)} busy={false} onClose={onClose} closeLabel="Tutup rincian jadwal">
     <div className={styles.detail}>
-      <div className={styles.detailIntro}><span>{item.labName}</span><ScheduleBadge state={item.state} /></div>
+      <div className={styles.detailIntro}><span>{item.labName}</span><ScheduleBadge state={recalibrationStage(item)} /></div>
       <dl>
         <div><dt>Rencana jadwal</dt><dd>{annualSchedulePeriod(item)}</dd></div>
         <div><dt>Tanggal realisasi</dt><dd>{sistuDate(item.actualAt)}</dd></div>
@@ -84,7 +85,7 @@ export default function RecalibrationCalendar() {
         <option value="">Semua lab MRB</option>{request.data?.labs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
       <label>Status<select aria-label="Status jadwal" value={state} onChange={event => setState(event.target.value)}>
-        <option value="">Semua status</option>{Object.entries(recalibrationStatuses).filter(([key]) => key !== "ARCHIVED").map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+        <option value="">Semua tahap</option>{Object.entries(recalibrationStageStatuses).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
       </select></label>
       <label className={styles.search}>Cari alat<span><Search size={15} aria-hidden="true" /><input type="search" maxLength={200} value={query} onChange={event => setQuery(event.target.value)} placeholder="Nama alat atau spesifikasi" /></span></label>
       {filtered && <button type="button" className={styles.clear} onClick={clearFilters}><X size={14} aria-hidden="true" />Hapus filter</button>}
@@ -104,7 +105,7 @@ export default function RecalibrationCalendar() {
           <header className={styles.yearHeading}>
             <div className={styles.yearTitle} aria-live="polite"><h3 id={title + "-year"}>{year ? "Jadwal " + year : "Periode belum tercatat"}</h3><span>{selectedItems.length} jadwal{groups.length ? " · " + groups.length + " lab" : ""}</span></div>
             {selectedItems.length > 0 && <div className={styles.statusSummary} aria-label="Ringkasan status">{statusOrder.map(value => {
-              const count = selectedItems.filter(item => item.state === value).length;
+              const count = selectedItems.filter(item => recalibrationStage(item) === value).length;
               return count ? <ScheduleBadge key={value} state={value} count={count} /> : null;
             })}</div>}
           </header>
@@ -116,7 +117,7 @@ export default function RecalibrationCalendar() {
                 <button type="button" className={styles.row} aria-haspopup="dialog" onClick={event => open(item, event.currentTarget)}>
                   <span className={styles.equipment}><strong>{equipmentName(item)}</strong>{equipmentSpecification(item) && <span className={styles.specification}>{equipmentSpecification(item)}</span>}{item.members.length > 1 && <small>{item.members.length} baris alat · 1 jadwal</small>}</span>
                   <span className={styles.period}><small>Periode</small>{annualSchedulePeriod(item)}</span>
-                  <span className={styles.rowStatus}><ScheduleBadge state={item.state} /></span>
+                  <span className={styles.rowStatus}><ScheduleBadge state={recalibrationStage(item)} /></span>
                   <ChevronRight className={styles.rowArrow} size={16} aria-hidden="true" />
                 </button>
               </li>)}</ul>
@@ -124,6 +125,7 @@ export default function RecalibrationCalendar() {
           </> : <div className={styles.empty}><strong>{filtered ? "Tidak ada jadwal yang cocok dengan filter." : year ? "Belum ada jadwal tercatat untuk " + year + "." : "Belum ada jadwal dengan periode kosong."}</strong><p>{filtered ? "Ubah pilihan lab, status, atau pencarian untuk melihat jadwal lainnya." : otherYearsAvailable ? "Pilih tahun lain untuk melihat rencana yang sudah tercatat." : "Jadwal akan tampil setelah rencana dicatat melalui register lab."}</p></div>}
           <footer className={styles.footer}>Periode ditampilkan sesuai catatan lab: tahun, bulan, atau tanggal jika tersedia.</footer>
         </section>
+        <RecalibrationCostSummary items={items} year={year} />
       </>}
     </div>
     {detail && <ScheduleDetail item={detail} onClose={close} />}

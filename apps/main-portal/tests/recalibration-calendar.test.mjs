@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { annualLabGroups, annualSchedulePeriod, annualYears, jakartaCalendarDate, monthWeeks, scheduleCost, schedulePeriod, scheduledYear, shiftCalendarMonth, upcomingRecalibrations, visibleSchedules } from "../src/lib/recalibration-calendar.ts";
+import { annualLabGroups, annualSchedulePeriod, annualYears, jakartaCalendarDate, monthWeeks, recalibrationStage, recalibrationStageStatuses, scheduleCost, schedulePeriod, scheduledYear, shiftCalendarMonth, upcomingRecalibrations, visibleSchedules } from "../src/lib/recalibration-calendar.ts";
 
 test("calendar keeps source precision, including a known zero cost", () => {
   assert.equal(schedulePeriod({ dueAt: "", dueYear: 2026 }), "2026 · Bulan belum tercatat");
@@ -38,16 +38,25 @@ test("annual register keeps distinct names and grouped source slots as separate 
 });
 
 test("calendar lists one card per group and orders known dates before year-only plans", () => {
-  const record = { dueAt: "", dueYear: 2026, state: "PLANNED", name: "Standar", specification: "", labName: "Massa", members: [] };
+  const record = { dueAt: "", dueYear: 2026, state: "PLANNED", stage: "PLANNING", name: "Standar", specification: "", labName: "Massa", members: [] };
   const entries = [
     { ...record, id: "year" },
     { ...record, id: "month", month: 8 },
     { ...record, id: "date", dueAt: "2026-08-08", dueYear: 0 },
     { ...record, id: "unknown", dueYear: 0, members: [{ name: "Pembanding" }, { name: "Standar kedua" }] },
   ];
-  assert.deepEqual(visibleSchedules(entries, "PLANNED", "").map(item => item.id), ["date", "month", "year", "unknown"]);
+  assert.deepEqual(visibleSchedules(entries, "PLANNING", "").map(item => item.id), ["date", "month", "year", "unknown"]);
   assert.deepEqual(visibleSchedules(entries, "", "pembanding").map(item => item.id), ["unknown"]);
-  assert.deepEqual(visibleSchedules(entries, "IN_PROGRESS", ""), []);
+  assert.deepEqual(visibleSchedules(entries, "CALIBRATION", ""), []);
+});
+
+test("director stages match the eight operational stages without inferring legacy progress", () => {
+  assert.equal(recalibrationStage({ state: "PLANNED" }), "UNKNOWN");
+  assert.equal(recalibrationStage({ state: "REALIZATION_REPORTED" }), "UNKNOWN");
+  assert.equal(recalibrationStage({ state: "REPORTED", stage: "CERTIFICATE_ISSUED" }), "CERTIFICATE_ISSUED");
+  assert.equal(recalibrationStage({ state: "CANCELLED", stage: "RECEIVED_LAB" }), "CANCELLED");
+  assert.equal(recalibrationStageStatuses.RECEIVED_LAB, "Diterima lab");
+  assert.equal(Object.keys(recalibrationStageStatuses).length, 10);
 });
 
 test("month grid starts on Monday and preserves leap days and month boundaries", () => {

@@ -1,4 +1,5 @@
 import { sistuDate } from "./sistu.ts";
+import { externalCalibrationStages } from "./sistu-calibration-workflow.ts";
 
 export type SchedulePeriod = { dueAt: string; dueYear: number; month?: number };
 export type CalendarMonth = { year: number; month: number };
@@ -15,7 +16,20 @@ export type RecalibrationSchedule = SchedulePeriod & {
   costKind: string;
   costRupiah: number | null;
   members: { name: string; specification: string }[];
+  stage?: string;
+  actualCosts?: { calibration: number | null; outboundShipping: number | null; returnShipping: number | null };
 };
+
+export const recalibrationStageStatuses: Record<string, string> = {
+  UNKNOWN: "Tahap belum diketahui",
+  ...Object.fromEntries(externalCalibrationStages.map(stage => [stage.code, stage.label])),
+  CANCELLED: "Dibatalkan",
+};
+
+export function recalibrationStage(item: Pick<RecalibrationSchedule, "state" | "stage">) {
+  if (item.state === "CANCELLED" || item.state === "ARCHIVED") return item.state;
+  return item.stage && recalibrationStageStatuses[item.stage] ? item.stage : "UNKNOWN";
+}
 
 export const recalibrationStatuses: Record<string, string> = {
   PLANNED: "Rencana",
@@ -74,7 +88,7 @@ function scheduleOrder(schedule: SchedulePeriod) {
 
 export function visibleSchedules(items: RecalibrationSchedule[], state: string, query: string) {
   const search = query.trim().toLocaleLowerCase("id-ID");
-  return items.filter(item => (!state || item.state === state) &&
+  return items.filter(item => (!state || recalibrationStage(item) === state) &&
     (!search || [item.name, item.specification, ...item.members.flatMap(member => [member.name, member.specification || ""])].some(value => value.toLocaleLowerCase("id-ID").includes(search))))
     .sort((a, b) => scheduleOrder(a).localeCompare(scheduleOrder(b)) ||
       a.labName.localeCompare(b.labName, "id-ID") || a.name.localeCompare(b.name, "id-ID") || a.id.localeCompare(b.id));

@@ -156,22 +156,24 @@ async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
   const footer = dialog.locator("[data-maintenance-footer]");
   const save = footer.getByRole("button", { name: saveLabel, exact: true });
   const cancel = footer.getByRole("button", { name: "Batal", exact: true });
-  const reason = footer.getByRole("textbox", { name: reasonLabel, exact: true });
+  const reason = scrollArea.getByRole("textbox", { name: reasonLabel, exact: true });
   await save.waitFor();
   await cancel.waitFor();
   await reason.waitFor();
   assert.equal(await reason.evaluate(input => input.required), true, reasonLabel + " is required");
+  assert.equal(await footer.getByRole("textbox").count(), 0, "The fixed footer contains actions and save status, not draft fields");
   const bounds = () => save.evaluate((button, label) => {
     const panel = button.closest("dialog");
     const footer = button.closest("[data-maintenance-footer]");
     const scroll = button.form.querySelector("[data-maintenance-scroll]");
-    const input = footer.querySelector('input[aria-label="' + label + '"]');
+    const input = Array.from(scroll.querySelectorAll("input")).find(input => input.labels && Array.from(input.labels).some(node => node.textContent.includes(label)));
     const rect = element => element.getBoundingClientRect().toJSON();
     return {
       dialog: rect(panel),
       dialogMaxHeight: getComputedStyle(panel).maxHeight,
       footer: rect(footer),
       reason: rect(input),
+      reasonInsideScroll: scroll.contains(input),
       controls: Array.from(footer.querySelectorAll("button"), action => ({ label: action.textContent.trim(), rect: rect(action) })),
       scroll: rect(scroll),
       footerOutsideScroll: !scroll.contains(footer),
@@ -200,13 +202,10 @@ async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
           assert.ok(geometry.scroll.bottom <= geometry.footer.top + 1, "The footer does not overlap the scrolling fields");
           const { reason, controls, viewport } = geometry;
           assert.deepEqual(controls.map(control => control.label), ["Batal", saveLabel]);
-          assert.ok([geometry.footer, geometry.dialog, viewport].every(area => inside(reason, area)),
-            `${reasonLabel} is fully inside the footer, dialog and viewport: ${JSON.stringify(geometry)}`);
+          assert.equal(geometry.reasonInsideScroll, true, "The required reason belongs to the scrolling draft");
           for (const { label, rect } of controls) {
             assert.ok([geometry.footer, geometry.dialog, viewport].every(area => inside(rect, area)),
               `${label} is fully inside the footer, dialog and viewport: ${JSON.stringify(geometry)}`);
-            assert.ok(reason.bottom <= rect.top + 1 || (viewport.right > 700 && reason.right <= rect.left + 1),
-              `The reason input precedes ${label} without overlap`);
           }
         }, 5000);
       }
@@ -215,6 +214,11 @@ async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
     }
   }
   await checkScrollBounds(false);
+  await reason.scrollIntoViewIfNeeded();
+  const reasonBounds = await bounds();
+  assert.ok([reasonBounds.scroll, reasonBounds.dialog, reasonBounds.viewport].every(area => inside(reasonBounds.reason, area)),
+    reasonLabel + " can be fully revealed inside the scrolling form");
+  assert.ok(reasonBounds.reason.bottom <= reasonBounds.footer.top + 1, "The reason does not overlap fixed save actions");
   const viewport = page.viewportSize();
   if (viewport?.width === 390) {
     await page.setViewportSize({ width: 390, height: 500 });
@@ -228,19 +232,18 @@ async function verifyMaintenanceFooter(page, dialog, saveLabel, reasonLabel) {
         const bounds = panel.getBoundingClientRect();
         return bounds.top >= 0 && bounds.bottom <= innerHeight + 1;
       }, undefined, { timeout: 5000 });
-      if (saveLabel === "Simpan proses") {
+      if (saveLabel === "Simpan rekalibrasi") {
         const stageLabel = "Tahap rekalibrasi eksternal";
         const stage = scrollArea.getByRole("combobox", { name: stageLabel, exact: true });
         async function verifyOpeningField(field, label) {
-          checkpoint(`check ${label} without scrolling in reduced viewport 390×500`);
+          checkpoint(`reveal ${label} in the unified form at 390×500`);
           await bounded("Opening process field geometry", async () => {
-            await scrollArea.evaluate(body => body.scrollTo({ top: 0, behavior: "instant" }));
+            await field.scrollIntoViewIfNeeded();
             const geometry = await field.evaluate(input => {
               const body = input.closest("[data-maintenance-scroll]");
               return { field: input.getBoundingClientRect().toJSON(), body: body.getBoundingClientRect().toJSON(), scrollTop: body.scrollTop };
             });
-            assert.equal(geometry.scrollTop, 0);
-            assert.ok(inside(geometry.field, geometry.body), `${label} is fully visible without scrolling: ${JSON.stringify(geometry)}`);
+            assert.ok(inside(geometry.field, geometry.body), `${label} is fully visible in the scrolling draft: ${JSON.stringify(geometry)}`);
           }, 5000);
         }
         await verifyOpeningField(stage, stageLabel);
@@ -382,43 +385,77 @@ try {
     await page.getByText("Sumber dan riwayat pencatatan", { exact: true }).click();
     await page.getByText("Kalender Rekal · baris 23", { exact: true }).waitFor();
     await capture(page, "sistu-plan-read-" + width);
-    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
-    const source = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
-    await source.locator('[data-editor-intent="source"]').waitFor();
-    assert.equal(await source.getByText("Sel sumber Excel", { exact: true }).count(), 1);
-    const planIdentity = source.getByRole("region", { name: "Rencana yang diperbarui", exact: true });
-    await planIdentity.getByText(`Inventaris tertaut: ${asset.name} · SN ${asset.serial}`, { exact: true }).waitFor();
-    await planIdentity.getByText(/sumber dan inventaris berbeda/i).waitFor();
-    const linkedAsset = source.getByRole("region", { name: "Alat inventaris terkait", exact: true });
-    assert.equal(await linkedAsset.getByText(/^Inventaris tertaut:/).count(), 0, "The disclosure does not repeat the opening identity");
+    assert.equal(await page.getByRole("button", { name: /^(Perbarui proses|Edit rencana)$/ }).count(), 0, "Recalibration has one editing entry");
+    const originalPlan = structuredClone(plan.data), startWrites = writes.length;
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
+    const form = editor.locator('[data-editor-intent="recalibration"]');
+    await form.waitFor();
+    const name = editor.getByRole("textbox", { name: "Nama alat / standar", exact: true });
+    const stage = editor.locator("[data-process-stage]");
+    assert.equal(await name.inputValue(), plan.data.name);
+    await name.locator("..").getByText("SN sumber " + plan.data.recalibration.serial, { exact: true }).waitFor();
+    assert.equal(await stage.count(), 1, "Identity, schedule and stage share one editor");
+    assert.equal(await editor.getByText("Sel sumber Excel", { exact: true }).count(), 1);
+    const historical = editor.locator("[data-historical-plan-fields]");
+    assert.equal(await historical.locator("input,select,textarea").count(), 0, "Historical source values are visible without duplicating operational controls");
+    await historical.locator("summary").click();
+    await historical.getByText(/1\.234\.567/).waitFor();
+    await historical.locator("summary").click();
+    await editor.getByText(/sumber dan inventaris berbeda/i).first().waitFor();
+    const linkedAsset = editor.getByRole("region", { name: "Alat inventaris terkait", exact: true });
     const picker = linkedAsset.locator("[data-asset-link-editor]");
     assert.equal(await picker.evaluate(details => details.open), false, "The established link is summarized before opening the picker");
-    assert.equal(await source.locator("[data-completion-action]").count(), 0, "The source editor has no calibration completion action");
-    assert.equal(await source.getByRole("button", { name: /Selesaikan.*catat kalibrasi/ }).count(), 0);
-    await capture(page, "sistu-plan-source-" + width);
-    await verifyMaintenanceFooter(page, source, "Simpan versi", "Alasan pencatatan / koreksi");
-    await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
-    await picker.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).waitFor();
-    await source.getByRole("button", { name: "Tutup formulir" }).click();
-    await page.getByRole("button", { name: "Perbarui proses", exact: true }).click();
-    const process = page.getByRole("dialog", { name: "Perbarui proses rekalibrasi", exact: true });
-    const processForm = process.locator('[data-editor-intent="process"]');
-    await processForm.waitFor();
-    await process.getByText("SN sumber " + plan.data.recalibration.serial, { exact: false }).waitFor();
-    assert.equal(await process.getByText("Sel sumber Excel", { exact: true }).count(), 0);
-    assert.equal(await process.locator("[data-completion-action]").count(), 0, "Process editing does not offer calibration completion");
-    assert.equal(await process.getByRole("button", { name: /Selesaikan.*catat kalibrasi/ }).count(), 0);
-    assert.deepEqual(await processForm.evaluate(form => Array.from(form.elements)
+    assert.equal(await editor.locator("[data-completion-action]").count(), 0, "Completion remains an explicit action from saved read details");
+    assert.equal(await editor.getByRole("button", { name: /Selesaikan.*catat kalibrasi/ }).count(), 0);
+    assert.deepEqual(await form.evaluate(form => Array.from(form.elements)
       .filter(control => control instanceof HTMLButtonElement && control.type === "submit")
-      .map(button => button.textContent.trim())), ["Simpan proses"]);
+      .map(button => button.textContent.trim())), ["Simpan rekalibrasi"]);
+    await capture(page, "sistu-plan-editor-" + width);
+    await verifyMaintenanceFooter(page, editor, "Simpan rekalibrasi", "Alasan perubahan");
+    await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
+    const selected = picker.locator("[data-selected-identity]");
+    await selected.getByText(asset.name, { exact: true }).waitFor();
+    await selected.getByText(new RegExp(asset.serial)).waitFor();
+    assert.equal(await picker.getByRole("combobox").count(), 0, "Equipment search uses result buttons instead of a second dropdown");
+    await picker.getByRole("button", { name: "Ganti alat", exact: true }).click();
+    const search = picker.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true });
+    await search.fill("tidak-ada-alat-fixture");
+    await picker.getByText(/Alat tidak ditemukan/).waitFor();
+    await selected.getByText(asset.name, { exact: true }).waitFor();
+    assert.equal(await picker.locator("button[data-asset-id]").count(), 0, "An empty search does not replace the selected equipment");
+    const replacement = inventoryAssets[1];
+    await search.fill(replacement.serial);
+    assert.equal(await picker.locator("button[data-asset-id]").count(), 1);
+    await capture(page, "sistu-plan-asset-picker-" + width);
+    await search.press("ArrowDown");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-asset-id")), replacement.id, "ArrowDown reaches the visible equipment result");
+    await page.keyboard.press("Enter");
+    await selected.getByText(replacement.name, { exact: true }).waitFor();
+    assert.equal(await name.inputValue(), originalPlan.name, "Choosing equipment preserves the literal schedule name");
+    await picker.getByRole("button", { name: "Ganti alat", exact: true }).click();
+    await search.fill(asset.serial);
+    await picker.locator(`button[data-asset-id="${asset.id}"]`).click();
+    await selected.getByText(asset.name, { exact: true }).waitFor();
+    await stage.selectOption("CALIBRATION");
+    await editor.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Draf pemeriksaan satu editor; tidak disimpan");
+    assert.equal(await name.inputValue(), originalPlan.name);
+    assert.equal(await editor.getByLabel("Dokumen acuan jadwal", { exact: true }).inputValue(), originalPlan.source);
+    await stage.scrollIntoViewIfNeeded();
     await capture(page, "sistu-plan-process-" + width);
-    await verifyMaintenanceFooter(page, process, "Simpan proses", "Alasan pembaruan proses");
-    checkpoint("close process and return to filtered register");
+    assert.equal(writes.length, startWrites, "Equipment selection and stage changes do not auto-save a plan");
+    checkpoint("discard one recalibration draft and return to filtered register");
     const discard = confirmation => confirmation.accept();
     page.on("dialog", discard);
-    try { await process.getByRole("button", { name: "Tutup formulir" }).click(); }
+    try { await editor.getByRole("button", { name: "Tutup formulir" }).click(); }
     finally { page.off("dialog", discard); }
-    await process.waitFor({ state: "hidden" });
+    await editor.waitFor({ state: "hidden" });
+    assert.deepEqual(plan.data, originalPlan, "Discard preserves persisted identity, schedule, source, costs and evidence");
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+    await form.waitFor();
+    assert.equal(await name.inputValue(), originalPlan.name);
+    assert.equal(await stage.inputValue(), originalPlan.externalCalibration?.stage || "UNKNOWN", "Reopening the single editor reloads the saved stage");
+    await editor.getByRole("button", { name: "Tutup formulir" }).click();
     await page.getByRole("link", { name: /Kembali ke daftar rekalibrasi/ }).click();
     await page.waitForURL(url => url.pathname === register);
     pathIs(page, register, listParams);

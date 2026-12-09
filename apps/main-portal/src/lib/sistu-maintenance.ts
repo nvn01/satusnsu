@@ -1,6 +1,6 @@
 import type { LabAsset } from "./sistu.ts";
 import { sistuScopeHref } from "./sistu-subscopes.ts";
-import type { ExternalCalibration, ExternalCalibrationTotals, WorkflowEvidence } from "./sistu-calibration-workflow.ts";
+import { externalCalibrationStageLabel, type ExternalCalibration, type ExternalCalibrationTotals, type WorkflowEvidence } from "./sistu-calibration-workflow.ts";
 import type { CalibrationCompletion } from "./sistu-completion.ts";
 
 export type RecalibrationMember = { name: string; assetId?: string; specification?: string; manufacturer?: string; serial?: string; intervalYears?: number; provider?: string };
@@ -9,7 +9,11 @@ export type RecalibrationDetails = { month?: number; serial?: string; intervalYe
 export type MaintenanceData = { name: string; assetId: string; year: number; at: string; period: string; dueAt: string; dueYear: number; manufacturer: string; specification: string; provider: string; state: string; costKind: string; costRupiah: number | null; currencyText: string; foreignFeeText: string; source: string; sourceChecksum: string; sourceSheet: string; sourceRow: number; notes: string; recalibration?: RecalibrationDetails; externalCalibration?: ExternalCalibration };
 export type MaintenanceRecord = { id: string; versionId?: string; laboratoryId: string; labName: string; kind: string; sourceKey: string; revision: number; data: MaintenanceData; recordedAt: string; hash: string; externalTotals?: ExternalCalibrationTotals; workflowEvidence?: WorkflowEvidence[]; completion?: CalibrationCompletion | null };
 export type MaintenanceCandidate = { sourceKey: string; sheet: string; row: number; kind: string; laboratoryId: string; labName: string; data: MaintenanceData; before?: MaintenanceData; revision: number; id: string; status: string; issues: string[] };
-export const maintenanceStates: Record<string, string> = { PLANNED: "Direncanakan", REPORTED: "Dilaporkan · perlu tinjauan", IN_PROGRESS: "Berjalan", COMPLETED: "Selesai berdasarkan bukti", CANCELLED: "Dibatalkan", ARCHIVED: "Diarsipkan" };
+export const maintenanceEditStates: Record<string, string> = { PLANNED: "Rencana", IN_PROGRESS: "Proses", COMPLETED: "Selesai", CANCELLED: "Dibatalkan" };
+export const maintenanceStates: Record<string, string> = { ...maintenanceEditStates, REPORTED: "Dilaporkan · perlu tinjauan", ARCHIVED: "Diarsipkan" };
+export function recalibrationStatusLabel(data: MaintenanceData) {
+  return data.state === "CANCELLED" || data.state === "ARCHIVED" ? maintenanceStates[data.state] : externalCalibrationStageLabel(data.externalCalibration?.stage);
+}
 export const maintenanceCostKinds: Record<string, string> = { ESTIMATE: "Estimasi", REALIZATION: "Realisasi", UNKNOWN: "Jenis belum dipastikan" };
 export function maintenanceAmount(value: number | null) { return value === null ? "Belum tersedia" : value.toLocaleString("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }); }
 export function emptyMaintenance(): MaintenanceData { return { name: "", assetId: "", year: 0, at: "", period: "", dueAt: "", dueYear: 0, manufacturer: "", specification: "", provider: "", state: "PLANNED", costKind: "ESTIMATE", costRupiah: null, currencyText: "", foreignFeeText: "", source: "", sourceChecksum: "", sourceSheet: "", sourceRow: 0, notes: "" }; }

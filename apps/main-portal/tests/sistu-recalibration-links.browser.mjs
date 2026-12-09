@@ -45,7 +45,15 @@ const mock = createServer((request, response) => {
   }
   return send({});
 });
-const sourceFields = data => ({ ...data, assetId: "", costRupiah: null, recalibration: data.recalibration && { ...data.recalibration, ...(data.recalibration.members ? { members: data.recalibration.members.map(member => { const literal = { ...member }; delete literal.assetId; return literal; }) } : {}) } });
+const sourceFields = data => {
+  const literal = structuredClone(data);
+  delete literal.externalCalibration;
+  literal.assetId = "";
+  if (literal.recalibration?.members) literal.recalibration.members = literal.recalibration.members.map(member => {
+    const source = { ...member }; delete source.assetId; return source;
+  });
+  return literal;
+};
 async function paste(field, text) {
   await field.focus(); await field.press("ControlOrMeta+A");
   await field.evaluate((node, value) => { const data = new DataTransfer(); data.setData("text", value); node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })); }, text);
@@ -74,13 +82,16 @@ try {
       await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: id }));
       await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + id && !url.searchParams.has("lab") && !url.searchParams.has("plan"));
       await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
-      await page.getByRole("button", { name: "Edit rencana", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).count(), 1);
+      assert.equal(await page.getByRole("button", { name: /^(Perbarui proses|Edit rencana)$/ }).count(), 0);
       assert.equal(await page.getByRole("dialog").count(), 0, "Opening a plan shows details before an explicit edit");
-      await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
+      await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
       await dialog.waitFor();
-      assert.equal(await dialog.locator('[data-editor-intent="source"]').count(), 1);
-      assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 0, "Source corrections do not render the process editor");
+      assert.equal(await dialog.locator('[data-editor-intent="recalibration"]').count(), 1);
+      assert.equal(await dialog.locator("[data-external-calibration-stage]").count(), 1, "Identity links and process are edited together");
+      assert.equal(await dialog.locator("[data-historical-plan-fields] input, [data-historical-plan-fields] select, [data-historical-plan-fields] textarea").count(), 0, "Source amounts and source status remain read-only");
       assert.equal(await dialog.locator("[data-completion-action]").count(), 0, "Actual calibration completion starts only from the read-first plan details");
       const item = records.find(record => record.id === id);
       if (!item.data.recalibration?.members?.length) {
@@ -93,34 +104,33 @@ try {
     }
     async function assertSaveVisible(dialog) {
       const geometry = await dialog.evaluate(node => {
-        const form = node.querySelector("[data-editor-intent]");
+        const form = node.querySelector('[data-editor-intent="recalibration"]');
         const body = form?.querySelector("[data-maintenance-scroll]");
         const footer = form?.querySelector("[data-maintenance-footer]");
-        const reason = footer?.querySelector('input[aria-label^="Alasan "]');
-        const controls = [...(form?.querySelectorAll("button") || [])].filter(button => /^(Batal|Simpan versi)$/.test(button.textContent.trim()));
-        const rect = element => element.getBoundingClientRect().toJSON();
+        const reason = [...(body?.querySelectorAll("input") || [])].find(input => [...(input.labels || [])].some(label => label.textContent.includes("Alasan perubahan")));
+        const controls = [...(footer?.querySelectorAll("button") || [])];
+        const rect = element => element?.getBoundingClientRect().toJSON();
         return {
           dialog: rect(node),
           viewport: { top: 0, left: 0, right: innerWidth, bottom: innerHeight },
-          scroll: body && rect(body),
-          footer: footer && rect(footer),
+          scroll: rect(body),
+          footer: rect(footer),
           footerOutsideScroll: !!body && !!footer && !body.contains(footer),
-          reason: reason && { rect: rect(reason), required: reason.required },
-          buttons: controls.map(button => ({ name: button.textContent.trim(), inFooter: !!footer?.contains(button), rect: rect(button) })),
+          reason: reason && { rect: rect(reason), required: reason.required, inBody: body.contains(reason), inFooter: footer.contains(reason) },
+          buttons: controls.map(button => ({ name: button.textContent.trim(), inFooter: footer.contains(button), rect: rect(button) })),
         };
       });
       assert.equal(geometry.footerOutsideScroll, true, "The maintenance footer stays outside the dedicated scroll body");
       assert.ok(geometry.scroll.bottom <= geometry.footer.top + 1, "The footer does not overlap the scrolling fields");
-      assert.equal(geometry.buttons.length, 2, "Both cancel and save actions remain available");
-      assert.equal(geometry.reason?.required, true, "The reason is required and stays in the footer");
+      assert.deepEqual(geometry.buttons.map(button => button.name), ["Batal", "Simpan rekalibrasi"], "One cancel and one save action remain available");
+      assert.equal(geometry.reason?.required, true, "The change reason remains required");
+      assert.equal(geometry.reason?.inBody, true, "The reason is part of the scrolling draft");
+      assert.equal(geometry.reason?.inFooter, false, "The fixed footer does not duplicate the reason field");
       const inside = (rect, area) => rect.width > 0 && rect.height > 0 &&
         rect.top >= area.top - 1 && rect.left >= area.left - 1 && rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
-      const fullyVisible = rect => [geometry.dialog, geometry.footer, geometry.viewport].every(area => inside(rect, area));
-      assert.ok(fullyVisible(geometry.reason.rect), "The reason input is fully visible: " + JSON.stringify(geometry));
       for (const button of geometry.buttons) {
-        assert.ok(button.inFooter && fullyVisible(button.rect), button.name + " is fully inside the footer, dialog and viewport: " + JSON.stringify(geometry));
-        assert.ok(geometry.reason.rect.bottom <= button.rect.top + 1 || (geometry.viewport.right > 700 && geometry.reason.rect.right <= button.rect.left + 1),
-          "The reason input precedes without overlapping " + button.name);
+        assert.ok(button.inFooter && [geometry.dialog, geometry.footer, geometry.viewport].every(area => inside(button.rect, area)),
+          button.name + " is fully inside the footer, dialog and viewport: " + JSON.stringify(geometry));
       }
     }
     async function assertFooterWhileScrolling(dialog) {
@@ -131,6 +141,13 @@ try {
           await body.evaluate((node, edge) => node.scrollTo({ top: edge === "top" ? 0 : node.scrollHeight, behavior: "instant" }), edge);
           await assertSaveVisible(dialog);
         }
+        const reason = dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true });
+        await reason.scrollIntoViewIfNeeded();
+        assert.equal(await reason.evaluate(input => {
+          const rect = input.getBoundingClientRect(), body = input.closest("[data-maintenance-scroll]").getBoundingClientRect();
+          const footer = input.form.querySelector("[data-maintenance-footer]").getBoundingClientRect();
+          return rect.top >= body.top - 1 && rect.bottom <= body.bottom + 1 && rect.bottom <= footer.top + 1 && rect.left >= 0 && rect.right <= innerWidth + 1;
+        }), true, "The required reason can be fully revealed without overlapping the fixed footer");
       } finally {
         await body.evaluate((node, top) => node.scrollTo({ top, behavior: "instant" }), top);
       }
@@ -138,37 +155,71 @@ try {
     async function openAssetLinkEditor(dialog) {
       const disclosure = dialog.locator("[data-asset-link-editor]");
       if (await disclosure.getAttribute("open") === null) await disclosure.locator(":scope > summary").click();
-      await disclosure.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).waitFor();
+      await disclosure.locator("[data-maintenance-asset-picker]").waitFor();
       return disclosure;
     }
-    async function openHistoricalFields(dialog) {
-      const fields = dialog.locator('[data-historical-plan-fields]');
-      if (await fields.getAttribute("open") === null) await fields.locator(':scope > summary').click();
+    async function chooseAsset(picker, id) {
+      const search = picker.getByRole("searchbox");
+      if (!await search.count()) await picker.getByRole("button", { name: "Ganti alat", exact: true }).click();
+      const asset = inventoryAssets.find(asset => asset.id === id);
+      await search.fill(asset.serial);
+      const result = picker.locator('[data-asset-id="' + id + '"]');
+      await result.waitFor();
+      await result.click();
+      await picker.locator("[data-selected-identity]").getByText(new RegExp(asset.serial)).waitFor();
+      assert.equal(await search.count(), 0, "Choosing a result replaces search with one explicit selected identity");
+    }
+    async function openProcessCosts(dialog) {
+      const summary = dialog.locator("summary").filter({ hasText: /^Rincian biaya rupiah/ });
+      const costs = summary.locator("..");
+      if (await costs.getAttribute("open") === null) await summary.click();
     }
     async function save(dialog, reason) {
-      await dialog.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill(reason);
+      await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill(reason);
       await assertFooterWhileScrolling(dialog);
+      const writesBeforeSave = mutations.length;
       const response = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
-      await dialog.getByRole("button", { name: "Simpan versi", exact: true }).click();
+      await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
       assert.equal((await response).status(), 200);
       await dialog.waitFor({ state: "hidden" });
+      assert.equal(mutations.length, writesBeforeSave + 1, "One explicit save creates one plan revision");
       await page.getByText("Perubahan tersimpan pada rekaman ini.", { exact: true }).waitFor();
       return mutations.at(-1);
     }
 
+    const beforeCancel = structuredClone(records.find(record => record.id === singlePlanId));
+    const cancelMutations = mutations.length;
+    const cancelRequests = requests.filter(request => request.method !== "GET" && request.path.startsWith("/api/sistu")).length;
+    const cancelled = await openPlan(singlePlanId);
+    await cancelled.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).fill("Pencarian saja bukan perubahan");
+    await cancelled.getByRole("button", { name: "Batal", exact: true }).click();
+    await cancelled.waitFor({ state: "hidden" });
+    assert.equal(mutations.length, cancelMutations, "Opening, searching and cancelling cannot save a plan");
+    assert.equal(requests.filter(request => request.method !== "GET" && request.path.startsWith("/api/sistu")).length, cancelRequests);
+    assert.deepEqual(records.find(record => record.id === singlePlanId), beforeCancel);
+    assert.equal(await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).evaluate(button => document.activeElement === button), true);
     const single = await openPlan(singlePlanId);
     const linkEditor = await openAssetLinkEditor(single);
-    const picker = linkEditor.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true });
-    assert.equal(await picker.inputValue(), "");
-    await linkEditor.getByText("Belum ditautkan ke alat inventaris.", { exact: true }).waitFor();
-    await linkEditor.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).fill("INV-SERIAL-001");
-    assert.equal(await picker.locator("option").count(), 2);
-    await picker.focus(); await page.keyboard.press("ArrowDown");
-    await page.waitForFunction(id => document.querySelector('[aria-label="Alat inventaris terkait"] select')?.value === id, inventoryAssets[0].id);
+    const search = linkEditor.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true });
+    assert.equal(await linkEditor.locator("[data-selected-identity]").count(), 0);
+    await linkEditor.getByText(/Belum ditautkan ke inventaris/).waitFor();
+    await search.fill("INV-SERIAL-001");
+    assert.equal(await linkEditor.locator("ul button[data-asset-id]").count(), 1);
+    const result = linkEditor.locator('[data-asset-id="' + inventoryAssets[0].id + '"]');
+    await search.focus(); await page.keyboard.press("ArrowDown");
+    assert.equal(await result.evaluate(button => document.activeElement === button), true, "ArrowDown transfers focus from search to its first result");
+    await page.keyboard.press("Enter");
     await openAssetLinkEditor(single);
     await linkEditor.locator("[data-selected-identity]").getByText(/INV-SERIAL-001/).waitFor();
+    assert.equal(await search.count(), 0);
     await linkEditor.locator("[data-source-identity]").getByText(/SOURCE-SERIAL-001/).waitFor();
     await linkEditor.getByText(/Tulisan identitas berbeda pada/).waitFor();
+    await linkEditor.getByRole("button", { name: "Ganti alat", exact: true }).click();
+    await search.fill("Tidak ada alat dengan identitas ini");
+    await linkEditor.getByText("Alat tidak ditemukan. Coba nama, nomor seri, atau ruang lain.", { exact: true }).waitFor();
+    await linkEditor.locator("[data-selected-identity]").getByText(/INV-SERIAL-001/).waitFor();
+    await linkEditor.getByRole("button", { name: "Pertahankan alat terpilih", exact: true }).click();
+    assert.equal(await search.count(), 0, "An empty search result cannot clear an established selection");
     const comparison = linkEditor.locator("[data-identity-comparison]");
     assert.equal(await comparison.getAttribute("open"), null, "Secondary comparisons start collapsed");
     await comparison.getByText("Bandingkan identitas", { exact: true }).focus();
@@ -178,12 +229,20 @@ try {
     assert.equal(await comparison.getAttribute("open"), null);
     await linkEditor.locator(":scope > summary").click();
     assert.equal(await linkEditor.getAttribute("open"), null);
-    const linkedSummary = single.getByRole("region", { name: "Rencana yang diperbarui", exact: true });
-    await linkedSummary.evaluate(node => node.scrollIntoView({ block: "start" }));
-    assert.equal(await linkedSummary.locator(":scope > p").filter({ hasText: /INV-SERIAL-001/ }).isVisible(), true, "The selected identity remains visible while its correction picker is collapsed");
-    await linkedSummary.getByText("Nama, Merek, Nomor seri sumber dan inventaris berbeda. Tinjau di Ubah tautan inventaris; data sumber tetap disimpan.", { exact: true }).waitFor();
-    await openHistoricalFields(single);
-    const cost = single.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
+    const nameField = single.getByRole("textbox", { name: /^Nama alat \/ standar/ });
+    await nameField.scrollIntoViewIfNeeded();
+    await nameField.locator("..").getByText("SN sumber SOURCE-SERIAL-001", { exact: true }).waitFor();
+    assert.equal(await linkEditor.locator("[data-selected-identity]").isVisible(), false, "The linked picker remains collapsed until deliberately opened");
+    await openAssetLinkEditor(single);
+    await linkEditor.locator("[data-selected-identity]").getByText(/INV-SERIAL-001/).waitFor();
+    await linkEditor.locator(":scope > summary").click();
+    const historical = single.locator("[data-historical-plan-fields]");
+    await historical.locator("summary").click();
+    await historical.getByText(/1\.234\.567/).waitFor();
+    assert.equal(await historical.locator("input,select,textarea").count(), 0);
+    await historical.locator("summary").click();
+    await openProcessCosts(single);
+    const cost = single.getByLabel("Biaya kalibrasi aktual", { exact: true });
     await cost.fill(""); await cost.pressSequentially("1234567", { delay: 20 });
     assert.equal(await cost.inputValue(), "1,234,567");
     await cost.evaluate(node => node.setSelectionRange(2, 2));
@@ -209,13 +268,16 @@ try {
       await paste(cost, "1,234,567");
     }
     assert.ok(await single.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
-    await single.locator('[data-historical-plan-fields] > summary').click();
+    await single.locator("summary").filter({ hasText: /^Rincian biaya rupiah/ }).click();
     await single.locator("[data-maintenance-scroll]").evaluate(node => { node.scrollTop = 0; });
     await assertSaveVisible(single);
     await page.screenshot({ path: evidence + "/single-linked-" + width + ".png", animations: "disabled" });
     const savedSingle = await save(single, "Tautkan secara eksplisit berdasarkan bukti inventaris");
     assert.equal(savedSingle.data.assetId, inventoryAssets[0].id);
-    assert.equal(savedSingle.data.costRupiah, 1234567);
+    assert.equal(savedSingle.data.externalCalibration.costs.calibration, 1234567);
+    assert.equal(savedSingle.data.costRupiah, originalPlans[0].data.costRupiah, "Actual-cost input cannot overwrite the legacy source amount");
+    assert.equal(savedSingle.data.externalCalibration.costs.outboundShipping, null);
+    assert.equal(savedSingle.data.externalCalibration.costs.returnShipping, null);
     assert.deepEqual(sourceFields(savedSingle.data), sourceFields(originalPlans[0].data));
     assert.ok(savedSingle.requestId);
 
@@ -235,14 +297,16 @@ try {
     assert.equal(await group.getByRole("heading", { name: "Anggota jadwal gabungan (4)", exact: true }).evaluate(node => document.activeElement === node), true, "Member jump transfers keyboard focus to the section");
     assert.equal(await group.locator("[data-maintenance-asset-picker]").count(), 4);
     assert.equal(await group.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).count(), 0);
-    for (let index = 1; index <= 4; index++) await group.getByRole("combobox", { name: "Alat inventaris untuk anggota " + index, exact: true }).selectOption(inventoryAssets[1].id);
+    for (let index = 0; index < 4; index++) await chooseAsset(group.locator("[data-maintenance-asset-picker]").nth(index), inventoryAssets[1].id);
+    assert.equal(await group.locator("[data-selected-identity]").count(), 4);
+    assert.equal(await group.getByRole("button", { name: "Ganti alat", exact: true }).count(), 4);
     assert.equal(await group.locator("[data-identity-comparison][open]").count(), 0);
     assert.equal(await group.getByLabel("Nama pada sumber anggota", { exact: true }).first().isVisible(), false);
     const sourceDetails = group.getByText("Data sumber anggota", { exact: true }).first();
     await sourceDetails.focus(); await page.keyboard.press("Enter");
     assert.equal(await group.getByLabel("Nama pada sumber anggota", { exact: true }).first().inputValue(), originalPlans[1].data.recalibration.members[0].name);
     await sourceDetails.click();
-    await group.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Periksa pemulihan validasi sumber anggota");
+    await group.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Periksa pemulihan validasi sumber anggota");
     for (const [label, invalidValue, originalValue] of [
       ["Nama pada sumber anggota", "", originalPlans[1].data.recalibration.members[0].name],
       ["Interval (tahun)", "101", String(originalPlans[1].data.recalibration.members[0].intervalYears || "")],
@@ -252,7 +316,7 @@ try {
       await input.fill(invalidValue);
       await sourceDetails.click();
       const beforeInvalid = mutations.length;
-      await group.getByRole("button", { name: "Simpan versi", exact: true }).click();
+      await group.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
       assert.equal(mutations.length, beforeInvalid, "Invalid source input cannot create a revision");
       assert.equal(await input.evaluate(node => node.closest("details").open), true, "Invalid hidden source input reopens its disclosure");
       assert.equal(await input.evaluate(node => document.activeElement === node), true, "Focus reaches the invalid source input");
@@ -273,6 +337,7 @@ try {
     assert.deepEqual(savedGroup.data.recalibration.members.map(member => member.assetId), Array(4).fill(inventoryAssets[1].id));
     assert.deepEqual(sourceFields(savedGroup.data), sourceFields(originalPlans[1].data));
     assert.equal(savedGroup.data.costRupiah, 1234567);
+    assert.equal(Object.hasOwn(savedGroup.data, "externalCalibration"), false, "Linking group members alone cannot create a process or actual cost");
 
     await page.goto(appURL + "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, asset: inventoryAssets[1].id, tab: "calibration" }));
     await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment/" + inventoryAssets[1].id + "/calibration" && !url.searchParams.has("lab") && !url.searchParams.has("asset") && !url.searchParams.has("tab"));
@@ -290,39 +355,48 @@ try {
     await page.screenshot({ path: evidence + "/asset-related-plans-" + width + ".png", fullPage: true, animations: "disabled" });
     await reverse.focus(); await page.keyboard.press("Enter");
     await page.waitForURL(url => url.pathname === "/labs/snsu-massa/recalibration/" + groupPlanId && !url.searchParams.has("plan") && !url.searchParams.has("lab"));
-    await page.getByRole("button", { name: "Edit rencana", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).waitFor();
     assert.equal(await page.getByRole("dialog").count(), 0, "A reverse link opens the same read-first plan details");
-    await page.getByRole("button", { name: "Edit rencana", exact: true }).click();
-    const reopened = page.getByRole("dialog", { name: "Edit rencana rekalibrasi", exact: true });
-    await reopened.getByRole("combobox", { name: "Alat inventaris untuk anggota 1", exact: true }).waitFor();
-    assert.equal(await reopened.getByRole("combobox", { name: "Alat inventaris untuk anggota 1", exact: true }).inputValue(), inventoryAssets[1].id);
+    await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
+    const reopened = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
+    await reopened.locator("[data-selected-identity]").first().getByText(/INV-SERIAL-002/).waitFor();
+    assert.equal(await reopened.locator("[data-selected-identity]").count(), 4);
+    assert.deepEqual(records.find(record => record.id === groupPlanId).data.recalibration.members.map(member => member.assetId), Array(4).fill(inventoryAssets[1].id));
     await page.keyboard.press("Escape"); await reopened.waitFor({ state: "hidden" });
 
     let maximum = await openPlan(singlePlanId);
-    await openHistoricalFields(maximum);
-    let maximumCost = maximum.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
+    await openProcessCosts(maximum);
+    let maximumCost = maximum.getByLabel("Biaya kalibrasi aktual", { exact: true });
     await paste(maximumCost, "1,000,000,000,000,000");
     assert.equal(await maximumCost.inputValue(), "1,000,000,000,000,000");
-    assert.equal((await save(maximum, "Nominal maksimal dicatat utuh")).data.costRupiah, 1000000000000000);
+    const savedMaximum = await save(maximum, "Nominal maksimal dicatat utuh");
+    assert.equal(savedMaximum.data.externalCalibration.costs.calibration, 1000000000000000);
+    assert.equal(savedMaximum.data.costRupiah, originalPlans[0].data.costRupiah);
     maximum = await openPlan(singlePlanId);
-    await openHistoricalFields(maximum);
-    maximumCost = maximum.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true });
+    await openProcessCosts(maximum);
+    maximumCost = maximum.getByLabel("Biaya kalibrasi aktual", { exact: true });
     await paste(maximumCost, "1,000,000,000,000,001");
     assert.equal(await maximumCost.getAttribute("aria-invalid"), "true");
-    await maximum.getByLabel("Alasan pencatatan / koreksi", { exact: true }).fill("Nominal melebihi batas harus ditolak");
+    await maximum.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Nominal melebihi batas harus ditolak");
     const beforeInvalid = mutations.length;
-    await maximum.getByRole("button", { name: "Simpan versi", exact: true }).click();
+    await maximum.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
     assert.equal(mutations.length, beforeInvalid);
     await paste(maximumCost, "0");
     assert.equal(await maximumCost.inputValue(), "0");
-    assert.equal((await save(maximum, "Nol dicatat secara eksplisit")).data.costRupiah, 0);
+    const savedZero = await save(maximum, "Nol dicatat secara eksplisit");
+    assert.equal(savedZero.data.externalCalibration.costs.calibration, 0);
+    assert.equal(savedZero.data.costRupiah, originalPlans[0].data.costRupiah);
     const unknown = await openPlan(singlePlanId);
-    await openHistoricalFields(unknown);
-    await unknown.getByLabel("Biaya rupiah · kosong bila belum diketahui", { exact: true }).fill("");
-    assert.equal((await save(unknown, "Biaya belum diketahui")).data.costRupiah, null);
+    await openProcessCosts(unknown);
+    await unknown.getByLabel("Biaya kalibrasi aktual", { exact: true }).fill("");
+    const savedUnknown = await save(unknown, "Biaya belum diketahui");
+    assert.equal(savedUnknown.data.externalCalibration.costs.calibration, null);
+    assert.equal(savedUnknown.data.costRupiah, originalPlans[0].data.costRupiah);
     const clear = await openPlan(singlePlanId);
     const clearLinkEditor = await openAssetLinkEditor(clear);
-    await clearLinkEditor.getByRole("combobox", { name: "Alat inventaris untuk jadwal", exact: true }).selectOption("");
+    await clearLinkEditor.getByRole("button", { name: "Lepas tautan inventaris", exact: true }).click();
+    assert.equal(await clearLinkEditor.locator("[data-selected-identity]").count(), 0);
+    await clearLinkEditor.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).waitFor();
     assert.equal((await save(clear, "Kosongkan tautan secara eksplisit")).data.assetId, "");
     await context.close();
   }

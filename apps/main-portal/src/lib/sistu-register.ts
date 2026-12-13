@@ -10,8 +10,8 @@ export function registerPagination(requestedPage: number | string, total: number
 }
 
 // Register filters need the union of asset and document fields. Detail pages
-// already receive their related records, and maintenance lists carry assets.
-export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "get">, linking: boolean) {
+// receive linked records directly. Document choices load separately on demand.
+export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "get">) {
   const view = query.get("view");
   switch (section) {
     case "personnel": return "documents";
@@ -23,7 +23,7 @@ export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "
     case "equipment":
       if (view === "insitu") return "access";
       if (view === "maintenance") return query.get("record") || query.get("plan") ? "assets" : "access";
-      if (query.get("asset")) return linking ? "documents" : "access";
+      if (query.get("asset")) return "access";
       return "assets";
     default: return "";
   }

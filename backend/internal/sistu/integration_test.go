@@ -327,6 +327,20 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			code(t, call(mux, foreign, "GET", url, nil), 403)
 		}
 	})
+	t.Run("document choices preserve scope without file metadata", func(t *testing.T) {
+		url := "/api/sistu?catalog=document-options&lab=" + mass
+		code(t, call(mux, foreign, "GET", url, nil), 403)
+		code(t, call(mux, director, "GET", url, nil), 403)
+		for _, scope := range []string{"", "tekanan", "massa"} {
+			response := call(mux, pic, "GET", url+"&subscope="+scope, nil)
+			code(t, response, 200)
+			body := response.Body.String()
+			if strings.Contains(body, documentID) != (scope != "massa") ||
+				strings.Contains(body, "checksum") || strings.Contains(body, "sourceUrl") || strings.Contains(body, "fileName") {
+				t.Fatal("document option scope or projection changed", scope)
+			}
+		}
+	})
 	t.Run("one upload links to asset and file download", func(t *testing.T) {
 		w = call(mux, pic, "GET", path, nil)
 		code(t, w, 200)

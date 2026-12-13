@@ -11,7 +11,8 @@ import { usePortalAccount } from "./PortalAccount";
 import { maintenanceCostKinds, recalibrationPlanHref } from "../lib/sistu-maintenance";
 import { calibrationTypes, externalCalibrationStageLabel } from "../lib/sistu-calibration-workflow";
 import { scheduleCost, schedulePeriod } from "../lib/recalibration-calendar";
-import type { SistuForm } from "./SistuEditor";
+import SistuEditor, { type SistuForm } from "./SistuEditor";
+import type { DocumentChoice } from "../lib/sistu-documents";
 import dynamic from "next/dynamic";
 import Loading from "./loading";
 import styles from "./sistu.module.css";
@@ -33,7 +34,6 @@ const SistuPersonnel = dynamic(() => import("./SistuPersonnel"), { loading: Load
 const SistuEnvironment = dynamic(() => import("./SistuEnvironment"), { loading: Loading });
 const SistuCapabilities = dynamic(() => import("./SistuCapabilities"), { loading: Loading });
 const SistuWorks = dynamic(() => import("./SistuWorks"), { loading: Loading });
-const SistuEditor = dynamic(() => import("./SistuEditor"), { loading: Loading });
 
 const moduleDescriptions: Record<string, string> = {
   documents: "Temukan berkas, buka riwayat, atau tambahkan versi.",
@@ -83,7 +83,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   // that view, without unmounting an active upload/review after each mutation.
   const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
   const selectedDocument = module === "documents" ? params.get("document") || "" : "";
-  const projection = workspaceCatalog(module, params, form?.type === "link");
+  const projection = workspaceCatalog(module, params);
   const request = new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) });
   if (projection) request.set("catalog", projection);
   if (scopeLists && !selectedAsset && !selectedDocument) request.set("includeRelatedFields", "1");
@@ -92,6 +92,13 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   const labQuery = "?" + new URLSearchParams({ lab });
   const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) + labQuery : null, refresh);
   const documentDetail = useSistuRequest<DocumentDetail>(selectedDocument ? "/api/sistu/documents/" + encodeURIComponent(selectedDocument) + labQuery : null, refresh);
+  // Keep the asset and its focus target mounted while choices load. The
+  // document tab starts the request before the user opens the link dialog.
+  const [linkRetry, setLinkRetry] = useState(0);
+  const needsChoices = selectedAsset && (params.get("tab") === "documents" || form?.type === "link");
+  const choices = useSistuRequest<{ documents: DocumentChoice[] }>(needsChoices
+    ? "/api/sistu?" + new URLSearchParams({ lab, ...scopeParameters(params), catalog: "document-options" })
+    : null, refresh + linkRetry);
   const selectedLab = catalog.data?.laboratories.find(l => l.id === lab || l.code === lab);
   const canEdit = selectedLab?.canEdit ?? false;
   const filter: SistuFilter = { q: params.get("q") || "", state: params.get("state") || "", field: params.get("field") || "", kind: params.get("kind") || "", due: params.get("due") || "" };
@@ -210,7 +217,9 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
         <footer><p className={styles.sourceNote}>Versi sumber dan urutan penyimpanan dibedakan. “Dicatat” menunjukkan rekaman telah dilengkapi; pengesahan teknis tetap mengikuti bukti dan kewenangan yang berlaku.</p></footer>
         </div></WorkspaceRegister>
       </>)}
-      {form && selectedLab?.canEdit && <SistuEditor key={pathname + ":" + lab + ":" + form.type + ":" + (form.asset?.id || form.document?.id || "new")} form={form} lab={selectedLab} documents={catalog.data.documents} onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={saved} />}
+      {form && selectedLab?.canEdit && <SistuEditor key={pathname + ":" + lab + ":" + form.type + ":" + (form.asset?.id || form.document?.id || "new")} form={form} lab={selectedLab}
+        documents={choices.data?.documents} documentError={choices.error} retryDocuments={() => setLinkRetry(n => n + 1)}
+        onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={saved} />}
     </>}
   </section>;
 }

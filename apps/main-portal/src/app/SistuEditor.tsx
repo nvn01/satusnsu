@@ -1,18 +1,26 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
 import { conditionLabels, documentKinds, massaFields, stateLabels, type LabAsset, type LabDocument, type SistuLab } from "../lib/sistu";
 import styles from "./sistu.module.css";
 import SistuDocumentPicker from "./SistuDocumentPicker";
 import SistuDocumentUpload, { SistuDatePart as DatePart } from "./SistuDocumentUpload";
-import { sistuDocumentEvidence } from "../lib/sistu-documents";
+import { sistuDocumentEvidence, type DocumentChoice } from "../lib/sistu-documents";
 import { calibrationTypes } from "../lib/sistu-calibration-workflow";
 import SistuModal from "./SistuModal";
 import { RequiredField, SistuFormSection, useSistuFormGuard } from "./SistuFormSection";
 
 export type SistuForm = { type: "asset" | "document" | "calibration" | "version" | "link"; asset?: LabAsset; document?: LabDocument; assetId?: string; linked?: string[] };
-type Props = { form: SistuForm; lab: SistuLab; documents: LabDocument[]; onClose: () => void; onSaved: (id: string) => void };
+type Props = {
+  form: SistuForm;
+  lab: SistuLab;
+  documents?: DocumentChoice[];
+  documentError?: string;
+  retryDocuments: () => void;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+};
 const str = (data: FormData, name: string) => String(data.get(name) || "").trim();
 const number = (data: FormData, name: string) => Number(str(data, name)) || 0;
 const submitLabels: Record<SistuForm["type"], string> = {
@@ -50,7 +58,13 @@ function MetadataFields({ form, lab, state, onState }: { form: SistuForm; lab: S
   </>;
 }
 
-export default function SistuEditor({ form, lab, documents, onClose, onSaved }: Props) {
+export default function SistuEditor({ form, lab, documents, documentError, retryDocuments, onClose, onSaved }: Props) {
+  const linkOptions = useMemo(() => {
+    if (form.type !== "link" || !documents) return;
+    const linked = new Set(form.linked);
+    return documents.filter(d => d.laboratoryId === lab.id && d.state !== "ARCHIVED" && !linked.has(d.id));
+  }, [documents, form.type, form.linked, lab.id]);
+  const waitingForChoices = form.type === "link" && !linkOptions;
   const massaPilot = lab.code === "SNSU-MASSA";
   const { markChanged, requestClose } = useSistuFormGuard(onClose);
   const functionsID = useId();
@@ -62,7 +76,7 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
   const [existing, setExisting] = useState("");
   const [state, setState] = useState<string>(form.asset?.state || form.document?.state || "DRAFT");
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy) return;
+    event.preventDefault(); if (busy || waitingForChoices) return;
     const data = new FormData(event.currentTarget); setBusy(true); setError(""); setExisting("");
     try {
       const common = { laboratoryId: lab.id, revision: form.asset?.revision ?? form.document?.revision ?? 0, requestId: requestID };
@@ -118,11 +132,16 @@ export default function SistuEditor({ form, lab, documents, onClose, onSaved }: 
       </div></SistuFormSection>
       <p className={styles.note}>{massaPilot ? "Referensi dicatat sebagai teks sumber. Isi tanggal/tahun atau nomor sertifikat yang diketahui; jadwal dan hasil tidak dihitung otomatis." : "Isi tanggal/tahun kalibrasi atau nomor sertifikat yang diketahui. Tanggal, interval dan hasil tidak dihitung otomatis."}</p>
     </>}
-    {form.type === "link" && <><p>Pilih bukti dari katalog laboratorium yang sama. Berkas tidak diunggah ulang.</p><div className={styles.formGrid}><SistuDocumentPicker label="Dokumen" documents={documents.filter(d => d.laboratoryId === lab.id && d.state !== "ARCHIVED" && !form.linked?.includes(d.id))} required /></div></>}
+    {form.type === "link" && <>
+      <p>Pilih bukti dari katalog laboratorium yang sama. Berkas tidak diunggah ulang.</p>
+      {documentError ? <p className={styles.error} role="alert">{documentError} <button className={styles.quiet} type="button" onClick={retryDocuments}>Coba lagi</button></p>
+        : !linkOptions ? <p role="status">Memuat pilihan dokumen…</p>
+        : <div className={styles.formGrid}><SistuDocumentPicker label="Dokumen" documents={linkOptions} required /></div>}
+    </>}
     </fieldset></div>
     <div className={styles.editorFooter} data-editor-footer>
       {error && <p className={styles.error} role="alert">{error}{existing && <><br /><a href={(form.type === "asset" ? "/sistu/equipment?asset=" : "/sistu/documents?document=") + encodeURIComponent(existing) + "&lab=" + encodeURIComponent(lab.id)}>Buka rekaman yang sudah ada →</a></>}</p>}
-      <div className={styles.formFooter}><button type="button" className={styles.button} disabled={busy} onClick={requestClose}>Batal</button><button className={styles.primary} disabled={busy}>{busy ? "Menyimpan…" : submitLabels[form.type]}</button></div>
+      <div className={styles.formFooter}><button type="button" className={styles.button} disabled={busy} onClick={requestClose}>Batal</button><button className={styles.primary} disabled={busy || waitingForChoices}>{busy ? "Menyimpan…" : submitLabels[form.type]}</button></div>
     </div>
   </form></SistuModal>;
 }

@@ -88,6 +88,16 @@ const assetFields = `SELECT ARRAY(SELECT DISTINCT unnest(lingkup_penggunaan) FRO
 const documentFields = `SELECT ARRAY(SELECT DISTINCT unnest(lingkup_penggunaan) FROM dokumen_laboratorium
  WHERE laboratorium_id=ANY($1::uuid[]) AND ($2::uuid[] IS NULL OR id=ANY($2)))`
 
+// Linking uses the latest version for search and disambiguation only. Leave
+// file metadata, URLs, notes and history on the detail and download routes.
+const documentOptions = `SELECT jsonb_build_object('id',d.id,'laboratoryId',d.laboratorium_id,
+ 'title',d.judul,'code',COALESCE(d.kode_dokumen,''),'state',d.status_rekaman,
+ 'latest',(SELECT jsonb_build_object('id',v.id,'issuedAt',COALESCE(v.tanggal_dokumen::text,''),
+ 'issuedYear',COALESCE(v.tahun_dokumen,0),'source',v.referensi_sumber)
+ FROM versi_dokumen_laboratorium v WHERE v.dokumen_id=d.id ORDER BY v.urutan DESC LIMIT 1))
+ FROM dokumen_laboratorium d WHERE d.laboratorium_id=ANY($1::uuid[])
+ AND d.status_rekaman<>'ARCHIVED' AND ($2::uuid[] IS NULL OR d.id=ANY($2))` + documentOrder
+
 func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	a, ids, err := api.scope(r)
 	if err != nil {
@@ -98,7 +108,7 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	// membership or one register can skip building the other JSON projections.
 	catalog := r.URL.Query().Get("catalog")
 	switch catalog {
-	case "", "access", "assets", "documents":
+	case "", "access", "assets", "documents", "document-options":
 	default:
 		respondError(w, fail(400, "Pilihan katalog tidak valid"))
 		return
@@ -106,6 +116,15 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	resolver, err := api.selectedSubscope(r, ids)
 	if err != nil {
 		respondError(w, err)
+		return
+	}
+	if catalog == "document-options" {
+		options, err := loadRows[json.RawMessage](r.Context(), api.db, documentOptions, ids, resolver.FilterIDs("DOCUMENT"))
+		if err != nil {
+			respondError(w, err)
+			return
+		}
+		respond(w, 200, map[string]any{"laboratories": a.labs, "documents": options, "assets": []Asset{}})
 		return
 	}
 	assets := []Asset{}

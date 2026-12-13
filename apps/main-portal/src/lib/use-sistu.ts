@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { apiFetch } from "./portal-api";
+import type { SistuLab } from "./sistu";
+import type { SubscopeOption } from "./sistu-subscopes";
 
 export function useSistuRequest<T>(url: string | null, refresh = 0) {
   const key = url + ":" + refresh;
@@ -19,6 +21,15 @@ export function useSistuRequest<T>(url: string | null, refresh = 0) {
     return () => controller.abort();
   }, [url, key]);
   return result.key === key ? result : { key };
+}
+
+type SubscopeChoices = { laboratories: SistuLab[]; subscopes: { options: SubscopeOption[] } };
+
+// Choices depend on authorized labs, not the year, selected metric or chart.
+// Use the same URL across year changes so a mounted selector keeps its data.
+export function useSubscopeChoices(lab: string | null, directorate = "") {
+  const query = lab === null ? null : new URLSearchParams({ lab, directorate, projection: "options" });
+  return useSistuRequest<SubscopeChoices>(query && "/api/sistu/summary?" + query);
 }
 
 export async function sistuDownload(url: string, name: string) {

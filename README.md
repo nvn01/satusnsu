@@ -58,6 +58,31 @@ The compiled browser suite exercises login/context boundaries, record links,
 filters, reload and Back in GitHub Actions. Read-only visual review uses the
 exact Actions artifact without rebuilding locally.
 
+## Reading portal data
+
+- Register role-specific entry points in `src/app/PortalFeatures.tsx` with an
+  explicit dynamic import. Mount them after route and context checks. Portal
+  links leave prefetching off by default because each protected navigation
+  goes through the session proxy.
+- Request only the data a screen uses. The Sistu register accepts
+  `catalog=access`, `assets` or `documents`. Omitting it loads both registers.
+  Use `useSubscopeChoices` for selectors, which need only the authorized labs
+  and options from `/api/sistu/summary?projection=options`. The full summary
+  and export share the aggregate queries in `backend/internal/subscope`.
+- Keep record IDs and authorized laboratory IDs in the same SQL predicate.
+  Apply grants before display filters. In particular, invoice attribution
+  considers the full authorized set so a filter cannot change the value
+  assigned to one laboratory.
+- Keep canonical SPARTA reads under the publication lease. Resolve the active
+  publication once per statement and keep evidence joins optional for
+  unmatched requests. Use the matched route pattern for latency telemetry.
+  Never record a raw request URL or a record ID as a route.
+- For a read-path change, compare both directions with `EXCEPT ALL` in the
+  same read-only snapshot. Include missing dates, repeated identities,
+  out-of-scope records and empty selections. Review SQL execution time and
+  compiled browser timings separately. Use Actions with `verify_only=true`
+  to exercise the disposable database and portal before release.
+
 ## Data
 
 SPARTA is a source, not a separate data domain. The canonical tables store

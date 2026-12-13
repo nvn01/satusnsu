@@ -249,6 +249,31 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 	code(t, w, 201)
 	documentID := mutationID(t, w)
 	docPath := "/api/sistu/documents/" + documentID
+	t.Run("filter options use the same grants without aggregate payloads", func(t *testing.T) {
+		url := "/api/sistu/summary?projection=options&lab=" + mass
+		code(t, call(mux, foreign, "GET", url, nil), 403)
+		code(t, call(mux, pic, "GET", url+"&subscope=foreign", nil), 400)
+		code(t, call(mux, pic, "GET", "/api/sistu/summary?projection=invalid", nil), 400)
+		summary := call(mux, director, "GET", "/api/sistu/subscopes?lab="+mass+"&year=0", nil)
+		code(t, summary, 200)
+		var full struct{ Options json.RawMessage }
+		if err := json.Unmarshal(summary.Body.Bytes(), &full); err != nil {
+			t.Fatal(err)
+		}
+		for _, user := range []session{pic, director} {
+			response := call(mux, user, "GET", url, nil)
+			code(t, response, 200)
+			var result struct {
+				Laboratories []Lab
+				Subscopes    map[string]json.RawMessage
+			}
+			err := json.Unmarshal(response.Body.Bytes(), &result)
+			if err != nil || len(result.Laboratories) == 0 || len(result.Subscopes) != 1 ||
+				len(full.Options) == 0 || !bytes.Equal(full.Options, result.Subscopes["options"]) || strings.Contains(response.Body.String(), assetID) {
+				t.Fatal("choice projection differs from authorized summary")
+			}
+		}
+	})
 	t.Run("catalog projections retain access checks and skip unrelated registers", func(t *testing.T) {
 		for _, catalog := range []string{"", "access", "assets", "documents"} {
 			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog
@@ -341,6 +366,34 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 		code(t, call(mux, pic, "POST", path+"/documents", link), 404)
 		if _, err = db.Exec(ctx, `INSERT INTO dokumen_alat(alat_id,dokumen_id) VALUES($1::uuid,$2::uuid)`, assetID, otherID); err == nil {
 			t.Fatal("database accepted cross-lab link")
+		}
+	})
+	t.Run("reviewed mapping stays separate from a peer with identical labels", func(t *testing.T) {
+		peer := asset
+		peer.RequestID, peer.Name, peer.Serial = testID(), "P02 mapping peer", "P02-"+testID()
+		created := call(mux, pic, "POST", "/api/sistu/assets", peer)
+		code(t, created, 201)
+		peerID := mutationID(t, created)
+		mapping := MappingInput{
+			Common: Common{LaboratoryID: mass, RequestID: testID()},
+			Kind:   "ASSET", State: "MAPPED", Subscopes: []string{"massa", "tekanan"},
+			Basis: "Reviewed shared use", Source: "Isolated fixture",
+		}
+		code(t, call(mux, pic, "PUT", "/api/sistu/subscopes/mappings/"+peerID, mapping), 200)
+		for _, scope := range []string{"massa", "tekanan"} {
+			response := call(mux, pic, "GET", "/api/sistu?catalog=assets&lab="+mass+"&subscope="+scope, nil)
+			code(t, response, 200)
+			body := response.Body.String()
+			if !strings.Contains(body, peerID) || strings.Contains(body, assetID) != (scope == "massa") {
+				t.Fatal("operational mapping mismatch", scope)
+			}
+			var count int
+			err := db.QueryRow(ctx, `SELECT count(DISTINCT f.id) FROM subscope_record_facts f
+ JOIN sub_lingkup_laboratorium s ON s.id=f.subscope_id
+ WHERE f.kind='ASSET' AND f.id IN ($1::uuid,$2::uuid) AND s.kode=$3`, assetID, peerID, scope).Scan(&count)
+			if err != nil || scope == "massa" && count != 2 || scope == "tekanan" && count != 1 {
+				t.Fatal("aggregate mapping mismatch", scope, count, err)
+			}
 		}
 	})
 	t.Run("archive retains history and export matches filter", func(t *testing.T) {

@@ -33,6 +33,9 @@ func Options(ctx context.Context, db Querier, ids []string) ([]Option, error) {
 	return rows[Option](ctx, db, `SELECT jsonb_build_object('laboratoryId',s.laboratorium_id,'code',s.kode,'name',s.nama,'measurements',COALESCE((SELECT jsonb_agg(jsonb_build_object('code',d.kode,'name',d.nama) ORDER BY d.urutan,d.kode) FROM jenis_pengukuran_sublingkup d WHERE d.sub_lingkup_id=s.id),'[]'::jsonb)) FROM sub_lingkup_laboratorium s WHERE s.laboratorium_id=ANY($1::uuid[]) AND s.aktif ORDER BY s.laboratorium_id,s.urutan,s.kode`, ids)
 }
 
+//go:embed operational_selection.sql
+var operationalSelectionSQL string
+
 func LoadResolver(ctx context.Context, db Querier, ids []string, selected, measurement string) (*Resolver, error) {
 	r := &Resolver{Selection: Selection{Subscope: selected, Measurement: measurement}, allowed: map[string]map[string]bool{}}
 	if selected == "" && measurement == "" {
@@ -50,15 +53,7 @@ func LoadResolver(ctx context.Context, db Querier, ids []string, selected, measu
 	items, err := rows[struct {
 		Kind string `json:"kind"`
 		ID   string `json:"id"`
-	}](ctx, db, `WITH identities AS(
- SELECT laboratorium_id lab,'ASSET'::text kind,id,lingkup_penggunaan fields FROM alat_laboratorium
- UNION ALL SELECT laboratorium_id,'PERSONNEL',id,lingkup FROM personel_laboratorium
- UNION ALL SELECT laboratorium_id,'DOCUMENT',id,lingkup_penggunaan FROM dokumen_laboratorium
- UNION ALL SELECT laboratorium_id,'ENVIRONMENT',id,ARRAY[]::text[] FROM seri_lingkungan
- UNION ALL SELECT r.laboratorium_id,'CAPABILITY',r.id,COALESCE(v.lingkup,ARRAY[]::text[]) FROM rekaman_kapabilitas r LEFT JOIN LATERAL(SELECT lingkup FROM versi_kapabilitas WHERE rekaman_id=r.id ORDER BY urutan DESC LIMIT 1) v ON true
- UNION ALL SELECT laboratorium_id,'CMC',id,ARRAY[]::text[] FROM kemampuan_cmc
- UNION ALL SELECT w.laboratorium_id,'WORK',w.id,CASE WHEN jsonb_typeof(v.rekaman->'fields')='array' THEN ARRAY(SELECT jsonb_array_elements_text(v.rekaman->'fields')) ELSE ARRAY[]::text[] END FROM pekerjaan_sistu w LEFT JOIN LATERAL(SELECT rekaman FROM versi_pekerjaan_sistu WHERE pekerjaan_id=w.id ORDER BY urutan DESC LIMIT 1) v ON true
- ) SELECT DISTINCT jsonb_build_object('kind',i.kind,'id',i.id) FROM identities i CROSS JOIN LATERAL subscope_assignments(i.lab,i.kind,i.id,i.fields) f LEFT JOIN sub_lingkup_laboratorium s ON s.id=f.subscope_id LEFT JOIN jenis_pengukuran_sublingkup d ON d.id=f.measurement_id WHERE i.lab=ANY($1::uuid[]) AND (s.kode=$2 OR $2='unmapped' AND f.subscope_id IS NULL) AND ($3='' OR d.kode=$3)`, ids, selected, measurement)
+	}](ctx, db, operationalSelectionSQL, ids, selected, measurement)
 	if err != nil {
 		return nil, err
 	}

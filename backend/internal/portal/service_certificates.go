@@ -20,7 +20,7 @@ func isServiceCertificateSource(query url.Values) bool {
 const serviceCertificateSQL = `
 WITH candidates AS (
  SELECT p.id, btrim(p.nomor_sertifikat_sumber) AS certificate, p.nomor_pesanan,
-        p.nama_pemilik, p.tanggal_pengesahan_sumber, p.tanggal_daftar, p.status_sumber,
+        p.nama_pemilik, p.tanggal_pengesahan_sumber, p.tanggal_daftar, p.status_sumber, p.relasi_pelanggan_terpadu,
         count(*) OVER (PARTITION BY btrim(p.nomor_sertifikat_sumber)) AS occurrences
  FROM sparta_pelanggan_aktif p
  JOIN laboratorium l ON l.id=p.laboratorium_id AND l.kode='SNSU-MASSA' AND l.kode_direktorat='SNSU_MRB'
@@ -28,10 +28,9 @@ WITH candidates AS (
    AND NULLIF(btrim(p.nomor_sertifikat_sumber),'') IS NOT NULL AND p.tanggal_pengesahan_sumber IS NOT NULL
 )
 SELECT c.id::text,c.certificate,COALESCE(c.nomor_pesanan,''),
-       COALESCE(p.relasi_pelanggan_terpadu,''),COALESCE(c.nama_pemilik,''),c.tanggal_pengesahan_sumber::text,
+       COALESCE(c.relasi_pelanggan_terpadu,''),COALESCE(c.nama_pemilik,''),c.tanggal_pengesahan_sumber::text,
        COALESCE(c.tanggal_daftar::text,''),COALESCE(c.status_sumber,''),c.occurrences
 FROM candidates c
-JOIN sparta_pelanggan_aktif p ON p.id=c.id
 WHERE ($1=0 OR (c.tanggal_pengesahan_sumber >= make_date(NULLIF($1,0),1,1)
                AND c.tanggal_pengesahan_sumber < make_date(NULLIF($1,0)+1,1,1)))
 ORDER BY c.tanggal_pengesahan_sumber DESC,c.certificate DESC,c.id`

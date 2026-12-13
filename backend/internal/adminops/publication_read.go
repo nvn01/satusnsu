@@ -110,10 +110,14 @@ func (h *Handler) PublicationReads(next http.Handler) http.Handler {
 			fail(w, 409, "SOURCE_VERSION_CHANGED", "Sumber aktif berubah. Muat ulang halaman agar angka dan rincian tetap konsisten.")
 			return
 		}
-		// ServeMux sets Pattern on the request it receives. Propagate only
-		// that template back to telemetry, including when a handler panics.
-		scoped := r.WithContext(ctx)
-		defer func() { r.Pattern = scoped.Pattern }()
-		next.ServeHTTP(w, scoped)
+		servePublicationRead(ctx, next, w, r)
 	})
+}
+
+// ServeMux sets Pattern on the request it receives. Propagate only
+// that template back to telemetry, including when a handler panics.
+func servePublicationRead(ctx context.Context, next http.Handler, w http.ResponseWriter, r *http.Request) {
+	scoped := r.WithContext(ctx)
+	defer func() { r.Pattern = scoped.Pattern }()
+	next.ServeHTTP(w, scoped)
 }

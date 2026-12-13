@@ -262,9 +262,15 @@ func filterTableFacets(data *tableData, query url.Values) error {
 			return errors.New("Batas nilai tidak valid")
 		}
 	}
-	allowed := map[string]map[string]bool{}
+	if len(choices) == 0 && len(bounds) == 0 {
+		return nil
+	}
+	allowed := make(map[string]map[string]bool, len(choices))
 	for _, facet := range data.Facets {
-		allowed[facet.Label] = map[string]bool{}
+		if _, requested := choices[facet.Label]; !requested {
+			continue
+		}
+		allowed[facet.Label] = make(map[string]bool, len(facet.Options))
 		for _, option := range facet.Options {
 			allowed[facet.Label][option.Value] = true
 		}
@@ -300,9 +306,6 @@ func filterTableFacets(data *tableData, query url.Values) error {
 			return errors.New("Batas nilai tidak valid")
 		}
 		numeric[label] = column
-	}
-	if len(selected) == 0 && len(bounds) == 0 {
-		return nil
 	}
 	rows := make([]tableRow, 0, len(data.Records))
 rowLoop:

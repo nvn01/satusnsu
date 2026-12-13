@@ -108,8 +108,7 @@ func (api *spartaAPI) fetchRequestOutcomes(ctx context.Context) ([]requestOutcom
  LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
  LEFT JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id AND r.lembar_sumber=p.tabel_sumber
  AND r.nomor_baris_sumber=CASE WHEN p.id_sumber~'^[0-9]+$' THEN p.id_sumber::int END AND r.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
- LEFT JOIN sparta_aktif active ON active.singleton
- LEFT JOIN sparta_publikasi publication ON publication.id=active.publication_id
+ LEFT JOIN sparta_publikasi publication ON publication.id=(SELECT publication_id FROM sparta_aktif WHERE singleton)
  LEFT JOIN sparta_proyeksi_order binding ON binding.publication_id=COALESCE(publication.evidence_origin_id,publication.id) AND binding.permohonan_id=p.id
  LEFT JOIN baris_impor current_row ON current_row.id=binding.source_row_id
  LEFT JOIN batch_impor current_batch ON current_batch.id=current_row.batch_impor_id

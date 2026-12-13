@@ -154,6 +154,9 @@ func textValue(value any) string {
 	if value == nil {
 		return ""
 	}
+	if text, ok := value.(string); ok {
+		return text
+	}
 	return fmt.Sprint(value)
 }
 
@@ -405,7 +408,9 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 }
 
 func normalizeTable(view string, query url.Values, source tableSourceResponse) *tableData {
-	data := &tableData{Records: []tableRow{}, AmountCol: -1, DateCol: -1}
+	data := &tableData{Records: make([]tableRow, 0, len(source.Records)), AmountCol: -1, DateCol: -1}
+	serviceCertificates := view == "history" && isServiceCertificateSource(query)
+	serviceRevisions := view == "validated" && isServiceRevisionSource(query)
 	var labels []string
 	var keys []string
 	dateKey, primaryGroup := "", "Bulan"
@@ -419,7 +424,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		}
 		labels = []string{"No. Sertifikat", "No. Order", "Bidang", "Direktorat", "Jenis Pelanggan", "Nama Pemilik", "Tanggal Pengesahan"}
 		keys = []string{"certificate", "order", "field", "directorate", "relation", "owner", "authorized"}
-		if isServiceCertificateSource(query) {
+		if serviceCertificates {
 			data.SourceLabel = "SPARTA · data layanan terpadu"
 			data.GrainNote = "Satu baris per nomor sertifikat unik. Tahun mengikuti tanggal pengesahan yang tercatat. Asal pelanggan mengikuti catatan yang cocok dengan sertifikat dan permohonannya."
 			labels = append(labels, "ID Permohonan", "Tanggal Daftar", "Status SPARTA")
@@ -449,7 +454,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			labels = append(labels, "Tahun Pengesahan Asal")
 			keys = append(keys, "authorizationYear")
 		}
-		if isServiceRevisionSource(query) {
+		if serviceRevisions {
 			data.SourceLabel = "SPARTA · riwayat revisi terpadu"
 			data.GrainNote = "Satu baris per kejadian revisi pada permohonan yang tertaut. Tahun mengikuti tanggal revisi. Revisi berulang pada sertifikat yang sama dihitung sebagai kejadian tersendiri. Tanggal pengesahan mengikuti data layanan."
 			labels = append(labels, "ID Revisi", "ID Permohonan", "Tabel Revisi Sumber", "ID Revisi Sumber", "Tanggal Pengesahan pada Catatan Revisi", "Revisi Ke", "Persetujuan Direktur")
@@ -483,14 +488,21 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			data.DateCol = i
 		}
 	}
-	occurrences := map[[32]byte]int{}
+	// MRQ, unified certificates and revisions carry their own source IDs.
+	// Only legacy rows need content hashes and duplicate occurrence numbers.
+	nativeID := view == "mrq" || serviceCertificates || serviceRevisions
+	var occurrences map[[32]byte]int
+	if !nativeID {
+		occurrences = make(map[[32]byte]int, len(source.Records))
+	}
 	for _, record := range source.Records {
-		// Stable across pagination, filtering, and source ordering. Occurrences
-		// retain distinct rows even when the source contains exact duplicates.
-		encoded, _ := json.Marshal(record)
-		identity := sha256.Sum256(encoded)
-		occurrences[identity]++
-		row := tableRow{ID: fmt.Sprintf("%s:%x:%d", view, identity, occurrences[identity]), Details: []mrqField{}, Groups: map[string]string{}}
+		row := tableRow{Details: []mrqField{}, Groups: make(map[string]string, len(labels)+3)}
+		if !nativeID {
+			encoded, _ := json.Marshal(record)
+			identity := sha256.Sum256(encoded)
+			occurrences[identity]++
+			row.ID = fmt.Sprintf("%s:%x:%d", view, identity, occurrences[identity])
+		}
 		fields := record
 		if view == "activities" {
 			fields, _ = record["fields"].(map[string]any)
@@ -499,11 +511,17 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			row.ID, row.SourceTable, row.SourceID = textValue(record["id"]), textValue(record["sourceTable"]), textValue(record["sourceId"])
 			cells, _ := record["cells"].([]any)
 			row.Cells = append(row.Cells, cells...)
-			for _, raw := range record["details"].([]any) {
-				field := raw.(map[string]any)
+			details, _ := record["details"].([]any)
+			for _, raw := range details {
+				field, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
 				row.Details = append(row.Details, mrqField{Label: textValue(field["label"]), Value: textValue(field["value"])})
 			}
 		} else {
+			row.Cells = make([]any, 0, len(labels))
+			row.Details = make([]mrqField, 0, len(labels))
 			for i, label := range labels {
 				key := label
 				if len(keys) > i {
@@ -528,14 +546,14 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			row.SourceTable = "baris_impor"
 			if view == "history" {
 				row.SourceTable, row.SourceID = "fakta_sertifikat", textValue(record["certificate"])
-				if isServiceCertificateSource(query) {
+				if serviceCertificates {
 					row.SourceTable, row.SourceID = "permohonan_layanan", textValue(record["requestId"])
 					row.ID = "certificate:" + row.SourceID
 				}
 			}
 			if view == "validated" {
 				row.SourceTable = "aktivitas_layanan"
-				if isServiceRevisionSource(query) {
+				if serviceRevisions {
 					row.SourceID = textValue(record["id"])
 					row.ID = "revision:" + row.SourceID
 				}
@@ -606,9 +624,10 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			if view == "mrq" && i == data.DateCol {
 				row.Date = tableDay(textValue(row.Cells[i]))
 			}
-			row.Groups[column.Label] = textValue(row.Cells[i])
+			text := textValue(row.Cells[i])
+			row.Groups[column.Label] = text
 			if view != "mrq" {
-				row.Details = append(row.Details, mrqField{Label: column.Label, Value: textValue(row.Cells[i])})
+				row.Details = append(row.Details, mrqField{Label: column.Label, Value: text})
 			}
 		}
 		row.Groups["Bulan"], row.Groups["Triwulan"] = "Tanpa tanggal", "Tanpa tanggal"
@@ -617,7 +636,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			month, _ := strconv.Atoi(row.Date[5:7])
 			row.Groups["Triwulan"] = fmt.Sprintf("TW %d", (month-1)/3+1)
 		}
-		if view == "history" || isServiceRevisionSource(query) {
+		if view == "history" || serviceRevisions {
 			row.Groups["Tahun"] = "Tanpa tanggal"
 			if row.Date != "" {
 				row.Groups["Tahun"] = row.Date[:4]
@@ -630,7 +649,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		if group == primaryGroup {
 			continue
 		}
-		available := group == "Bulan" || group == "Triwulan" || (view == "history" || isServiceRevisionSource(query)) && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
+		available := group == "Bulan" || group == "Triwulan" || (view == "history" || serviceRevisions) && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
 		for _, column := range data.Columns {
 			if column.Label == group {
 				available = true
@@ -646,13 +665,23 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 func filterTable(data *tableData, search, from, to string) {
 	data.Undated = 0
 	search = strings.ToLower(strings.TrimSpace(search))
+	if search == "" && from == "" && to == "" {
+		data.Total = len(data.Records)
+		for i := range data.Records {
+			if data.Records[i].Date == "" {
+				data.Undated++
+			}
+		}
+		return
+	}
 	filtered := make([]tableRow, 0, len(data.Records))
 	for _, row := range data.Records {
 		if (from != "" || to != "") && (row.Date == "" || from != "" && row.Date < from || to != "" && row.Date > to) {
 			continue
 		}
 		if search != "" {
-			values := []string{row.SourceTable, row.SourceID}
+			values := make([]string, 0, 2+len(row.Cells)+len(row.Details))
+			values = append(values, row.SourceTable, row.SourceID)
 			for _, cell := range row.Cells {
 				values = append(values, textValue(cell))
 			}

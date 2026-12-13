@@ -66,6 +66,8 @@ exact Actions artifact without rebuilding locally.
   goes through the session proxy.
 - Request only the data a screen uses. The Sistu register accepts
   `catalog=access`, `assets` or `documents`. Omitting it loads both registers.
+  Register screens add `includeRelatedFields=1` for the other register's field
+  labels without downloading its records.
   Use `useSubscopeChoices` for selectors, which need only the authorized labs
   and options from `/api/sistu/summary?projection=options`. The full summary
   and export share the aggregate queries in `backend/internal/subscope`.

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -124,6 +125,13 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 	service := fixture(t, db, "service_followup_mrb", "", false)
 	mux := http.NewServeMux()
 	Register(mux, db, "main-portal")
+	// CI creates laboratories after the data migrations. Seed the two options
+	// this journey uses in the isolated database before comparing projections.
+	if _, err := db.Exec(ctx, `INSERT INTO sub_lingkup_laboratorium(laboratorium_id,kode,nama,referensi_sumber)
+ VALUES ($1::uuid,'massa','Massa','P02 isolated fixture'), ($1::uuid,'tekanan','Tekanan','P02 isolated fixture')
+ ON CONFLICT (laboratorium_id,kode) DO NOTHING`, mass); err != nil {
+		t.Fatal(err)
+	}
 	asset := AssetInput{Common: Common{LaboratoryID: mass, RequestID: testID()}, Name: "P02 isolated comparator", Serial: "P02-" + testID(), Manufacturer: "Isolated fixture", State: "DRAFT", Fields: []string{"Massa"}, Source: "P02 isolated source"}
 	t.Run("authentication and read-only roles", func(t *testing.T) {
 		for _, path := range []string{"/api/sistu", "/api/sistu/assets", "/api/sistu/documents", "/api/sistu/assets/export"} {
@@ -244,7 +252,7 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			t.Fatalf("concurrent edits: %v", counts)
 		}
 	})
-	document := DocumentInput{Common: Common{LaboratoryID: mass, RequestID: testID()}, Title: "P02 isolated document", Kind: "RECORD", State: "DRAFT", Source: "P02 isolated file", FileName: "isolated.pdf", Content: []byte("%PDF-1.4\nP02 fixture\n"), IssuedYear: 2025, AssetID: assetID}
+	document := DocumentInput{Common: Common{LaboratoryID: mass, RequestID: testID()}, Title: "P02 isolated document", Kind: "RECORD", Fields: []string{"Tekanan"}, State: "DRAFT", Source: "P02 isolated file", FileName: "isolated.pdf", Content: []byte("%PDF-1.4\nP02 fixture\n"), IssuedYear: 2025, AssetID: assetID}
 	w = call(mux, pic, "POST", "/api/sistu/documents", document)
 	code(t, w, 201)
 	documentID := mutationID(t, w)
@@ -269,7 +277,7 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			}
 			err := json.Unmarshal(response.Body.Bytes(), &result)
 			if err != nil || len(result.Laboratories) == 0 || len(result.Subscopes) != 1 ||
-				len(full.Options) == 0 || !bytes.Equal(full.Options, result.Subscopes["options"]) || strings.Contains(response.Body.String(), assetID) {
+				len(full.Options) <= 2 || !bytes.Equal(full.Options, result.Subscopes["options"]) || strings.Contains(response.Body.String(), assetID) {
 				t.Fatal("choice projection differs from authorized summary")
 			}
 		}
@@ -299,6 +307,25 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 		code(t, call(mux, pic, "GET", "/api/sistu?catalog=invalid", nil), 400)
 		code(t, call(mux, foreign, "GET", path, nil), 404)
 		code(t, call(mux, foreign, "GET", docPath, nil), 404)
+	})
+	t.Run("register choices include only fields from the other authorized register", func(t *testing.T) {
+		for _, tc := range []struct {
+			catalog, scope, field string
+			present               bool
+		}{
+			{"assets", "", "Tekanan", true}, {"documents", "", "Massa", true},
+			{"assets", "massa", "Tekanan", false}, {"documents", "tekanan", "Massa", false},
+		} {
+			url := "/api/sistu?lab=" + mass + "&catalog=" + tc.catalog + "&includeRelatedFields=1&subscope=" + tc.scope
+			response := call(mux, pic, "GET", url, nil)
+			code(t, response, 200)
+			var result struct{ RelatedFields []string }
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.RelatedFields == nil ||
+				slices.Contains(result.RelatedFields, tc.field) != tc.present {
+				t.Fatal("unexpected field choices", tc, result, err)
+			}
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+		}
 	})
 	t.Run("one upload links to asset and file download", func(t *testing.T) {
 		w = call(mux, pic, "GET", path, nil)
@@ -374,6 +401,11 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 		created := call(mux, pic, "POST", "/api/sistu/assets", peer)
 		code(t, created, 201)
 		peerID := mutationID(t, created)
+		t.Cleanup(func() {
+			peer.RequestID, peer.Revision = testID(), 1
+			peer.State, peer.Notes = "ARCHIVED", "P02 mapping fixture retired"
+			code(t, call(mux, pic, "PUT", "/api/sistu/assets/"+peerID, peer), 200)
+		})
 		mapping := MappingInput{
 			Common: Common{LaboratoryID: mass, RequestID: testID()},
 			Kind:   "ASSET", State: "MAPPED", Subscopes: []string{"massa", "tekanan"},
@@ -402,6 +434,11 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 		archived.State = "ARCHIVED"
 		archived.Notes = "P02 isolated retirement"
 		code(t, call(mux, pic, "PUT", path, archived), 200)
+		scoped := call(mux, pic, "GET", "/api/sistu/assets?lab="+mass+"&state=ARCHIVED&subscope=massa&q=P02%20isolated%20comparator", nil)
+		code(t, scoped, 200)
+		if !strings.Contains(scoped.Body.String(), assetID) {
+			t.Fatal("archived record lost its operational label mapping")
+		}
 		w = call(mux, pic, "GET", "/api/sistu/assets?q=P02%20isolated%20comparator", nil)
 		code(t, w, 200)
 		if strings.Contains(w.Body.String(), assetID) {

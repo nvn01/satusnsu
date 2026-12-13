@@ -19,12 +19,12 @@ export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "
     case "capabilities": return "access";
     case "documents":
       if (query.get("document") || view === "sources") return "access";
-      return view === "folders" ? "documents" : "";
+      return "documents";
     case "equipment":
       if (view === "insitu") return "access";
       if (view === "maintenance") return query.get("record") || query.get("plan") ? "assets" : "access";
       if (query.get("asset")) return linking ? "documents" : "access";
-      return "";
+      return "assets";
     default: return "";
   }
 }

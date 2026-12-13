@@ -22,11 +22,13 @@ const versionJSON = `jsonb_build_object('id',v.id,'sequence',v.urutan,'label',CO
 const assetSelect = `SELECT jsonb_build_object('id',a.id,'laboratoryId',a.laboratorium_id,'labName',l.nama,'assetCode',a.kode_alat,'name',a.nama,'manufacturer',COALESCE(a.pabrikan,''),'model',COALESCE(a.model,''),'serial',COALESCE(a.nomor_seri,''),'category',COALESCE(a.kategori,''),'range',COALESCE(a.rentang_pengukuran,''),'unit',COALESCE(a.satuan,''),'location',COALESCE(a.lokasi,''),'condition',COALESCE(a.status::text,''),'state',a.status_rekaman,'revision',a.revisi,'fields',a.lingkup_penggunaan,'source',COALESCE(a.referensi_sumber,''),'sourceScheduleText',COALESCE(a.metadata->>'jadwalSumber',''),'notes',COALESCE(a.catatan,''),'updatedAt',a.diperbarui_pada,'schedules',COALESCE((SELECT jsonb_agg(` + calibrationJSON + ` ORDER BY COALESCE(c.fungsi_pengukuran,'')) FROM (SELECT DISTINCT ON (COALESCE(fungsi_pengukuran,'')) * FROM kalibrasi_alat WHERE alat_laboratorium_id=a.id ORDER BY COALESCE(fungsi_pengukuran,''),dibuat_pada DESC,id DESC) c),'[]'::jsonb),'latest',(SELECT ` + calibrationJSON + ` FROM kalibrasi_alat c WHERE c.alat_laboratorium_id=a.id ORDER BY c.dibuat_pada DESC,c.id DESC LIMIT 1)) FROM alat_laboratorium a JOIN laboratorium l ON l.id=a.laboratorium_id WHERE a.laboratorium_id=ANY($1::uuid[])`
 const assetOrder = ` ORDER BY a.nama,a.kode_alat`
 const assetsQuery = assetSelect + assetOrder
+const scopedAssets = assetSelect + ` AND ($2::uuid[] IS NULL OR a.id=ANY($2))` + assetOrder
 const assetByID = assetSelect + ` AND a.id=$2::uuid`
 
 const documentSelect = `SELECT jsonb_build_object('id',d.id,'laboratoryId',d.laboratorium_id,'labName',l.nama,'title',d.judul,'code',COALESCE(d.kode_dokumen,''),'kind',d.jenis,'state',d.status_rekaman,'revision',d.revisi,'fields',d.lingkup_penggunaan,'notes',COALESCE(d.catatan,''),'updatedAt',d.diperbarui_pada,'assetCount',(SELECT count(*) FROM dokumen_alat ad WHERE ad.dokumen_id=d.id),'latest',(SELECT ` + versionJSON + ` FROM versi_dokumen_laboratorium v WHERE v.dokumen_id=d.id ORDER BY v.urutan DESC LIMIT 1)) FROM dokumen_laboratorium d JOIN laboratorium l ON l.id=d.laboratorium_id WHERE d.laboratorium_id=ANY($1::uuid[])`
 const documentOrder = ` ORDER BY d.judul,d.id`
 const documentsQuery = documentSelect + documentOrder
+const scopedDocuments = documentSelect + ` AND ($2::uuid[] IS NULL OR d.id=ANY($2))` + documentOrder
 const documentByID = documentSelect + ` AND d.id=$2::uuid`
 
 func loadRows[T any](ctx context.Context, db querier, sql string, args ...any) ([]T, error) {
@@ -79,6 +81,13 @@ func loadScopedRecord[T any](ctx context.Context, db querier, query string, labs
 	return item, err
 }
 
+// A register needs field choices from both catalogs but full rows only from
+// the displayed one. Archived entries remain available to the state filter.
+const assetFields = `SELECT ARRAY(SELECT DISTINCT unnest(lingkup_penggunaan) FROM alat_laboratorium
+ WHERE laboratorium_id=ANY($1::uuid[]) AND ($2::uuid[] IS NULL OR id=ANY($2)))`
+const documentFields = `SELECT ARRAY(SELECT DISTINCT unnest(lingkup_penggunaan) FROM dokumen_laboratorium
+ WHERE laboratorium_id=ANY($1::uuid[]) AND ($2::uuid[] IS NULL OR id=ANY($2)))`
+
 func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	a, ids, err := api.scope(r)
 	if err != nil {
@@ -102,22 +111,33 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	assets := []Asset{}
 	documents := []Document{}
 	if catalog == "" || catalog == "assets" {
-		assets, err = loadRows[Asset](r.Context(), api.db, assetsQuery, ids)
+		assets, err = loadRows[Asset](r.Context(), api.db, scopedAssets, ids, resolver.FilterIDs("ASSET"))
 		if err != nil {
 			respondError(w, err)
 			return
 		}
-		assets = filterSubscope(assets, resolver, "ASSET", func(a Asset) string { return a.ID })
 	}
 	if catalog == "" || catalog == "documents" {
-		documents, err = loadRows[Document](r.Context(), api.db, documentsQuery, ids)
+		documents, err = loadRows[Document](r.Context(), api.db, scopedDocuments, ids, resolver.FilterIDs("DOCUMENT"))
 		if err != nil {
 			respondError(w, err)
 			return
 		}
-		documents = filterSubscope(documents, resolver, "DOCUMENT", func(d Document) string { return d.ID })
 	}
-	respond(w, 200, map[string]any{"laboratories": a.labs, "assets": assets, "documents": documents})
+	result := map[string]any{"laboratories": a.labs, "assets": assets, "documents": documents}
+	if r.URL.Query().Get("includeRelatedFields") == "1" && (catalog == "assets" || catalog == "documents") {
+		query, kind := documentFields, "DOCUMENT"
+		if catalog == "documents" {
+			query, kind = assetFields, "ASSET"
+		}
+		var fields []string
+		if err := api.db.QueryRow(r.Context(), query, ids, resolver.FilterIDs(kind)).Scan(&fields); err != nil {
+			respondError(w, err)
+			return
+		}
+		result["relatedFields"] = fields
+	}
+	respond(w, 200, result)
 }
 func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))

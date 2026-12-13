@@ -81,12 +81,13 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   const scopeLists = module === "documents" && !sourceView && !folderView || module === "equipment" && !["insitu", "maintenance"].includes(params.get("view") || "");
   // Sources refresh their own catalogue. Re-read the workspace when leaving
   // that view, without unmounting an active upload/review after each mutation.
+  const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
+  const selectedDocument = module === "documents" ? params.get("document") || "" : "";
   const projection = workspaceCatalog(module, params, form?.type === "link");
   const request = new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) });
   if (projection) request.set("catalog", projection);
+  if (scopeLists && !selectedAsset && !selectedDocument) request.set("includeRelatedFields", "1");
   const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + request, refresh * 2 + Number(sourceView));
-  const selectedAsset = module === "equipment" ? params.get("asset") || "" : "";
-  const selectedDocument = module === "documents" ? params.get("document") || "" : "";
   const showRecord = Boolean(selectedAsset || selectedDocument || module === "quality" && params.get("work") || module === "equipment" && (params.get("work") || params.get("plan") || params.get("record")) || module === "personnel" && params.get("person") || module === "capabilities" && (params.get("record") || params.get("cmc")));
   const labQuery = "?" + new URLSearchParams({ lab });
   const assetDetail = useSistuRequest<AssetDetail>(selectedAsset ? "/api/sistu/assets/" + encodeURIComponent(selectedAsset) + labQuery : null, refresh);
@@ -100,7 +101,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   const { page } = registerPagination(params.get("p") || "1", total);
   const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
   function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }
-  const fields = !scopeLists || showRecord ? [] : [...new Set([...(catalog.data?.assets.flatMap(a => a.fields) ?? []), ...(catalog.data?.documents.flatMap(d => d.fields) ?? [])])].sort();
+  const fields = !scopeLists || showRecord ? [] : [...new Set([...(catalog.data?.relatedFields ?? []), ...(catalog.data?.assets.flatMap(a => a.fields) ?? []), ...(catalog.data?.documents.flatMap(d => d.fields) ?? [])])].sort();
   const base = pathname.startsWith("/sistu/") ? pathname : "/sistu/" + module;
   function navigate(patch: Record<string, string>, target = base) {
     const next = new URLSearchParams(params.toString());

@@ -109,20 +109,30 @@ func (api *spartaAPI) serviceStageTable(r *http.Request) (*tableData, int, error
 	}
 	rows, err := api.db.Query(r.Context(), `SELECT p.id::text,p.id_sumber,COALESCE(p.nomor_pesanan,''),COALESCE(p.bidang_sumber,''),
 	 COALESCE(p.tanggal_daftar::text,''),COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),COALESCE(p.status_sumber,''),
-	 (SELECT jsonb_object_agg(k,COALESCE(dates.value->>k,'')) FROM unnest(ARRAY[
-	 'attr_diterima_upk','attr_diterima_lab','attr_dicek_lab','attr_mulai_pengukuran',
-	 'attr_selesai_pengukuran','attr_selesai_laporan','attr_verifikasi','attr_persetujuan','attr_pengesahan',
-	 'attr_alat_dapat_diambil','attr_alat_sudah_diambil']) k)
+	 jsonb_build_object(
+	   'attr_diterima_upk',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_terima_upk::text ELSE legacy.attr_diterima_upk END,''),
+	   'attr_diterima_lab',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_terima_lab::text ELSE legacy.attr_diterima_lab END,''),
+	   'attr_dicek_lab',COALESCE(legacy.attr_dicek_lab,''),
+	   'attr_mulai_pengukuran',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_mulai_pengukuran::text ELSE legacy.attr_mulai_pengukuran END,''),
+	   'attr_selesai_pengukuran',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_selesai_pengukuran::text ELSE legacy.attr_selesai_pengukuran END,''),
+	   'attr_selesai_laporan',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_selesai_laporan::text ELSE legacy.attr_selesai_laporan END,''),
+	   'attr_verifikasi',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_verifikasi::text ELSE legacy.attr_verifikasi END,''),
+	   'attr_persetujuan',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_persetujuan::text ELSE legacy.attr_persetujuan END,''),
+	   'attr_pengesahan',COALESCE(CASE WHEN p.kode_status_sumber IS NOT NULL THEN p.tanggal_pengesahan_sumber::text ELSE legacy.attr_pengesahan END,''),
+	   'attr_alat_dapat_diambil',COALESCE(legacy.attr_alat_dapat_diambil,''),
+	   'attr_alat_sudah_diambil',COALESCE(legacy.attr_alat_sudah_diambil,''))
 	 FROM sparta_permohonan_aktif p JOIN laboratorium l ON l.id=p.laboratorium_id
-	 LEFT JOIN baris_impor raw ON raw.batch_impor_id=p.batch_impor_id AND raw.lembar_sumber=p.tabel_sumber
+	 -- Only unprojected requests use legacy dates. A missing projected date
+	 -- stays blank even when an earlier source row contains a value.
+	 LEFT JOIN baris_impor raw ON p.kode_status_sumber IS NULL
+	 AND raw.batch_impor_id=p.batch_impor_id AND raw.lembar_sumber=p.tabel_sumber
 	 AND raw.nomor_baris_sumber=CASE WHEN p.id_sumber~'^[0-9]+$' THEN p.id_sumber::int END
 	 AND raw.data_mentah->>'id_pendaftarankalibrasi'=p.id_sumber
-	 CROSS JOIN LATERAL (SELECT CASE WHEN p.kode_status_sumber IS NOT NULL THEN jsonb_build_object(
-	 'attr_diterima_upk',p.tanggal_terima_upk::text,'attr_diterima_lab',p.tanggal_terima_lab::text,
-	 'attr_mulai_pengukuran',p.tanggal_mulai_pengukuran::text,'attr_selesai_pengukuran',p.tanggal_selesai_pengukuran::text,
-	 'attr_selesai_laporan',p.tanggal_selesai_laporan::text,'attr_verifikasi',p.tanggal_verifikasi::text,
-	 'attr_persetujuan',p.tanggal_persetujuan::text,'attr_pengesahan',p.tanggal_pengesahan_sumber::text)
-	 ELSE raw.data_mentah END AS value) dates
+	 LEFT JOIN LATERAL jsonb_to_record(raw.data_mentah) AS legacy(
+	   attr_diterima_upk text,attr_diterima_lab text,attr_dicek_lab text,attr_mulai_pengukuran text,
+	   attr_selesai_pengukuran text,attr_selesai_laporan text,attr_verifikasi text,attr_persetujuan text,
+	   attr_pengesahan text,attr_alat_dapat_diambil text,attr_alat_sudah_diambil text
+	 ) ON true
 	 WHERE NOT p.dihapus_di_sumber AND p.jenis_layanan='kalibrasi'
 	 AND ($1='' OR l.kode_direktorat::text=$1) AND ($2=0 OR EXTRACT(year FROM p.tanggal_daftar)::int=$2)
 	 ORDER BY p.id`, directorateScope(r.Context()), year)

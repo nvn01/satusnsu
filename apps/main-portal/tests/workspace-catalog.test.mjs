@@ -13,7 +13,9 @@ test("detail routes request only the register needed by the active editor", () =
 });
 
 test("workspace projections retain both field lists and all required pickers", () => {
-  for (const name of ["environment", "equipment", "documents"]) assert.equal(select(name), "");
+  assert.equal(select("environment"), "");
+  assert.equal(select("equipment"), "assets");
+  assert.equal(select("documents"), "documents");
   for (const name of ["quality", "capabilities"]) assert.equal(select(name), "access");
   assert.equal(select("equipment", "view=insitu"), "access");
   assert.equal(select("personnel"), "documents");

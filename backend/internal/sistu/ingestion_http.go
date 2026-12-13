@@ -418,7 +418,7 @@ func applyInventoryCandidate(r *http.Request, tx pgx.Tx, a access, p IngestionPr
 	}
 	input := AssetInput{Common: Common{LaboratoryID: p.LaboratoryID}, Name: c.Name, Serial: c.Serial, Manufacturer: c.Manufacturer, Model: c.Model, AssetCode: c.AssetCode, Range: c.Range, Unit: c.Unit, Location: c.Location, State: "DRAFT", Source: p.Source + " · " + c.Cell, Fields: []string{}, Notes: "Hasil impor direview PIC; kondisi alat tidak ditetapkan otomatis."}
 	if id != "" {
-		assets, err := loadRows[Asset](r.Context(), tx, strings.Replace(assetsQuery, "WHERE a.laboratorium_id=ANY($1::uuid[])", "WHERE a.laboratorium_id=ANY($1::uuid[]) AND a.id=$2::uuid", 1), []string{p.LaboratoryID}, id)
+		assets, err := loadRows[Asset](r.Context(), tx, assetByID, []string{p.LaboratoryID}, id)
 		if err != nil {
 			return "", "", err
 		}

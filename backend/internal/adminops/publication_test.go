@@ -290,11 +290,19 @@ func TestIsolatedPublicationReadLeaseBlocksActivation(t *testing.T) {
 	h.startReadPool(life)
 	started, finish := make(chan struct{}), make(chan struct{})
 	done := make(chan struct{})
-	handler := h.PublicationReads(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(started); <-finish; w.WriteHeader(200) }))
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/analytics/{id}", func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-finish
+		w.WriteHeader(200)
+	})
+	handler := h.Middleware(h.PublicationReads(mux))
 	rec := httptest.NewRecorder()
 	go func() {
 		defer close(done)
-		handler.ServeHTTP(rec, httptest.NewRequest("GET", "/api/analytics/test", nil))
+		request := httptest.NewRequest("GET", "/api/analytics/test?private=value", nil)
+		request.Pattern = "/main-portal/"
+		handler.ServeHTTP(rec, request)
 	}()
 	select {
 	case <-started:
@@ -315,6 +323,14 @@ func TestIsolatedPublicationReadLeaseBlocksActivation(t *testing.T) {
 	<-done
 	if rec.Code != 200 || rec.Header().Get("X-Sparta-Publication") == "" {
 		t.Fatal("read response lacks source identity")
+	}
+	select {
+	case observation := <-h.telemetry:
+		if observation.Route != "GET /api/analytics/{id}" {
+			t.Fatalf("expected matched route template, got %q", observation.Route)
+		}
+	default:
+		t.Fatal("missing request observation")
 	}
 	rejected := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/api/analytics/test", nil)

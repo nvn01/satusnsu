@@ -25,19 +25,18 @@ func (api *spartaAPI) fetchMrbPerformance(ctx context.Context) (mrbPerformanceDa
 		return mrbPerformanceData{}, err
 	}
 	data := buildMrbPerformance(book, count)
-	rows, err := api.db.Query(ctx, `SELECT r.id::text,r.nomor_baris_sumber,jsonb_build_object(
-		'attr_noorder',r.data_mentah->'attr_noorder','attr_nosertifikat',r.data_mentah->'attr_nosertifikat',
-		'attr_pengesahan',r.data_mentah->'attr_pengesahan','attr_tanggal_daftar',r.data_mentah->'attr_tanggal_daftar',
-		'attr_tipe_lab',r.data_mentah->'attr_tipe_lab','attr_nama',r.data_mentah->'attr_nama',
-		'attr_nama_alat_sertifikat',r.data_mentah->'attr_nama_alat_sertifikat','attr_merk',r.data_mentah->'attr_merk',
-		'attr_model',r.data_mentah->'attr_model','attr_noseri',r.data_mentah->'attr_noseri',
-		'attr_parameter',r.data_mentah->'attr_parameter','attr_status',r.data_mentah->'attr_status'),
+	rows, err := api.db.Query(ctx, `SELECT r.id::text,r.nomor_baris_sumber,to_jsonb(cells),
 		p.bidang_sumber,EXTRACT(year FROM p.tanggal_pengesahan_sumber)::int,p.nomor_sertifikat_sumber
 		FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id
 		AND r.lembar_sumber=p.tabel_sumber
 		AND r.nomor_baris_sumber=CASE WHEN p.tabel_sumber='tb_pendaftarankalibrasi' THEN p.id_sumber::int END
 		JOIN batch_impor b ON b.id=r.batch_impor_id
-		WHERE b.id=admin_sparta_active_batch() AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
+		CROSS JOIN LATERAL jsonb_to_record(r.data_mentah) AS cells(
+		  attr_noorder jsonb, attr_nosertifikat jsonb, attr_pengesahan jsonb, attr_tanggal_daftar jsonb,
+		  attr_tipe_lab jsonb, attr_nama jsonb, attr_nama_alat_sertifikat jsonb, attr_merk jsonb,
+		  attr_model jsonb, attr_noseri jsonb, attr_parameter jsonb, attr_status jsonb
+		)
+		WHERE b.id=(SELECT admin_sparta_active_batch()) AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
 		AND NOT p.dihapus_di_sumber AND p.nomor_sertifikat_sumber IS NOT NULL
 		AND p.tanggal_pengesahan_sumber >= DATE '2021-01-01' AND p.tanggal_pengesahan_sumber < DATE '2026-01-01'
 		AND p.bidang_sumber IN ('massa','panjang','akustik','radiasipengion')

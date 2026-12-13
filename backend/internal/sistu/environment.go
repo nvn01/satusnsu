@@ -70,7 +70,10 @@ type EnvironmentSeries struct {
 	UpdatedAt     string   `json:"updatedAt"`
 }
 
-const environmentQuery = `SELECT jsonb_build_object('id',s.id,'laboratoryId',s.laboratorium_id,'room',s.ruang,'parameter',s.parameter,'unit',s.satuan,'sensor',COALESCE(s.sensor,''),'assetId',COALESCE(s.alat_id::text,''),'year',s.tahun,'month',COALESCE(s.bulan,0),'timePrecision',s.ketelitian_waktu,'lower',s.batas_bawah,'upper',s.batas_atas,'criteria',COALESCE(s.referensi_batas,''),'source',s.referensi_sumber,'documentId',COALESCE(s.dokumen_id::text,''),'state',s.status_rekaman,'revision',s.revisi,'notes',COALESCE(s.catatan,''),'count',v.n,'valid',v.valid,'outside',v.outside,'minimum',v.minimum,'maximum',v.maximum,'mean',v.mean,'updatedAt',s.diperbarui_pada) FROM seri_lingkungan s CROSS JOIN LATERAL(SELECT count(*) n,count(nilai) valid,count(*) FILTER(WHERE nilai<s.batas_bawah OR nilai>s.batas_atas) outside,min(nilai) minimum,max(nilai) maximum,avg(nilai) mean FROM pengamatan_lingkungan WHERE seri_id=s.id) v WHERE s.laboratorium_id=ANY($1::uuid[]) ORDER BY s.tahun DESC,s.bulan DESC NULLS LAST,s.ruang,s.parameter,s.id`
+const environmentSelect = `SELECT jsonb_build_object('id',s.id,'laboratoryId',s.laboratorium_id,'room',s.ruang,'parameter',s.parameter,'unit',s.satuan,'sensor',COALESCE(s.sensor,''),'assetId',COALESCE(s.alat_id::text,''),'year',s.tahun,'month',COALESCE(s.bulan,0),'timePrecision',s.ketelitian_waktu,'lower',s.batas_bawah,'upper',s.batas_atas,'criteria',COALESCE(s.referensi_batas,''),'source',s.referensi_sumber,'documentId',COALESCE(s.dokumen_id::text,''),'state',s.status_rekaman,'revision',s.revisi,'notes',COALESCE(s.catatan,''),'count',v.n,'valid',v.valid,'outside',v.outside,'minimum',v.minimum,'maximum',v.maximum,'mean',v.mean,'updatedAt',s.diperbarui_pada) FROM seri_lingkungan s CROSS JOIN LATERAL(SELECT count(*) n,count(nilai) valid,count(*) FILTER(WHERE nilai<s.batas_bawah OR nilai>s.batas_atas) outside,min(nilai) minimum,max(nilai) maximum,avg(nilai) mean FROM pengamatan_lingkungan WHERE seri_id=s.id) v WHERE s.laboratorium_id=ANY($1::uuid[])`
+const environmentOrder = ` ORDER BY s.tahun DESC,s.bulan DESC NULLS LAST,s.ruang,s.parameter,s.id`
+const environmentQuery = environmentSelect + environmentOrder
+const environmentByID = environmentSelect + ` AND s.id=$2::uuid`
 
 var environmentUnits = map[string][]string{"TEMPERATURE": {"°C"}, "HUMIDITY": {"%"}, "PRESSURE": {"Pa", "hPa"}, "DENSITY": {"kg/m³"}}
 
@@ -165,15 +168,12 @@ func (api *API) getSeries(r *http.Request) (EnvironmentSeries, []Observation, er
 	if err != nil {
 		return EnvironmentSeries{}, nil, err
 	}
-	items, err := loadRows[EnvironmentSeries](r.Context(), api.db, strings.Replace(environmentQuery, "WHERE s.laboratorium_id=ANY($1::uuid[])", "WHERE s.laboratorium_id=ANY($1::uuid[]) AND s.id=$2::uuid", 1), ids, id)
+	item, err := loadScopedRecord[EnvironmentSeries](r.Context(), api.db, environmentByID, ids, id, "Seri tidak ditemukan dalam akses akun")
 	if err != nil {
 		return EnvironmentSeries{}, nil, err
 	}
-	if len(items) != 1 {
-		return EnvironmentSeries{}, nil, fail(404, "Seri tidak ditemukan dalam akses akun")
-	}
 	points, err := loadRows[Observation](r.Context(), api.db, `SELECT jsonb_build_object('sequence',urutan,'at',CASE WHEN diamati_pada IS NULL THEN '' ELSE replace((diamati_pada AT TIME ZONE 'UTC')::text,' ','T')||'Z' END,'label',label_sumber,'value',nilai,'derived',turunan,'cell',sel_sumber) FROM pengamatan_lingkungan WHERE seri_id=$1::uuid ORDER BY urutan`, id)
-	return items[0], points, err
+	return item, points, err
 }
 func (api *API) environmentDetail(w http.ResponseWriter, r *http.Request) {
 	s, points, err := api.getSeries(r)

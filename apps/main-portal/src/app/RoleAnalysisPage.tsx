@@ -1,23 +1,11 @@
 "use client";
+import { AnalysisDetail, AnalysisOverview, CooperationInsights, CooperationWorkspace, CustomerCmcCoverage, DirectorCmcPage, ExecutiveDashboard, FeedbackFollowup, ManualUpWorkspace, RecalibrationCalendar, RequestOutcomes, SistuCmcRedirect, SistuInsights, SistuWorkspace } from "./PortalFeatures";
 import Link from "./PortalRouting";
 import type { ReactNode } from "react";
 import { pagesForProfile, type Directorate } from "../lib/executive-pages";
 import { usePortalAccount } from "./PortalAccount";
-import AnalysisDetail from "./AnalysisDetail";
-import AnalysisOverview from "./AnalysisOverview";
-import RequestOutcomes from "./RequestOutcomes";
 import { REQUEST_OUTCOME_CHART } from "../lib/request-outcomes";
-import ExecutiveDashboard from "./ExecutiveDashboard";
-import DirectorCmcPage from "./DirectorCmcPage";
-import FeedbackFollowup from "./FeedbackFollowup";
-import SistuWorkspace from "./SistuWorkspace";
-import SistuInsights from "./SistuInsights";
-import SistuCmcRedirect from "./SistuCmcRedirect";
-import CooperationWorkspace from "./CooperationWorkspace";
-import CooperationInsights from "./CooperationInsights";
-import ManualUpWorkspace from "./ManualUpWorkspace";
 import ServiceSubscopes from "./ServiceSubscopes";
-import CustomerCmcCoverage from "./CustomerCmcCoverage";
 import DirectorAnalysisFrame from "./DirectorAnalysisFrame";
 import { directorYear } from "../lib/director-period";
 import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
@@ -25,7 +13,6 @@ import { serviceAnalysisContext, serviceSubscopePage, serviceSubscopeSupported }
 import { customerTypeContext } from "../lib/customer-type";
 import { backlogV2Metric } from "../lib/service-backlog";
 import QuickCustomerFilter from "./QuickCustomerFilter";
-import RecalibrationCalendar from "./RecalibrationCalendar";
 import { useSearchParams } from "./PortalRouting";
 import styles from "./analysis-detail.module.css";
 

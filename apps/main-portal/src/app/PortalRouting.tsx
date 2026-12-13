@@ -41,7 +41,9 @@ export default function Link({ href, ...props }: ComponentProps<typeof NextLink>
   const context = useContext(RouteContext);
   const text = typeof href === "string" ? href : href.pathname ? href.pathname + (href.query ? "?" + new URLSearchParams(Object.entries(href.query).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : "") + (href.hash || "") : null;
   const destination = text && context ? portalHref(text, context.account) : href;
-  return <NextLink {...props} href={destination} />;
+  // Every speculative navigation rechecks the session through the proxy.
+  // Large registers can contain dozens of links that no one will follow.
+  return <NextLink prefetch={false} {...props} href={destination} />;
 }
 
 export function RouteAccessBoundary({ children }: { children: ReactNode }) {

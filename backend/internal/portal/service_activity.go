@@ -64,7 +64,7 @@ func (api *spartaAPI) loadActivitySnapshotUncached(r *http.Request) (activitySna
 	var result activitySnapshot
 	err := api.db.QueryRow(r.Context(), `SELECT b.checksum_berkas,b.nama_berkas_asli
 		FROM batch_impor b
-		WHERE b.id=admin_sparta_active_batch() AND b.status='APPLIED'
+		WHERE b.id=(SELECT admin_sparta_active_batch()) AND b.status='APPLIED'
 		ORDER BY b.diterapkan_pada DESC NULLS LAST,b.diunggah_pada DESC LIMIT 1`).
 		Scan(&result.Checksum, &result.SourceFile)
 	if err != nil {

@@ -8,3 +8,23 @@ export function registerPagination(requestedPage: number | string, total: number
   const offset = (page - 1) * size;
   return { page, pages, offset, start: count ? offset + 1 : 0, end: Math.min(offset + size, count), total: count, pageSize: size };
 }
+
+// Register filters need the union of asset and document fields. Detail pages
+// already receive their related records, and maintenance lists carry assets.
+export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "get">, linking: boolean) {
+  const view = query.get("view");
+  switch (section) {
+    case "personnel": return "documents";
+    case "quality":
+    case "capabilities": return "access";
+    case "documents":
+      if (query.get("document") || view === "sources") return "access";
+      return view === "folders" ? "documents" : "";
+    case "equipment":
+      if (view === "insitu") return "access";
+      if (view === "maintenance") return query.get("record") || query.get("plan") ? "assets" : "access";
+      if (query.get("asset")) return linking ? "documents" : "access";
+      return "";
+    default: return "";
+  }
+}

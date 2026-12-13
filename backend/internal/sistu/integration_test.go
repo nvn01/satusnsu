@@ -249,6 +249,32 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 	code(t, w, 201)
 	documentID := mutationID(t, w)
 	docPath := "/api/sistu/documents/" + documentID
+	t.Run("catalog projections retain access checks and skip unrelated registers", func(t *testing.T) {
+		for _, catalog := range []string{"", "access", "assets", "documents"} {
+			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog
+			response := call(mux, pic, "GET", url, nil)
+			code(t, response, 200)
+			var result struct {
+				Laboratories []Lab
+				Assets       []Asset
+				Documents    []Document
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			wantAssets := catalog == "" || catalog == "assets"
+			wantDocuments := catalog == "" || catalog == "documents"
+			if len(result.Laboratories) == 0 || result.Assets == nil || result.Documents == nil ||
+				(len(result.Assets) > 0) != wantAssets || (len(result.Documents) > 0) != wantDocuments {
+				t.Fatalf("invalid register projection %q", catalog)
+			}
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+			code(t, call(mux, director, "GET", url, nil), 403)
+		}
+		code(t, call(mux, pic, "GET", "/api/sistu?catalog=invalid", nil), 400)
+		code(t, call(mux, foreign, "GET", path, nil), 404)
+		code(t, call(mux, foreign, "GET", docPath, nil), 404)
+	})
 	t.Run("one upload links to asset and file download", func(t *testing.T) {
 		w = call(mux, pic, "GET", path, nil)
 		code(t, w, 200)

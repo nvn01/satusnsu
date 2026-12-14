@@ -118,8 +118,13 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	if r.URL.Query().Get("firstPage") == "1" {
-		page, err := firstRegisterPage(r.Context(), api.db, catalog, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
+	requested, err := requestedRegisterPage(r.URL.Query())
+	if err != nil {
+		respondError(w, err)
+		return
+	}
+	if requested > 0 {
+		page, err := loadRegisterPage(r.Context(), api.db, catalog, requested, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
 		if err != nil {
 			respondError(w, err)
 			return

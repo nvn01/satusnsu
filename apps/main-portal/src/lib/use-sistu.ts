@@ -2,7 +2,7 @@
 import { usePortalResource } from "./use-portal-resource";
 import { apiFetch } from "./portal-api";
 import type { SistuLab } from "./sistu";
-import type { SubscopeOption } from "./sistu-subscopes";
+import { subscopeChoicesUrl, type SubscopeOption } from "./sistu-subscopes";
 
 export const useSistuRequest = usePortalResource;
 
@@ -11,8 +11,7 @@ type SubscopeChoices = { laboratories: SistuLab[]; subscopes: { options: Subscop
 // Choices depend on authorized labs, not the year, selected metric or chart.
 // Use the same URL across year changes so a mounted selector keeps its data.
 export function useSubscopeChoices(lab: string | null, directorate = "") {
-  const query = lab === null ? null : new URLSearchParams({ lab, directorate, projection: "options" });
-  return useSistuRequest<SubscopeChoices>(query && "/api/sistu/summary?" + query);
+  return useSistuRequest<SubscopeChoices>(lab === null ? null : subscopeChoicesUrl(lab, directorate));
 }
 
 export async function sistuDownload(url: string, name: string) {

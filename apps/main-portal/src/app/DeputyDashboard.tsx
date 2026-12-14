@@ -1,5 +1,6 @@
 "use client";
 
+import { executiveQuery } from "../lib/reporting-defaults";
 import { usePortalResource } from "../lib/use-portal-resource";
 import { useState, useTransition } from "react";
 import Link from "./PortalRouting";
@@ -33,7 +34,7 @@ export default function DeputyDashboard({ initialScope, coverage = false }: { in
   const requestedScope = params.get("directorate");
   const scope = (requestedScope !== null && ["", "mrb", "tk"].includes(requestedScope) ? requestedScope : initialScope ?? "") as Directorate;
   const year = deputySingleYear(params.get("year")), period = directorPeriodLabel(year);
-  const query = new URLSearchParams({ directorate: scope, ...(year === "0" ? { years: "0" } : { year }) }).toString();
+  const query = executiveQuery(scope, year);
   const [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
   const { data, error } = usePortalResource<Data>("/api/analytics/executive?" + query, 0, "Ringkasan belum tersedia");
   const pages = pagesForProfile("deputy", scope);
@@ -50,7 +51,7 @@ export default function DeputyDashboard({ initialScope, coverage = false }: { in
     if (exporting) return;
     setExporting(true); setExportError("");
     try {
-      const response = await apiFetch("/api/analytics/executive/export?" + new URLSearchParams({ directorate: scope, year: "2026" }), { cache: "no-store" });
+      const response = await apiFetch("/api/analytics/executive/export?" + executiveQuery(scope), { cache: "no-store" });
       if (!response.ok) throw Error("Laporan belum dapat disiapkan.");
       const url = URL.createObjectURL(await response.blob()), link = document.createElement("a");
       link.href = url; link.download = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "Rekap-SNSU.xlsx";

@@ -1,5 +1,6 @@
 "use client";
 
+import { REPORTING_YEAR } from "../lib/reporting-defaults";
 import Link from "./PortalRouting";
 import { useRouter } from "./PortalRouting";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
@@ -135,7 +136,7 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
     <header className={styles.heading}><div><h2>{service ? "Ruang kerja Tim Layanan" : "Apa tindak lanjut masukan layanan?"}</h2><p>{user?.profile === "lab" ? "Masukan laboratorium Anda · catatan diperbarui oleh Tim Layanan." : "Dari masukan pelanggan ke tanggapan, tindakan, dan bukti penyelesaian."}</p></div>{user?.profile === "mrb" && <Link href="/services/satisfaction-score">Lihat skor survei →</Link>}</header>
     {!selected && <div className={styles.filters}>
       {user?.profile === "deputy" && !unifiedYear && <label>Direktorat<select disabled={navigating} value={scope} onChange={e => navigate({ directorate: e.target.value, lab: "", p: "1" })}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}
-      {user?.profile !== "mrb" && !unifiedYear && <label>Tahun survei<select disabled={navigating} value={initial.year || "2026"} onChange={e => navigate({ year: e.target.value, p: "1" })}><option value="0">Semua tahun</option>{[...new Set(["2026", ...(data?.years ?? [])])].map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
+      {user?.profile !== "mrb" && !unifiedYear && <label>Tahun survei<select disabled={navigating} value={initial.year || REPORTING_YEAR} onChange={e => navigate({ year: e.target.value, p: "1" })}><option value="0">Semua tahun</option>{[...new Set([REPORTING_YEAR, ...(data?.years ?? [])])].map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
       {workspaceLab ? <p className={styles.note}>{workspaceLab.name}</p> : <label>Laboratorium<select disabled={navigating} value={initial.lab} onChange={e => navigate({ lab: e.target.value, p: "1" })}><option value="">Semua dalam akses akun</option>{data?.laboratories.map(l => <option key={l.id} value={l.field}>{l.name}</option>)}</select></label>}
       <p className={styles.note}>{scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : user?.profile === "lab" ? "Cakupan sesuai keanggotaan lab" : "SNSU MRB dan TK"} · sumber survei SPARTA</p>
     </div>}

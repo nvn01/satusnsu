@@ -13,7 +13,7 @@ import (
 func (api *spartaAPI) authorizeAdminData(w http.ResponseWriter, r *http.Request) (adminops.Actor, bool) {
 	user, err := api.currentUser(r.Context(), r)
 	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk", "code": "SESSION_REQUIRED"})
+		writeSessionError(w, err)
 		return adminops.Actor{}, false
 	}
 	if user.Role != "admin_data_manager" && user.Role != "admin_data_technical" {
@@ -55,7 +55,7 @@ func (api *spartaAPI) verifyAdminSourcePublication(ctx context.Context, tx pgx.T
 func (api *spartaAPI) authorizeFrontendObservation(w http.ResponseWriter, r *http.Request) (adminops.Actor, bool) {
 	user, e := api.currentUser(r.Context(), r)
 	if e != nil {
-		writeJSON(w, 401, map[string]string{"error": "Silakan masuk", "code": "SESSION_REQUIRED"})
+		writeSessionError(w, e)
 		return adminops.Actor{}, false
 	}
 	return adminops.Actor{ID: user.ID}, true

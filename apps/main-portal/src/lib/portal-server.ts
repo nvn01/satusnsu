@@ -9,15 +9,22 @@ function get(cookie: string, path: string, signal: AbortSignal) {
   });
 }
 
-export async function readSession(cookie: string): Promise<PortalSession | null> {
+type SessionResult =
+  | { kind: "authenticated"; session: PortalSession }
+  | { kind: "signed-out" }
+  | { kind: "unavailable" };
+
+export async function readSession(cookie: string): Promise<SessionResult> {
   try {
     const response = await get(cookie, "/api/auth/me", AbortSignal.timeout(5000));
-    if (!response.ok) return null;
+    if (response.status === 401) return { kind: "signed-out" };
+    if (!response.ok) return { kind: "unavailable" };
     const user: Account = await response.json();
-    if (!supportedProfile(user.profile)) return null;
-    return { user, serverTime: Date.parse(response.headers.get("date") ?? "") || Date.now() };
+    if (!supportedProfile(user.profile)) return { kind: "unavailable" };
+    const serverTime = Date.parse(response.headers.get("date") ?? "") || Date.now();
+    return { kind: "authenticated", session: { user, serverTime } };
   } catch {
-    return null;
+    return { kind: "unavailable" };
   }
 }
 

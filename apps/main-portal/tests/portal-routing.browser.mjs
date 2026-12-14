@@ -29,6 +29,7 @@ async function input(request) {
   for await (const chunk of request) result += chunk;
   return JSON.parse(result);
 }
+let sessionOutage = false;
 const mock = createServer(async (request, response) => {
   const url = new URL(request.url, api), path = url.pathname.replace(/^\/main-portal/, "");
   const cookies = Object.fromEntries((request.headers.cookie || "").split(/;\s*/).filter(Boolean).map(part => part.split("=")));
@@ -49,7 +50,7 @@ const mock = createServer(async (request, response) => {
     }
     if (path === "/api/telemetry/frontend" && request.method === "POST") return send({}, 202);
     if (!account) return send({ error: "Sesi fixture diperlukan" }, 401);
-    if (path === "/api/auth/me") return send(account);
+    if (path === "/api/auth/me") return sessionOutage ? send({ error: "fixture outage" }, 503) : send(account);
     if (path === "/api/auth/context" && request.method === "POST") {
       const body = await input(request), selected = account.roles.find(item => item.role === body.role);
       if (!selected || request.headers["x-satusnsu-request"] !== "portal") return send({ error: "Konteks fixture ditolak" }, 403);
@@ -326,6 +327,30 @@ try {
     await pause(200);
   }
   browser = await chromium.launch({ headless: true, timeout: 15000 });
+
+  await scenario("session-outage", async () => {
+    const { page, context } = await newPage("tk");
+    try {
+      sessionOutage = true;
+      const start = requests.length;
+      await view(page, "/dashboard/tk");
+      await page.getByRole("button", { name: "Coba lagi" }).waitFor();
+      pathIs(page, "/dashboard/tk");
+      assert.equal(await page.locator("a.brand-home").count(), 0);
+      assert.ok(!requests.slice(start).some(r => r.path.startsWith("/api/analytics/")));
+      const filtered = await context.request.get(app + "/dashboard/tk?year=2025");
+      assert.equal(filtered.status(), 503);
+      assert.equal(filtered.headers()["cache-control"], "no-store");
+      assert.match(await filtered.text(), /Coba lagi/);
+      sessionOutage = false;
+      await page.getByRole("button", { name: "Coba lagi" }).click();
+      await page.locator("a.brand-home").waitFor();
+      pathIs(page, "/dashboard/tk");
+    } finally {
+      sessionOutage = false;
+      await context.close();
+    }
+  });
 
   for (const [profile, home, marker] of homes) await scenario("home-" + profile, async () => {
     const { page, context } = await newPage(profile);

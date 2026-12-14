@@ -1,3 +1,8 @@
+import { workspaceRequest } from "./sistu-register.ts";
+import { subscopeChoicesUrl } from "./sistu-subscopes.ts";
+import { executiveQuery, REPORTING_YEAR } from "./reporting-defaults.ts";
+import { feedbackAPIQuery, feedbackQuery } from "./feedback-followup.ts";
+import { manualUpQuery } from "./manual-up.ts";
 import { inventoryReviewQuery } from "./sistu-works.ts";
 import type { PortalProfile } from "./executive-pages.ts";
 import { portalHome, resolvePortalRoute, type RouteLab } from "./portal-routes.ts";
@@ -10,6 +15,7 @@ export type Account = {
 export type PortalSession = { user: Account; serverTime: number };
 export type EntryData = { values: Record<string, unknown>; publication?: string; receivedAt: string };
 
+export const sessionUnavailable = "Sesi belum dapat diperiksa. Periksa koneksi Anda dan coba lagi.";
 export const entryHeader = "x-snsu-entry-path";
 export const supportedProfile = (value: string) =>
   ["mrb", "tk", "deputy", "lab", "service", "cooperation", "admin", "akip", "up"].includes(value);
@@ -30,11 +36,8 @@ export function entryReads(path: string, account: Account): string[] {
   if (route.error || route.href !== path) return [];
   if (account.profile === "lab" && route.laboratory) {
     const lab = route.laboratory.id;
-    const catalog = route.featurePath === "/sistu/equipment" ? "assets" : route.featurePath === "/sistu/documents" ? "documents" : null;
-    if (catalog) return [
-      "/api/sistu?" + new URLSearchParams({ lab, catalog, includeRelatedFields: "1", firstPage: "1" }),
-      "/api/sistu/summary?" + new URLSearchParams({ lab, directorate: "", projection: "options" }),
-    ];
+    const section = route.featurePath === "/sistu/equipment" ? "equipment" : route.featurePath === "/sistu/documents" ? "documents" : null;
+    if (section) return [workspaceRequest(section, lab, route.query).url, subscopeChoicesUrl(lab)];
     return [
       "/api/sistu/workspaces",
       ...(route.laboratory.code === "SNSU-MASSA" ? ["/api/sistu/recalibration/overview?" + new URLSearchParams({ lab, projection: "preview" })] : []),
@@ -45,13 +48,13 @@ export function entryReads(path: string, account: Account): string[] {
   if (path !== portalHome(account)) return [];
   switch (account.profile) {
     case "mrb": return [mrbPerformance, certificateHistory, spartaInsights];
-    case "tk": return ["/api/analytics/executive?directorate=tk&year=2026"];
-    case "deputy": return ["/api/analytics/executive?directorate=&year=2026"];
-    case "service": return ["/api/feedback-followup?year=2026&directorate=mrb"];
+    case "tk": return ["/api/analytics/executive?" + executiveQuery("tk")];
+    case "deputy": return ["/api/analytics/executive?" + executiveQuery("")];
+    case "service": return ["/api/feedback-followup?" + feedbackAPIQuery(feedbackQuery({ year: REPORTING_YEAR, lab: "" }, "mrb"))];
     case "cooperation": return ["/api/cooperation/records?state=ALL"];
     case "admin": return ["/api/admin-data/overview?range=24h"];
     case "akip": return ["/api/akip/access"];
-    case "up": return ["/api/manual-up/access", "/api/manual-up/records?page=1&year=2026"];
+    case "up": return ["/api/manual-up/access", "/api/manual-up/records?" + manualUpQuery("", REPORTING_YEAR)];
     default: return [];
   }
 }

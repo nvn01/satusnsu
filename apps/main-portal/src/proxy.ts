@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { portalHome, portalLoginHref, resolvePortalRoute, safeReturnPath } from "./lib/portal-routes";
-import { entryHeader, isEntryPath } from "./lib/portal-entry";
+import { entryHeader, isEntryPath, sessionUnavailable } from "./lib/portal-entry";
 import { readSession } from "./lib/portal-server";
 
 export async function proxy(request: NextRequest) {
@@ -18,8 +18,17 @@ export async function proxy(request: NextRequest) {
     headers.set(entryHeader, pathname);
     return next();
   }
-  const session = await readSession(headers.get("cookie") ?? "");
-  if (!session) return signIn();
+  const result = await readSession(headers.get("cookie") ?? "");
+  if (result.kind === "signed-out") return signIn();
+  if (result.kind === "unavailable") {
+    // The proxy can also run before a layout exists. Retry this exact URL,
+    // including filters, without embedding any request data in the page.
+    return new NextResponse(
+      `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Satu SNSU</title><main><p role="alert">${sessionUnavailable}</p><a href="">Coba lagi</a></main></html>`,
+      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" } },
+    );
+  }
+  const { session } = result;
   if (login) {
     const requested = safeReturnPath(searchParams.get("next"));
     return NextResponse.redirect(new URL(requested ?? portalHome(session.user), request.url));

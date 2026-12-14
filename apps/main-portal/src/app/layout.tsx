@@ -10,6 +10,7 @@ import "./globals.css";
 import "./portal-polish.css";
 import "./executive-elements.css";
 import "./lab-workspace.css";
+import { SessionUnavailable } from "./PortalAccount";
 import PortalFrame, { PortalLoading } from "./PortalFrame";
 
 export const metadata: Metadata = {
@@ -22,8 +23,10 @@ async function documentEntry() {
   const path = request.get(entryHeader);
   if (!path || !isEntryPath(path)) return;
   const cookie = request.get("cookie") ?? "";
-  const session = await readSession(cookie);
-  if (!session) redirect(portalLoginHref(path));
+  const result = await readSession(cookie);
+  if (result.kind === "signed-out") redirect(portalLoginHref(path));
+  if (result.kind === "unavailable") return result;
+  const { session } = result;
   const route = resolvePortalRoute(path, new URLSearchParams(), session.user);
   if (!route.error && route.href !== path) redirect(route.href);
   const pending = readEntryData(path, session.user, cookie);
@@ -46,6 +49,7 @@ async function DeferredWorkspace({ data, children }: { data: Promise<EntryData>;
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const entry = await documentEntry();
+  if (entry && "kind" in entry) return <html lang="id"><body><SessionUnavailable /></body></html>;
   return (
     <html lang="id">
       <body><PortalFrame session={entry?.session} data={entry?.data}>

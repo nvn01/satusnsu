@@ -3,7 +3,6 @@ package portal
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -71,7 +70,7 @@ ORDER BY CASE p.kode WHEN 'admin_data_technical' THEN -2 WHEN 'admin_data_manage
 	}
 	selected := selectedPortalRole(user.Roles, requested)
 	if selected.Role == "" {
-		return errors.New("no supported current application grant")
+		return errNoPortalGrant
 	}
 	user.Role, user.Profile = selected.Role, selected.Profile
 	if selected.Until != nil && (user.SessionExpiresAt.IsZero() || selected.Until.Before(user.SessionExpiresAt)) {
@@ -83,7 +82,7 @@ ORDER BY CASE p.kode WHEN 'admin_data_technical' THEN -2 WHEN 'admin_data_manage
 func (api *spartaAPI) changePortalContext(w http.ResponseWriter, r *http.Request) {
 	user, err := api.currentUser(r.Context(), r)
 	if err != nil {
-		writeJSON(w, 401, map[string]string{"error": "Silakan masuk"})
+		writeSessionError(w, err)
 		return
 	}
 	var origin string

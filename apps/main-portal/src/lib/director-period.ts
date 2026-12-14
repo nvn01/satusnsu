@@ -1,6 +1,7 @@
+import { REPORTING_YEAR } from "./reporting-defaults.ts";
 import { analysisDetailPath, analysisGroups, analysisSource, certificateAnalysisSource, isCertificatePage, type AnalysisOption, type AnalysisPage } from "./analysis-pages.ts";
 
-export const DIRECTOR_DEFAULT_YEAR = "2026";
+export const DIRECTOR_DEFAULT_YEAR = REPORTING_YEAR;
 export function directorYear(value?: string | null) {
   if (!value) return DIRECTOR_DEFAULT_YEAR;
   if (value === "0") return value;

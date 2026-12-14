@@ -1,5 +1,6 @@
 "use client";
 
+import { REPORTING_YEAR, executiveQuery } from "../lib/reporting-defaults";
 import { usePortalResource } from "../lib/use-portal-resource";
 import { useState } from "react";
 import Link from "./PortalRouting";
@@ -27,11 +28,11 @@ export default function ExecutiveDashboard(props: { profile: PortalProfile; init
 }
 function DirectorDashboard({ profile, initialScope, coverage = false }: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
   const [scope, setScope] = useState<Directorate>(profile === "tk" ? "tk" : initialScope ?? "");
-  const [year, setYear] = useState("2026");
+  const [year, setYear] = useState<string>(REPORTING_YEAR);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const exportRef = useDismissibleDetails();
-  const query = new URLSearchParams({ directorate: scope, year }).toString();
+  const query = executiveQuery(scope, year);
   const { data, error } = usePortalResource<Data>("/api/analytics/executive?" + query, 0, "Ringkasan belum tersedia");
   async function exportReport() {
     if (exporting) return;
@@ -62,7 +63,7 @@ function DirectorDashboard({ profile, initialScope, coverage = false }: { profil
   return <section className={styles.page} aria-label={coverage ? "Rekap dan cakupan data" : "Ringkasan eksekutif"}>
     <div className={styles.heading}><h2>{coverage ? "Rekap & cakupan data" : "Ringkasan " + scopeLabel(scope)}</h2><details ref={exportRef} className={styles.export}><summary><Download size={17} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap SNSU"}<ChevronDown size={16} aria-hidden="true" /></summary><div><button type="button" onClick={exportReport} disabled={exporting}>Rekap {scopeLabel(scope)} · format Pak Kris</button></div></details></div>
     {exportError && <p role="alert">{exportError}</p>}
-    <div className={styles.controls}>{profile === "deputy" && <label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => setScope(event.target.value as Directorate)}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}<label>Periode ringkasan<select aria-label="Tahun ringkasan" value={year} onChange={event => setYear(event.target.value)}>{[2026, 2025, 2024, 2023, 2022, 2021, 2020].map(y => <option value={y} key={y}>{y}{y === 2026 ? " · berjalan" : ""}</option>)}</select></label></div>
+    <div className={styles.controls}>{profile === "deputy" && <label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => setScope(event.target.value as Directorate)}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}<label>Periode ringkasan<select aria-label="Tahun ringkasan" value={year} onChange={event => setYear(event.target.value)}>{Array.from({ length: 7 }, (_, i) => Number(REPORTING_YEAR) - i).map(y => <option value={y} key={y}>{y}{String(y) === REPORTING_YEAR ? " · berjalan" : ""}</option>)}</select></label></div>
     {!data ? <div className={styles.loading} aria-busy={!error}><p role={error ? "alert" : "status"}>{error ?? "Memuat ringkasan dan diagram…"}</p>{!error && <div className={styles.skeleton} aria-hidden="true" />}</div> : <>
       <div className={styles.metrics}>{[
         [FileCheck2, "Sertifikat disahkan", data.certificates, "Menurut tanggal pengesahan", detail("certificates", "Tahun")],

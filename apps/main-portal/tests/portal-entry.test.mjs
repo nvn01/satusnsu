@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { executiveQuery, REPORTING_YEAR } from "../src/lib/reporting-defaults.ts";
 import { accountFor, massaLab } from "./fixtures/portal-routing.mjs";
 import { entryReads, isEntryPath } from "../src/lib/portal-entry.ts";
 import { readEntryData, readSession } from "../src/lib/portal-server.ts";
@@ -26,8 +27,17 @@ test("unavailable sessions fail closed and responses never persist between users
     assert.equal(options.redirect, "error");
     return options.headers.cookie === "first" ? Response.json(user) : new Response(null, { status: 401 });
   });
-  assert.deepEqual((await readSession("first")).user, user);
-  assert.equal(await readSession("other"), null);
+  assert.deepEqual((await readSession("first")).session.user, user);
+  assert.deepEqual(await readSession("other"), { kind: "signed-out" });
+});
+
+test("outages, unreadable responses and invalid profiles never become sign-in redirects", async t => {
+  const responses = [new Response(null, { status: 503 }), new Response("broken"), Response.json({ profile: "unknown" })];
+  t.mock.method(globalThis, "fetch", async () => {
+    if (!responses.length) throw new Error("offline");
+    return responses.shift();
+  });
+  for (let i = 0; i < 4; i++) assert.deepEqual(await readSession("session"), { kind: "unavailable" });
 });
 
 test("published results must agree and failed reads never become empty business data", async t => {
@@ -78,4 +88,13 @@ test("a summary split inside a UTF-8 character reaches hydration intact", async 
   })));
   const entry = await readEntryData("/dashboard/tk", accountFor("tk"), "first");
   assert.deepEqual(Object.values(entry.values), [{ label: "°C" }]);
+});
+
+test("server entry and interactive filters use the same published year and URL keys", () => {
+  assert.deepEqual(entryReads("/dashboard/tk", accountFor("tk")), ["/api/analytics/executive?directorate=tk&year=" + REPORTING_YEAR]);
+  assert.deepEqual(entryReads("/dashboard/deputy", accountFor("deputy")), ["/api/analytics/executive?directorate=&year=" + REPORTING_YEAR]);
+  assert.deepEqual(entryReads("/service-desk", accountFor("service")), ["/api/feedback-followup?year=" + REPORTING_YEAR + "&directorate=mrb"]);
+  assert.deepEqual(entryReads("/up", accountFor("up")), ["/api/manual-up/access", "/api/manual-up/records?page=1&year=" + REPORTING_YEAR]);
+  assert.equal(executiveQuery("mrb", "0"), "directorate=mrb&years=0");
+  assert.equal(executiveQuery("tk", "2024"), "directorate=tk&year=2024");
 });

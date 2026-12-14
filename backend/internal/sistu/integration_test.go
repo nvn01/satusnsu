@@ -349,6 +349,48 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			}
 		}
 		code(t, call(mux, pic, "GET", "/api/sistu?lab="+mass+"&firstPage=1&catalog=access", nil), 400)
+		for _, catalog := range []string{"assets", "documents"} {
+			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog + "&registerPage=2"
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+			code(t, call(mux, director, "GET", url, nil), 403)
+			code(t, call(mux, pic, "GET", url+"&firstPage=1", nil), 400)
+			code(t, call(mux, pic, "GET", url+"&registerPage=3", nil), 400)
+			response := call(mux, pic, "GET", url, nil)
+			code(t, response, 200)
+			var result registerPage
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.Page != 1 || result.Total != 1 {
+				t.Fatal("expected a stale link to return the only available page", result.Page, result.Total, err)
+			}
+		}
+	})
+	t.Run("scoped register pages have stable ordering and no gaps", func(t *testing.T) {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		var ids []string
+		err = tx.QueryRow(ctx, `WITH docs AS (
+			INSERT INTO dokumen_laboratorium(laboratorium_id,judul,jenis,status_rekaman,revisi,lingkup_penggunaan)
+			SELECT $1::uuid, 'Repeated title', 'REFERENCE', 'DRAFT', 1, ARRAY['Tekanan']::text[]
+			FROM generate_series(1,41) RETURNING id
+		) SELECT array_agg(id::text ORDER BY id) FROM docs`, mass).Scan(&ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for i, requested := range []int{1, 2, 999} {
+			page, err := loadRegisterPage(ctx, tx, "documents", requested, nil, []string{mass}, []string{}, ids)
+			if err != nil || page.Total != 41 || page.Page != i+1 || len(page.Documents) != min(20, 41-i*20) {
+				t.Fatal("wrong page", requested, page.Page, page.Total, len(page.Documents), err)
+			}
+			for _, doc := range page.Documents {
+				got = append(got, doc.ID)
+			}
+		}
+		if !slices.Equal(got, ids) {
+			t.Fatal("paging lost, repeated or reordered records")
+		}
 	})
 	t.Run("document choices preserve scope without file metadata", func(t *testing.T) {
 		url := "/api/sistu?catalog=document-options&lab=" + mass

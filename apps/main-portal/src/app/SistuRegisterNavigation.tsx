@@ -14,8 +14,10 @@ export function useSistuRegisterFocus(page: number, ready: boolean, context = ""
   useEffect(() => {
     const next = intent.current;
     if (!next) return;
-    if (next.context !== context || page !== next.page && page !== next.from) { intent.current = null; return; }
-    if (!ready || page !== next.page) return;
+    if (next.context !== context) { intent.current = null; return; }
+    if (!ready) return;
+    if (page !== next.page && page !== next.from) { intent.current = null; return; }
+    if (page !== next.page) return;
     const register = anchor.current?.closest("section");
     const heading = register?.hasAttribute("data-page-heading") ? register.closest("main")?.querySelector<HTMLElement>("h1") : register?.querySelector<HTMLElement>("h2, h3");
     if (!heading) return;

@@ -1,3 +1,7 @@
+import { scopeParameters } from "./sistu-subscopes.ts";
+
+type RegisterQuery = Pick<URLSearchParams, "get">;
+
 /** Page bounds for a register; an empty result has no fictitious first row. */
 export function registerPagination(requestedPage: number | string, total: number, pageSize = 20) {
   const count = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
@@ -29,9 +33,41 @@ export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "
   }
 }
 
-// The compact projection is valid only for the first unfiltered register.
-// Full catalogs remain available to local search, folders and record editors.
-export function isFirstRegisterPage(query: Pick<URLSearchParams, "get">) {
-  return (!query.get("p") || query.get("p") === "1") &&
-    !["q", "kind", "field", "due", "state", "view", "asset", "document"].some(key => query.get(key));
+// These filters need all authorized rows, including archived records.
+// Subscopes and measurements are already applied by the database.
+export function requestedRegisterPage(query: RegisterQuery) {
+  if (["q", "kind", "field", "due", "state", "view", "asset", "document"].some(key => query.get(key))) return null;
+  const page = Number(query.get("p"));
+  return Number.isFinite(page) ? Math.max(1, Math.min(Math.floor(page), 2_147_483_647)) : 1;
+}
+
+export function workspaceRequest(section: string, lab: string, query: RegisterQuery) {
+  const view = query.get("view");
+  const sourceView = section === "documents" && view === "sources";
+  const folderView = section === "documents" && view === "folders";
+  const maintenanceView = section === "equipment" && view === "maintenance";
+  const scopeLists = section === "documents" && !sourceView && !folderView ||
+    section === "equipment" && view !== "insitu" && !maintenanceView;
+  const selectedAsset = section === "equipment" ? query.get("asset") || "" : "";
+  const selectedDocument = section === "documents" ? query.get("document") || "" : "";
+  const showRecord = Boolean(selectedAsset || selectedDocument ||
+    section === "quality" && query.get("work") ||
+    section === "equipment" && (query.get("work") || query.get("plan") || query.get("record")) ||
+    section === "personnel" && query.get("person") ||
+    section === "capabilities" && (query.get("record") || query.get("cmc")));
+
+  const catalog = workspaceCatalog(section, query);
+  const request = new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(query) : {}) });
+  if (catalog) request.set("catalog", catalog);
+  if (scopeLists && !showRecord) {
+    request.set("includeRelatedFields", "1");
+    const page = requestedRegisterPage(query);
+    if (page === 1) request.set("firstPage", "1");
+    else if (page) request.set("registerPage", String(page));
+  }
+  return { url: "/api/sistu?" + request, sourceView, folderView, maintenanceView, scopeLists, selectedAsset, selectedDocument, showRecord };
+}
+
+export function registerRows<T>(rows: T[], page: ReturnType<typeof registerPagination>, serverTotal?: number) {
+  return serverTotal === undefined ? rows.slice(page.offset, page.end) : rows;
 }

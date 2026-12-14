@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -71,7 +70,7 @@ AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) ORDER BY l.nama`,
 		return err
 	}
 	if len(user.Laboratories) == 0 {
-		return errors.New("no current laboratory membership")
+		return errNoLabGrant
 	}
 	return nil
 }
@@ -233,7 +232,7 @@ func (api *spartaAPI) currentUser(ctx context.Context, r *http.Request) (signedI
 	var user signedInUser
 	cookie, err := r.Cookie(api.cookieName)
 	if err != nil || len(cookie.Value) != 43 {
-		return user, errors.New("missing session")
+		return user, errMissingSession
 	}
 	digest := sha256.Sum256([]byte(cookie.Value))
 	err = api.db.QueryRow(ctx, `
@@ -268,7 +267,7 @@ func (api *spartaAPI) me(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	user, err := api.currentUser(r.Context(), r)
 	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
+		writeSessionError(w, err)
 		return
 	}
 	writeJSON(w, 200, struct {

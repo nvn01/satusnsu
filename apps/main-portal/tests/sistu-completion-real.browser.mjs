@@ -63,14 +63,16 @@ try {
           } else requestAnimationFrame(observe);
         }
         requestAnimationFrame(observe);
+        document.addEventListener("click", () => performance.mark("schedule-activated"), { once: true, capture: true });
       });
       const response = await view.goto(origin + "/labs/snsu-massa", { waitUntil: "domcontentloaded" });
       assert.match(response.headers()["cache-control"], /no-store/);
       await view.waitForFunction(() => performance.getEntriesByName("schedule-visible").length);
-      await view.getByRole("button", { name: "Lihat data jadwal", exact: true }).click();
+      await view.getByRole("button", { name: "Lihat data jadwal", exact: true }).click({ timeout: 10000 });
       await view.getByRole("heading", { name: "Data jadwal per lingkup", exact: true }).waitFor();
       evidence.scheduleLoads.push(await view.evaluate(() => ({
         visibleMs: Math.round(performance.getEntriesByName("schedule-visible")[0].startTime),
+        activatedMs: Math.round(performance.getEntriesByName("schedule-activated")[0].startTime),
         openedMs: Math.round(performance.now()),
         browserReads: performance.getEntriesByType("resource").filter(e => new URL(e.name).pathname.startsWith("/api/sistu/")).length,
       })));

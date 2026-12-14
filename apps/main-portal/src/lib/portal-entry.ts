@@ -37,7 +37,7 @@ export function entryReads(path: string, account: Account): string[] {
     ];
     return [
       "/api/sistu/workspaces",
-      "/api/sistu/recalibration/overview?" + new URLSearchParams({ lab }),
+      ...(route.laboratory.code === "SNSU-MASSA" ? ["/api/sistu/recalibration/overview?" + new URLSearchParams({ lab, projection: "preview" })] : []),
       "/api/sistu/workbench?" + new URLSearchParams({ lab }),
       "/api/sistu/works?" + new URLSearchParams({ lab, kind: "QUALITY", q: inventoryReviewQuery }),
     ];

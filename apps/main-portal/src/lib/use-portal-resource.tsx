@@ -7,9 +7,12 @@ import type { EntryData } from "./portal-entry";
 const EntryContext = createContext<EntryData | undefined>(undefined);
 
 export function EntryProvider({ data, children }: { data?: EntryData; children: ReactNode }) {
+  // Links and text work as soon as the document paints. Native controls should
+  // only advertise themselves as enabled once React can handle their events.
+  const hydrating = useSyncExternalStore(subscribe, client, server);
   return <EntryContext.Provider value={data}>
     {data?.publication && <meta name="satusnsu-publication" content={data.publication} />}
-    {children}
+    <fieldset className="portal-controls" disabled={hydrating} role="presentation">{children}</fieldset>
   </EntryContext.Provider>;
 }
 

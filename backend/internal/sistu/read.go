@@ -20,7 +20,7 @@ const versionJSON = `jsonb_build_object('id',v.id,'sequence',v.urutan,'label',CO
 // All projections start inside the authorized lab set. Detail and linked-record
 // reads add predicates before ordering or building JSON for unrelated records.
 const assetSelect = `SELECT jsonb_build_object('id',a.id,'laboratoryId',a.laboratorium_id,'labName',l.nama,'assetCode',a.kode_alat,'name',a.nama,'manufacturer',COALESCE(a.pabrikan,''),'model',COALESCE(a.model,''),'serial',COALESCE(a.nomor_seri,''),'category',COALESCE(a.kategori,''),'range',COALESCE(a.rentang_pengukuran,''),'unit',COALESCE(a.satuan,''),'location',COALESCE(a.lokasi,''),'condition',COALESCE(a.status::text,''),'state',a.status_rekaman,'revision',a.revisi,'fields',a.lingkup_penggunaan,'source',COALESCE(a.referensi_sumber,''),'sourceScheduleText',COALESCE(a.metadata->>'jadwalSumber',''),'notes',COALESCE(a.catatan,''),'updatedAt',a.diperbarui_pada,'schedules',COALESCE((SELECT jsonb_agg(` + calibrationJSON + ` ORDER BY COALESCE(c.fungsi_pengukuran,'')) FROM (SELECT DISTINCT ON (COALESCE(fungsi_pengukuran,'')) * FROM kalibrasi_alat WHERE alat_laboratorium_id=a.id ORDER BY COALESCE(fungsi_pengukuran,''),dibuat_pada DESC,id DESC) c),'[]'::jsonb),'latest',(SELECT ` + calibrationJSON + ` FROM kalibrasi_alat c WHERE c.alat_laboratorium_id=a.id ORDER BY c.dibuat_pada DESC,c.id DESC LIMIT 1)) FROM alat_laboratorium a JOIN laboratorium l ON l.id=a.laboratorium_id WHERE a.laboratorium_id=ANY($1::uuid[])`
-const assetOrder = ` ORDER BY a.nama,a.kode_alat`
+const assetOrder = ` ORDER BY a.nama,a.kode_alat,a.id`
 const assetsQuery = assetSelect + assetOrder
 const scopedAssets = assetSelect + ` AND ($2::uuid[] IS NULL OR a.id=ANY($2))` + assetOrder
 const assetByID = assetSelect + ` AND a.id=$2::uuid`
@@ -116,6 +116,15 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	resolver, err := api.selectedSubscope(r, ids)
 	if err != nil {
 		respondError(w, err)
+		return
+	}
+	if r.URL.Query().Get("firstPage") == "1" {
+		page, err := firstRegisterPage(r.Context(), api.db, catalog, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
+		if err != nil {
+			respondError(w, err)
+			return
+		}
+		respond(w, 200, page)
 		return
 	}
 	if catalog == "document-options" {

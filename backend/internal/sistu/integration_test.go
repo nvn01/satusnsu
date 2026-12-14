@@ -327,6 +327,29 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			code(t, call(mux, foreign, "GET", url, nil), 403)
 		}
 	})
+	t.Run("first register page preserves scoped totals and both field lists", func(t *testing.T) {
+		for _, catalog := range []string{"assets", "documents"} {
+			url := "/api/sistu?lab=" + mass + "&firstPage=1&catalog=" + catalog
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+			code(t, call(mux, director, "GET", url, nil), 403)
+			for _, scope := range []string{"", "massa", "tekanan"} {
+				response := call(mux, pic, "GET", url+"&subscope="+scope, nil)
+				code(t, response, 200)
+				var page registerPage
+				if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+					t.Fatal(err)
+				}
+				want := catalog == "assets" && scope != "tekanan" || catalog == "documents" && scope != "massa"
+				if (page.Total > 0) != want || len(page.Assets)+len(page.Documents) != min(page.Total, 20) ||
+					page.Assets == nil || page.Documents == nil ||
+					slices.Contains(page.RelatedFields, "Massa") != (scope != "tekanan") ||
+					slices.Contains(page.RelatedFields, "Tekanan") != (scope != "massa") {
+					t.Fatalf("unexpected %s page for %q, total %d, fields %v", catalog, scope, page.Total, page.RelatedFields)
+				}
+			}
+		}
+		code(t, call(mux, pic, "GET", "/api/sistu?lab="+mass+"&firstPage=1&catalog=access", nil), 400)
+	})
 	t.Run("document choices preserve scope without file metadata", func(t *testing.T) {
 		url := "/api/sistu?catalog=document-options&lab=" + mass
 		code(t, call(mux, foreign, "GET", url, nil), 403)

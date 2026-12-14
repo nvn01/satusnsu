@@ -12,6 +12,14 @@ export type Account = {
   roles?: { role: string; profile: PortalProfile; label: string }[];
   profile: PortalProfile; sessionExpiresAt: string; laboratories?: RouteLab[];
 };
+// A successful recheck may belong to another account or role in this browser.
+// Never resume an earlier workspace with a different authorization scope.
+export function samePortalAccess(before: Account, after: Account) {
+  const labs = (account: Account) => (account.laboratories ?? []).map(lab => lab.id).sort();
+  return before.username === after.username && before.profile === after.profile && before.role === after.role &&
+    JSON.stringify(labs(before)) === JSON.stringify(labs(after));
+}
+
 export type PortalSession = { user: Account; serverTime: number };
 export type EntryData = { values: Record<string, unknown>; publication?: string; receivedAt: string };
 

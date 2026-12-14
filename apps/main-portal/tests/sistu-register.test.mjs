@@ -26,17 +26,21 @@ test("source file registers keep their fifty-row page size", () => {
   assert.equal(registerPagination(1, 10, 0).pageSize, 1);
 });
 
-test("only unfiltered registers request a bounded page, preserving lab and measurement scope", () => {
+test("registers request a bounded page, preserving lab and measurement scope", () => {
   for (const query of ["", "p=1", "lab=abc&subscope=massa&measurement=x", "p=invalid"]) {
     assert.equal(requestedRegisterPage(new URLSearchParams(query)), 1);
   }
-  for (const query of ["q=piston", "state=ARCHIVED", "due=year", "kind=MANUAL", "field=Massa", "view=folders", "asset=x", "document=y"]) {
+  for (const query of ["view=folders", "asset=x", "document=y"]) {
     assert.equal(requestedRegisterPage(new URLSearchParams(query + "&p=2")), null, query);
   }
   for (const [section, catalog] of [["equipment", "assets"], ["documents", "documents"]]) {
     const url = q => workspaceRequest(section, "lab1", new URLSearchParams(q)).url;
     assert.equal(url("subscope=massa&measurement=x&p=2"), "/api/sistu?lab=lab1&subscope=massa&measurement=x&catalog=" + catalog + "&includeRelatedFields=1&registerPage=2");
-    assert.equal(url("p=3&q=something"), "/api/sistu?lab=lab1&catalog=" + catalog + "&includeRelatedFields=1");
+    assert.equal(url("p=3&q=something"), "/api/sistu?lab=lab1&catalog=" + catalog + "&includeRelatedFields=1&q=something&registerPage=3");
+    for (const filter of ["q=piston", "state=ARCHIVED", "due=year", "kind=MANUAL", "field=Massa"]) {
+      assert.ok(url(filter).endsWith("&" + filter + "&registerPage=1"));
+      assert.ok(!url(filter).includes("firstPage"));
+    }
   }
 });
 

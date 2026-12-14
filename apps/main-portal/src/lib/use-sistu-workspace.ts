@@ -36,8 +36,13 @@ export function useSistuWorkspace(section: string, lab: string, params: Query, r
 
   const filter = registerFilter(params);
   const listing = scopeLists && !showRecord;
-  const assets = listing && section === "equipment" ? filterAssets(data?.assets ?? [], filter) : [];
-  const documents = listing && section === "documents" ? filterDocuments(data?.documents ?? [], filter) : [];
+  const paged = data?.registerTotal !== undefined;
+  const assets = listing && section === "equipment" && data
+    ? paged ? data.assets : filterAssets(data.assets, filter)
+    : [];
+  const documents = listing && section === "documents" && data
+    ? paged ? data.documents : filterDocuments(data.documents, filter)
+    : [];
   const total = data?.registerTotal ?? (section === "equipment" ? assets.length : documents.length);
   const range = registerPagination(data?.registerPage ?? (params.get("p") || "1"), total);
   const fields = !listing || !data ? [] : [...new Set([

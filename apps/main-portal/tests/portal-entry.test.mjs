@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { executiveQuery, REPORTING_YEAR } from "../src/lib/reporting-defaults.ts";
 import { accountFor, massaLab } from "./fixtures/portal-routing.mjs";
-import { entryReads, isEntryPath } from "../src/lib/portal-entry.ts";
+import { entryReads, isEntryPath, samePortalAccess } from "../src/lib/portal-entry.ts";
 import { readEntryData, readSession } from "../src/lib/portal-server.ts";
 
 test("only exact home routes in the current context prepare reads", () => {
@@ -97,4 +97,12 @@ test("server entry and interactive filters use the same published year and URL k
   assert.deepEqual(entryReads("/up", accountFor("up")), ["/api/manual-up/access", "/api/manual-up/records?page=1&year=" + REPORTING_YEAR]);
   assert.equal(executiveQuery("mrb", "0"), "directorate=mrb&years=0");
   assert.equal(executiveQuery("tk", "2024"), "directorate=tk&year=2024");
+});
+
+test("returning to an open browser only resumes the same account and access scope", () => {
+  const user = accountFor("lab");
+  assert.equal(samePortalAccess(user, { ...user, laboratories: [...user.laboratories].reverse() }), true);
+  for (const change of [{ username: "someone-else" }, { profile: "tk" }, { role: "lab_head" }, { laboratories: [] }]) {
+    assert.equal(samePortalAccess(user, { ...user, ...change }), false);
+  }
 });

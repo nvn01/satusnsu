@@ -2,7 +2,7 @@
 
 import { Activity, createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { sessionUnavailable, supportedProfile, type Account, type PortalSession } from "../lib/portal-entry";
+import { samePortalAccess, sessionUnavailable, supportedProfile, type Account, type PortalSession } from "../lib/portal-entry";
 
 const AccountContext = createContext<{ user: Account | null; error: string }>({ user: null, error: "" });
 export const usePortalAccount = () => useContext(AccountContext);
@@ -22,6 +22,7 @@ export default function PortalAccount({ children, session }: { children: ReactNo
     const controller = new AbortController();
     let timer: number | undefined;
     let checking = false;
+    let active = session?.user;
     async function checkSession() {
       if (checking || controller.signal.aborted) return;
       checking = true;
@@ -32,6 +33,11 @@ export default function PortalAccount({ children, session }: { children: ReactNo
         const account = await response.json();
         if (controller.signal.aborted) return;
         if (!supportedProfile(account.profile)) throw new Error("Role portal belum tersedia untuk akun ini.");
+        if (active && !samePortalAccess(active, account)) {
+          window.location.reload();
+          return;
+        }
+        active = account;
         setUser(account);
         setError("");
         schedule(account, Date.parse(response.headers.get("date") ?? "") || Date.now());

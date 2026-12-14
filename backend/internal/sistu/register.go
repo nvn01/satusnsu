@@ -1,15 +1,15 @@
 package sistu
 
 import (
-	"context"
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"strconv"
 )
 
-// Each register page has up to 20 active rows. Resolve the rows, the total
+// Default pages contain up to 20 active rows. Resolve the rows, the total
 // and every field choice from the same snapshot, including fields on archived
-// rows. Search and non-default filters still use the complete scoped catalog.
+// rows. Search uses the export filters across the complete authorized catalog.
 const registerFields = `ARRAY(
 	SELECT DISTINCT unnest(lingkup_penggunaan) FROM alat_laboratorium
 	WHERE laboratorium_id=ANY($1::uuid[]) AND ($2::uuid[] IS NULL OR id=ANY($2))
@@ -64,20 +64,30 @@ type registerPage struct {
 	Total         int        `json:"registerTotal"`
 }
 
-func loadRegisterPage(ctx context.Context, db querier, catalog string, requested int, labs []Lab, ids, assets, documents []string) (registerPage, error) {
+func loadRegisterPage(r *http.Request, db querier, catalog string, requested int, labs []Lab, ids, assets, documents []string) (registerPage, error) {
 	page := registerPage{Laboratories: labs, Assets: []Asset{}, Documents: []Document{}}
 	var raw []byte
 	var target any
-	var query string
+	var query, candidates string
 	switch catalog {
 	case "assets":
-		query, target = pageAssets, &page.Assets
+		query, candidates, target = pageAssets, searchAssets, &page.Assets
 	case "documents":
-		query, target = pageDocuments, &page.Documents
+		query, candidates, target = pageDocuments, searchDocuments, &page.Documents
 	default:
 		return page, fail(400, "Pilihan katalog tidak valid")
 	}
-	err := db.QueryRow(ctx, query, ids, assets, documents, requested).Scan(&raw, &page.Total, &page.RelatedFields, &page.Page)
+	if hasRegisterFilters(r.URL.Query()) {
+		err := db.QueryRow(r.Context(), candidates, ids, assets, documents).Scan(&raw, &page.RelatedFields)
+		if err != nil {
+			return page, err
+		}
+		if err := json.Unmarshal(raw, target); err != nil {
+			return page, err
+		}
+		return page.filtered(r, catalog, requested)
+	}
+	err := db.QueryRow(r.Context(), query, ids, assets, documents, requested).Scan(&raw, &page.Total, &page.RelatedFields, &page.Page)
 	if err != nil {
 		return page, err
 	}

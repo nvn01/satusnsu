@@ -33,10 +33,12 @@ export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "
   }
 }
 
-// These filters need all authorized rows, including archived records.
-// Subscopes and measurements are already applied by the database.
+// Only the two registers support paging. Folders and editors consume
+// complete catalogs. The API applies filters before selecting a page.
+const registerFilters = ["q", "kind", "field", "due", "state"] as const;
+
 export function requestedRegisterPage(query: RegisterQuery) {
-  if (["q", "kind", "field", "due", "state", "view", "asset", "document"].some(key => query.get(key))) return null;
+  if (["view", "asset", "document"].some(key => query.get(key))) return null;
   const page = Number(query.get("p"));
   return Number.isFinite(page) ? Math.max(1, Math.min(Math.floor(page), 2_147_483_647)) : 1;
 }
@@ -62,8 +64,18 @@ export function workspaceRequest(section: string, lab: string, query: RegisterQu
   if (scopeLists && !showRecord) {
     request.set("includeRelatedFields", "1");
     const page = requestedRegisterPage(query);
-    if (page === 1) request.set("firstPage", "1");
-    else if (page) request.set("registerPage", String(page));
+    if (page) {
+      let filtered = false;
+      for (const key of registerFilters) {
+        const value = query.get(key);
+        if (value) {
+          request.set(key, value);
+          filtered = true;
+        }
+      }
+      // Older servers ignore registerPage and return the full scoped list.
+      request.set(page === 1 && !filtered ? "firstPage" : "registerPage", String(page));
+    }
   }
   return { url: "/api/sistu?" + request, sourceView, folderView, maintenanceView, scopeLists, selectedAsset, selectedDocument, showRecord };
 }

@@ -2,7 +2,7 @@
 
 import Link from "./PortalRouting";
 import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
-import { useState } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import { Download } from "lucide-react";
 import { documentVersionLabel } from "../lib/document-presentation";
 import {
@@ -37,8 +37,19 @@ export function EquipmentDetail({ detail, assetLinksEnabled, initialTab, back, d
   const a = detail.item;
   const relatedPlans = [...new Map((detail.relatedPlans || []).map(plan => [plan.id, plan])).values()];
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
-  const tab = ["identity", "calibration", "documents", "label"].includes(initialTab) ? initialTab : "identity";
-  function setTab(value: string) { const next = new URLSearchParams(params); if (value === "identity") next.delete("tab"); else next.set("tab", value); router.replace(pathname + "?" + next, { scroll: false }); }
+  const current = ["identity", "calibration", "documents", "label"].includes(initialTab) ? initialTab : "identity";
+  const [tab, selectTab] = useOptimistic(current);
+  function setTab(value: string) {
+    const next = new URLSearchParams(params);
+    if (value === "identity") next.delete("tab");
+    else next.set("tab", value);
+    // The record already contains all four panels. Keep the routed URL and
+    // authorization check, while displaying the selected panel immediately.
+    startTransition(() => {
+      selectTab(value);
+      router.replace(pathname + "?" + next, { scroll: false });
+    });
+  }
   const assetTabs = [["identity", "Identitas"], ["calibration", "Kalibrasi"], ["documents", "Dokumen"], ["label", "Label"]];
   function moveTab(key: string, current: number) { const next = key === "Home" ? 0 : key === "End" ? assetTabs.length - 1 : key === "ArrowRight" ? (current + 1) % assetTabs.length : key === "ArrowLeft" ? (current + assetTabs.length - 1) % assetTabs.length : -1; if (next < 0) return false; setTab(assetTabs[next][0]); document.getElementById("asset-tab-" + assetTabs[next][0])?.focus(); return true; }
   function printLabel() { document.body.classList.add("sistu-print-label"); window.print(); document.body.classList.remove("sistu-print-label"); }

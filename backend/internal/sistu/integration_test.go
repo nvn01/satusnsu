@@ -349,6 +349,16 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			}
 		}
 		code(t, call(mux, pic, "GET", "/api/sistu?lab="+mass+"&firstPage=1&catalog=access", nil), 400)
+		search := "/api/sistu?lab=" + mass + "&registerPage=1&catalog=assets&q=P02"
+		code(t, call(mux, foreign, "GET", search, nil), 403)
+		for _, scope := range []string{"massa", "tekanan"} {
+			response := call(mux, pic, "GET", search+"&subscope="+scope, nil)
+			code(t, response, 200)
+			var result registerPage
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || (result.Total > 0) != (scope == "massa") {
+				t.Fatal("asset search crossed a subscope", scope, err)
+			}
+		}
 		for _, catalog := range []string{"assets", "documents"} {
 			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog + "&registerPage=2"
 			code(t, call(mux, foreign, "GET", url, nil), 403)
@@ -379,8 +389,9 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got []string
+		request := httptest.NewRequest("GET", "/api/sistu", nil).WithContext(ctx)
 		for i, requested := range []int{1, 2, 999} {
-			page, err := loadRegisterPage(ctx, tx, "documents", requested, nil, []string{mass}, []string{}, ids)
+			page, err := loadRegisterPage(request, tx, "documents", requested, nil, []string{mass}, []string{}, ids)
 			if err != nil || page.Total != 41 || page.Page != i+1 || len(page.Documents) != min(20, 41-i*20) {
 				t.Fatal("wrong page", requested, page.Page, page.Total, len(page.Documents), err)
 			}
@@ -390,6 +401,16 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 		}
 		if !slices.Equal(got, ids) {
 			t.Fatal("paging lost, repeated or reordered records")
+		}
+		request.URL.RawQuery = "q=REPEATED&kind=REFERENCE"
+		page, err := loadRegisterPage(request, tx, "documents", 3, nil, []string{mass}, []string{}, ids)
+		if err != nil || page.Total != 41 || len(page.Documents) != 1 || page.Documents[0].ID != ids[40] {
+			t.Fatal("filtered search did not return the final document", err)
+		}
+		request.URL.RawQuery = "q=REPEATED&kind=RECORD"
+		page, err = loadRegisterPage(request, tx, "documents", 3, nil, []string{mass}, []string{}, ids)
+		if err != nil || page.Total != 0 || page.Page != 1 || len(page.Documents) != 0 || !slices.Contains(page.RelatedFields, "Tekanan") {
+			t.Fatal("empty search lost the available filters", err)
 		}
 	})
 	t.Run("document choices preserve scope without file metadata", func(t *testing.T) {

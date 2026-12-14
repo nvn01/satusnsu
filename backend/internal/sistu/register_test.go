@@ -1,7 +1,9 @@
 package sistu
 
 import (
+	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"testing"
 )
 
@@ -16,6 +18,25 @@ func TestRequestedRegisterPage(t *testing.T) {
 		q, _ := url.ParseQuery(raw)
 		if _, err := requestedRegisterPage(q); err == nil {
 			t.Errorf("accepted %s", raw)
+		}
+	}
+}
+
+func TestRegisterSearchPrioritizesExactSerialBeforePaging(t *testing.T) {
+	p := registerPage{}
+	for i := 0; i < 23; i++ {
+		p.Assets = append(p.Assets, Asset{ID: strconv.Itoa(i), Serial: "12-" + strconv.Itoa(i)})
+	}
+	p.Assets = append(p.Assets, Asset{ID: "exact", Serial: "12"}, Asset{Serial: "12", State: "ARCHIVED"})
+	for _, q := range []string{"12", "sn12", "SN+12"} {
+		req := httptest.NewRequest("GET", "/api/sistu?q="+q, nil)
+		first, err := p.filtered(req, "assets", 1)
+		if err != nil || first.Total != 24 || len(first.Assets) != 20 || first.Assets[0].ID != "exact" || first.Assets[1].ID != "0" {
+			t.Fatal("missing serial priority", q, err)
+		}
+		last, err := p.filtered(req, "assets", 2)
+		if err != nil || len(last.Assets) != 4 || last.Assets[0].ID != "19" || last.Assets[3].ID != "22" {
+			t.Fatal("wrong page boundary", q, err)
 		}
 	}
 }

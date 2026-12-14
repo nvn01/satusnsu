@@ -31,10 +31,12 @@ const mock = createServer((request, response) => {
   if (path === "/api/auth/me") return send({ username: "ci-register", displayName: "Fixture PIC daftar", profile: "lab", role: "laboratory_manager", laboratories: [massaLab], sessionExpiresAt: "2099-12-31T00:00:00Z" });
   if (path === "/api/sistu") {
     const page = Number(url.searchParams.get("firstPage") || url.searchParams.get("registerPage"));
-    registerReads.push(page);
+    const q = url.searchParams.get("q") || "";
+    const filtered = assets.filter(a => a.name.includes(q));
+    registerReads.push({ page, q });
     if (page) return send({
-      laboratories: [massaLab], assets: assets.slice((page - 1) * 20, page * 20),
-      documents: [], registerTotal: assets.length, registerPage: page,
+      laboratories: [massaLab], assets: filtered.slice((page - 1) * 20, page * 20),
+      documents: [], registerTotal: filtered.length, registerPage: page,
     });
     return send({ laboratories: [massaLab], assets, documents: [] });
   }
@@ -101,7 +103,7 @@ try {
     await register.getByText("Alat fixture 21", { exact: true }).waitFor();
     await page.waitForFunction(() => { const active = document.activeElement, rect = active?.getBoundingClientRect(); return active?.tagName === "H1" && active.textContent === "Inventaris alat" && rect.width > 0 && rect.height > 0 && rect.top >= 64 && rect.bottom < innerHeight; });
     assert.equal(await register.getByText("21–40 dari 41", { exact: true }).count(), 2);
-    assert.equal(registerReads.at(-1), 2, "Page two must not download the full list");
+    assert.equal(registerReads.at(-1).page, 2, "Page two must not download the full list");
     assert.equal(await register.locator("tbody tr").count(), 20);
     await page.screenshot({ path: evidence + "/register-page2-" + width + ".png", animations: "disabled" });
     await page.reload(); await register.getByText("Alat fixture 21", { exact: true }).waitFor();
@@ -109,13 +111,13 @@ try {
 
     await register.getByRole("button", { name: "Ke halaman berikutnya", exact: true }).click();
     await register.getByText("41–41 dari 41", { exact: true }).first().waitFor();
-    assert.equal(registerReads.at(-1), 3);
+    assert.equal(registerReads.at(-1).page, 3);
     assert.equal(await register.locator("tbody tr").count(), 1);
-    const search = register.getByRole("searchbox").first();
-    await search.fill("Alat fixture 02");
-    await search.press("Enter");
+    const registerSearch = register.getByRole("searchbox").first();
+    await registerSearch.fill("Alat fixture 02");
+    await registerSearch.press("Enter");
     await register.getByText("Alat fixture 02", { exact: true }).waitFor();
-    assert.equal(registerReads.at(-1), 0, "Searching must include earlier pages");
+    assert.deepEqual(registerReads.at(-1), { page: 1, q: "Alat fixture 02" }, "Search covers earlier pages without downloading the entire list");
     assert.equal(await register.locator("tbody tr").count(), 1);
 
     await page.goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: massaLab.id, recap: "mappings" }));

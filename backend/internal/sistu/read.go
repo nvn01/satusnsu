@@ -124,7 +124,7 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if requested > 0 {
-		page, err := loadRegisterPage(r.Context(), api.db, catalog, requested, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
+		page, err := loadRegisterPage(r, api.db, catalog, requested, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
 		if err != nil {
 			respondError(w, err)
 			return

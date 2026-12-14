@@ -1,6 +1,8 @@
 package portal
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
@@ -74,5 +76,23 @@ func TestSharedSpartaMonthFiltersRemainEditableAndAcceptZeroBars(t *testing.T) {
 		if len(d.Facets[len(d.Facets)-2].Options) != 12 {
 			t.Fatal("filtering removed alternate or empty months")
 		}
+	}
+}
+
+func TestMrbOverviewMatchesEvidenceIncludingBiologyAndMissingCells(t *testing.T) {
+	book := mrbBook{"Sertifikat": {9: {ID: "bio", Cells: map[string]any{"I": 39.0}}}}
+	detail, summary := buildMrbPerformance(book, 1), buildMrbPerformance(book, 1)
+	first := mrbObservation{Category: "2021", Series: "M", Value: mrbPointer(1)}
+	second := mrbObservation{Category: "2023", Series: "L", Value: mrbPointer(1)}
+	applyMrbNativeCertificates(&detail, []mrbObservation{first, first, second})
+	first.Value = mrbPointer(2)
+	applyMrbCertificatePlot(&summary, []mrbObservation{first, second}, 3)
+	before, err := json.Marshal(detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := json.Marshal(summary)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("grouping changed the public dashboard or its source count", err)
 	}
 }

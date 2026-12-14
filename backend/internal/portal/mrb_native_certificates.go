@@ -16,6 +16,57 @@ func mrbSourceCellLabel(o mrbObservation, column string) string {
 	return "Sel " + column + strconv.Itoa(o.Row)
 }
 
+// Both overview and evidence use the same join, date cutoff and membership.
+// Only the evidence path needs the original source cells and row identities.
+const mrbCertificateSource = `FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id
+		AND r.lembar_sumber=p.tabel_sumber
+		AND r.nomor_baris_sumber=CASE WHEN p.tabel_sumber='tb_pendaftarankalibrasi' THEN p.id_sumber::int END
+		JOIN batch_impor b ON b.id=r.batch_impor_id`
+const mrbCertificateFilter = `WHERE b.id=(SELECT admin_sparta_active_batch()) AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
+		AND NOT p.dihapus_di_sumber AND p.nomor_sertifikat_sumber IS NOT NULL
+		AND p.tanggal_pengesahan_sumber >= DATE '2021-01-01' AND p.tanggal_pengesahan_sumber < DATE '2026-01-01'
+		AND p.bidang_sumber IN ('massa','panjang','akustik','radiasipengion')`
+const mrbCertificateOrder = `CASE p.bidang_sumber WHEN 'massa' THEN 1 WHEN 'panjang' THEN 2 WHEN 'akustik' THEN 3 ELSE 4 END`
+
+var mrbCertificateSeries = map[string]string{"massa": "M", "panjang": "L", "akustik": "AV", "radiasipengion": "IR"}
+
+const mrbCertificateTotals = `SELECT p.bidang_sumber, EXTRACT(year FROM p.tanggal_pengesahan_sumber)::int, count(*)
+		` + mrbCertificateSource + `
+		` + mrbCertificateFilter + `
+		GROUP BY 1, 2 ORDER BY ` + mrbCertificateOrder + `, 2`
+
+func (api *spartaAPI) fetchMrbOverview(ctx context.Context) (mrbPerformanceData, error) {
+	book, count, err := api.fetchMrbBook(ctx)
+	if err != nil {
+		return mrbPerformanceData{}, err
+	}
+	rows, err := api.db.Query(ctx, mrbCertificateTotals)
+	if err != nil {
+		return mrbPerformanceData{}, err
+	}
+	defer rows.Close()
+	var grouped []mrbObservation
+	total := 0
+	for rows.Next() {
+		var field string
+		var year, n int
+		if err := rows.Scan(&field, &year, &n); err != nil {
+			return mrbPerformanceData{}, err
+		}
+		total += n
+		grouped = append(grouped, mrbObservation{Category: strconv.Itoa(year), Series: mrbCertificateSeries[field], Value: mrbPointer(float64(n))})
+	}
+	if err := rows.Err(); err != nil {
+		return mrbPerformanceData{}, err
+	}
+	if total == 0 {
+		return mrbPerformanceData{}, errors.New("Snapshot sertifikat SQL SPARTA belum tersedia")
+	}
+	data := buildMrbPerformance(book, count)
+	applyMrbCertificatePlot(&data, grouped, total)
+	return data, nil
+}
+
 // Prefer the native SPARTA registration snapshot for calibration certificates.
 // The supplementary biology report is retained explicitly: a UP registration
 // is not evidence that an individual certificate was issued.
@@ -27,20 +78,14 @@ func (api *spartaAPI) fetchMrbPerformance(ctx context.Context) (mrbPerformanceDa
 	data := buildMrbPerformance(book, count)
 	rows, err := api.db.Query(ctx, `SELECT r.id::text,r.nomor_baris_sumber,to_jsonb(cells),
 		p.bidang_sumber,EXTRACT(year FROM p.tanggal_pengesahan_sumber)::int,p.nomor_sertifikat_sumber
-		FROM sparta_permohonan_aktif p JOIN baris_impor r ON r.batch_impor_id=p.batch_impor_id
-		AND r.lembar_sumber=p.tabel_sumber
-		AND r.nomor_baris_sumber=CASE WHEN p.tabel_sumber='tb_pendaftarankalibrasi' THEN p.id_sumber::int END
-		JOIN batch_impor b ON b.id=r.batch_impor_id
+		`+mrbCertificateSource+`
 		CROSS JOIN LATERAL jsonb_to_record(r.data_mentah) AS cells(
 		  attr_noorder jsonb, attr_nosertifikat jsonb, attr_pengesahan jsonb, attr_tanggal_daftar jsonb,
 		  attr_tipe_lab jsonb, attr_nama jsonb, attr_nama_alat_sertifikat jsonb, attr_merk jsonb,
 		  attr_model jsonb, attr_noseri jsonb, attr_parameter jsonb, attr_status jsonb
 		)
-		WHERE b.id=(SELECT admin_sparta_active_batch()) AND b.status='APPLIED' AND p.tabel_sumber='tb_pendaftarankalibrasi'
-		AND NOT p.dihapus_di_sumber AND p.nomor_sertifikat_sumber IS NOT NULL
-		AND p.tanggal_pengesahan_sumber >= DATE '2021-01-01' AND p.tanggal_pengesahan_sumber < DATE '2026-01-01'
-		AND p.bidang_sumber IN ('massa','panjang','akustik','radiasipengion')
-		ORDER BY CASE p.bidang_sumber WHEN 'massa' THEN 1 WHEN 'panjang' THEN 2 WHEN 'akustik' THEN 3 ELSE 4 END,
+		`+mrbCertificateFilter+`
+		ORDER BY `+mrbCertificateOrder+`,
 		p.tanggal_pengesahan_sumber,p.id_sumber`)
 	if err != nil {
 		return mrbPerformanceData{}, err
@@ -59,7 +104,7 @@ func (api *spartaAPI) fetchMrbPerformance(ctx context.Context) (mrbPerformanceDa
 			return mrbPerformanceData{}, err
 		}
 		source.Sheet = "tb_pendaftarankalibrasi"
-		code := map[string]string{"massa": "M", "panjang": "L", "akustik": "AV", "radiasipengion": "IR"}[field]
+		code := mrbCertificateSeries[field]
 		observations = append(observations, mrbObservation{ID: source.ID + ":certificates", Sheet: source.Sheet, Row: source.Row,
 			Cell: "attr_nosertifikat", Category: strconv.Itoa(year), Series: code, Year: strconv.Itoa(year), Lab: mrbLab(code),
 			Value: mrbPointer(1), Unit: "sertifikat", Status: "Nomor sertifikat tercatat di SPARTA", Subject: certificate, Source: source})
@@ -75,6 +120,10 @@ func (api *spartaAPI) fetchMrbPerformance(ctx context.Context) (mrbPerformanceDa
 }
 
 func applyMrbNativeCertificates(data *mrbPerformanceData, native []mrbObservation) {
+	applyMrbCertificatePlot(data, native, len(native))
+}
+
+func applyMrbCertificatePlot(data *mrbPerformanceData, native []mrbObservation, sourceRows int) {
 	for i := range data.Charts {
 		p := &data.Charts[i]
 		if p.ID != "certificates" {
@@ -104,7 +153,7 @@ func applyMrbNativeCertificates(data *mrbPerformanceData, native []mrbObservatio
 				}
 			}
 		}
-		data.Checks["nativeCertificateRows"] = len(native)
+		data.Checks["nativeCertificateRows"] = sourceRows
 	}
 }
 

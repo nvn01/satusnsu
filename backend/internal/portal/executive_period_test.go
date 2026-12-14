@@ -10,20 +10,37 @@ func TestExecutiveSelectedYearsDeduplicateCustomersAndExcludeMiddleYears(t *test
 	items = append(items, reportCertificate{Fact: map[string]any{"tanggal_pengesahan": "2023-01-02", "kode_direktorat": "SNSU_MRB", "bidang_pengukuran": "massa", "kode_relasi_pelanggan": "E", "nama_pemilik": "SHARED OFFICE", "harga_tagihan_rupiah": 0.0}})
 	items = append(items, reportCertificate{Fact: map[string]any{"tanggal_pengesahan": "2025-01-02", "kode_direktorat": "SNSU_TK", "bidang_pengukuran": "suhu", "kode_relasi_pelanggan": "E", "nama_pemilik": "Excluded customer"}})
 	requests := []explorationRequest{{Year: 2023, Directorate: "SNSU_MRB", Kind: "kalibrasi"}, {Year: 2025, Directorate: "SNSU_TK", Kind: "kalibrasi"}, {Year: 2026, Directorate: "SNSU_TK", Kind: "kalibrasi", AnalyticalStatus: "diproses"}}
-	d, err := aggregateExecutivePeriod(items, requests, "2026,2023", "", "2026-09-23")
+	d, err := aggregateExecutivePeriod(items, executiveGroups(requests), "2026,2023", "", "2026-09-23")
 	if err != nil || d.Certificates != 4 || d.Customers != 2 || d.Requests != 2 || d.Queue != 1 || d.MissingAmount != 1 || d.Amount != 3000000 || len(d.Annual) != 2 || d.Annual[0].Year != 2023 || len(d.Comparison) != 2 {
 		t.Fatal(d, err)
 	}
 	if d.Comparison[0].Customers+d.Comparison[1].Customers == d.Customers {
 		t.Fatal("annual customers summed instead of deduplicated")
 	}
-	tk, err := aggregateExecutivePeriod(items, requests, "2023,2026", "SNSU_TK", "")
+	tk, err := aggregateExecutivePeriod(items, executiveGroups(requests), "2023,2026", "SNSU_TK", "")
 	if err != nil || tk.Certificates != 1 || tk.Requests != 1 || tk.Unmapped != 0 {
 		t.Fatal("scope widened", tk, err)
 	}
-	all, err := aggregateExecutivePeriod(items, requests, "0", "", "")
+	all, err := aggregateExecutivePeriod(items, executiveGroups(requests), "0", "", "")
 	if err != nil || all.Certificates != 5 || all.Customers != 3 || all.Requests != 3 || len(all.Years) != 3 {
 		t.Fatal(all, err)
+	}
+}
+
+func TestExecutiveCountsRespectWeightsScopeAndUnknownYears(t *testing.T) {
+	groups := []executiveRequests{
+		{2026, "SNSU_MRB", "kalibrasi", 21, 3},
+		{2026, "SNSU_TK", "kalibrasi", 10, 4},
+		{2025, "SNSU_MRB", "kalibrasi", 5, 1},
+		{0, "", "bahan_acuan", 2, 1},
+	}
+	d := summarizeExecutive(nil, groups, 2026, "SNSU_MRB", "2026-12-01")
+	if d.Requests != 21 || d.Queue != 3 || d.Kinds[0].Count != 21 || d.Directorates[0].Requests != 21 || d.Directorates[0].Queue != 3 {
+		t.Fatal("summary counted groups as requests or mixed directorates", d)
+	}
+	all, err := aggregateExecutivePeriod(nil, groups, "0", "", "2026-12-01")
+	if err != nil || all.Requests != 38 || all.Queue != 9 || len(all.Comparison) != 3 || all.Comparison[2].Requests != 2 {
+		t.Fatal("all years must preserve unknown dates and the queue", all, err)
 	}
 }
 
@@ -70,11 +87,11 @@ func TestSelectedTableMonthsShareCalendarAndPreserveFutureBlanks(t *testing.T) {
 
 func TestAllYearsRetainUndatedRegistrationsInComparison(t *testing.T) {
 	requests := []explorationRequest{{Year: 2023, Directorate: "SNSU_MRB", Kind: "kalibrasi"}, {Directorate: "SNSU_MRB", Kind: "kalibrasi", AnalyticalStatus: "diproses"}}
-	all, err := aggregateExecutivePeriod(nil, requests, "0", "SNSU_MRB", "")
+	all, err := aggregateExecutivePeriod(nil, executiveGroups(requests), "0", "SNSU_MRB", "")
 	if err != nil || all.Year != 0 || all.Requests != 2 || all.Queue != 1 || len(all.Comparison) != 2 || all.Comparison[1].Year != 0 || all.Comparison[1].Requests != 1 || all.Comparison[1].Queue != 1 {
 		t.Fatal("all-year projection lost undated registrations", all, err)
 	}
-	selected, err := aggregateExecutivePeriod(nil, requests, "2023", "SNSU_MRB", "")
+	selected, err := aggregateExecutivePeriod(nil, executiveGroups(requests), "2023", "SNSU_MRB", "")
 	if err != nil || selected.Requests != 1 || selected.Queue != 0 || len(selected.Comparison) != 1 {
 		t.Fatal("undated registrations acquired a year", selected, err)
 	}

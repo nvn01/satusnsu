@@ -14,13 +14,13 @@ type executivePeriodData struct {
 	Comparison    []executiveData `json:"comparison"`
 }
 
-func aggregateExecutivePeriod(items []reportCertificate, requests []explorationRequest, raw, scope, reference string) (executivePeriodData, error) {
+func aggregateExecutivePeriod(items []reportCertificate, requests []executiveRequests, raw, scope, reference string) (executivePeriodData, error) {
 	selection, err := reportingperiod.Parse(raw)
 	if err != nil {
 		return executivePeriodData{}, err
 	}
 	years := map[int]bool{}
-	selectedItems, selectedRequests := []reportCertificate{}, []explorationRequest{}
+	selectedItems, selectedRequests := []reportCertificate{}, []executiveRequests{}
 	for _, item := range items {
 		if scope != "" && reportCertificateDirectorate(item) != scope {
 			continue
@@ -57,20 +57,20 @@ func aggregateExecutivePeriod(items []reportCertificate, requests []explorationR
 	if len(selection) == 0 {
 		selection = append([]int{}, available...)
 	}
-	d := executivePeriodData{executiveData: aggregateExecutive(selectedItems, selectedRequests, 0, scope, reference), Years: available, SelectedYears: selection, Comparison: []executiveData{}}
+	d := executivePeriodData{executiveData: summarizeExecutive(selectedItems, selectedRequests, 0, scope, reference), Years: available, SelectedYears: selection, Comparison: []executiveData{}}
 	// This is a union of source identities, not the sum of yearly customer totals.
 	for _, year := range selection {
-		d.Comparison = append(d.Comparison, aggregateExecutive(items, requests, year, scope, reference))
+		d.Comparison = append(d.Comparison, summarizeExecutive(items, requests, year, scope, reference))
 	}
 	if raw == "0" || raw == "" {
-		undated := []explorationRequest{}
+		undated := []executiveRequests{}
 		for _, request := range selectedRequests {
 			if request.Year == 0 {
 				undated = append(undated, request)
 			}
 		}
 		if len(undated) > 0 {
-			d.Comparison = append(d.Comparison, aggregateExecutive(nil, undated, 0, scope, reference))
+			d.Comparison = append(d.Comparison, summarizeExecutive(nil, undated, 0, scope, reference))
 		}
 	}
 	if len(selection) == 1 && raw != "0" && raw != "" {

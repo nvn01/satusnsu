@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
 import { pagesForProfile, navigationForProfile, profileLabel } from "../lib/executive-pages";
 import { analysisRoutePage } from "../lib/analysis-pages";
 import type { EntryData, PortalSession } from "../lib/portal-entry";
@@ -14,11 +13,9 @@ import { PortalRoutingProvider, RouteAccessBoundary, usePathname as useFeaturePa
 export default function PortalFrame({ children, session, data }: { children: React.ReactNode; session?: PortalSession; data?: EntryData }) {
   const pathname = usePathname();
   if (pathname === "/login") return children;
-  return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}>
-    <PortalAccount session={session}>
-      <EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider>
-    </PortalAccount>
-  </Suspense>;
+  return <PortalAccount session={session}>
+    <EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider>
+  </PortalAccount>;
 }
 function AccountFrame({ children }: { children: React.ReactNode }) {
   const { user, error } = usePortalAccount();

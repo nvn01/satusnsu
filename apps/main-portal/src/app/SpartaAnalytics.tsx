@@ -4,12 +4,10 @@ import { spartaInsights } from "../lib/portal-entry";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import RecordTable from "./RecordTable";
+import { RecordTable, SpartaActivities, ValidatedActivities } from "./PortalFeatures";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import styles from "./sparta-analytics.module.css";
-import SpartaActivities from "./SpartaActivities";
-import ValidatedActivities from "./ValidatedActivities";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { coveredMonthlyValues } from "../lib/time-series";
 import MrbVisual from "./MrbVisual";

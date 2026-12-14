@@ -5,7 +5,7 @@ import { mrbPerformance } from "../lib/portal-entry";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Table2, X } from "lucide-react";
-import RecordTable from "./RecordTable";
+import { RecordTable } from "./PortalFeatures";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";

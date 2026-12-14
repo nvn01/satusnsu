@@ -26,6 +26,23 @@ test("expired API and export requests redirect once without rendering an error r
   });
 });
 
+test("the first browser drill-down stays on the server-rendered SPARTA publication", async () => {
+  await withBrowser("/dashboard/mrb", null, async apiFetch => {
+    const previous = globalThis.document;
+    try {
+      globalThis.document = { querySelector: selector => selector.includes("satusnsu-publication") ? { content: "42" } : null };
+      globalThis.fetch = async (_input, { headers }) => {
+        assert.equal(headers.get("X-Sparta-Publication"), "42");
+        return new Response("changed", { headers: { "X-Sparta-Publication": "43" } });
+      };
+      await assert.rejects(apiFetch("/api/table-view"), /Sumber data sudah diperbarui/);
+    } finally {
+      if (previous === undefined) delete globalThis.document;
+      else globalThis.document = previous;
+    }
+  });
+});
+
 test("an incorrect login stays on the login form", async () => {
   const response = new Response("Incorrect password", { status: 401 });
   await withBrowser("/login", response, async (apiFetch, redirects) => {

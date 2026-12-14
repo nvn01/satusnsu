@@ -329,12 +329,21 @@ try {
 
   for (const [profile, home, marker] of homes) await scenario("home-" + profile, async () => {
     const { page, context } = await newPage(profile);
+    const start = requests.length;
     await view(page, "/", marker);
     pathIs(page, home);
     assert.equal(await page.locator("a.brand-home").getAttribute("href"), home);
     if (profile === "lab") await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).waitFor();
     if (profile === "up") await page.getByText("Belum ada transaksi yang sesuai filter ini.", { exact: true }).waitFor();
     await capture(page, failureStep + "-1440", marker);
+    const reads = requests.slice(start).filter(r => r.method === "GET");
+    assert.equal(reads.filter(r => r.path === "/api/auth/me").length, 2, "One session check for the alias and one for the document");
+    assert.deepEqual(await page.evaluate(() => performance.getEntriesByType("resource")
+      .filter(e => new URL(e.name).pathname === "/api/auth/me").map(e => e.name)), [], "Hydration must not check the session again");
+    for (const path of ["/api/analytics/mrb-performance", "/api/certificates/history", "/api/sparta/insights", "/api/analytics/executive",
+      "/api/sistu/workspaces", "/api/sistu/recalibration/overview", "/api/feedback-followup", "/api/cooperation/records", "/api/akip/access", "/api/manual-up/access"]) {
+      assert.ok(reads.filter(r => r.path === path).length <= 1, "Duplicate initial read " + path);
+    }
     checkpoint("close browser context");
     await context.close();
   });

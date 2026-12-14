@@ -5,7 +5,7 @@ import { entryReads, isEntryPath } from "../src/lib/portal-entry.ts";
 import { readEntryData, readSession } from "../src/lib/portal-server.ts";
 
 test("only exact home routes in the current context prepare reads", () => {
-  for (const path of ["/login", "/api/auth/me", "/labs/snsu-massa/documents", "/dashboard/mrb?year=0", "/up/records", "//evil.invalid"]) {
+  for (const path of ["/login", "/api/auth/me", "/labs/snsu-massa/documents/folders", "/dashboard/mrb?year=0", "/up/records", "//evil.invalid"]) {
     assert.equal(isEntryPath(path), false);
   }
   assert.deepEqual(entryReads("/dashboard/tk", accountFor("mrb")), []);
@@ -14,6 +14,8 @@ test("only exact home routes in the current context prepare reads", () => {
   assert.deepEqual(entryReads("/akip", accountFor("admin")), []);
   const queries = entryReads("/labs/snsu-massa/equipment", accountFor("lab"));
   assert.equal(queries.length, 2);
+  assert.match(queries[0], /catalog=assets&includeRelatedFields=1&firstPage=1$/);
+  assert.match(entryReads("/labs/snsu-massa/documents", accountFor("lab"))[0], /catalog=documents&includeRelatedFields=1&firstPage=1$/);
   assert.ok(queries.every(query => new URL(query, "https://example.invalid").searchParams.get("lab") === massaLab.id));
 });
 

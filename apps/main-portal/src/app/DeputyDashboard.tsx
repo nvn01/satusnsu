@@ -11,7 +11,7 @@ import { directorDetailPath, directorPeriodLabel, directorPeriodQuery } from "..
 import { deputyMonthlySeries, deputySingleYear } from "../lib/deputy-dashboard";
 import type { ExecutiveAnnual } from "../lib/executive-period";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
-import { Diagram } from "./RecordTable";
+import { Diagram } from "./RecordDiagram";
 import InsightWidget from "./InsightWidget";
 import YearFilter from "./YearFilter";
 import styles from "./executive-dashboard.module.css";

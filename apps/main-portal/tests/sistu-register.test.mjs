@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerPagination } from "../src/lib/sistu-register.ts";
+import { isFirstRegisterPage, registerPagination } from "../src/lib/sistu-register.ts";
 
 test("register ranges cover every row once, including the partial last page", () => {
   const seen = [];
@@ -24,4 +24,13 @@ test("source file registers keep their fifty-row page size", () => {
   assert.deepEqual(registerPagination(3, 119, 50), { page: 3, pages: 3, offset: 100, start: 101, end: 119, total: 119, pageSize: 50 });
   assert.equal(registerPagination(1, NaN).total, 0);
   assert.equal(registerPagination(1, 10, 0).pageSize, 1);
+});
+
+test("only a default register can rely on the first 20 scoped rows", () => {
+  for (const query of ["", "p=1", "lab=abc&subscope=massa&measurement=x"]) {
+    assert.equal(isFirstRegisterPage(new URLSearchParams(query)), true);
+  }
+  for (const query of ["p=2", "q=piston", "state=ARCHIVED", "due=year", "kind=MANUAL", "field=Massa", "view=folders", "asset=x", "document=y"]) {
+    assert.equal(isFirstRegisterPage(new URLSearchParams(query)), false, query);
+  }
 });

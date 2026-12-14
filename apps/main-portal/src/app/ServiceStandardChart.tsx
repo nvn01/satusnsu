@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Chart } from "./RecordTable";
+import type { Chart } from "./RecordDiagram";
 import ChartLabel from "./ChartLabel";
 import { axisTicks } from "../lib/postponement-insights";
 import styles from "./service-standard-chart.module.css";

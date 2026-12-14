@@ -43,6 +43,40 @@ try {
     if (page.viewportSize().width < 768) await page.waitForFunction(() => document.querySelector("#dashboard-navigation")?.getBoundingClientRect().right <= 1);
   }
 
+  // Record both first visible schedule data and a real, successful action.
+  // Use a fresh context per sample so assets and the session check start cold.
+  evidence.scheduleLoads = [];
+  for (let i = 0; i < 3; i++) {
+    const sample = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    try {
+      await sample.addCookies(await context.cookies());
+      const view = await sample.newPage();
+      view.on("pageerror", error => evidence.consoleErrors.push(error.message));
+      const network = await sample.newCDPSession(view);
+      await network.send("Network.enable");
+      await network.send("Network.emulateNetworkConditions", { offline: false, latency: 40, downloadThroughput: 1250000, uploadThroughput: 625000 });
+      await view.addInitScript(() => {
+        function observe() {
+          const section = document.querySelector("[data-calibration-overview]");
+          if (section?.checkVisibility() && section.innerText.includes("Lihat data jadwal")) {
+            performance.mark("schedule-visible");
+          } else requestAnimationFrame(observe);
+        }
+        requestAnimationFrame(observe);
+      });
+      const response = await view.goto(origin + "/labs/snsu-massa", { waitUntil: "domcontentloaded" });
+      assert.match(response.headers()["cache-control"], /no-store/);
+      await view.waitForFunction(() => performance.getEntriesByName("schedule-visible").length);
+      await view.getByRole("button", { name: "Lihat data jadwal", exact: true }).click();
+      await view.getByRole("heading", { name: "Data jadwal per lingkup", exact: true }).waitFor();
+      evidence.scheduleLoads.push(await view.evaluate(() => ({
+        visibleMs: Math.round(performance.getEntriesByName("schedule-visible")[0].startTime),
+        openedMs: Math.round(performance.now()),
+        browserReads: performance.getEntriesByType("resource").filter(e => new URL(e.name).pathname.startsWith("/api/sistu/")).length,
+      })));
+    } finally { await sample.close(); }
+  }
+  console.log("Cold lab schedule loads", JSON.stringify(evidence.scheduleLoads));
   await goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: fixture.laboratoryId }));
   await page.waitForURL(url => url.pathname === "/labs/snsu-massa" && !url.searchParams.has("lab"));
   await page.locator("[data-calibration-overview]").getByRole("heading", { name: "Jadwal alat per lingkup", exact: true }).waitFor();

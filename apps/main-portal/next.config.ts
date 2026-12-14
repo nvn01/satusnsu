@@ -10,7 +10,9 @@ const nextConfig: NextConfig = {
   // Ordinary API handlers retain their own 15-second response deadline.
   // Sistu source files and AKIP accept 16 MiB files with multipart headers;
   // ordinary evidence retains its 8 MiB JSON limit. Handlers enforce limits.
-  experimental: { proxyTimeout: 95_000, proxyClientMaxBodySize: "18mb" },
+  // Send route styles with the first document so a cold page can paint before
+  // the separate stylesheet round trip, even on a throttled connection.
+  experimental: { inlineCss: true, proxyTimeout: 95_000, proxyClientMaxBodySize: "18mb" },
   async redirects() {
     // Compatibility for old bookmarks, served by the same portal container.
     return [

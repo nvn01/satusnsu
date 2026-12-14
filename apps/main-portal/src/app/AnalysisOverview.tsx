@@ -21,7 +21,7 @@ import BacklogMassaInsight from "./BacklogMassaInsight";
 import OperationsSourceNote from "./OperationsSourceNote";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
-import { Diagram, type Chart } from "./RecordTable";
+import { Diagram, type Chart } from "./RecordDiagram";
 import MrbVisual from "./MrbVisual";
 import type { RecordRow } from "./RecordDrawer";
 import { surveyFeedbackPreview } from "../lib/survey-feedback-preview";

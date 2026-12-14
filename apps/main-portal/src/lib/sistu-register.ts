@@ -28,3 +28,10 @@ export function workspaceCatalog(section: string, query: Pick<URLSearchParams, "
     default: return "";
   }
 }
+
+// The compact projection is valid only for the first unfiltered register.
+// Full catalogs remain available to local search, folders and record editors.
+export function isFirstRegisterPage(query: Pick<URLSearchParams, "get">) {
+  return (!query.get("p") || query.get("p") === "1") &&
+    !["q", "kind", "field", "due", "state", "view", "asset", "document"].some(key => query.get(key));
+}

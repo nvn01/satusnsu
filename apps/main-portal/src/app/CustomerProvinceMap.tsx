@@ -6,7 +6,7 @@ import { useRouter } from "./PortalRouting";
 import { Table2 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import DashboardSection from "./DashboardSection";
-import { Diagram, type Chart } from "./RecordTable";
+import { Diagram, type Chart } from "./RecordDiagram";
 import { startPortalNavigation } from "./NavigationFeedback";
 import styles from "./analysis-detail.module.css";
 import mapStyles from "./customer-province-map.module.css";

@@ -14,7 +14,7 @@ import { scheduleCost, schedulePeriod } from "../lib/recalibration-calendar";
 import SistuEditor, { type SistuForm } from "./SistuEditor";
 import type { DocumentChoice } from "../lib/sistu-documents";
 import dynamic from "next/dynamic";
-import Loading from "./loading";
+import PageSkeleton from "./PageSkeleton";
 import styles from "./sistu.module.css";
 import { equipmentDestinations } from "../lib/portal-routes";
 import SistuInfo from "./SistuInfo";
@@ -24,16 +24,16 @@ import { changeSubscopeFilter, scopeParameters, sistuScopeHref } from "../lib/si
 import { SubscopeContext } from "./SistuSubscopes";
 import { WorkspaceHeading, WorkspaceRegister } from "./WorkspaceLayout";
 import { SistuActiveFilters, SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
-import { registerPagination, workspaceCatalog } from "../lib/sistu-register";
+import { isFirstRegisterPage, registerPagination, workspaceCatalog } from "../lib/sistu-register";
 import { SistuPager, useSistuRegisterFocus } from "./SistuRegisterNavigation";
 
-const SistuMaintenance = dynamic(() => import("./SistuMaintenance"), { loading: Loading });
-const SistuDocumentFolders = dynamic(() => import("./SistuDocumentFolders"), { loading: Loading });
-const SistuDocumentSources = dynamic(() => import("./SistuDocumentSources"), { loading: Loading });
-const SistuPersonnel = dynamic(() => import("./SistuPersonnel"), { loading: Loading });
-const SistuEnvironment = dynamic(() => import("./SistuEnvironment"), { loading: Loading });
-const SistuCapabilities = dynamic(() => import("./SistuCapabilities"), { loading: Loading });
-const SistuWorks = dynamic(() => import("./SistuWorks"), { loading: Loading });
+const SistuMaintenance = dynamic(() => import("./SistuMaintenance"), { loading: PageSkeleton });
+const SistuDocumentFolders = dynamic(() => import("./SistuDocumentFolders"), { loading: PageSkeleton });
+const SistuDocumentSources = dynamic(() => import("./SistuDocumentSources"), { loading: PageSkeleton });
+const SistuPersonnel = dynamic(() => import("./SistuPersonnel"), { loading: PageSkeleton });
+const SistuEnvironment = dynamic(() => import("./SistuEnvironment"), { loading: PageSkeleton });
+const SistuCapabilities = dynamic(() => import("./SistuCapabilities"), { loading: PageSkeleton });
+const SistuWorks = dynamic(() => import("./SistuWorks"), { loading: PageSkeleton });
 
 const moduleDescriptions: Record<string, string> = {
   documents: "Temukan berkas, buka riwayat, atau tambahkan versi.",
@@ -86,7 +86,10 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   const projection = workspaceCatalog(module, params);
   const request = new URLSearchParams({ lab, ...(scopeLists ? scopeParameters(params) : {}) });
   if (projection) request.set("catalog", projection);
-  if (scopeLists && !selectedAsset && !selectedDocument) request.set("includeRelatedFields", "1");
+  if (scopeLists && !selectedAsset && !selectedDocument) {
+    request.set("includeRelatedFields", "1");
+    if (isFirstRegisterPage(params)) request.set("firstPage", "1");
+  }
   const catalog = useSistuRequest<SistuCatalog>("/api/sistu?" + request, refresh * 2 + Number(sourceView));
   const showRecord = Boolean(selectedAsset || selectedDocument || module === "quality" && params.get("work") || module === "equipment" && (params.get("work") || params.get("plan") || params.get("record")) || module === "personnel" && params.get("person") || module === "capabilities" && (params.get("record") || params.get("cmc")));
   const labQuery = "?" + new URLSearchParams({ lab });
@@ -104,7 +107,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   const filter: SistuFilter = { q: params.get("q") || "", state: params.get("state") || "", field: params.get("field") || "", kind: params.get("kind") || "", due: params.get("due") || "" };
   const assets = module === "equipment" && !showRecord && scopeLists ? filterAssets(catalog.data?.assets ?? [], filter) : [];
   const documents = module === "documents" && !showRecord && scopeLists ? filterDocuments(catalog.data?.documents ?? [], filter) : [];
-  const total = module === "equipment" ? assets.length : documents.length;
+  const total = catalog.data?.registerTotal ?? (module === "equipment" ? assets.length : documents.length);
   const { page } = registerPagination(params.get("p") || "1", total);
   const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
   function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }

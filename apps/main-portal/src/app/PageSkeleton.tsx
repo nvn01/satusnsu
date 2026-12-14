@@ -1,6 +1,6 @@
 import styles from "./dashboard-loading.module.css";
 
-export default function Loading() {
+export default function PageSkeleton() {
   return <div className={styles.skeleton} role="status" aria-label="Memuat halaman" aria-busy="true">
     <span className={styles.caption}>Memuat halaman…</span>
     <div className={styles.heading} aria-hidden="true"><i /><i /></div>

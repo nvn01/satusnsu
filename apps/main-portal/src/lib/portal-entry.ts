@@ -17,7 +17,7 @@ export const supportedProfile = (value: string) =>
 // A full document can authenticate in the server layout. Keep aliases, filters,
 // prefetches and soft navigations on the proxy path for canonical redirects.
 export function isEntryPath(path: string) {
-  return /^\/(?:dashboard\/(?:mrb|tk|deputy)|labs\/[a-z0-9-]+(?:\/equipment)?|service-desk|cooperation|admin-data|akip|up)$/.test(path);
+  return /^\/(?:dashboard\/(?:mrb|tk|deputy)|labs\/[a-z0-9-]+(?:\/(?:equipment|documents))?|service-desk|cooperation|admin-data|akip|up)$/.test(path);
 }
 
 export const mrbPerformance = "/api/analytics/mrb-performance?directorate=mrb";
@@ -30,8 +30,9 @@ export function entryReads(path: string, account: Account): string[] {
   if (route.error || route.href !== path) return [];
   if (account.profile === "lab" && route.laboratory) {
     const lab = route.laboratory.id;
-    if (route.featurePath === "/sistu/equipment") return [
-      "/api/sistu?" + new URLSearchParams({ lab, catalog: "assets", includeRelatedFields: "1" }),
+    const catalog = route.featurePath === "/sistu/equipment" ? "assets" : route.featurePath === "/sistu/documents" ? "documents" : null;
+    if (catalog) return [
+      "/api/sistu?" + new URLSearchParams({ lab, catalog, includeRelatedFields: "1", firstPage: "1" }),
       "/api/sistu/summary?" + new URLSearchParams({ lab, directorate: "", projection: "options" }),
     ];
     return [

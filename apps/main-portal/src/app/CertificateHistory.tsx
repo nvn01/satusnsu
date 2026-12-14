@@ -4,7 +4,7 @@ import { certificateHistory } from "../lib/portal-entry";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import RecordTable from "./RecordTable";
+import { RecordTable } from "./PortalFeatures";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import MrbVisual from "./MrbVisual";

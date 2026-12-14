@@ -96,7 +96,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
   return <Diagram chart={chart} />;
 }
 
-export function OverviewChart({ page, option, lab, year, eager = false, onReady, unifiedYear = false, serviceContext }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string; eager?: boolean; onReady?: (id: string) => void; unifiedYear?: boolean; serviceContext?: Record<string, string> }) {
+export function OverviewChart({ page, option, lab, year, eager = false, unifiedYear = false, serviceContext }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string; eager?: boolean; unifiedYear?: boolean; serviceContext?: Record<string, string> }) {
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(eager);
@@ -134,7 +134,6 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
   }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary, unsupportedTimingContext]);
-  useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? analysisChartTitle(page, option, lab), result.period, String(source.year ?? "0"));
   const maintenanceEstimates = option.source.view === "mrb" && option.source.metric === "maintenance-estimates";
   const chart = result.chart ? { ...result.chart, title, ...(option.source.metric === "service-timing" ? { recordUnit: "order" } : {}), maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { usePortalResource } from "../lib/use-portal-resource";
+import { useState, useTransition } from "react";
 import Link from "./PortalRouting";
 import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { Download, FileCheck2, Users, ClipboardList, Clock3 } from "lucide-react";
@@ -33,14 +34,8 @@ export default function DeputyDashboard({ initialScope, coverage = false }: { in
   const scope = (requestedScope !== null && ["", "mrb", "tk"].includes(requestedScope) ? requestedScope : initialScope ?? "") as Directorate;
   const year = deputySingleYear(params.get("year")), period = directorPeriodLabel(year);
   const query = new URLSearchParams({ directorate: scope, ...(year === "0" ? { years: "0" } : { year }) }).toString();
-  const [result, setResult] = useState<{ query: string; data?: Data; error?: string }>();
   const [exporting, setExporting] = useState(false), [exportError, setExportError] = useState("");
-  useEffect(() => {
-    const abort = new AbortController();
-    apiFetch("/api/analytics/executive?" + query, { cache: "no-store", signal: abort.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw Error(body.error ?? "Ringkasan belum tersedia"); return body; }).then(data => { if (!abort.signal.aborted) setResult({ query, data }); }).catch(error => { if (!abort.signal.aborted) setResult({ query, error: error.message }); });
-    return () => abort.abort();
-  }, [query]);
-  const data = result?.query === query ? result.data : undefined, error = result?.query === query ? result.error : undefined;
+  const { data, error } = usePortalResource<Data>("/api/analytics/executive?" + query, 0, "Ringkasan belum tersedia");
   const pages = pagesForProfile("deputy", scope);
   function detail(slug: string, group: string, selectedYear = year) {
     const page = pages.find(item => item.slug === slug)!;

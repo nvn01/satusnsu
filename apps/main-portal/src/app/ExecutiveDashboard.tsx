@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePortalResource } from "../lib/use-portal-resource";
+import { useState } from "react";
 import Link from "./PortalRouting";
 import { ArrowRight, ChevronDown, Download, FileCheck2, Users, ClipboardList, Clock3 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
@@ -27,21 +28,11 @@ export default function ExecutiveDashboard(props: { profile: PortalProfile; init
 function DirectorDashboard({ profile, initialScope, coverage = false }: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
   const [scope, setScope] = useState<Directorate>(profile === "tk" ? "tk" : initialScope ?? "");
   const [year, setYear] = useState("2026");
-  const [result, setResult] = useState<{ query: string; data?: Data; error?: string }>();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const exportRef = useDismissibleDetails();
   const query = new URLSearchParams({ directorate: scope, year }).toString();
-  useEffect(() => {
-    const controller = new AbortController();
-    apiFetch("/api/analytics/executive?" + query, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Ringkasan belum tersedia"); return body; })
-      .then(data => { if (!controller.signal.aborted) setResult({ query, data }); })
-      .catch(cause => { if (!controller.signal.aborted) setResult({ query, error: cause.message }); });
-    return () => controller.abort();
-  }, [query]);
-  const data = result?.query === query ? result.data : undefined;
-  const error = result?.query === query ? result.error : undefined;
+  const { data, error } = usePortalResource<Data>("/api/analytics/executive?" + query, 0, "Ringkasan belum tersedia");
   async function exportReport() {
     if (exporting) return;
     if (exportRef.current) exportRef.current.open = false;

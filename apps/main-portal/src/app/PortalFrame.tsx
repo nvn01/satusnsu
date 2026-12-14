@@ -4,20 +4,20 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { pagesForProfile, navigationForProfile, profileLabel } from "../lib/executive-pages";
 import { analysisRoutePage } from "../lib/analysis-pages";
+import type { EntryData, PortalSession } from "../lib/portal-entry";
+import { EntryProvider } from "../lib/use-portal-resource";
 import PortalShell from "./PortalShell";
 import PortalAccount, { usePortalAccount } from "./PortalAccount";
 import { PortalRoutingProvider, RouteAccessBoundary, usePathname as useFeaturePathname } from "./PortalRouting";
 
 // The shared layout keeps navigation mounted while only its page content changes.
-export default function PortalFrame({ children }: { children: React.ReactNode }) {
+export default function PortalFrame({ children, session, data }: { children: React.ReactNode; session?: PortalSession; data?: Promise<EntryData> }) {
   const pathname = usePathname();
   if (pathname === "/login") return children;
-  return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}><PortalAccount><AccountFrame>{children}</AccountFrame></PortalAccount></Suspense>;
+  return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}><PortalAccount session={session}><EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider></PortalAccount></Suspense>;
 }
 function AccountFrame({ children }: { children: React.ReactNode }) {
   const { user, error } = usePortalAccount();
-  // The server has no account context. Keep its first frame identical to the
-  // client's first frame; mount role-dependent navigation after authentication.
   if (!user) return <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>;
   return <PortalRoutingProvider account={user}><RoutedAccountFrame>{children}</RoutedAccountFrame></PortalRoutingProvider>;
 }

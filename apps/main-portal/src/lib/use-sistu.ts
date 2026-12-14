@@ -1,27 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { usePortalResource } from "./use-portal-resource";
 import { apiFetch } from "./portal-api";
 import type { SistuLab } from "./sistu";
 import type { SubscopeOption } from "./sistu-subscopes";
 
-export function useSistuRequest<T>(url: string | null, refresh = 0) {
-  const key = url + ":" + refresh;
-  const [result, setResult] = useState<{ key: string; data?: T; error?: string }>({ key: "" });
-  useEffect(() => {
-    if (!url) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await apiFetch(url, { credentials: "same-origin", cache: "no-store", signal: controller.signal });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Data belum tersedia.");
-        if (!controller.signal.aborted) setResult({ key, data: body });
-      } catch (cause) { if (!controller.signal.aborted) setResult({ key, error: cause instanceof Error ? cause.message : "Data belum dapat dimuat." }); }
-    })();
-    return () => controller.abort();
-  }, [url, key]);
-  return result.key === key ? result : { key };
-}
+export const useSistuRequest = usePortalResource;
 
 type SubscopeChoices = { laboratories: SistuLab[]; subscopes: { options: SubscopeOption[] } };
 

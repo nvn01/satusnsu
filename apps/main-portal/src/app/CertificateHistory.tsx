@@ -1,5 +1,6 @@
 "use client";
-import { apiFetch } from "../lib/portal-api";
+import { usePortalResource } from "../lib/use-portal-resource";
+import { certificateHistory } from "../lib/portal-entry";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -7,7 +8,6 @@ import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import MrbVisual from "./MrbVisual";
-import { useDashboardReady } from "./DashboardContent";
 import styles from "./certificate-history.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 
@@ -17,15 +17,9 @@ const relationShades = ["rgba(17, 156, 217, 0.28)", "rgba(17, 156, 217, 0.16)", 
 
 export default function CertificateHistory() {
   const shortcut = useAnalysisShortcut();
-  const [years, setYears] = useState<Year[] | null>(null);
+  const { data, error } = usePortalResource<{ years: Year[] }>(certificateHistory, 0, "Riwayat sertifikat belum tersedia.");
+  const years = data?.years;
   const [isOpen, setIsOpen] = useState(false);
-  const [error, setError] = useState("");
-  useDashboardReady("history", !!years || !!error);
-  useEffect(() => {
-    apiFetch("/api/certificates/history?directorate=mrb", { cache: "no-store" })
-      .then(async response => { if (!response.ok) throw new Error(); setYears((await response.json()).years); })
-      .catch(() => setError("Riwayat sertifikat belum tersedia."));
-  }, []);
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setIsOpen(false); };

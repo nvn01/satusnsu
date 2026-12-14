@@ -7,7 +7,6 @@ import { Table2, X } from "lucide-react";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
-import { useDashboardReady } from "./DashboardContent";
 import styles from "./data-exploration.module.css";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { mrbLaboratories } from "../lib/analysis-pages";
@@ -39,7 +38,6 @@ export default function DataExploration({ kind, summary = false }: { kind: "reca
   const [recap, setRecap] = useState<Recap | null>(null);
   const [services, setServices] = useState<Services | null>(null);
   const [loading, setLoading] = useState(true);
-  useDashboardReady("services", !loading);
   const [error, setError] = useState("");
   const [active, setActive] = useState<Drill | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);

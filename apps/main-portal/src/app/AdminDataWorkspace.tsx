@@ -4,6 +4,7 @@ import Link from "./PortalRouting";
 import { useRouter, useSearchParams } from "./PortalRouting";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, ArrowRight, Check, ChevronLeft, ChevronRight, FileText, LoaderCircle, RefreshCw, Upload, X } from "lucide-react";
+import { useEntryValue } from "../lib/use-portal-resource";
 import { apiFetch } from "../lib/portal-api";
 import {
   adminBytes, adminDate, adminErrorMessage, adminEventLabel, adminFileError, adminHasCompleteReport, adminJobActive, adminJobRetryable, adminPageCount,
@@ -42,7 +43,8 @@ async function responseData<T>(response: Response): Promise<T> {
 // A resource belongs to its complete URL. Changing a filter cannot display an older
 // response under the new heading, and an aborted request cannot replace fresh data.
 function useAdminResource<T>(path: string | null, refreshKey = 0, poll = false) {
-  const [state, setState] = useState<{ path: string | null; data: T | null; error: string; busy: boolean; receivedAt: string }>({ path: null, data: null, error: "", busy: true, receivedAt: "" });
+  const { initial, consume, receivedAt } = useEntryValue<T>(path);
+  const [state, setState] = useState<{ path: string | null; data: T | null; error: string; busy: boolean; receivedAt: string }>({ path, data: initial ?? null, error: "", busy: !initial, receivedAt: initial ? receivedAt : "" });
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
@@ -65,9 +67,12 @@ function useAdminResource<T>(path: string | null, refreshKey = 0, poll = false) 
         if (poll && !forbidden && !controller.signal.aborted) timeout = setTimeout(load, 5000);
       }
     }
-    void load();
+    if (consume()) {
+      first = false;
+      if (poll) timeout = setTimeout(load, 5000);
+    } else void load();
     return () => { controller.abort(); clearTimeout(timeout); };
-  }, [path, refreshKey, poll]);
+  }, [path, refreshKey, poll, consume]);
   return state.path === path ? state : { path, data: null, error: "", busy: true, receivedAt: "" };
 }
 

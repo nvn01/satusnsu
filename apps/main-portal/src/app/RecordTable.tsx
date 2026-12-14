@@ -165,7 +165,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
       {points.map((point, index) => <g key={point.label}>{series.map((item, seriesIndex) => {
         const below = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
         const height = item.values[index] / max * 220;
-        return <rect key={item.label} {...interactive(point, item.label)} x={75 + index * width + width * .18} y={270 - (below + item.values[index]) / max * 220} width={width * .64} height={height} fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
+        return <rect key={item.label} {...interactive(point, item.label)} x={75 + index * width + width * .18} y={270 - (below + item.values[index]) / max * 220} width={width * .64} height={height} fill={`#${item.color}`}><title>{`${point.label} · ${item.label}: ${value(item.values[index])}`}</title></rect>;
       })}<text x={75 + index * width + width / 2} y={260 - point.value / max * 220} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? count(point.value) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={75 + index * width + width / 2} y={296} fontSize={12} textAnchor="middle" fill="#173d52" /></g>)}
       {series.map((item, index) => <g key={item.label} transform={`translate(${65 + index % 4 * 225} ${legendY + Math.floor(index / 4) * 60})`}><circle cx="5" cy="-4" r="6" fill={`#${item.color}`} /><ChartLabel label={item.label} maxWidth={190} x={20} y={0} maxLines={3} fill="#173d52" /></g>)}
     </svg>;
@@ -179,7 +179,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
       <text x="25" y="37" fontSize="28" fontWeight="700" fill="#173d52">{count(totals[0] ?? 0)} <tspan fontSize="17" fontWeight="400">dari {count(total)} {chart.recordUnit || "sertifikat"}</tspan></text>
       {points.map((point, index) => <g key={point.label} transform={`translate(0 ${75 + index * 36})`}><text x="185" y="19" textAnchor="end" fontSize="14" fill="#173d52">{point.label}</text>{series.map((item, seriesIndex) => {
         const below = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
-        return <rect key={item.label} {...interactive(point, item.label)} x={205 + below / Math.max(point.value, 1) * 620} y="0" width={item.values[index] / Math.max(point.value, 1) * 620} height="25" fill={`#${item.color}`}><title>{point.label} · {item.label}: {count(item.values[index])}</title></rect>;
+        return <rect key={item.label} {...interactive(point, item.label)} x={205 + below / Math.max(point.value, 1) * 620} y="0" width={item.values[index] / Math.max(point.value, 1) * 620} height="25" fill={`#${item.color}`}><title>{`${point.label} · ${item.label}: ${count(item.values[index])}`}</title></rect>;
       })}<text x="945" y="19" textAnchor="end" fontSize="14" fontWeight="600" fill="#173d52">{count((series[0]?.values[index] ?? 0) / Math.max(point.value, 1) * 100)}%</text></g>)}
       {series.map((item, index) => <g key={item.label} transform={`translate(${25 + index * 310} ${legendY + 12})`}><circle cx="5" cy="-5" r="6" fill={`#${item.color}`}/><text x="20" fontSize="14" fill="#173d52">{item.label}: {count(totals[index])}</text></g>)}
     </svg>;
@@ -189,7 +189,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
     <rect width={MAP_WIDTH} height={MAP_HEIGHT} fill="#bcbcbc"/>
     <g fill="#efefef" stroke="#d5d5d5" strokeWidth=".7">{NEIGHBOR_PATHS.map(country => <path key={country.name} d={country.d}/>)}</g>
     <g fill="#f7f7f7" stroke="#d4d4d4" strokeWidth=".85">{INDONESIA_PROVINCE_PATHS.map(province => <path key={province.name} d={province.d}/>)}</g>
-    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <circle key={point.label} {...interactive(point)} cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{point.label}: {value(point.value)}</title></circle> : null; })}
+    {points.map(point => { const position = PROVINCE_COORDS[point.label]; return position ? <circle key={point.label} {...interactive(point)} cx={position.x} cy={position.y} r={4 + Math.sqrt(point.value / max) * 22} fill="#168bd2" fillOpacity=".45" stroke="#087abd" strokeWidth="1.5"><title>{`${point.label}: ${value(point.value)}`}</title></circle> : null; })}
     </svg>
     {points.map((point, index) => <g key={point.label} {...interactive(point)} transform={`translate(${(index % 3) * MAP_WIDTH / 3 + 10} ${MAP_HEIGHT + 30 + Math.floor(index / 3) * 28})`}><circle cx="5" cy="-5" r="4" fill="#168bd2"/><text x="18" y="0" fontSize="13" fill="#173d52">{point.label}</text><text x={MAP_WIDTH / 3 - 27} y="0" fontSize="13" fontWeight="600" textAnchor="end" fill="#173d52">{value(point.value)}</text></g>)}
   </svg>;
@@ -203,7 +203,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
         <ChartLabel label={point.label} maxWidth={160} x={165} y={20} centerY maxLines={3} fontSize={15} textAnchor="end" fill="#173d52" />
         {series.map((item, seriesIndex) => {
           const offset = series.slice(0, seriesIndex).reduce((sum, previous) => sum + previous.values[index], 0);
-          return <rect key={item.label} {...interactive(point, item.label)} x={190 + offset / max * 690} y="0" width={item.values[index] / max * 690} height="27" fill={`#${item.color}`}><title>{point.label} · {item.label}: {value(item.values[index])}</title></rect>;
+          return <rect key={item.label} {...interactive(point, item.label)} x={190 + offset / max * 690} y="0" width={item.values[index] / max * 690} height="27" fill={`#${item.color}`}><title>{`${point.label} · ${item.label}: ${value(item.values[index])}`}</title></rect>;
         })}
         <text x="950" y="20" textAnchor="end" fontSize="15" fontWeight="600" fill="#173d52">{value(point.value)}</text>
       </g>)}
@@ -239,7 +239,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
         const circumference = 2 * Math.PI * 100;
         const length = total ? point.value / total * circumference : 0;
         const offset = total ? points.slice(0, index).reduce((sum, previous) => sum + previous.value, 0) / total * circumference : 0;
-        return <circle key={point.label} {...interactive(point)} r="100" fill="none" stroke={pointColor(point, index)} strokeWidth="90" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{point.label}: {value(point.value)}</title></circle>;
+        return <circle key={point.label} {...interactive(point)} r="100" fill="none" stroke={pointColor(point, index)} strokeWidth="90" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset}><title>{`${point.label}: ${value(point.value)}`}</title></circle>;
       })}</g>
       {points.map((point, index) => {
         if (!total || point.value / total < .065) return null;
@@ -257,7 +257,7 @@ export function Diagram({ chart, onPoint, selection }: { chart: Chart; onPoint?:
     const labelHeight = Math.max(...points.map(p => chartLabelLines(p.label, width - 10, 13).length)) * 18;
     return <svg className={styles.diagramSvg} viewBox={`0 0 960 ${310 + labelHeight}`} role="img" aria-label={chart.title}>
       {[0, 1, 2, 3, 4].map(tick => <g key={tick}><line x1="70" x2="935" y1={270 - tick * 55} y2={270 - tick * 55} stroke="#e3edf4"/><text x="60" y={274 - tick * 55} textAnchor="end" fontSize="12" fill="#6c8292">{chart.currency ? `${count(max * tick / 4 / 1e6)} jt` : count(max * tick / 4)}</text></g>)}
-      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{point.label}: {value(point.value)}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={x + width / 2} y={296} textAnchor="middle" fill="#173d52" /></g>; })}
+      {points.map((point, index) => { const height = point.value / max * 220; const x = 75 + index * width; return <g key={point.label} {...interactive(point)}><rect x={x + width * .18} y={270 - height} width={width * .64} height={height} rx="3" fill={point.color ? `#${point.color}` : "#056992"}><title>{`${point.label}: ${value(point.value)}`}</title></rect><text x={x + width / 2} y={260 - height} textAnchor="middle" fontSize="12" fill="#173d52">{point.value ? (chart.currency ? `${count(point.value / 1e6)} jt` : count(point.value)) : ""}</text><ChartLabel label={point.label} maxWidth={width - 10} x={x + width / 2} y={296} textAnchor="middle" fill="#173d52" /></g>; })}
     </svg>;
   }
   return <div className={styles.horizontalBars} style={barValueStyle} role="group" aria-label={chart.title}>

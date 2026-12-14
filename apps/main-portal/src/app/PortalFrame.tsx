@@ -11,10 +11,14 @@ import PortalAccount, { usePortalAccount } from "./PortalAccount";
 import { PortalRoutingProvider, RouteAccessBoundary, usePathname as useFeaturePathname } from "./PortalRouting";
 
 // The shared layout keeps navigation mounted while only its page content changes.
-export default function PortalFrame({ children, session, data }: { children: React.ReactNode; session?: PortalSession; data?: Promise<EntryData> }) {
+export default function PortalFrame({ children, session, data }: { children: React.ReactNode; session?: PortalSession; data?: EntryData }) {
   const pathname = usePathname();
   if (pathname === "/login") return children;
-  return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}><PortalAccount session={session}><EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider></PortalAccount></Suspense>;
+  return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}>
+    <PortalAccount session={session}>
+      <EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider>
+    </PortalAccount>
+  </Suspense>;
 }
 function AccountFrame({ children }: { children: React.ReactNode }) {
   const { user, error } = usePortalAccount();

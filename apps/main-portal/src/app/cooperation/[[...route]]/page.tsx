@@ -1,1 +1,1 @@
-export { default } from "../../PortalDestination";
+export { default } from "../../CooperationWorkspace";

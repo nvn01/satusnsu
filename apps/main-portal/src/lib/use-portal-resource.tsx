@@ -1,15 +1,14 @@
 "use client";
 
-import { createContext, use, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { apiFetch } from "./portal-api";
 import type { EntryData } from "./portal-entry";
 
 const EntryContext = createContext<EntryData | undefined>(undefined);
 
-export function EntryProvider({ data, children }: { data?: Promise<EntryData>; children: ReactNode }) {
-  const entry = data ? use(data) : undefined;
-  return <EntryContext.Provider value={entry}>
-    {entry?.publication && <meta name="satusnsu-publication" content={entry.publication} />}
+export function EntryProvider({ data, children }: { data?: EntryData; children: ReactNode }) {
+  return <EntryContext.Provider value={data}>
+    {data?.publication && <meta name="satusnsu-publication" content={data.publication} />}
     {children}
   </EntryContext.Provider>;
 }

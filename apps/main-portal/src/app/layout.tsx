@@ -25,7 +25,7 @@ async function documentEntry() {
   if (!session) redirect(portalLoginHref(path));
   const route = resolvePortalRoute(path, new URLSearchParams(), session.user);
   if (!route.error && route.href !== path) redirect(route.href);
-  return { session, data: readEntryData(path, session.user, cookie) };
+  return { session, data: await readEntryData(path, session.user, cookie) };
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

@@ -79,8 +79,13 @@ exact Actions artifact without rebuilding locally.
   longer. The server stops reading each decoded response over 96 KiB.
   Session and workspace reads use `no-store`. Only hydration reuses them.
   Filters, navigation, refresh and failed reads go through the browser API.
-  Session expiry and focus still revalidate. Verify the first action under
-  network throttling as well as the initial render.
+  Only a confirmed 401 redirects to sign-in. On a failed session check keep
+  the workspace hidden and allow a retry. A changed account, role or lab
+  membership requires a fresh document. Verify session expiry, focus and
+  the first interaction under network throttling.
+- Use `src/lib/reporting-defaults.ts` for the published reporting year. The
+  server and browser must use the same query builders for initial reads.
+  Keep the AKIP planning year and historical source dates independent.
 - Keep the SPARTA publication ID with the document so subsequent requests
   can detect a source change. A response set with conflicting versions
   is discarded. The executive overview groups requests by year, directorate
@@ -91,8 +96,15 @@ exact Actions artifact without rebuilding locally.
   Register screens add `includeRelatedFields=1` for the other register's field
   labels without downloading its records. For an unfiltered register only,
   `firstPage=1` returns the first 20 active or draft rows, the full non-archived
-  count and both scoped field lists. Search, later pages and folder views
-  require the full matching catalog. The Massa schedule preview can return
+  count and both scoped field lists. Later pages and filtered searches use
+  `registerPage=N`. One SQL statement returns the page and total on a normal
+  browse. On a filtered read the Go API applies the export matching rules
+  to all scoped candidates, prioritizes exact asset codes and serials, and
+  returns up to 20 matches. Only catalog responses without `registerTotal`
+  need browser filtering and slicing. Folders and editors keep their own
+  projections. See `src/lib/sistu-register.ts` for URL construction and
+  `src/lib/use-sistu-workspace.ts` for request lifetimes and pagination.
+- The Massa schedule preview can return
   `itemsDeferred` for larger sets. On expansion replace the counts and items
   together from the full response. Asset links load a separate
   `catalog=document-options` projection for the document picker.

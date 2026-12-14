@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, cpSync } from "node
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
+import { verifyRegisterPages } from "./sistu-register-real.mjs";
 
 if (process.env.GITHUB_ACTIONS !== "true" || !process.env.SISTU_BROWSER_FIXTURE || !process.env.SISTU_API_BINARY ||
     new URL(process.env.DATABASE_URL || "").pathname !== "/p02_test_completion_browser") throw new Error("Only the disposable Actions real-stack database is allowed");
@@ -79,6 +80,8 @@ try {
     } finally { await sample.close(); }
   }
   console.log("Cold lab schedule loads", JSON.stringify(evidence.scheduleLoads));
+  evidence.registerLoads = await verifyRegisterPages(browser, origin, await context.cookies(), evidence.consoleErrors);
+  evidence.checks.push("Real equipment and document registers, page two and last-record search at 1440/390");
   await goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: fixture.laboratoryId }));
   await page.waitForURL(url => url.pathname === "/labs/snsu-massa" && !url.searchParams.has("lab"));
   await page.locator("[data-calibration-overview]").getByRole("heading", { name: "Jadwal alat per lingkup", exact: true }).waitFor();

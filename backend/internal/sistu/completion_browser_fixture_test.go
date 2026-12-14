@@ -46,6 +46,22 @@ func TestCICompletionBrowserFixture(t *testing.T) {
 		code(t, response, 201)
 		return mutationID(t, response)
 	}
+	// Match the observed register sizes with synthetic rows only. The existing
+	// workflow adds six assets and one document below. One extra asset is
+	// archived so the unfiltered count must exclude it.
+	if _, err := db.Exec(ctx, `INSERT INTO alat_laboratorium
+		(laboratorium_id,kode_alat,nama,nomor_seri,status_rekaman,revisi,lingkup_penggunaan)
+		SELECT $1::uuid, 'CI-PAGE-'||n, 'ZZ CI asset '||lpad(n::text,3,'0'), 'CI-SERIAL-'||n,
+			CASE WHEN n=203 THEN 'ARCHIVED' ELSE 'DRAFT' END, 1, ARRAY['Massa']::text[]
+		FROM generate_series(1,203) AS series(n)`, mass); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO dokumen_laboratorium
+		(laboratorium_id,judul,jenis,status_rekaman,revisi,lingkup_penggunaan)
+		SELECT $1::uuid, 'ZZ CI document '||lpad(n::text,3,'0'), 'REFERENCE', 'DRAFT', 1, ARRAY['Massa']::text[]
+		FROM generate_series(1,507) AS series(n)`, mass); err != nil {
+		t.Fatal(err)
+	}
 	internal := createAsset("CI internal calibration", "CI-INTERNAL")
 	single := createAsset("CI two function piston", "CI-TWO-FUNCTION")
 	for index, function := range []string{"Tekanan", "Massa"} {

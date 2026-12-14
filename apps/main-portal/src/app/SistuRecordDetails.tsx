@@ -6,14 +6,15 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { documentVersionLabel } from "../lib/document-presentation";
 import {
-  assetSchedules, calibrationDue, conditionLabels, documentKinds, duePrecision, eventLabels,
+  calibrationDue, conditionLabels, documentKinds, eventLabels,
   sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion,
-  type LabAsset, type SistuEvent,
+  type SistuEvent,
 } from "../lib/sistu";
 import { maintenanceCostKinds } from "../lib/sistu-maintenance";
 import { calibrationTypes, externalCalibrationStageLabel } from "../lib/sistu-calibration-workflow";
 import { scheduleCost, schedulePeriod } from "../lib/recalibration-calendar";
 import { sistuDownload } from "../lib/use-sistu";
+import { Empty, Schedules, State } from "./SistuRecordSummary";
 import styles from "./sistu.module.css";
 
 function SourceReference({ value }: { value: string }) {
@@ -23,8 +24,6 @@ function SourceReference({ value }: { value: string }) {
   const technical = Boolean(href) || /\b[0-9a-f]{64}\b/i.test(value);
   return technical ? <div className={styles.sourceReference}>{summary && <span>{summary}</span>}{href && <a href={href} target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>}{value !== url && <details><summary>Rincian sumber</summary><p>{value}</p></details>}</div> : <>{value || "Belum tercatat"}</>;
 }
-export function State({ value }: { value: string }) { return <span className={styles.tag} data-state={value}>{stateLabels[value] ?? value}</span>; }
-export function Schedules({ asset }: { asset: LabAsset }) { const schedules = assetSchedules(asset); return schedules.length ? <>{schedules.map(c => <span key={c.id} style={{ display: "block", marginBottom: 5 }}>{c.function && <small>{c.function}</small>}{calibrationDue(c)}{duePrecision(c) === "year" && <small>Tahun saja</small>}</span>)}</> : <>{asset.sourceScheduleText || "Belum tercatat"}</>; }
 function Facts({ entries }: { entries: [string, string | number | null | undefined][] }) { return <dl className={styles.facts}>{entries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value === "" || value == null ? "Belum tercatat" : value}</dd></div>)}</dl>; }
 function History({ events }: { events: SistuEvent[] }) {
   const labels: Record<string, string> = { name: "Nama alat", title: "Judul", assetCode: "Kode alat", manufacturer: "Pabrikan", model: "Model", serial: "Serial", range: "Rentang", unit: "Satuan", location: "Lokasi", function: "Fungsi / parameter", source: "Sumber", state: "Status rekaman", condition: "Kondisi tercatat", notes: "Catatan", fields: "Lingkup", calibratedAt: "Tanggal kalibrasi", calibratedYear: "Tahun kalibrasi", dueAt: "Tanggal jadwal", dueYear: "Tahun jadwal", dueText: "Teks jadwal sumber", certificate: "Sertifikat", provider: "Penyedia", result: "Hasil dilaporkan", documentId: "Dokumen terkait", versionLabel: "Versi sumber", sourceUrl: "Tautan sumber", checksum: "SHA256" };

@@ -12,7 +12,8 @@ import {
 import { useSistuWorkspace } from "../lib/use-sistu-workspace";
 import { usePortalAccount } from "./PortalAccount";
 import { recalibrationPlanHref } from "../lib/sistu-maintenance";
-import { DocumentDetailView, EquipmentDetail, Schedules, State } from "./SistuRecordDetails";
+import { DocumentDetailView, EquipmentDetail } from "./SistuRecordDetails";
+import { Empty, Schedules, State } from "./SistuRecordSummary";
 import type { SistuForm } from "./SistuEditor";
 import dynamic from "next/dynamic";
 import PageSkeleton from "./PageSkeleton";
@@ -190,7 +191,6 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   </section>;
 }
 
-function Empty({ title, text }: { title: string; text: string }) { return <div className={styles.empty}><strong>{title}</strong><p>{text}</p></div>; }
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {
   const [query, setQuery] = useState(filter.q);
   return <form className={`${styles.registerFilters} ${styles.compactRegisterFilters}`} onSubmit={event => { event.preventDefault(); onChange({ q: query.trim() }); }}>

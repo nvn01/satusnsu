@@ -63,8 +63,9 @@ exact Actions artifact without rebuilding locally.
 - Give a primary workspace a direct Next.js page. Import secondary tools
   through `src/app/PortalFeatures.tsx` and keep chart renderers independent
   of record tables, date pickers and exports. Use `PageSkeleton` for deferred
-  features. Portal links keep prefetching off by default because each
-  protected navigation checks the session.
+  features. A register and its record paths share one workspace so opening
+  a detail does not reload the general feature router. Portal links keep
+  prefetching off by default because each navigation checks the session.
 - For a direct, unfiltered entry, the proxy forwards only a validated path
   hint. The request layout checks the session with Go and applies the same
   route contract before reading any workspace data. Aliases, filters and
@@ -72,7 +73,10 @@ exact Actions artifact without rebuilding locally.
   and Go authorization for every endpoint, including summaries.
 - Add small default reads to `src/lib/portal-entry.ts` and consume their exact
   URL with `usePortalResource` or the matching workspace hook. The server
-  uses a 750 ms total data budget and skips results over 96 KiB each.
+  sends the authorized shell after 150 ms if a summary is still pending.
+  A single summary can finish in the streamed page for up to 2.5 seconds.
+  Groups share 750 ms so a secondary request cannot hold other panels
+  longer. The server stops reading each decoded response over 96 KiB.
   Session and workspace reads use `no-store`. Only hydration reuses them.
   Filters, navigation, refresh and failed reads go through the browser API.
   Session expiry and focus still revalidate. Verify the first action under

@@ -54,3 +54,28 @@ test("AKIP cannot issue dependent requests until access is confirmed", async t =
   await readEntryData("/akip", accountFor("akip"), "first");
   assert.deepEqual(calls, ["/main-portal/api/akip/access"]);
 });
+
+test("chunked responses stop at the entry budget even without a Content-Length", async t => {
+  let cancelled = false;
+  t.mock.method(globalThis, "fetch", async () => new Response(new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(32 * 1024)); },
+    cancel() { cancelled = true; },
+  })));
+  const entry = await readEntryData("/dashboard/tk", accountFor("tk"), "first");
+  assert.equal(cancelled, true);
+  assert.deepEqual(entry.values, {});
+});
+
+test("a summary split inside a UTF-8 character reaches hydration intact", async t => {
+  const raw = new TextEncoder().encode(JSON.stringify({ label: "°C" }));
+  const split = raw.indexOf(0xc2) + 1;
+  t.mock.method(globalThis, "fetch", async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(raw.slice(0, split));
+      controller.enqueue(raw.slice(split));
+      controller.close();
+    },
+  })));
+  const entry = await readEntryData("/dashboard/tk", accountFor("tk"), "first");
+  assert.deepEqual(Object.values(entry.values), [{ label: "°C" }]);
+});

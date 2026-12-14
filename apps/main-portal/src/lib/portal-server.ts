@@ -21,23 +21,48 @@ export async function readSession(cookie: string): Promise<PortalSession | null>
   }
 }
 
+const entryByteLimit = 96 * 1024;
+
+// Check the decoded stream too. A chunked or compressed response may have no
+// useful Content-Length, and the full register belongs on the browser path.
+async function readSmallJSON(response: Response) {
+  if (!response.ok || !response.body || Number(response.headers.get("content-length")) > entryByteLimit) {
+    await response.body?.cancel();
+    return;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0, text = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) return JSON.parse(text + decoder.decode());
+      bytes += value.byteLength;
+      if (bytes > entryByteLimit) {
+        await reader.cancel();
+        return;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 // Only read the fixed, authorized defaults for this document. The existing
 // browser request owns retries, larger lists, filters, and every mutation.
 export async function readEntryData(path: string, user: Account, cookie: string): Promise<EntryData> {
   const values: Record<string, unknown> = {};
   const versions = new Set<string>();
-  const signal = AbortSignal.timeout(750);
-  const limit = 96 * 1024;
+  const urls = entryReads(path, user);
+  // Do not hold several available panels for one slow secondary request. A
+  // single summary may finish behind the shell without restarting its query.
+  const singleSummary = urls.length === 1 && path !== "/akip";
+  const signal = AbortSignal.timeout(singleSummary ? 2500 : 750);
   async function read(url: string) {
     try {
       const response = await get(cookie, url, signal);
-      if (!response.ok || Number(response.headers.get("content-length")) > limit) {
-        await response.body?.cancel();
-        return;
-      }
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > limit) return;
-      const body = JSON.parse(new TextDecoder().decode(bytes));
+      const body = await readSmallJSON(response);
       if (!body || typeof body !== "object") return;
       const version = response.headers.get("X-Sparta-Publication");
       if (version) versions.add(version);
@@ -46,7 +71,7 @@ export async function readEntryData(path: string, user: Account, cookie: string)
       // A failed or incomplete read must never be interpreted as an empty list.
     }
   }
-  await Promise.all(entryReads(path, user).map(read));
+  await Promise.all(urls.map(read));
   const config = values["/api/akip/access"] as AkipAccessResponse | undefined;
   if (config?.access?.canRead && Array.isArray(config.access.scopes)) {
     const scope = config.access.scopes.length === 1 ? config.access.scopes[0] : "";

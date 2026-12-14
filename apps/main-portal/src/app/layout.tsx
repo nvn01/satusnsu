@@ -6,12 +6,11 @@ import { readSession, readEntryData } from "../lib/portal-server";
 import { portalLoginHref, resolvePortalRoute } from "../lib/portal-routes";
 import { Suspense, type ReactNode } from "react";
 import { EntryProvider } from "../lib/use-portal-resource";
-import PageSkeleton from "./PageSkeleton";
 import "./globals.css";
 import "./portal-polish.css";
 import "./executive-elements.css";
 import "./lab-workspace.css";
-import PortalFrame from "./PortalFrame";
+import PortalFrame, { PortalLoading } from "./PortalFrame";
 
 export const metadata: Metadata = {
   title: "Dashboard Kinerja | Satu SNSU",
@@ -50,7 +49,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="id">
       <body><PortalFrame session={entry?.session} data={entry?.data}>
-        {entry?.deferred ? <Suspense fallback={<PageSkeleton />}>
+        {entry?.deferred ? <Suspense fallback={<PortalLoading message="Memuat halaman" />}>
           <DeferredWorkspace data={entry.deferred}>{children}</DeferredWorkspace>
         </Suspense> : children}
       </PortalFrame></body>

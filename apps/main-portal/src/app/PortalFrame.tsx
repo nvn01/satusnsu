@@ -17,9 +17,18 @@ export default function PortalFrame({ children, session, data }: { children: Rea
     <EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider>
   </PortalAccount>;
 }
+// Use the shell's existing styles on every route. Importing a feature
+// skeleton here also pulls the register stylesheet into login and dashboards.
+export function PortalLoading({ message, error }: { message: string; error?: string }) {
+  return <section className="account-loading" aria-busy={!error}>
+    <p role={error ? "alert" : "status"} aria-label={error ? undefined : message}>{error || message + "…"}</p>
+    <div className="account-skeleton" aria-hidden="true" />
+  </section>;
+}
+
 function AccountFrame({ children }: { children: React.ReactNode }) {
   const { user, error } = usePortalAccount();
-  if (!user) return <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>;
+  if (!user) return <PortalLoading error={error} message="Memuat dashboard sesuai akses akun" />;
   return <PortalRoutingProvider account={user}><RoutedAccountFrame>{children}</RoutedAccountFrame></PortalRoutingProvider>;
 }
 function RoutedAccountFrame({ children }: { children: React.ReactNode }) {

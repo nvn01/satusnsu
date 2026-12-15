@@ -80,7 +80,40 @@ try{
   assert.equal(writes.at(-1).requestId,writes.at(-2).requestId,"Failed save retry keeps the idempotency key");checks.push(viewport+": save retry retains values and requestId");
   await page.getByRole("button",{name:/^Tambah rekaman kompetensi$/}).click();await shot("competence-form-top");await bottom();await shot("competence-form-bottom");await close();
   await page.goto(origin+"/sistu/equipment?"+new URLSearchParams({lab:massaLab.id,asset:assets[0].id}));await page.getByRole("heading",{name:"Barometer",exact:true}).waitFor();await shot("equipment-detail");
-  await page.getByRole("button",{name:"Edit identitas",exact:true}).click();await shot("equipment-edit");await close();
+  const editIdentity = page.getByRole("button", { name: "Edit identitas", exact: true });
+  const recordCalibration = page.getByRole("button", { name: "Catat kalibrasi", exact: true });
+  const identityPath = new URL(page.url()).pathname;
+  await page.locator("#asset-tab-label").click();
+  await page.waitForURL(url => url.pathname.endsWith("/label"));
+  await page.locator("#asset-panel-label").waitFor();
+  // Hold the route response, not the tab click. The optimistic panel is
+  // visible before the destination can safely own a new form.
+  let releaseIdentity;
+  const held = new Promise(resolve => { releaseIdentity = resolve; });
+  const identityRoute = url => url.pathname === identityPath;
+  const holdRoute = async route => {
+    if (route.request().headers().rsc === "1") await held;
+    await route.continue();
+  };
+  await page.route(identityRoute, holdRoute);
+  try {
+    const requested = page.waitForRequest(request => identityRoute(new URL(request.url())) && request.headers().rsc === "1");
+    await page.locator("#asset-tab-identity").click();
+    await requested;
+    await page.locator("#asset-panel-identity").waitFor();
+    assert.equal(await editIdentity.isDisabled(), true, "The outgoing record cannot open a draft");
+    assert.equal(await recordCalibration.isDisabled(), true, "Calibration waits for the destination record");
+  } finally {
+    releaseIdentity();
+  }
+  // Unrouting a held request can resume it before route.continue() runs.
+  // Keep the handler until the response has committed the new URL.
+  await page.waitForURL(identityRoute);
+  await page.unroute(identityRoute, holdRoute);
+  await editIdentity.click();
+  await page.locator("dialog[open]").waitFor();
+  checks.push(viewport + ": editor opens on the destination after a delayed tab change");
+  await shot("equipment-edit");await close();
   await page.getByRole("tab",{name:"Kalibrasi",exact:true}).click();await shot("equipment-calibration-history");
   await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");if(strict&&height===500){assert.equal(await page.getByRole("combobox",{name:"Tanggal kalibrasi yang diketahui",exact:true}).evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-editor-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"Calibration date choice visible at 390x500");}await bottom();await shot("calibration-form-bottom");await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration");await page.getByRole("button",{name:"Buat rencana",exact:true}).waitFor();await shot("recalibration-register");

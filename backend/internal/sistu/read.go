@@ -4,16 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"mime"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/xuri/excelize/v2"
 )
 
 const calibrationJSON = `jsonb_build_object('id',c.id,'function',COALESCE(c.fungsi_pengukuran,''),'calibrationType',COALESCE(c.jenis_kalibrasi,'UNKNOWN'),'calibratedAt',COALESCE(c.dikalibrasi_pada::text,''),'calibratedYear',COALESCE(c.tahun_kalibrasi,0),'dueAt',COALESCE(c.jatuh_tempo_berikutnya::text,''),'dueYear',COALESCE(c.tahun_jatuh_tempo,0),'dueText',COALESCE(c.teks_jadwal_sumber,''),'certificate',COALESCE(c.nomor_sertifikat,''),'provider',COALESCE(c.penyedia,''),'result',COALESCE(c.ringkasan_hasil,''),'source',COALESCE(c.referensi_sumber,''),'notes',COALESCE(c.catatan,''),'recordedAt',c.dibuat_pada)`
@@ -409,71 +406,6 @@ func (api *API) download(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-type exportSheet struct {
-	name    string
-	headers []string
-	rows    [][]string
-}
-
-func exportBook(w http.ResponseWriter, title, name string, headers []string, rows [][]string, extra ...exportSheet) error {
-	book := excelize.NewFile()
-	defer book.Close()
-	_ = book.SetSheetName("Sheet1", "Data")
-	style, _ := book.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true, Color: "FFFFFF"}, Fill: excelize.Fill{Type: "pattern", Color: []string{"183E57"}, Pattern: 1}, Alignment: &excelize.Alignment{WrapText: true, Vertical: "center"}})
-	for i, h := range headers {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		_ = book.SetCellStr("Data", cell, h)
-		_ = book.SetCellStyle("Data", cell, cell, style)
-	}
-	for r, row := range rows {
-		for c, value := range row {
-			cell, _ := excelize.CoordinatesToCellName(c+1, r+2)
-			_ = book.SetCellStr("Data", cell, value)
-		}
-	}
-	last, _ := excelize.ColumnNumberToName(len(headers))
-	_ = book.SetColWidth("Data", "A", last, 24)
-	_ = book.SetPanes("Data", &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
-	if len(rows) > 0 {
-		_ = book.AutoFilter("Data", fmt.Sprintf("A1:%s%d", last, len(rows)+1), nil)
-	}
-	_, _ = book.NewSheet("Keterangan")
-	for i, text := range []string{title, "Ekspor mengikuti filter dan cakupan akun. Jadwal bertahun saja tetap bertahun.", "Draf sumber dan kondisi tercatat bukan pengesahan kelayakan. Status dokumen bukan keputusan akreditasi.", "Catatan terakhir adalah yang paling akhir dicatat. Seluruh riwayat tersedia pada rincian."} {
-		_ = book.SetCellStr("Keterangan", fmt.Sprintf("A%d", i+1), text)
-	}
-	_ = book.SetColWidth("Keterangan", "A", "A", 110)
-	for _, sheet := range extra {
-		if _, err := book.NewSheet(sheet.name); err != nil {
-			return err
-		}
-		for i, h := range sheet.headers {
-			cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-			_ = book.SetCellStr(sheet.name, cell, h)
-			_ = book.SetCellStyle(sheet.name, cell, cell, style)
-		}
-		for r, row := range sheet.rows {
-			for c, value := range row {
-				cell, _ := excelize.CoordinatesToCellName(c+1, r+2)
-				_ = book.SetCellStr(sheet.name, cell, value)
-			}
-		}
-		end, _ := excelize.ColumnNumberToName(len(sheet.headers))
-		_ = book.SetColWidth(sheet.name, "A", end, 26)
-		_ = book.SetPanes(sheet.name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
-		if len(sheet.rows) > 0 {
-			_ = book.AutoFilter(sheet.name, "A1:"+end+strconv.Itoa(len(sheet.rows)+1), nil)
-		}
-	}
-	buffer, err := book.WriteToBuffer()
-	if err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-	w.Header().Set("Cache-Control", "no-store")
-	_, err = w.Write(buffer.Bytes())
-	return err
-}
 func (api *API) exportAssets(w http.ResponseWriter, r *http.Request) {
 	_, ids, err := api.scope(r)
 	if err != nil {

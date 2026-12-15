@@ -1295,6 +1295,7 @@ func (b *mrbReport) finish() {
 		b.check(b.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &width, FitToHeight: &height}))
 		b.check(b.w.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &fit}))
 		printEnd := mrbColName(max(len(widths)+1, chartEnd))
+		b.check(b.w.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", printEnd, row)))
 		b.check(b.w.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: fmt.Sprintf("'%s'!$B$2:$%s$%d", sheet, printEnd, row), Scope: sheet}))
 		b.check(b.w.SetHeaderFooter(sheet, &excelize.HeaderFooterOptions{OddHeader: "&LRekap Capaian SNSU MRB&REdisi database", OddFooter: "&L&A&RHalaman &P / &N"}))
 	}

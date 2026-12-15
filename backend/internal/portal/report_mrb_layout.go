@@ -62,6 +62,8 @@ func mrbCertificateSourceWidth(column string) float64 {
 // Wide source appendices are read at their native scale across pages, instead
 // of reducing every database column to fit on a single sheet of paper.
 func (b *mrbReport) sourcePageLayout(sheet, end string, lastRow, headerRow int) {
+	// The stream writer captures worksheet metadata before writing its rows.
+	b.check(b.w.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", end, lastRow)))
 	grid, zoom := true, 90.0
 	b.check(b.w.SetSheetView(sheet, 0, &excelize.ViewOptions{ShowGridLines: &grid, ZoomScale: &zoom}))
 	orientation, size, width, height := "landscape", 8, 0, 0

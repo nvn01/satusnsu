@@ -169,6 +169,7 @@ func (x *executiveReport) compactRekap() {
 	orientation, size, width, height, scale, fit := "landscape", 8, 0, 0, uint(100), false
 	x.check(x.w.SetPageLayout(sheet, &excelize.PageLayoutOptions{Orientation: &orientation, Size: &size, FitToWidth: &width, FitToHeight: &height, AdjustTo: &scale}))
 	x.check(x.w.SetSheetProps(sheet, &excelize.SheetPropsOptions{FitToPage: &fit}))
+	x.check(x.w.SetSheetDimension(sheet, "A1:BS"+strconv.Itoa(mainRow-1)))
 	definitions := []excelize.DefinedName{
 		{Name: "_xlnm.Print_Area", RefersTo: "'" + sheet + "'!$B$2:$BS$" + strconv.Itoa(mainRow-1), Scope: sheet},
 		{Name: "_xlnm.Print_Titles", RefersTo: "'" + sheet + "'!$5:$6,'" + sheet + "'!$B:$C", Scope: sheet},

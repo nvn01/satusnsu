@@ -34,7 +34,7 @@ const mock = createServer((request, response) => {
     const q = url.searchParams.get("q") || "";
     const filtered = assets.filter(a => a.name.includes(q));
     registerReads.push({ page, q });
-    if (q.length > 200) return send({ error: "Filter tidak valid" }, 400);
+    if (url.searchParams.get("state") === "INVALID") return send({ error: "Filter tidak valid" }, 400);
     if (page) return send({
       laboratories: [massaLab], assets: filtered.slice((page - 1) * 20, page * 20),
       documents: [], registerTotal: filtered.length, registerPage: page,
@@ -114,18 +114,18 @@ try {
     await register.getByText("41–41 dari 41", { exact: true }).first().waitFor();
     assert.equal(registerReads.at(-1).page, 3);
     assert.equal(await register.locator("tbody tr").count(), 1);
-
-    await page.goto(equipment({ q: "a".repeat(201), p: "2" }));
-    await page.getByRole("alert").getByRole("button", { name: "Reset filter" }).click();
-    await register.getByText("Alat fixture 01", { exact: true }).waitFor();
-    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment" && !url.searchParams.has("q") && !url.searchParams.has("p"));
-    assert.deepEqual(registerReads.at(-1), { page: 1, q: "" });
     const registerSearch = register.getByRole("searchbox").first();
     await registerSearch.fill("Alat fixture 02");
     await registerSearch.press("Enter");
     await register.getByText("Alat fixture 02", { exact: true }).waitFor();
     assert.deepEqual(registerReads.at(-1), { page: 1, q: "Alat fixture 02" }, "Search covers earlier pages without downloading the entire list");
     assert.equal(await register.locator("tbody tr").count(), 1);
+
+    await page.goto(equipment({ state: "INVALID", p: "2" }));
+    await page.getByRole("alert").getByRole("button", { name: "Reset filter" }).click();
+    await register.getByText("Alat fixture 01", { exact: true }).waitFor();
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment" && !url.searchParams.has("state") && !url.searchParams.has("p"));
+    assert.deepEqual(registerReads.at(-1), { page: 1, q: "" });
 
     await page.goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: massaLab.id, recap: "mappings" }));
     const mappingRegister = page.getByRole("region", { name: "Kelola pemetaan sublingkup", exact: true });

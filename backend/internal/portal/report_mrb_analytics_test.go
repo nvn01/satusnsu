@@ -49,6 +49,11 @@ func TestMRBAnalyticsReportAddsTrackedSourceRowsWithoutReplacingReportingData(t 
 		t.Fatal(err)
 	}
 	defer reopened.Close()
+	for _, sheet := range []string{"Tracking Tenggat", "Rincian Tenggat"} {
+		if bounds, err := reopened.GetSheetDimension(sheet); err != nil || bounds == "" || bounds == "A1" {
+			t.Fatalf("missing export range for %s: %q %v", sheet, bounds, err)
+		}
+	}
 	if width, _ := reopened.GetColWidth("Rincian Tenggat", "J"); width < 60 {
 		t.Fatal("source column width was lost during streaming")
 	}

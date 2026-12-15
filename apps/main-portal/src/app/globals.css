@@ -281,7 +281,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
   .app-shell .sidebar { width: 282px; transform: translateX(-104%); visibility: hidden; transition-delay: 0s, 220ms; }
   .app-shell.sidebar-mobile-open .sidebar { transform: translateX(0); visibility: visible; transition-delay: 0s; }
   .sidebar-close { display: block; }
-  .sidebar-scrim { position: fixed; inset: 0; z-index: 20; display: block; background: rgb(12 35 50 / 38%); border: 0; }
+  .sidebar-mobile-open .sidebar-scrim { position: fixed; inset: 0; z-index: 20; display: block; background: rgb(12 35 50 / 38%); border: 0; }
   .main-area, .sidebar-collapsed .main-area { margin-left: 0; }
   .topbar, .top-header { padding-inline: 22px; }
   .bottom-grid { grid-template-columns: 1fr; }

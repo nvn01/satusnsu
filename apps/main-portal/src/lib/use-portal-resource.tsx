@@ -7,18 +7,22 @@ import type { EntryData } from "./portal-entry";
 const EntryContext = createContext<EntryData | undefined>(undefined);
 
 export function EntryProvider({ data, children }: { data?: EntryData; children: ReactNode }) {
-  // Links and text work as soon as the document paints. Native controls should
-  // only advertise themselves as enabled once React can handle their events.
-  const hydrating = useSyncExternalStore(subscribe, client, server);
   return <EntryContext.Provider value={data}>
     {data?.publication && <meta name="satusnsu-publication" content={data.publication} />}
-    <fieldset className="portal-controls" disabled={hydrating} role="presentation">{children}</fieldset>
+    {children}
   </EntryContext.Provider>;
 }
 
 const subscribe = () => () => {};
 const client = () => false;
 const server = () => true;
+
+// Navigation works independently in the first document. Forms and workspace
+// actions must wait for their own React handlers, including streamed content.
+export function PortalControls({ children }: { children: ReactNode }) {
+  const hydrating = useSyncExternalStore(subscribe, client, server);
+  return <fieldset className="portal-controls" disabled={hydrating} role="presentation">{children}</fieldset>;
+}
 
 // React reads the server snapshot during SSR and hydration only. Components
 // mounted on subsequent navigations never reuse an earlier document's result.

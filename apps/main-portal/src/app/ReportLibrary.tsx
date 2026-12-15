@@ -103,14 +103,16 @@ function ReportComposer({ profile }: { profile: "mrb" | "tk" | "deputy" }) {
   const categories = [...new Set(catalogue?.sections.map(item => categoryFor(item.category)) ?? [])];
   const sections = catalogue?.sections.filter(item => !category || categoryFor(item.category) === category) ?? [];
 
+  const needsCatalogue = mode !== "complete";
   useEffect(() => {
+    if (!needsCatalogue) return;
     const controller = new AbortController();
     apiFetch("/api/reports/composer?" + query, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Pilihan laporan belum tersedia"); return body as ComposerCatalogue; })
       .then(data => { if (!controller.signal.aborted) { setResult({ query, data }); setSelected(previous => availableReportSections(data.sections, previous)); } })
       .catch(cause => { if (!controller.signal.aborted) setResult({ query, error: cause instanceof Error ? cause.message : "Pilihan laporan belum tersedia" }); });
     return () => controller.abort();
-  }, [query]);
+  }, [needsCatalogue, query]);
   useEffect(() => () => exportController.current?.abort(), []);
 
   async function downloadSections(ids: string[]) {

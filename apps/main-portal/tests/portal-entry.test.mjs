@@ -5,7 +5,7 @@ import { accountFor, massaLab } from "./fixtures/portal-routing.mjs";
 import { entryReads, isEntryPath, isPortalAccount, samePortalAccess } from "../src/lib/portal-entry.ts";
 import { readEntryData, readSession } from "../src/lib/portal-server.ts";
 
-test("only exact home routes in the current context prepare reads", () => {
+test("only exact document routes in the current context prepare reads", () => {
   for (const path of ["/login", "/api/auth/me", "/labs/snsu-massa/documents/folders", "/dashboard/mrb?year=0", "/up/records", "//evil.invalid"]) {
     assert.equal(isEntryPath(path), false);
   }
@@ -18,6 +18,22 @@ test("only exact home routes in the current context prepare reads", () => {
   assert.match(queries[0], /catalog=assets&includeRelatedFields=1&firstPage=1$/);
   assert.match(entryReads("/labs/snsu-massa/documents", accountFor("lab"))[0], /catalog=documents&includeRelatedFields=1&firstPage=1$/);
   assert.ok(queries.every(query => new URL(query, "https://example.invalid").searchParams.get("lab") === massaLab.id));
+});
+
+test("direct navigation prepares only the selected authorized feature", () => {
+  const path = "/dashboard/mrb/cooperation/national-cooperation";
+  assert.deepEqual(entryReads(path, accountFor("mrb")), [
+    "/api/cooperation/summary?directorate=mrb&year=" + REPORTING_YEAR + "&area=NATIONAL",
+  ]);
+  assert.deepEqual(entryReads(path, accountFor("lab")), []);
+  assert.deepEqual(entryReads(path + "?year=2025", accountFor("mrb")), []);
+  assert.deepEqual(entryReads("/dashboard/mrb/akip", accountFor("mrb")), ["/api/akip/access"]);
+  assert.ok(isEntryPath("/dashboard/mrb/reports"));
+  assert.deepEqual(entryReads("/dashboard/mrb/reports", accountFor("mrb")), []);
+  const sources = entryReads("/labs/snsu-massa/documents/sources", accountFor("lab"));
+  assert.equal(sources.length, 1);
+  assert.equal(new URL(sources[0], "https://example.invalid").searchParams.get("lab"), massaLab.id);
+  assert.deepEqual(entryReads("/labs/snsu-kimia/documents/sources", accountFor("lab")), []);
 });
 
 test("unavailable sessions fail closed and responses never persist between users", async t => {

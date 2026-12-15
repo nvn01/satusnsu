@@ -119,11 +119,19 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
   const href = destination.pathname + destination.search;
   useEffect(() => {
     if (eager) return;
+    // Scrolling to a link can bring another row of charts into the preload
+    // margin just as we leave the page. Don't start those queries in transit.
+    let timer: number | undefined;
     const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { setReady(true); observer.disconnect(); }
+      window.clearTimeout(timer);
+      if (!entries[entries.length - 1]?.isIntersecting) return;
+      timer = window.setTimeout(() => {
+        observer.disconnect();
+        setReady(true);
+      }, 120);
     }, { rootMargin: "250px" });
     if (root.current) observer.observe(root.current);
-    return () => observer.disconnect();
+    return () => { window.clearTimeout(timer); observer.disconnect(); };
   }, [eager]);
   useEffect(() => {
     if (!ready || unsupportedTimingContext) return;

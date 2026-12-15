@@ -1,3 +1,10 @@
+export function cooperationSummaryUrl(slug: string, directorate: string, year: string) {
+  const area = slug === "national-cooperation" ? "NATIONAL" : "INTERNATIONAL";
+  const query = new URLSearchParams({ directorate, year });
+  if (slug !== "international-representation") query.set("area", area);
+  return "/api/cooperation/summary?" + query;
+}
+
 export type CooperationKind = "AGREEMENT" | "REPRESENTATION" | "ACTIVITY";
 export type CooperationScope = "SNSU_MRB" | "SNSU_TK" | "SNSU";
 export type CooperationData = {

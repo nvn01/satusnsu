@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, ShieldCheck, Thermometer, Users, Wrench, X } from "lucide-react";
 import Image from "next/image";
 import Link from "./PortalRouting";
@@ -63,6 +63,10 @@ const menuBound = () => true;
 const menuBootstrapped = () => Boolean(initialDrawer());
 const serverNavigationSnapshot = () => initialDrawer() ? desktopNavigationSnapshot() : true;
 
+function drawerGroups(path: string) {
+  return Object.fromEntries(Object.entries(initialDrawer()?.groups ?? {}).map(([name, open]) => [name, { open, path }]));
+}
+
 function Icon({ name }: { name: IconName }) {
   if (name === "equipment") return <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />;
   const common = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
@@ -79,25 +83,21 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const pathname = usePathname();
   const route = usePortalRoute();
   const searchParams = useSearchParams();
-  const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>(() =>
-    Object.fromEntries(Object.entries(initialDrawer()?.groups ?? {}).map(([name, open]) => [name, { open, path: pathname }]))
-  );
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>(() => drawerGroups(pathname));
   const [navScrolling, setNavScrolling] = useState(false);
   const scrollTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => initialDrawer()?.desktop ?? true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(() => initialDrawer()?.mobile ?? false);
   const menuReady = useSyncExternalStore(subscribeDate, menuBound, menuBootstrapped);
-  const shellRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (shellRef.current) shellRef.current.dataset.interactive = "true";
+  const attachNavigation = useCallback((shell: HTMLDivElement | null) => {
+    if (!shell) return;
+    shell.dataset.interactive = "true";
     const drawer = initialDrawer();
     if (!drawer) return;
     // A click may have arrived while React yielded during hydration.
     setDesktopSidebarOpen(drawer.desktop);
     setMobileSidebarOpen(drawer.mobile);
-    for (const [name, open] of Object.entries(drawer.groups)) {
-      setGroupOverrides(previous => ({ ...previous, [name]: { open, path: pathname } }));
-    }
+    if (Object.keys(drawer.groups).length) setGroupOverrides(drawerGroups(pathname));
     drawer.release();
   }, [pathname]);
   const isDesktop = useSyncExternalStore(subscribeNavigationViewport, desktopNavigationSnapshot, serverNavigationSnapshot);
@@ -217,7 +217,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const labSection = route?.label || (labHome ? labRecap ? "Rekap lab" : "Ruang kerja lab" : labNavigation.flatMap(group => group.links).find(item => pathname === "/sistu/" + item.path)?.label || title);
   const sistuOperations = profile === "lab" && (labHome || section === "sistu" && Boolean(currentPage));
   const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
-  return <div ref={shellRef} data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+  return <div ref={attachNavigation} data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <a className="skip-link" href="#page-content" inert={!isDesktop && mobileSidebarOpen}>Langsung ke isi halaman</a>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" title="Buka halaman utama" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>{profile === "lab" ? "Sistem mutu laboratorium" : "Data & Kinerja"}</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}><X size={20} aria-hidden="true" /></button></div>

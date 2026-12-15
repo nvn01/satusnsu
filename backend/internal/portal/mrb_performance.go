@@ -70,8 +70,22 @@ func (api *spartaAPI) fetchMrbBook(ctx context.Context) (mrbBook, int, error) {
 	return result.book, result.count, err
 }
 
+// Read ordered rows per matching batch using the import index. Checksums
+// can occur in multiple extraction profiles. Keep all applied matches so
+// overlapping source coordinates still fail validation below.
+const mrbBookQuery = `SELECT r.id::text,r.lembar_sumber,r.nomor_baris_sumber,r.data_mentah
+	FROM batch_impor b
+	CROSS JOIN LATERAL (
+		SELECT id,lembar_sumber,nomor_baris_sumber,data_mentah
+		FROM baris_impor
+		WHERE batch_impor_id=b.id
+		ORDER BY lembar_sumber,nomor_baris_sumber
+	) r
+	WHERE b.checksum_berkas=$1 AND b.status='APPLIED'
+	ORDER BY r.lembar_sumber,r.nomor_baris_sumber,r.id`
+
 func (api *spartaAPI) fetchMrbBookUncached(ctx context.Context) (mrbBook, int, error) {
-	rows, err := api.db.Query(ctx, `SELECT r.id::text,r.lembar_sumber,r.nomor_baris_sumber,r.data_mentah FROM baris_impor r JOIN batch_impor b ON b.id=r.batch_impor_id WHERE b.checksum_berkas=$1 AND b.status='APPLIED' ORDER BY r.lembar_sumber,r.nomor_baris_sumber,r.id`, mrbSourceChecksum)
+	rows, err := api.db.Query(ctx, mrbBookQuery, mrbSourceChecksum)
 	if err != nil {
 		return nil, 0, err
 	}

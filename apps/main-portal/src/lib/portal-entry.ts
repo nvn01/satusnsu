@@ -2,6 +2,8 @@ import { workspaceRequest } from "./sistu-register.ts";
 import { subscopeChoicesUrl } from "./sistu-subscopes.ts";
 import { executiveQuery, REPORTING_YEAR } from "./reporting-defaults.ts";
 import { feedbackAPIQuery, feedbackQuery } from "./feedback-followup.ts";
+import { cooperationSummaryUrl } from "./cooperation.ts";
+import { serviceLaboratoryField, serviceSubscopePage } from "./service-subscopes.ts";
 import { manualUpQuery } from "./manual-up.ts";
 import { inventoryReviewQuery } from "./sistu-works.ts";
 import type { PortalProfile } from "./executive-pages.ts";
@@ -46,10 +48,12 @@ export function isPortalAccount(value: unknown): value is Account {
   return (profile !== "lab" && profile !== "up") || Boolean(laboratories?.length);
 }
 
-// A full document can authenticate in the server layout. Keep aliases, filters,
-// prefetches and soft navigations on the proxy path for canonical redirects.
+// A direct document can render its authorized navigation with the first HTML.
+// Queries, aliases and soft navigations still go through the routing proxy.
 export function isEntryPath(path: string) {
-  return /^\/(?:dashboard\/(?:mrb|tk|deputy)|labs\/[a-z0-9-]+(?:\/(?:equipment|documents))?|service-desk|cooperation|admin-data|akip|up)$/.test(path);
+  return /^\/dashboard\/(?:mrb|tk|deputy)(?:\/[a-z0-9-]+){0,2}$/.test(path)
+    || /^\/labs\/[a-z0-9-]+(?:\/(?:equipment|documents(?:\/sources)?|feedback))?$/.test(path)
+    || ["/service-desk", "/cooperation", "/admin-data", "/akip", "/up"].includes(path);
 }
 
 export const mrbPerformance = "/api/analytics/mrb-performance?directorate=mrb";
@@ -63,7 +67,15 @@ export function entryReads(path: string, account: Account): string[] {
   if (account.profile === "lab" && route.laboratory) {
     const lab = route.laboratory.id;
     const section = route.featurePath === "/sistu/equipment" ? "equipment" : route.featurePath === "/sistu/documents" ? "documents" : null;
-    if (section) return [workspaceRequest(section, lab, route.query).url, subscopeChoicesUrl(lab)];
+    if (section) {
+      const request = workspaceRequest(section, lab, route.query);
+      return request.sourceView ? [request.url] : [request.url, subscopeChoicesUrl(lab)];
+    }
+    if (route.featurePath === "/services/feedback-followup") {
+      const field = serviceLaboratoryField(route.laboratory.code);
+      return field ? ["/api/feedback-followup?" + feedbackAPIQuery(feedbackQuery({ year: REPORTING_YEAR, lab: field }, ""))] : [];
+    }
+    if (!route.home) return [];
     return [
       "/api/sistu/workspaces",
       ...(route.laboratory.code === "SNSU-MASSA" ? ["/api/sistu/recalibration/overview?" + new URLSearchParams({ lab, projection: "preview" })] : []),
@@ -71,7 +83,14 @@ export function entryReads(path: string, account: Account): string[] {
       "/api/sistu/works?" + new URLSearchParams({ lab, kind: "QUALITY", q: inventoryReviewQuery }),
     ];
   }
-  if (path !== portalHome(account)) return [];
+  if (path !== portalHome(account)) {
+    if (route.section === "akip") return ["/api/akip/access"];
+    if (route.section === "cooperation" && (account.profile === "mrb" || account.profile === "deputy")) {
+      return [cooperationSummaryUrl(route.slug, account.profile === "mrb" ? "mrb" : "", REPORTING_YEAR)];
+    }
+    if (serviceSubscopePage(route.section, route.slug)) return [subscopeChoicesUrl("")];
+    return [];
+  }
   switch (account.profile) {
     case "mrb": return [mrbPerformance, certificateHistory, spartaInsights];
     case "tk": return ["/api/analytics/executive?" + executiveQuery("tk")];

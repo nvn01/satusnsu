@@ -328,6 +328,46 @@ try {
   }
   browser = await chromium.launch({ headless: true, timeout: 15000 });
 
+  for (const width of [1440, 390]) await scenario("early-navigation-" + width, async () => {
+    const { page, context } = await newPage("mrb", width);
+    const diagnostics = [];
+    page.on("console", message => { if (message.type() === "error") diagnostics.push(message.text()); });
+    let release;
+    const blocked = new Promise(resolve => { release = resolve; });
+    await page.route(url => url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js"), async route => {
+      await blocked;
+      await route.continue();
+    });
+    try {
+      await page.goto(app + "/dashboard/mrb/reports", { waitUntil: "commit" });
+      await page.waitForFunction(() => Boolean(window.snsuNavigation));
+      const button = page.locator(".menu-button");
+      const group = page.locator("button.nav-parent[aria-controls]").first();
+      const download = page.locator('#page-content button[aria-label^="Unduh "]').first();
+      assert.equal(await download.isDisabled(), true);
+      await button.click();
+      assert.equal(await button.getAttribute("aria-expanded"), String(width === 390));
+      if (width === 1440) await button.click();
+      const expanded = await group.getAttribute("aria-expanded");
+      await group.click();
+      assert.notEqual(await group.getAttribute("aria-expanded"), expanded);
+      release();
+      await page.waitForFunction(() => !window.snsuNavigation && document.querySelector(".app-shell")?.dataset.interactive === "true");
+      await page.waitForLoadState("load");
+      await settlePaint(page);
+      assert.equal(await button.getAttribute("aria-expanded"), "true");
+      assert.notEqual(await group.getAttribute("aria-expanded"), expanded);
+      assert.equal(await download.isEnabled(), true);
+      if (width === 390) await page.keyboard.press("Escape");
+      else await button.click();
+      await page.locator('.menu-button[aria-expanded="false"]').waitFor();
+      assert.deepEqual(diagnostics, []);
+    } finally {
+      release();
+      await context.close();
+    }
+  });
+
   await scenario("session-outage", async () => {
     const { page, context } = await newPage("tk");
     try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, ShieldCheck, Thermometer, Users, Wrench, X } from "lucide-react";
 import Image from "next/image";
 import Link from "./PortalRouting";
@@ -8,6 +8,7 @@ import { usePathname, useSearchParams, usePortalRoute } from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
 import { navigationForProfile, pagesForProfile, visiblePagesForProfile, profileLabel } from "../lib/executive-pages";
+import { PortalControls } from "../lib/use-portal-resource";
 import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
@@ -45,7 +46,26 @@ function subscribeNavigationViewport(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 const desktopNavigationSnapshot = () => window.matchMedia(desktopNavigationQuery).matches;
-const serverNavigationSnapshot = () => true;
+// The parser may already have opened the drawer before hydration. Adopt its
+// visible state, including disclosures, then detach the temporary listeners.
+declare global {
+  interface Window {
+    snsuNavigation?: {
+      desktop: boolean;
+      mobile: boolean;
+      groups: Record<string, boolean>;
+      release: () => void;
+    };
+  }
+}
+const initialDrawer = () => typeof window === "undefined" ? undefined : window.snsuNavigation;
+const menuBound = () => true;
+const menuBootstrapped = () => Boolean(initialDrawer());
+const serverNavigationSnapshot = () => initialDrawer() ? desktopNavigationSnapshot() : true;
+
+function drawerGroups(path: string) {
+  return Object.fromEntries(Object.entries(initialDrawer()?.groups ?? {}).map(([name, open]) => [name, { open, path }]));
+}
 
 function Icon({ name }: { name: IconName }) {
   if (name === "equipment") return <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />;
@@ -63,11 +83,23 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const pathname = usePathname();
   const route = usePortalRoute();
   const searchParams = useSearchParams();
-  const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>({});
+  const [groupOverrides, setGroupOverrides] = useState<Record<string, { open: boolean; path: string }>>(() => drawerGroups(pathname));
   const [navScrolling, setNavScrolling] = useState(false);
   const scrollTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => initialDrawer()?.desktop ?? true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(() => initialDrawer()?.mobile ?? false);
+  const menuReady = useSyncExternalStore(subscribeDate, menuBound, menuBootstrapped);
+  const attachNavigation = useCallback((shell: HTMLDivElement | null) => {
+    if (!shell) return;
+    shell.dataset.interactive = "true";
+    const drawer = initialDrawer();
+    if (!drawer) return;
+    // A click may have arrived while React yielded during hydration.
+    setDesktopSidebarOpen(drawer.desktop);
+    setMobileSidebarOpen(drawer.mobile);
+    if (Object.keys(drawer.groups).length) setGroupOverrides(drawerGroups(pathname));
+    drawer.release();
+  }, [pathname]);
   const isDesktop = useSyncExternalStore(subscribeNavigationViewport, desktopNavigationSnapshot, serverNavigationSnapshot);
   const sidebarOpen = isDesktop ? desktopSidebarOpen : mobileSidebarOpen;
   const sidebarRef = useRef<HTMLElement>(null);
@@ -185,7 +217,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const labSection = route?.label || (labHome ? labRecap ? "Rekap lab" : "Ruang kerja lab" : labNavigation.flatMap(group => group.links).find(item => pathname === "/sistu/" + item.path)?.label || title);
   const sistuOperations = profile === "lab" && (labHome || section === "sistu" && Boolean(currentPage));
   const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
-  return <div data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
+  return <div ref={attachNavigation} data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>
     <a className="skip-link" href="#page-content" inert={!isDesktop && mobileSidebarOpen}>Langsung ke isi halaman</a>
     <aside id="dashboard-navigation" ref={sidebarRef} className="sidebar" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
       <div className="brand-block"><Link href="/" className="brand-home" title="Buka halaman utama" onClick={() => setMobileSidebarOpen(false)}><Image className="brand-mark" src="/snsu-si-logo.png" alt="" width={58} height={58} priority /><div><strong>SATU SNSU</strong><span>{profile === "lab" ? "Sistem mutu laboratorium" : "Data & Kinerja"}</span></div></Link><button className="sidebar-close" type="button" aria-label="Tutup navigasi" onClick={() => setMobileSidebarOpen(false)}><X size={20} aria-hidden="true" /></button></div>
@@ -217,18 +249,20 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
         })}
       </nav>
     </aside>
-    {mobileSidebarOpen ? <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} /> : null}
+    <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} />
     <main className="main-area" inert={!isDesktop && mobileSidebarOpen}>
       <div className="topbar">
-        <button ref={menuButtonRef} className="menu-button" type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
+        <button ref={menuButtonRef} className="menu-button" disabled={!menuReady} type="button" aria-label={sidebarOpen ? "Tutup navigasi" : "Buka navigasi"} aria-controls="dashboard-navigation" aria-expanded={sidebarOpen} onClick={toggleSidebar}><Menu size={24} strokeWidth={2} aria-hidden="true" /></button>
         {profile === "lab" && <div className="lab-topbar-context"><span>Sistu</span><ChevronRight size={14} aria-hidden="true" /><strong>{labSection}</strong></div>}
-        <div className="date-block"><strong>{today}</strong></div>
-        {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && profile !== "admin" && profile !== "akip" && profile !== "up" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
-        <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile"><span><span className="account-menu-label">Buka menu akun </span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small>{user && (user.roles?.length || 0) > 1 && <label className="account-context">Konteks tugas<select aria-label="Konteks tugas" value={user.role} disabled={changingContext || signingOut} onChange={event => void changeContext(event.target.value)}>{user.roles?.map(context => <option key={context.role} value={context.role}>{context.label}</option>)}</select></label>}{contextError && <small role="alert">{contextError}</small>}<button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+        <PortalControls>
+          <div className="date-block"><strong>{today}</strong></div>
+          {profile && profile !== "lab" && profile !== "service" && profile !== "cooperation" && profile !== "admin" && profile !== "akip" && profile !== "up" && <InsightSearch profile={profile} onOpen={() => { setMobileSidebarOpen(false); if (accountRef.current) accountRef.current.open = false; }} />}
+          <div className="header-actions"><details ref={accountRef} className="account-menu"><summary className="header-profile"><span><span className="account-menu-label">Buka menu akun </span>{initials}</span><div><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small></div><svg className="account-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg></summary><div className="account-popover"><strong>{user?.displayName ?? "Memuat akun"}</strong><small>{jobTitle}</small>{user && (user.roles?.length || 0) > 1 && <label className="account-context">Konteks tugas<select aria-label="Konteks tugas" value={user.role} disabled={changingContext || signingOut} onChange={event => void changeContext(event.target.value)}>{user.roles?.map(context => <option key={context.role} value={context.role}>{context.label}</option>)}</select></label>}{contextError && <small role="alert">{contextError}</small>}<button type="button" onClick={signOut} disabled={signingOut} aria-busy={signingOut}>{signingOut ? "Sedang keluar…" : "Keluar"}</button>{signOutError ? <small role="alert">{signOutError}</small> : null}</div></details></div>
+        </PortalControls>
       </div>
       {!compactDirector && !sistuOperations && <header className="top-header"><div className="page-intro"><div><span className="page-kicker">{label}</span><h1>{title}</h1><p>{subtitle}</p></div></div></header>}
       {sourceStale ? <div className="source-version-notice" role="alert"><span>Sumber data sudah diperbarui. Muat ulang agar angka dan rincian memakai versi yang sama.</span><button type="button" onClick={() => window.location.reload()}>Muat ulang data</button></div> : null}
-      <div id="page-content" tabIndex={-1} className="dashboard-canvas">{children}</div>
+      <PortalControls><div id="page-content" tabIndex={-1} className="dashboard-canvas">{children}</div></PortalControls>
       <Suspense fallback={null}><NavigationFeedback /></Suspense>
     </main>
   </div>;

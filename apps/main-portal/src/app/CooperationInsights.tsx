@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "./PortalRouting";
-import { apiFetch } from "../lib/portal-api";
-import { cooperationStatus, cooperationTimeline, type CooperationCount, type CooperationSummary } from "../lib/cooperation";
+import { usePortalResource } from "../lib/use-portal-resource";
+import { cooperationSummaryUrl, cooperationStatus, cooperationTimeline, type CooperationCount, type CooperationSummary } from "../lib/cooperation";
 import { usePortalAccount } from "./PortalAccount";
 import styles from "./cooperation.module.css";
 
@@ -19,10 +18,11 @@ function AgreementTerms({summary}:{summary:CooperationSummary}) {
  return <figure className={styles.figure}><h3>Rentang waktu pada dokumen</h3><div className={styles.timeline}>{summary.terms.map((term,i)=><div className={styles.timeRow} key={term.partner+i}><div className={styles.timeLabels}><strong>{term.partner}</strong><span>{date(term.start)} — {term.end?date(term.end):"akhir belum tercatat"}</span></div><div className={styles.timeTrack} role="img" aria-label={`${term.partner}: ${date(term.start)} sampai ${term.end?date(term.end):"akhir belum diketahui"}${term.derivedEnd?", akhir dihitung dari jangka sumber":""}`}><span className={styles.timeRange} style={{left:`${timeline.position(term.start)}%`,width:`${term.end?timeline.position(term.end)-timeline.position(term.start):0}%`}}/>{Date.parse(summary.asOf+"T00:00:00Z")>=timeline.start&&Date.parse(summary.asOf+"T00:00:00Z")<=timeline.end?<span className={styles.timeNow} style={{left:`${timeline.position(summary.asOf)}%`}} title={`Tanggal lihat ${date(summary.asOf)}`}/>:null}</div></div>)}<div className={styles.timeTicks} aria-hidden="true">{ticks.map(y=><span key={y} style={{left:`${timeline.position(`${y}-01-01`)}%`}}>{y}</span>)}</div></div><figcaption className={styles.subtle}>Garis putus: tanggal lihat. {summary.terms.some(t=>t.derivedEnd)?"Tanggal akhir dihitung dari jangka yang tertulis; sumber tidak menuliskan tanggal akhir tersendiri. ":""}Rentang dokumen belum memastikan status aktif atau perubahan perjanjian saat ini.</figcaption></figure>;
 }
 export default function CooperationInsights({slug,unifiedYear=false}:{slug:string;unifiedYear?:boolean}) {
- const {user}=usePortalAccount();const router=useRouter();const search=useSearchParams();const roster=slug==="international-representation";const area=slug==="national-cooperation"?"NATIONAL":"INTERNATIONAL";
+ const {user}=usePortalAccount();const router=useRouter();const search=useSearchParams();const roster=slug==="international-representation";
  const year=search.get("year")??(unifiedYear?"2026":"0"),directorate=user?.profile==="mrb"?"mrb":user?.profile==="tk"?"tk":search.get("directorate")??"";
- const [summary,setSummary]=useState<CooperationSummary|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(true);
- useEffect(()=>{const controller=new AbortController();async function load(){setBusy(true);setError("");try{const query=new URLSearchParams({directorate,year:roster||unifiedYear?year:"0",...(!roster?{area}:{})});const r=await apiFetch("/api/cooperation/summary?"+query,{cache:"no-store",signal:controller.signal});const body=await r.json();if(!r.ok)throw Error(body.error??"Rekap belum dapat dimuat");if(!controller.signal.aborted)setSummary(body);}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Rekap belum dapat dimuat");}finally{if(!controller.signal.aborted)setBusy(false);}}void load();return()=>controller.abort();},[directorate,year,roster,area,unifiedYear]);
+ const url = cooperationSummaryUrl(slug, directorate, roster || unifiedYear ? year : "0");
+ const { data: summary, error } = usePortalResource<CooperationSummary>(url, 0, "Rekap belum dapat dimuat");
+ const busy = !summary && !error;
  function select(key:string,value:string){const query=new URLSearchParams(search.toString());query.set(key,value);router.replace(`?${query}`,{scroll:false});}
  const memberships=summary?.representation.memberships??[],max=Math.max(1,...memberships.map(r=>r.count));
  return <section className={styles.page} aria-busy={busy}><div className={styles.header}><h2>{roster?"Keanggotaan dan cakupan komite":"Dokumen dan kegiatan yang tercatat"}</h2><div className={styles.controls}>{user?.profile==="deputy"&&!unifiedYear?<label>Direktorat<select value={directorate} disabled={busy} onChange={e=>select("directorate",e.target.value)}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB dan data bersama</option><option value="tk">SNSU TK dan data bersama</option></select></label>:null}{roster&&!unifiedYear?<label>Tahun sumber<select value={year} disabled={busy} onChange={e=>select("year",e.target.value)}><option value="0">Seluruh tahun sumber</option>{[...new Set([...(summary?.representationYears??[]),Number(summary?.asOf.slice(0,4)??new Date().getFullYear())])].sort((a,b)=>b-a).map(y=><option key={y} value={y}>{y}</option>)}</select></label>:null}</div></div>{error?<p role="alert" className={styles.error}>{error}</p>:busy?<p role="status" className={styles.empty}>Memuat rekap kerja sama…</p>:summary?<>

@@ -66,7 +66,7 @@ export async function readEntryData(path: string, user: Account, cookie: string)
   const urls = entryReads(path, user);
   // Do not hold several available panels for one slow secondary request. A
   // single summary may finish behind the shell without restarting its query.
-  const singleSummary = urls.length === 1 && path !== "/akip";
+  const singleSummary = urls.length === 1 && !urls[0].startsWith("/api/akip/") && !urls[0].startsWith("/api/sistu/summary");
   const signal = AbortSignal.timeout(singleSummary ? 2500 : 750);
   async function read(url: string) {
     try {
@@ -85,7 +85,12 @@ export async function readEntryData(path: string, user: Account, cookie: string)
   if (config?.access?.canRead && Array.isArray(config.access.scopes)) {
     const scope = config.access.scopes.length === 1 ? config.access.scopes[0] : "";
     const query = akipQuery({ year: new Date().getFullYear(), scope, period: "" });
-    await Promise.all([read("/api/akip/summary?" + query), read("/api/akip/workbench?" + query)]);
+    const overview = path.endsWith("/akip");
+    if (overview || path.endsWith("/indicators") || config.access.aggregateOnly) {
+      const reads = [read("/api/akip/summary?" + query)];
+      if (overview && !config.access.aggregateOnly) reads.push(read("/api/akip/workbench?" + query));
+      await Promise.all(reads);
+    }
   }
   const receivedAt = new Date().toISOString();
   if (versions.size > 1) return { values: {}, receivedAt };

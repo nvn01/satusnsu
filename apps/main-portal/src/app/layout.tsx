@@ -5,7 +5,8 @@ import { entryHeader, isEntryPath, type EntryData } from "../lib/portal-entry";
 import { readSession, readEntryData } from "../lib/portal-server";
 import { portalLoginHref, resolvePortalRoute } from "../lib/portal-routes";
 import { Suspense, type ReactNode } from "react";
-import { EntryProvider } from "../lib/use-portal-resource";
+import { EntryProvider, PortalControls } from "../lib/use-portal-resource";
+import { initialNavigation } from "../lib/initial-navigation";
 import "./globals.css";
 import "./portal-polish.css";
 import "./executive-elements.css";
@@ -44,7 +45,7 @@ async function documentEntry() {
 
 async function DeferredWorkspace({ data, children }: { data: Promise<EntryData>; children: ReactNode }) {
   // The outer controls may already be active when this region hydrates.
-  return <EntryProvider data={await data}>{children}</EntryProvider>;
+  return <EntryProvider data={await data}><PortalControls>{children}</PortalControls></EntryProvider>;
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -52,11 +53,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   if (entry && "kind" in entry) return <html lang="id"><body><SessionUnavailable /></body></html>;
   return (
     <html lang="id">
-      <body><PortalFrame session={entry?.session} data={entry?.data}>
-        {entry?.deferred ? <Suspense fallback={<PortalLoading message="Memuat halaman" />}>
-          <DeferredWorkspace data={entry.deferred}>{children}</DeferredWorkspace>
-        </Suspense> : children}
-      </PortalFrame></body>
+      <body>
+        <PortalFrame session={entry?.session} data={entry?.data}>
+          {entry?.deferred ? <Suspense fallback={<PortalLoading message="Memuat halaman" />}>
+            <DeferredWorkspace data={entry.deferred}>{children}</DeferredWorkspace>
+          </Suspense> : children}
+        </PortalFrame>
+        {entry?.session && <script dangerouslySetInnerHTML={{ __html: initialNavigation }} />}
+      </body>
     </html>
   );
 }

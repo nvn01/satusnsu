@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { executiveQuery, REPORTING_YEAR } from "../src/lib/reporting-defaults.ts";
 import { accountFor, massaLab } from "./fixtures/portal-routing.mjs";
-import { entryReads, isEntryPath, samePortalAccess } from "../src/lib/portal-entry.ts";
+import { entryReads, isEntryPath, isPortalAccount, samePortalAccess } from "../src/lib/portal-entry.ts";
 import { readEntryData, readSession } from "../src/lib/portal-server.ts";
 
 test("only exact home routes in the current context prepare reads", () => {
@@ -38,6 +38,19 @@ test("outages, unreadable responses and invalid profiles never become sign-in re
     return responses.shift();
   });
   for (let i = 0; i < 4; i++) assert.deepEqual(await readSession("session"), { kind: "unavailable" });
+});
+
+test("partial sessions cannot render data or resume an open workspace", async t => {
+  for (const profile of ["mrb", "tk", "deputy", "lab", "up", "admin", "cooperation", "service", "akip"]) {
+    assert.equal(isPortalAccount(accountFor(profile)), true, profile);
+  }
+  const user = accountFor("lab");
+  const invalid = [{ profile: "lab" }, ...[
+    { username: "" }, { displayName: null }, { sessionExpiresAt: "broken" }, { roles: [null] },
+    { role: "different" }, { laboratories: [] }, { laboratories: [{ id: massaLab.id }] },
+  ].map(change => ({ ...user, ...change }))];
+  t.mock.method(globalThis, "fetch", async (_url, options) => Response.json(invalid[Number(options.headers.cookie)]));
+  for (const i of invalid.keys()) assert.deepEqual(await readSession(String(i)), { kind: "unavailable" });
 });
 
 test("published results must agree and failed reads never become empty business data", async t => {

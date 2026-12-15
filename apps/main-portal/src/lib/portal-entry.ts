@@ -8,7 +8,7 @@ import type { PortalProfile } from "./executive-pages.ts";
 import { portalHome, resolvePortalRoute, type RouteLab } from "./portal-routes.ts";
 
 export type Account = {
-  username: string; displayName: string; jobTitle: string; role: string;
+  username: string; displayName: string; jobTitle?: string; role: string;
   roles?: { role: string; profile: PortalProfile; label: string }[];
   profile: PortalProfile; sessionExpiresAt: string; laboratories?: RouteLab[];
 };
@@ -25,8 +25,26 @@ export type EntryData = { values: Record<string, unknown>; publication?: string;
 
 export const sessionUnavailable = "Sesi belum dapat diperiksa. Periksa koneksi Anda dan coba lagi.";
 export const entryHeader = "x-snsu-entry-path";
-export const supportedProfile = (value: string) =>
-  ["mrb", "tk", "deputy", "lab", "service", "cooperation", "admin", "akip", "up"].includes(value);
+const supportedProfile = (value: unknown): value is PortalProfile =>
+  typeof value === "string" && ["mrb", "tk", "deputy", "lab", "service", "cooperation", "admin", "akip", "up"].includes(value);
+
+const nonempty = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+
+// Server entry and browser rechecks must accept the same complete session.
+export function isPortalAccount(value: unknown): value is Account {
+  if (!value || typeof value !== "object") return false;
+  const account = value as Partial<Account>;
+  const { profile, role, roles, laboratories, sessionExpiresAt } = account;
+  if (!supportedProfile(profile) || !nonempty(role) || !nonempty(account.username) ||
+      typeof account.displayName !== "string" || (account.jobTitle !== undefined && typeof account.jobTitle !== "string") ||
+      typeof sessionExpiresAt !== "string" || !Number.isFinite(Date.parse(sessionExpiresAt))) return false;
+  if (roles !== undefined && (!Array.isArray(roles) ||
+      !roles.every(item => item && nonempty(item.role) && supportedProfile(item.profile) && typeof item.label === "string") ||
+      !roles.some(item => item.role === role && item.profile === profile))) return false;
+  if (laboratories !== undefined && (!Array.isArray(laboratories) ||
+      !laboratories.every(lab => lab && nonempty(lab.id) && nonempty(lab.code) && nonempty(lab.name)))) return false;
+  return (profile !== "lab" && profile !== "up") || Boolean(laboratories?.length);
+}
 
 // A full document can authenticate in the server layout. Keep aliases, filters,
 // prefetches and soft navigations on the proxy path for canonical redirects.

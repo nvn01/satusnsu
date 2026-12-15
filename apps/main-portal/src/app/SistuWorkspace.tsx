@@ -46,6 +46,8 @@ const moduleDescriptions: Record<string, string> = {
   quality: "Pantau tindakan peningkatan dan bukti verifikasinya.",
 };
 
+const clearedRegisterFilters = { q: "", state: "", field: "", due: "", kind: "" };
+
 export default function SistuWorkspace({ module = "overview" }: { module?: string }) {
   return module === "overview" ? <SistuOverview /> : <SistuWorkspaceBody module={["recalibration", "maintenance", "insitu"].includes(module) ? "equipment" : module} equipmentModule={module} />;
 }
@@ -63,7 +65,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
   const {
-    catalog, selectedLab, selectedAsset, selectedDocument, showRecord, sourceView, folderView,
+    catalog, selectedLab, selectedAsset, selectedDocument, showRecord, sourceView, folderView, scopeLists,
     maintenanceView, assetDetail, documentDetail, choices, retryChoices, labQuery,
     filter, assets, documents, fields, total, page,
   } = useSistuWorkspace(module, lab, params, refresh, form?.type === "link");
@@ -116,7 +118,11 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
         {selectedLab && !showRecord && !sourceView && !folderView && !maintenanceView && <SubscopeContext lab={selectedLab.id} />}
       </>} />
     {notice && <p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
-    {catalog.error ? <p className={styles.error} role="alert">{catalog.error} <button className={styles.quiet} onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p> : !catalog.data ? <p role="status">Memuat ruang kerja laboratorium…</p> : <>
+    {catalog.error ? <p className={styles.error} role="alert">
+      {catalog.error} <button className={styles.quiet} onClick={() => setRefresh(n => n + 1)}>Coba lagi</button>
+      {scopeLists && !showRecord && Object.values(filter).some(Boolean) &&
+        <button className={styles.quiet} onClick={() => navigate({ ...clearedRegisterFilters, p: "" })}>Reset filter</button>}
+    </p> : !catalog.data ? <p role="status">Memuat ruang kerja laboratorium…</p> : <>
       {module === "personnel" && selectedLab && <SistuPersonnel key={lab} lab={selectedLab} documents={catalog.data.documents} />}
       {module === "environment" && selectedLab && <SistuEnvironment key={lab} lab={selectedLab} documents={catalog.data.documents} assets={catalog.data.assets} />}
       {module === "capabilities" && selectedLab && <SistuCapabilities key={lab} lab={selectedLab} />}
@@ -203,6 +209,6 @@ function Filters({ filter, fields, equipment = false, onChange }: { filter: Sist
       {equipment ? <label>Ketelitian jadwal<select value={filter.due} onChange={event => onChange({ due: event.target.value })}><option value="">Semua jadwal</option><option value="exact">Tanggal lengkap</option><option value="year">Tahun saja</option><option value="unknown">Tanpa tanggal/tahun</option></select></label> : <label>Jenis dokumen<select value={filter.kind} onChange={event => onChange({ kind: event.target.value })}><option value="">Semua jenis</option>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
     </SistuFilterDetails>
     {!filter.state && <p className={styles.filterScope} aria-label="Status rekaman">Belum diarsipkan</p>}
-    <SistuActiveFilters values={[filter.q && `Pencarian: ${filter.q}`, filter.state && `Status: ${stateLabels[filter.state] || filter.state}`, filter.field && `Lingkup: ${filter.field}`, filter.due && `Jadwal: ${filter.due === "exact" ? "Tanggal lengkap" : filter.due === "year" ? "Tahun saja" : "Tanpa tanggal/tahun"}`, filter.kind && `Jenis: ${documentKinds[filter.kind] || filter.kind}`]} onReset={() => onChange({ q: "", state: "", field: "", due: "", kind: "" })} />
+    <SistuActiveFilters values={[filter.q && `Pencarian: ${filter.q}`, filter.state && `Status: ${stateLabels[filter.state] || filter.state}`, filter.field && `Lingkup: ${filter.field}`, filter.due && `Jadwal: ${filter.due === "exact" ? "Tanggal lengkap" : filter.due === "year" ? "Tahun saja" : "Tanpa tanggal/tahun"}`, filter.kind && `Jenis: ${documentKinds[filter.kind] || filter.kind}`]} onReset={() => onChange(clearedRegisterFilters)} />
   </form>;
 }

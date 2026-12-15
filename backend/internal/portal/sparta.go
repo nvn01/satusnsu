@@ -188,11 +188,14 @@ func (api *spartaAPI) login(w http.ResponseWriter, r *http.Request) {
                 terkunci_sampai=CASE WHEN jumlah_gagal_masuk+1>=5 THEN now()+interval '15 minutes' ELSE NULL END
                 WHERE id=$1::uuid`, user.ID)
 		}
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Akun, sandi, atau akses aplikasi tidak cocok"})
+		writeLoginError(w, err)
 		return
 	}
-	if api.loadPortalRoles(r.Context(), &user, "") != nil || api.loadLaboratories(r.Context(), &user) != nil {
-		writeJSON(w, 403, map[string]string{"error": "Akses atau keanggotaan laboratorium belum tersedia"})
+	if err = api.loadPortalRoles(r.Context(), &user, ""); err == nil {
+		err = api.loadLaboratories(r.Context(), &user)
+	}
+	if err != nil {
+		writeLoginError(w, err)
 		return
 	}
 	token := make([]byte, 32)

@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -37,6 +38,21 @@ func TestRegisterSearchPrioritizesExactSerialBeforePaging(t *testing.T) {
 		last, err := p.filtered(req, "assets", 2)
 		if err != nil || len(last.Assets) != 4 || last.Assets[0].ID != "19" || last.Assets[3].ID != "22" {
 			t.Fatal("wrong page boundary", q, err)
+		}
+	}
+}
+
+func TestRegisterFilterLimitsCountCharacters(t *testing.T) {
+	for _, catalog := range []string{"assets", "documents"} {
+		for key, limit := range map[string]int{"q": 200, "field": 80} {
+			for _, n := range []int{limit, limit + 1} {
+				query := url.Values{key: {strings.Repeat("µ", n)}}
+				req := httptest.NewRequest("GET", "/api/sistu?"+query.Encode(), nil)
+				_, err := (registerPage{}).filtered(req, catalog, 1)
+				if (err != nil) != (n > limit) {
+					t.Errorf("%s %s with %d characters: %v", catalog, key, n, err)
+				}
+			}
 		}
 	}
 }

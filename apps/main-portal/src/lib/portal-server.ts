@@ -1,5 +1,5 @@
 import { akipQuery, type AkipAccessResponse } from "./akip.ts";
-import { entryReads, supportedProfile, type Account, type EntryData, type PortalSession } from "./portal-entry.ts";
+import { entryReads, isPortalAccount, type Account, type EntryData, type PortalSession } from "./portal-entry.ts";
 
 const api = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
 
@@ -17,10 +17,12 @@ type SessionResult =
 export async function readSession(cookie: string): Promise<SessionResult> {
   try {
     const response = await get(cookie, "/api/auth/me", AbortSignal.timeout(5000));
-    if (response.status === 401) return { kind: "signed-out" };
-    if (!response.ok) return { kind: "unavailable" };
-    const user: Account = await response.json();
-    if (!supportedProfile(user.profile)) return { kind: "unavailable" };
+    if (!response.ok) {
+      await response.body?.cancel();
+      return response.status === 401 ? { kind: "signed-out" } : { kind: "unavailable" };
+    }
+    const user: unknown = await response.json();
+    if (!isPortalAccount(user)) return { kind: "unavailable" };
     const serverTime = Date.parse(response.headers.get("date") ?? "") || Date.now();
     return { kind: "authenticated", session: { user, serverTime } };
   } catch {

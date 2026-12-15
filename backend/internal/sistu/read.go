@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/xuri/excelize/v2"
@@ -173,9 +174,10 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, result)
 }
 func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
-	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	state, field, due := r.URL.Query().Get("state"), r.URL.Query().Get("field"), r.URL.Query().Get("due")
-	if len(q) > 200 || state != "" && !slices.Contains(states, state) || len(field) > 80 || !slices.Contains([]string{"", "exact", "year", "unknown"}, due) {
+	query := r.URL.Query()
+	q := strings.ToLower(strings.TrimSpace(query.Get("q")))
+	state, field, due := query.Get("state"), query.Get("field"), query.Get("due")
+	if utf8.RuneCountInString(q) > 200 || state != "" && !slices.Contains(states, state) || utf8.RuneCountInString(field) > 80 || !slices.Contains([]string{"", "exact", "year", "unknown"}, due) {
 		return nil, fail(400, "Filter tidak valid")
 	}
 	out := []Asset{}
@@ -214,9 +216,10 @@ func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
 	return out, nil
 }
 func filteredDocuments(items []Document, r *http.Request) ([]Document, error) {
-	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	state, field, kind := r.URL.Query().Get("state"), r.URL.Query().Get("field"), r.URL.Query().Get("kind")
-	if len(q) > 200 || state != "" && !slices.Contains(states, state) || kind != "" && !slices.Contains(kinds, kind) || len(field) > 80 {
+	query := r.URL.Query()
+	q := strings.ToLower(strings.TrimSpace(query.Get("q")))
+	state, field, kind := query.Get("state"), query.Get("field"), query.Get("kind")
+	if utf8.RuneCountInString(q) > 200 || state != "" && !slices.Contains(states, state) || kind != "" && !slices.Contains(kinds, kind) || utf8.RuneCountInString(field) > 80 {
 		return nil, fail(400, "Filter tidak valid")
 	}
 	out := []Document{}

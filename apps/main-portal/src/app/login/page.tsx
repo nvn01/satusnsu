@@ -31,7 +31,7 @@ export default function LoginPage() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(body?.error ?? "Username atau kata sandi tidak cocok.");
+        throw new Error(body?.error ?? (response.status === 401 ? "Username atau kata sandi tidak cocok." : "Tidak dapat masuk. Coba lagi."));
       }
       window.location.replace(safeReturnPath(new URLSearchParams(window.location.search).get("next")) || "/");
     } catch (cause) {

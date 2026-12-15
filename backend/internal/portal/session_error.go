@@ -33,3 +33,17 @@ func writeSessionError(w http.ResponseWriter, err error) {
 	}
 	writeJSON(w, status, map[string]string{"error": message, "code": code})
 }
+
+// Rejected credentials and missing grants need different remedies. Database
+// errors at either step are retryable and must not imply a failed password.
+func writeLoginError(w http.ResponseWriter, err error) {
+	w.Header().Set("Cache-Control", "no-store")
+	switch {
+	case err == nil || errors.Is(err, pgx.ErrNoRows):
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Akun, sandi, atau akses aplikasi tidak cocok"})
+	case errors.Is(err, errNoPortalGrant) || errors.Is(err, errNoLabGrant):
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akses atau keanggotaan laboratorium belum tersedia"})
+	default:
+		writeSessionError(w, err)
+	}
+}

@@ -1,24 +1,34 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
 import { pagesForProfile, navigationForProfile, profileLabel } from "../lib/executive-pages";
 import { analysisRoutePage } from "../lib/analysis-pages";
+import type { EntryData, PortalSession } from "../lib/portal-entry";
+import { EntryProvider } from "../lib/use-portal-resource";
 import PortalShell from "./PortalShell";
 import PortalAccount, { usePortalAccount } from "./PortalAccount";
 import { PortalRoutingProvider, RouteAccessBoundary, usePathname as useFeaturePathname } from "./PortalRouting";
 
 // The shared layout keeps navigation mounted while only its page content changes.
-export default function PortalFrame({ children }: { children: React.ReactNode }) {
+export default function PortalFrame({ children, session, data }: { children: React.ReactNode; session?: PortalSession; data?: EntryData }) {
   const pathname = usePathname();
   if (pathname === "/login") return children;
-  return <Suspense fallback={<p className="account-loading" role="status">Memuat ruang kerja…</p>}><PortalAccount><AccountFrame>{children}</AccountFrame></PortalAccount></Suspense>;
+  return <PortalAccount session={session}>
+    <EntryProvider data={data}><AccountFrame>{children}</AccountFrame></EntryProvider>
+  </PortalAccount>;
 }
+// Use the shell's existing styles on every route. Importing a feature
+// skeleton here also pulls the register stylesheet into login and dashboards.
+export function PortalLoading({ message, error }: { message: string; error?: string }) {
+  return <section className="account-loading" aria-busy={!error}>
+    <p role={error ? "alert" : "status"} aria-label={error ? undefined : message}>{error || message + "…"}</p>
+    <div className="account-skeleton" aria-hidden="true" />
+  </section>;
+}
+
 function AccountFrame({ children }: { children: React.ReactNode }) {
   const { user, error } = usePortalAccount();
-  // The server has no account context. Keep its first frame identical to the
-  // client's first frame; mount role-dependent navigation after authentication.
-  if (!user) return <section className="account-loading" aria-busy={!error}><p role={error ? "alert" : "status"}>{error || "Memuat dashboard sesuai akses akun…"}</p><div className="account-skeleton" aria-hidden="true" /></section>;
+  if (!user) return <PortalLoading error={error} message="Memuat dashboard sesuai akses akun" />;
   return <PortalRoutingProvider account={user}><RoutedAccountFrame>{children}</RoutedAccountFrame></PortalRoutingProvider>;
 }
 function RoutedAccountFrame({ children }: { children: React.ReactNode }) {

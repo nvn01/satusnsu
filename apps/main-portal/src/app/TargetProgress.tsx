@@ -1,6 +1,6 @@
 "use client";
 
-import type { Chart } from "./RecordTable";
+import type { Chart } from "./RecordDiagram";
 import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });

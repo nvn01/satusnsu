@@ -1,10 +1,11 @@
 package sistu
 
 import (
+	"net/http"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/nvn01/satusnsu/backend/internal/reportingperiod"
 	"github.com/nvn01/satusnsu/backend/internal/subscope"
-	"net/http"
 )
 
 func (api *API) workspaces(w http.ResponseWriter, r *http.Request) {
@@ -24,6 +25,28 @@ func (api *API) summary(w http.ResponseWriter, r *http.Request) {
 	year, err := reportingperiod.Parse(r.URL.Query().Get("year"))
 	if err != nil {
 		respondError(w, fail(400, "Tahun tidak valid"))
+		return
+	}
+	// Filter controls need the same authorized choices as the dashboard,
+	// without evaluating record histories, invoices, charts or month series.
+	switch r.URL.Query().Get("projection") {
+	case "options":
+		options, err := subscope.Options(r.Context(), api.db, ids)
+		if err == nil {
+			err = subscope.ValidateSelection(options, subscope.Selection{
+				Subscope:    r.URL.Query().Get("subscope"),
+				Measurement: r.URL.Query().Get("measurement"),
+			})
+		}
+		if err != nil {
+			respondError(w, subscopeError(err))
+			return
+		}
+		respond(w, 200, map[string]any{"laboratories": a.labs, "subscopes": map[string]any{"options": options}})
+		return
+	case "":
+	default:
+		respondError(w, fail(400, "Pilihan ringkasan tidak valid"))
 		return
 	}
 	tx, err := api.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

@@ -135,7 +135,8 @@ func (api *spartaAPI) reportComposerAccess(r *http.Request) (*http.Request, int,
 	}
 	user, err := api.currentUser(r.Context(), r)
 	if err != nil {
-		return r, 401, errors.New("Silakan masuk")
+		status, message := sessionProblem(err)
+		return r, status, errors.New(message)
 	}
 	scope, status, err := resolvePortalScope(user.Profile, r.URL.Query())
 	if err != nil {

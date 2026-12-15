@@ -94,7 +94,7 @@ func (api *spartaAPI) scoped(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, err := api.currentUser(r.Context(), r)
 		if err != nil {
-			writeJSON(w, 401, map[string]string{"error": "Silakan masuk"})
+			writeSessionError(w, err)
 			return
 		}
 		profile := user.Profile

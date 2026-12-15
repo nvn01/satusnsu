@@ -34,7 +34,8 @@ func (api *spartaAPI) coopAuthorize(r *http.Request, private bool) (coopAccess, 
 	a := coopAccess{}
 	u, e := api.currentUser(r.Context(), r)
 	if e != nil {
-		return a, coopProblem(401, "Silakan masuk")
+		status, message := sessionProblem(e)
+		return a, coopProblem(status, message)
 	}
 	a.user = u
 	if scope, ok := coopRoleScope(u.Role); ok {

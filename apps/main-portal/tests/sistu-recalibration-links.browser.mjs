@@ -175,8 +175,11 @@ try {
       if (await costs.getAttribute("open") === null) await summary.click();
     }
     async function save(dialog, reason) {
-      await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill(reason);
+      const reasonInput = dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true });
+      await reasonInput.fill(reason);
       await assertFooterWhileScrolling(dialog);
+      assert.equal(await reasonInput.inputValue(), reason, "Changing the asset cannot steal the required change reason");
+      assert.equal(await reasonInput.evaluate(input => input.form.checkValidity()), true, "The recalibration form is valid before save");
       const writesBeforeSave = mutations.length;
       const response = page.waitForResponse(response => response.request().method() === "PUT" && response.url().includes("/api/sistu/maintenance/"));
       await dialog.getByRole("button", { name: "Simpan rekalibrasi", exact: true }).click();
@@ -396,7 +399,9 @@ try {
     const clearLinkEditor = await openAssetLinkEditor(clear);
     await clearLinkEditor.getByRole("button", { name: "Lepas tautan inventaris", exact: true }).click();
     assert.equal(await clearLinkEditor.locator("[data-selected-identity]").count(), 0);
-    await clearLinkEditor.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true }).waitFor();
+    const unlinkedSearch = clearLinkEditor.getByRole("searchbox", { name: "Cari alat inventaris untuk jadwal", exact: true });
+    await unlinkedSearch.waitFor();
+    assert.equal(await unlinkedSearch.evaluate(input => document.activeElement === input), true, "Unlink returns focus to search before the next input");
     assert.equal((await save(clear, "Kosongkan tautan secara eksplisit")).data.assetId, "");
     await context.close();
   }

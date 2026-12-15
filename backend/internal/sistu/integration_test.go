@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -124,6 +125,13 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 	service := fixture(t, db, "service_followup_mrb", "", false)
 	mux := http.NewServeMux()
 	Register(mux, db, "main-portal")
+	// CI creates laboratories after the data migrations. Seed the two options
+	// this journey uses in the isolated database before comparing projections.
+	if _, err := db.Exec(ctx, `INSERT INTO sub_lingkup_laboratorium(laboratorium_id,kode,nama,referensi_sumber)
+ VALUES ($1::uuid,'massa','Massa','P02 isolated fixture'), ($1::uuid,'tekanan','Tekanan','P02 isolated fixture')
+ ON CONFLICT (laboratorium_id,kode) DO NOTHING`, mass); err != nil {
+		t.Fatal(err)
+	}
 	asset := AssetInput{Common: Common{LaboratoryID: mass, RequestID: testID()}, Name: "P02 isolated comparator", Serial: "P02-" + testID(), Manufacturer: "Isolated fixture", State: "DRAFT", Fields: []string{"Massa"}, Source: "P02 isolated source"}
 	t.Run("authentication and read-only roles", func(t *testing.T) {
 		for _, path := range []string{"/api/sistu", "/api/sistu/assets", "/api/sistu/documents", "/api/sistu/assets/export"} {
@@ -244,11 +252,181 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			t.Fatalf("concurrent edits: %v", counts)
 		}
 	})
-	document := DocumentInput{Common: Common{LaboratoryID: mass, RequestID: testID()}, Title: "P02 isolated document", Kind: "RECORD", State: "DRAFT", Source: "P02 isolated file", FileName: "isolated.pdf", Content: []byte("%PDF-1.4\nP02 fixture\n"), IssuedYear: 2025, AssetID: assetID}
+	document := DocumentInput{Common: Common{LaboratoryID: mass, RequestID: testID()}, Title: "P02 isolated document", Kind: "RECORD", Fields: []string{"Tekanan"}, State: "DRAFT", Source: "P02 isolated file", FileName: "isolated.pdf", Content: []byte("%PDF-1.4\nP02 fixture\n"), IssuedYear: 2025, AssetID: assetID}
 	w = call(mux, pic, "POST", "/api/sistu/documents", document)
 	code(t, w, 201)
 	documentID := mutationID(t, w)
 	docPath := "/api/sistu/documents/" + documentID
+	t.Run("filter options use the same grants without aggregate payloads", func(t *testing.T) {
+		url := "/api/sistu/summary?projection=options&lab=" + mass
+		code(t, call(mux, foreign, "GET", url, nil), 403)
+		code(t, call(mux, pic, "GET", url+"&subscope=foreign", nil), 400)
+		code(t, call(mux, pic, "GET", "/api/sistu/summary?projection=invalid", nil), 400)
+		summary := call(mux, director, "GET", "/api/sistu/subscopes?lab="+mass+"&year=0", nil)
+		code(t, summary, 200)
+		var full struct{ Options json.RawMessage }
+		if err := json.Unmarshal(summary.Body.Bytes(), &full); err != nil {
+			t.Fatal(err)
+		}
+		for _, user := range []session{pic, director} {
+			response := call(mux, user, "GET", url, nil)
+			code(t, response, 200)
+			var result struct {
+				Laboratories []Lab
+				Subscopes    map[string]json.RawMessage
+			}
+			err := json.Unmarshal(response.Body.Bytes(), &result)
+			if err != nil || len(result.Laboratories) == 0 || len(result.Subscopes) != 1 ||
+				len(full.Options) <= 2 || !bytes.Equal(full.Options, result.Subscopes["options"]) || strings.Contains(response.Body.String(), assetID) {
+				t.Fatal("choice projection differs from authorized summary")
+			}
+		}
+	})
+	t.Run("catalog projections retain access checks and skip unrelated registers", func(t *testing.T) {
+		for _, catalog := range []string{"", "access", "assets", "documents"} {
+			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog
+			response := call(mux, pic, "GET", url, nil)
+			code(t, response, 200)
+			var result struct {
+				Laboratories []Lab
+				Assets       []Asset
+				Documents    []Document
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			wantAssets := catalog == "" || catalog == "assets"
+			wantDocuments := catalog == "" || catalog == "documents"
+			if len(result.Laboratories) == 0 || result.Assets == nil || result.Documents == nil ||
+				(len(result.Assets) > 0) != wantAssets || (len(result.Documents) > 0) != wantDocuments {
+				t.Fatalf("invalid register projection %q", catalog)
+			}
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+			code(t, call(mux, director, "GET", url, nil), 403)
+		}
+		code(t, call(mux, pic, "GET", "/api/sistu?catalog=invalid", nil), 400)
+		code(t, call(mux, foreign, "GET", path, nil), 404)
+		code(t, call(mux, foreign, "GET", docPath, nil), 404)
+	})
+	t.Run("register choices include only fields from the other authorized register", func(t *testing.T) {
+		for _, tc := range []struct {
+			catalog, scope, field string
+			present               bool
+		}{
+			{"assets", "", "Tekanan", true}, {"documents", "", "Massa", true},
+			{"assets", "massa", "Tekanan", false}, {"documents", "tekanan", "Massa", false},
+		} {
+			url := "/api/sistu?lab=" + mass + "&catalog=" + tc.catalog + "&includeRelatedFields=1&subscope=" + tc.scope
+			response := call(mux, pic, "GET", url, nil)
+			code(t, response, 200)
+			var result struct{ RelatedFields []string }
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.RelatedFields == nil ||
+				slices.Contains(result.RelatedFields, tc.field) != tc.present {
+				t.Fatal("unexpected field choices", tc, result, err)
+			}
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+		}
+	})
+	t.Run("first register page preserves scoped totals and both field lists", func(t *testing.T) {
+		for _, catalog := range []string{"assets", "documents"} {
+			url := "/api/sistu?lab=" + mass + "&firstPage=1&catalog=" + catalog
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+			code(t, call(mux, director, "GET", url, nil), 403)
+			for _, scope := range []string{"", "massa", "tekanan"} {
+				response := call(mux, pic, "GET", url+"&subscope="+scope, nil)
+				code(t, response, 200)
+				var page registerPage
+				if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+					t.Fatal(err)
+				}
+				want := catalog == "assets" && scope != "tekanan" || catalog == "documents" && scope != "massa"
+				if (page.Total > 0) != want || len(page.Assets)+len(page.Documents) != min(page.Total, 20) ||
+					page.Assets == nil || page.Documents == nil ||
+					slices.Contains(page.RelatedFields, "Massa") != (scope != "tekanan") ||
+					slices.Contains(page.RelatedFields, "Tekanan") != (scope != "massa") {
+					t.Fatalf("unexpected %s page for %q, total %d, fields %v", catalog, scope, page.Total, page.RelatedFields)
+				}
+			}
+		}
+		code(t, call(mux, pic, "GET", "/api/sistu?lab="+mass+"&firstPage=1&catalog=access", nil), 400)
+		search := "/api/sistu?lab=" + mass + "&registerPage=1&catalog=assets&q=P02"
+		code(t, call(mux, foreign, "GET", search, nil), 403)
+		for _, scope := range []string{"massa", "tekanan"} {
+			response := call(mux, pic, "GET", search+"&subscope="+scope, nil)
+			code(t, response, 200)
+			var result registerPage
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || (result.Total > 0) != (scope == "massa") {
+				t.Fatal("asset search crossed a subscope", scope, err)
+			}
+		}
+		for _, catalog := range []string{"assets", "documents"} {
+			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog + "&registerPage=2"
+			code(t, call(mux, foreign, "GET", url, nil), 403)
+			code(t, call(mux, director, "GET", url, nil), 403)
+			code(t, call(mux, pic, "GET", url+"&firstPage=1", nil), 400)
+			code(t, call(mux, pic, "GET", url+"&registerPage=3", nil), 400)
+			response := call(mux, pic, "GET", url, nil)
+			code(t, response, 200)
+			var result registerPage
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.Page != 1 || result.Total != 1 {
+				t.Fatal("expected a stale link to return the only available page", result.Page, result.Total, err)
+			}
+		}
+	})
+	t.Run("scoped register pages have stable ordering and no gaps", func(t *testing.T) {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		var ids []string
+		err = tx.QueryRow(ctx, `WITH docs AS (
+			INSERT INTO dokumen_laboratorium(laboratorium_id,judul,jenis,status_rekaman,revisi,lingkup_penggunaan)
+			SELECT $1::uuid, 'Repeated title', 'REFERENCE', 'DRAFT', 1, ARRAY['Tekanan']::text[]
+			FROM generate_series(1,41) RETURNING id
+		) SELECT array_agg(id::text ORDER BY id) FROM docs`, mass).Scan(&ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		request := httptest.NewRequest("GET", "/api/sistu", nil).WithContext(ctx)
+		for i, requested := range []int{1, 2, 999} {
+			page, err := loadRegisterPage(request, tx, "documents", requested, nil, []string{mass}, []string{}, ids)
+			if err != nil || page.Total != 41 || page.Page != i+1 || len(page.Documents) != min(20, 41-i*20) {
+				t.Fatal("wrong page", requested, page.Page, page.Total, len(page.Documents), err)
+			}
+			for _, doc := range page.Documents {
+				got = append(got, doc.ID)
+			}
+		}
+		if !slices.Equal(got, ids) {
+			t.Fatal("paging lost, repeated or reordered records")
+		}
+		request.URL.RawQuery = "q=REPEATED&kind=REFERENCE"
+		page, err := loadRegisterPage(request, tx, "documents", 3, nil, []string{mass}, []string{}, ids)
+		if err != nil || page.Total != 41 || len(page.Documents) != 1 || page.Documents[0].ID != ids[40] {
+			t.Fatal("filtered search did not return the final document", err)
+		}
+		request.URL.RawQuery = "q=REPEATED&kind=RECORD"
+		page, err = loadRegisterPage(request, tx, "documents", 3, nil, []string{mass}, []string{}, ids)
+		if err != nil || page.Total != 0 || page.Page != 1 || len(page.Documents) != 0 || !slices.Contains(page.RelatedFields, "Tekanan") {
+			t.Fatal("empty search lost the available filters", err)
+		}
+	})
+	t.Run("document choices preserve scope without file metadata", func(t *testing.T) {
+		url := "/api/sistu?catalog=document-options&lab=" + mass
+		code(t, call(mux, foreign, "GET", url, nil), 403)
+		code(t, call(mux, director, "GET", url, nil), 403)
+		for _, scope := range []string{"", "tekanan", "massa"} {
+			response := call(mux, pic, "GET", url+"&subscope="+scope, nil)
+			code(t, response, 200)
+			body := response.Body.String()
+			if strings.Contains(body, documentID) != (scope != "massa") ||
+				strings.Contains(body, "checksum") || strings.Contains(body, "sourceUrl") || strings.Contains(body, "fileName") {
+				t.Fatal("document option scope or projection changed", scope)
+			}
+		}
+	})
 	t.Run("one upload links to asset and file download", func(t *testing.T) {
 		w = call(mux, pic, "GET", path, nil)
 		code(t, w, 200)
@@ -317,12 +495,50 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 			t.Fatal("database accepted cross-lab link")
 		}
 	})
+	t.Run("reviewed mapping stays separate from a peer with identical labels", func(t *testing.T) {
+		peer := asset
+		peer.RequestID, peer.Name, peer.Serial = testID(), "P02 mapping peer", "P02-"+testID()
+		created := call(mux, pic, "POST", "/api/sistu/assets", peer)
+		code(t, created, 201)
+		peerID := mutationID(t, created)
+		t.Cleanup(func() {
+			peer.RequestID, peer.Revision = testID(), 1
+			peer.State, peer.Notes = "ARCHIVED", "P02 mapping fixture retired"
+			code(t, call(mux, pic, "PUT", "/api/sistu/assets/"+peerID, peer), 200)
+		})
+		mapping := MappingInput{
+			Common: Common{LaboratoryID: mass, RequestID: testID()},
+			Kind:   "ASSET", State: "MAPPED", Subscopes: []string{"massa", "tekanan"},
+			Basis: "Reviewed shared use", Source: "Isolated fixture",
+		}
+		code(t, call(mux, pic, "PUT", "/api/sistu/subscopes/mappings/"+peerID, mapping), 200)
+		for _, scope := range []string{"massa", "tekanan"} {
+			response := call(mux, pic, "GET", "/api/sistu?catalog=assets&lab="+mass+"&subscope="+scope, nil)
+			code(t, response, 200)
+			body := response.Body.String()
+			if !strings.Contains(body, peerID) || strings.Contains(body, assetID) != (scope == "massa") {
+				t.Fatal("operational mapping mismatch", scope)
+			}
+			var count int
+			err := db.QueryRow(ctx, `SELECT count(DISTINCT f.id) FROM subscope_record_facts f
+ JOIN sub_lingkup_laboratorium s ON s.id=f.subscope_id
+ WHERE f.kind='ASSET' AND f.id IN ($1::uuid,$2::uuid) AND s.kode=$3`, assetID, peerID, scope).Scan(&count)
+			if err != nil || scope == "massa" && count != 2 || scope == "tekanan" && count != 1 {
+				t.Fatal("aggregate mapping mismatch", scope, count, err)
+			}
+		}
+	})
 	t.Run("archive retains history and export matches filter", func(t *testing.T) {
 		archived := asset
 		archived.Common = Common{LaboratoryID: mass, Revision: revision(), RequestID: testID()}
 		archived.State = "ARCHIVED"
 		archived.Notes = "P02 isolated retirement"
 		code(t, call(mux, pic, "PUT", path, archived), 200)
+		scoped := call(mux, pic, "GET", "/api/sistu/assets?lab="+mass+"&state=ARCHIVED&subscope=massa&q=P02%20isolated%20comparator", nil)
+		code(t, scoped, 200)
+		if !strings.Contains(scoped.Body.String(), assetID) {
+			t.Fatal("archived record lost its operational label mapping")
+		}
 		w = call(mux, pic, "GET", "/api/sistu/assets?q=P02%20isolated%20comparator", nil)
 		code(t, w, 200)
 		if strings.Contains(w.Body.String(), assetID) {

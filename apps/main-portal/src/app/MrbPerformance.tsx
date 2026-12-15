@@ -1,13 +1,13 @@
 "use client";
-import { apiFetch } from "../lib/portal-api";
+import { usePortalResource } from "../lib/use-portal-resource";
+import { mrbPerformance } from "../lib/portal-entry";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Table2, X } from "lucide-react";
-import RecordTable from "./RecordTable";
+import { RecordTable } from "./PortalFeatures";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
-import { useDashboardReady } from "./DashboardContent";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./mrb-performance.module.css";
 import detailStyles from "./data-exploration.module.css";
@@ -52,12 +52,9 @@ function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot:
 export default function MrbPerformance({ summary = false }: { summary?: boolean }) {
   const shortcut = useAnalysisShortcut();
   const widePreview = useSyncExternalStore(subscribeWidePreview, widePreviewSnapshot, () => false);
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState("");
-  useDashboardReady("mrb", !!data || !!error);
+  const { data, error } = usePortalResource<Data>(mrbPerformance, 0, "Rekap MRB belum tersedia");
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { const controller = new AbortController(); apiFetch("/api/analytics/mrb-performance?directorate=mrb", { credentials: "same-origin", cache: "no-store", signal: controller.signal }).then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Rekap MRB belum tersedia"); setData(body); }).catch(cause => { if (cause.name !== "AbortError") setError(cause.message); }); return () => controller.abort(); }, []);
   useEffect(() => {
     if (!active) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;

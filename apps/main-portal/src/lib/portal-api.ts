@@ -9,6 +9,9 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   const target = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
   const sourceRequest = typeof window !== "undefined" && (target.startsWith("/api/") || target.startsWith(window.location.origin + "/api/")) && !target.includes("/api/auth/") && !target.includes("/api/admin-data/");
   const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+  if (sourceRequest && !sourcePublication && typeof document !== "undefined") {
+    sourcePublication = document.querySelector<HTMLMetaElement>('meta[name="satusnsu-publication"]')?.content || null;
+  }
   if (sourceRequest && sourcePublication) headers.set("X-Sparta-Publication", sourcePublication);
   if (typeof window !== "undefined" && target.includes("/export")) reportUI("export_requested");
   let response: Response;

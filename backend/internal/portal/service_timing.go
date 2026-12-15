@@ -77,21 +77,24 @@ func serviceTimingYearBasis(mode string) string {
 // fact join can duplicate a request or exclude a V2-only authorization.
 // Project the five effective literals before sorting/transport. Full source
 // JSON would widen every row and require three Go decodes per request identity.
-const serviceTimingSQL = `WITH active_dates AS MATERIALIZED (
- SELECT binding.permohonan_id,active.publication_id::text,
+const serviceTimingSQL = `WITH source AS MATERIALIZED (
+ SELECT active.publication_id,evidence.id AS evidence_id,evidence.v2_batch_id
+ FROM sparta_aktif active JOIN sparta_publikasi publication ON publication.id=active.publication_id
+ JOIN sparta_publikasi evidence ON evidence.id=COALESCE(publication.evidence_origin_id,publication.id)
+ WHERE active.singleton
+), active_dates AS MATERIALIZED (
+ SELECT binding.permohonan_id,(SELECT publication_id::text FROM source) AS publication_id,
   registration.data_mentah->>'tgl_pendaftaran' AS registered,
   process.data_mentah->>'tgl_pengesahan' AS authorized,
   process.data_mentah->>'tgl_target_selesai' AS target,
   process.data_mentah->>'tgl_ukur_mulai' AS started,
   process.data_mentah->>'tgl_ukur_selesai' AS finished,binding.source_row_id::text AS registration_row_id,
   process.id::text AS process_row_id
- FROM sparta_aktif active JOIN sparta_publikasi publication ON publication.id=active.publication_id
- JOIN sparta_publikasi evidence ON evidence.id=COALESCE(publication.evidence_origin_id,publication.id)
- JOIN sparta_proyeksi_order binding ON binding.publication_id=evidence.id
+ FROM sparta_proyeksi_order binding
  JOIN baris_impor registration ON registration.id=binding.source_row_id
- LEFT JOIN baris_impor process ON process.batch_impor_id=evidence.v2_batch_id
+ LEFT JOIN baris_impor process ON process.batch_impor_id=(SELECT v2_batch_id FROM source)
   AND process.lembar_sumber='kalibrasi_pelaksanaan' AND process.id_sumber_teks=binding.source_key
- WHERE active.singleton
+ WHERE binding.publication_id=(SELECT evidence_id FROM source)
 )
 SELECT p.id::text,p.id_sumber,COALESCE(p.tabel_sumber,''),
  COALESCE(p.nomor_pesanan,''),COALESCE(NULLIF(p.bidang_sumber,''),k.bidang_sumber,''),

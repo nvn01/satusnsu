@@ -161,6 +161,20 @@ func (r *Resolver) Match(kind, id string) bool {
 	}
 	return r.allowed[recordKind(kind)][id]
 }
+// FilterIDs supplies a nullable SQL array for one record kind. A nil array
+// means no selection, while an empty array must match no records.
+func (r *Resolver) FilterIDs(kind string) []string {
+	if r == nil || r.Selection.Subscope == "" && r.Selection.Measurement == "" {
+		return nil
+	}
+	items := r.allowed[recordKind(kind)]
+	ids := make([]string, 0, len(items))
+	for id := range items {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 func (r *Resolver) IDs() []string {
 	out := []string{}
 	seen := map[string]bool{}

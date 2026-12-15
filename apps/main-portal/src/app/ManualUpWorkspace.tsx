@@ -1,5 +1,6 @@
 "use client";
 
+import { REPORTING_YEAR } from "../lib/reporting-defaults";
 import { useState, type FormEvent } from "react";
 import { Download, Plus, RefreshCw } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
@@ -27,7 +28,7 @@ export default function ManualUpWorkspace() {
   const lab = selectedLab ? selectedLab.id : "";
   const invalidLab = Boolean(access.data && requestedLab && !selectedLab);
   const requestedYear = params.get("year") || "";
-  const year = requestedYear === "0" || /^(?:20\d\d|2100)$/.test(requestedYear) ? requestedYear : "2026";
+  const year = requestedYear === "0" || /^(?:20\d\d|2100)$/.test(requestedYear) ? requestedYear : REPORTING_YEAR;
   const requestedState = params.get("state") || "";
   const state = reviewStates.includes(requestedState) ? requestedState : "";
   const search = (params.get("q") || "").trim();
@@ -48,7 +49,7 @@ export default function ManualUpWorkspace() {
     const next = new URLSearchParams();
     const values = {
       lab: selectedLab ? selectedLab.code.toLowerCase() : requestedLab,
-      year: year === "2026" ? "" : year,
+      year: year === REPORTING_YEAR ? "" : year,
       q: tab === "register" ? search : "",
       state: tab === "register" ? state : "",
       p: tab === "register" && page > 1 ? String(page) : "",
@@ -84,7 +85,7 @@ export default function ManualUpWorkspace() {
       <nav className={styles.tabs} aria-label="Tampilan UP manual"><button type="button" aria-current={tab === "register" ? "page" : undefined} onClick={() => { if (tab !== "register") navigate({ view: "" }); }}>Register transaksi</button><button type="button" aria-current={tab === "summary" ? "page" : undefined} onClick={() => { if (tab !== "summary") navigate({ view: "summary", q: "", state: "", p: "" }); }}>Ringkasan ditinjau</button></nav>
       <div className={styles.filters}>
         <label>Laboratorium<select value={lab} onChange={event => filter("lab", laboratories.find(item => item.id === event.target.value)?.code.toLowerCase() || "")}><option value="">Seluruh akses</option>{laboratories.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-        <label>Tahun pencatatan<select value={year} onChange={event => filter("year", event.target.value === "2026" ? "" : event.target.value)}><option value="0">Semua tahun</option>{Array.from(new Set([2026, ...access.data.years, ...(year === "0" ? [] : [Number(year)])])).sort((a, b) => b - a).map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Tahun pencatatan<select value={year} onChange={event => filter("year", event.target.value === REPORTING_YEAR ? "" : event.target.value)}><option value="0">Semua tahun</option>{Array.from(new Set([Number(REPORTING_YEAR), ...access.data.years, ...(year === "0" ? [] : [Number(year)])])).sort((a, b) => b - a).map(value => <option key={value}>{value}</option>)}</select></label>
         {tab === "register" && <><label>Tinjauan<select value={state} onChange={event => filter("state", event.target.value)}><option value="">Semua status</option>{reviewStates.map(value => <option key={value} value={value}>{manualUpLabel(value)}</option>)}</select></label>
           <form className={styles.search} onSubmit={searchRecords}><label>Cari transaksi<input key={search} name="q" type="search" defaultValue={search} maxLength={160} placeholder="Nomor, skema, atau pelanggan" /></label><button type="submit">Cari</button></form></>}
       </div>

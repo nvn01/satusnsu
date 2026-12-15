@@ -16,6 +16,34 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+func TestTableSourceIdentitiesAndEmptyFilters(t *testing.T) {
+	source := tableSourceResponse{Records: []map[string]any{
+		{"certificate": "A", "requestId": "first", "authorized": "2026-06-01"},
+		{"certificate": "A", "requestId": "first", "authorized": "2026-06-01"},
+		{"certificate": "B", "requestId": "second"},
+	}}
+	history := normalizeTable("history", url.Values{}, source)
+	first := history.Records[0].ID
+	if !strings.HasSuffix(first, ":1") || history.Records[1].ID != strings.TrimSuffix(first, ":1")+":2" {
+		t.Fatal("duplicate source rows lost their distinct stable IDs")
+	}
+	filterTable(history, "  ", "", "")
+	if history.Total != 3 || history.Undated != 1 || history.Records[0].ID != first {
+		t.Fatal("empty filter changed rows or undated count")
+	}
+	certificates := normalizeTable("history", url.Values{"view": {"history"}, "metric": {serviceCertificateMetric}}, source)
+	if certificates.Records[2].ID != "certificate:second" {
+		t.Fatal("certificate source key changed")
+	}
+	mrq := normalizeTable("mrq", url.Values{}, tableSourceResponse{
+		Columns: []string{"Status"},
+		Records: []map[string]any{{"id": "mrq:1", "cells": []any{"recorded"}, "details": nil}},
+	})
+	if mrq.Records[0].ID != "mrq:1" || len(mrq.Records[0].Details) != 0 {
+		t.Fatal("MRQ identity or optional details changed")
+	}
+}
+
 func TestTablePageSizesDoNotExposeCompleteMode(t *testing.T) {
 	for input, expected := range map[string]int{"": 10, "5": 5, "10": 10, "25": 25, "50": 50, "100": 100, "100000": 10, "-1": 10, "all": 10} {
 		request := httptest.NewRequest("GET", "/?pageSize="+input, nil)

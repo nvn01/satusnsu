@@ -1,8 +1,10 @@
 "use client";
 
+import { REPORTING_YEAR } from "../lib/reporting-defaults";
 import Link from "./PortalRouting";
 import { useRouter } from "./PortalRouting";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { usePortalResource } from "../lib/use-portal-resource";
 import { apiFetch } from "../lib/portal-api";
 import { cmcDate, cmcSourceLink } from "../lib/cmc-tracking";
 import { feedbackAPIQuery, feedbackLabels, feedbackQuery, validateFeedbackDraft, type FeedbackData, type FeedbackEvent, type FeedbackInitial, type FeedbackItem } from "../lib/feedback-followup";
@@ -76,9 +78,8 @@ function Editor({ detail, operators, onSaved, onCancel }: { detail: Detail; oper
 export default function FeedbackFollowup({ scope, initial, unifiedYear = false }: { scope: Directorate; initial: FeedbackInitial; unifiedYear?: boolean }) {
   const router = useRouter();
   const { user } = usePortalAccount();
-  const [data, setData] = useState<FeedbackData | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [error, setError] = useState("");
+  const [exportError, setError] = useState("");
   const [detailError, setDetailError] = useState("");
   const [search, setSearch] = useState(initial.q ?? "");
   const [editing, setEditing] = useState(false);
@@ -95,14 +96,8 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
   const apiQuery = feedbackAPIQuery(feedbackQuery({ ...initial, lab: workspaceField || initial.lab }, scope)).toString();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (detail && !editing) heading.current?.focus(); }, [detail, editing]);
-  useEffect(() => {
-    if (scopeUnavailable) return;
-    const abort = new AbortController();
-    apiFetch(`/api/feedback-followup?${apiQuery}`, { credentials: "same-origin", cache: "no-store", signal: abort.signal }).then(async response => {
-      const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Masukan belum dapat dimuat."); if (!abort.signal.aborted) { setData(body); setError(""); }
-    }).catch(cause => { if (!abort.signal.aborted && cause.name !== "AbortError") setError(cause.message); });
-    return () => abort.abort();
-  }, [apiQuery, refresh, scopeUnavailable]);
+  const { data, error: loadError } = usePortalResource<FeedbackData>(scopeUnavailable ? null : `/api/feedback-followup?${apiQuery}`, refresh, "Masukan belum dapat dimuat.");
+  const error = loadError || exportError;
   useEffect(() => {
     if (!selected || scopeUnavailable) return;
     const abort = new AbortController();
@@ -141,11 +136,11 @@ export default function FeedbackFollowup({ scope, initial, unifiedYear = false }
     <header className={styles.heading}><div><h2>{service ? "Ruang kerja Tim Layanan" : "Apa tindak lanjut masukan layanan?"}</h2><p>{user?.profile === "lab" ? "Masukan laboratorium Anda · catatan diperbarui oleh Tim Layanan." : "Dari masukan pelanggan ke tanggapan, tindakan, dan bukti penyelesaian."}</p></div>{user?.profile === "mrb" && <Link href="/services/satisfaction-score">Lihat skor survei →</Link>}</header>
     {!selected && <div className={styles.filters}>
       {user?.profile === "deputy" && !unifiedYear && <label>Direktorat<select disabled={navigating} value={scope} onChange={e => navigate({ directorate: e.target.value, lab: "", p: "1" })}><option value="">Seluruh SNSU</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}
-      {user?.profile !== "mrb" && !unifiedYear && <label>Tahun survei<select disabled={navigating} value={initial.year || "2026"} onChange={e => navigate({ year: e.target.value, p: "1" })}><option value="0">Semua tahun</option>{[...new Set(["2026", ...(data?.years ?? [])])].map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
+      {user?.profile !== "mrb" && !unifiedYear && <label>Tahun survei<select disabled={navigating} value={initial.year || REPORTING_YEAR} onChange={e => navigate({ year: e.target.value, p: "1" })}><option value="0">Semua tahun</option>{[...new Set([REPORTING_YEAR, ...(data?.years ?? [])])].map(y => <option key={y} value={y}>{y}</option>)}</select></label>}
       {workspaceLab ? <p className={styles.note}>{workspaceLab.name}</p> : <label>Laboratorium<select disabled={navigating} value={initial.lab} onChange={e => navigate({ lab: e.target.value, p: "1" })}><option value="">Semua dalam akses akun</option>{data?.laboratories.map(l => <option key={l.id} value={l.field}>{l.name}</option>)}</select></label>}
       <p className={styles.note}>{scope === "mrb" ? "SNSU MRB" : scope === "tk" ? "SNSU TK" : user?.profile === "lab" ? "Cakupan sesuai keanggotaan lab" : "SNSU MRB dan TK"} · sumber survei SPARTA</p>
     </div>}
-    {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRefresh(n => n + 1)}>Coba lagi</button></p>}
+    {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => { setError(""); setRefresh(n => n + 1); }}>Coba lagi</button></p>}
     <p className={styles.notice} role="status" aria-live="polite">{navigating ? "Memperbarui filter…" : notice}</p>
     {!data && !error && <p role="status">Memuat masukan dan catatan tindak lanjut…</p>}
     {data && !selected && <>

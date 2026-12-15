@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import { Check, Download, MoreHorizontal, Plus, Search, Upload } from "lucide-react";
 import Link from "./PortalRouting";
@@ -351,14 +351,41 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
   const differences = selected ? recalibrationIdentityDifferences(source, selected) : [];
   const hasSourceIdentity = !!(source.name || source.serial || source.manufacturer || source.specification);
   const facts = (entries: [string, string | undefined][]) => <dl className={styles.facts}>{entries.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text || "Belum tercatat"}</dd></div>)}</dl>;
-  function choose(id: string) { onChange(id); setChoosing(false); setQuery(""); requestAnimationFrame(() => selectedCard.current?.focus({ preventScroll: true })); }
+  // Move focus when React commits the new control. A later animation frame
+  // may otherwise take focus back from the next field the user has entered.
+  const focusAfterChange = useRef<"selection" | "search" | null>(null);
+  useLayoutEffect(() => {
+    const target = focusAfterChange.current;
+    focusAfterChange.current = null;
+    if (target === "selection") selectedCard.current?.focus({ preventScroll: true });
+    if (target === "search") searchInput.current?.focus();
+  }, [choosing, value]);
+  function choose(id: string) {
+    focusAfterChange.current = "selection";
+    onChange(id);
+    setChoosing(false);
+    setQuery("");
+  }
   function revealSearch() {
     requestAnimationFrame(() => {
+      if (document.activeElement !== searchInput.current) return;
       const search = searchInput.current?.closest<HTMLElement>("[data-asset-search]"), body = search?.closest<HTMLElement>("[data-maintenance-scroll]");
       if (search && body) body.scrollTop += search.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
     });
   }
-  function change() { setChoosing(true); requestAnimationFrame(() => searchInput.current?.focus()); }
+  function change() {
+    if (choosing) searchInput.current?.focus();
+    else {
+      focusAfterChange.current = "search";
+      setChoosing(true);
+    }
+  }
+  function unlink() {
+    focusAfterChange.current = "search";
+    onChange("");
+    setChoosing(true);
+    setQuery("");
+  }
   return <div className={styles.documentPicker} data-maintenance-asset-picker>
     {hasSourceIdentity && <div className={styles.assetLinkIdentity} data-source-identity>
       <span>Sumber jadwal</span><strong>{source.name || "Nama belum tercatat"}</strong>
@@ -375,7 +402,7 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
       {value && <button type="button" className={styles.quiet} onClick={() => setChoosing(false)}>Pertahankan alat terpilih</button>}
     </div>}
     {!value && <p className={styles.note}>Belum ditautkan ke inventaris. Anda dapat menyimpan rencana dan menautkan alat setelah identitasnya dipastikan.</p>}
-    {value && <button type="button" className={styles.quiet} onClick={() => { onChange(""); setChoosing(true); setQuery(""); requestAnimationFrame(() => searchInput.current?.focus()); }}>Lepas tautan inventaris</button>}
+    {value && <button type="button" className={styles.quiet} onClick={unlink}>Lepas tautan inventaris</button>}
     {selected?.state === "ARCHIVED" && <p className={styles.note}>Alat terpilih diarsipkan. Tautan tersimpan tetap ditampilkan sebagai bukti.</p>}
     {differences.length > 0 && <p className={styles.note} role="status">Tulisan identitas berbeda pada {differences.join(", ")}. Cocokkan bukti sebelum menyimpan tautan; teks sumber tidak diganti.</p>}
     {(hasSourceIdentity || selected) && <details className={styles.workSection} data-identity-comparison>

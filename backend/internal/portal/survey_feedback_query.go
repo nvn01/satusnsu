@@ -33,23 +33,26 @@ func loadSurveyFeedback(ctx context.Context, db feedbackDB, scope string, year i
 	// before applying directorate/year scope. Only matched rows cross the wire;
 	// feedback does not need thousands of unrelated requests or contact columns.
 	rows, err := db.Query(ctx, `
-		WITH latest AS (
-		 SELECT admin_sparta_active_batch() batch_impor_id
-		), raw AS (
+		WITH raw AS (
 		 SELECT r.id,r.nomor_baris_sumber,r.data_mentah d,
 		        count(*) OVER (PARTITION BY r.data_mentah->>'id_umpanbalik') id_count
-		 FROM baris_impor r JOIN latest b ON b.batch_impor_id=r.batch_impor_id
-		 WHERE r.lembar_sumber='tb_umpanbalik'
+		 FROM baris_impor r
+		 WHERE r.batch_impor_id=(SELECT admin_sparta_active_batch()) AND r.lembar_sumber='tb_umpanbalik'
 		), parsed AS MATERIALIZED (
 		 SELECT raw.*,regexp_match(d->>'attr_noorder','^\s*([0-9]+)\s+([EI]-[0-9]{2}-[0-9]{2}-[0-9]+)\s*$') ref
 		 FROM raw WHERE raw.id_count=1 AND btrim(COALESCE(d->>'id_umpanbalik',''))<>''
 		 AND ($2='' OR d->>'attr_tahun'=$2)
 		 AND lower(btrim(COALESCE(d->>'attr_kritiksaran',''))) NOT IN ('','null','-','n/a','na')
-		), pairs AS MATERIALIZED (
+		), pairs AS (
 		 SELECT btrim(p.nomor_registrasi) registration,btrim(p.nomor_pesanan) order_number,
 		        p.bidang_sumber field,l.kode_direktorat::text directorate,l.id::text lab_id,
 		        count(*) OVER (PARTITION BY btrim(p.nomor_registrasi),btrim(p.nomor_pesanan)) pair_count
-		 FROM sparta_permohonan_aktif p LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
+		 FROM sparta_permohonan_aktif p
+		 -- Limit the window to referenced pairs without suppressing any of
+		 -- their global duplicates, including those in another directorate.
+		 JOIN (SELECT DISTINCT ref[1] registration,ref[2] order_number FROM parsed) keys
+		   ON keys.registration=btrim(p.nomor_registrasi) AND keys.order_number=btrim(p.nomor_pesanan)
+		 LEFT JOIN laboratorium l ON l.id=p.laboratorium_id
 		 WHERE p.sumber='SPARTA' AND p.tabel_sumber='tb_pendaftarankalibrasi' AND NOT p.dihapus_di_sumber
 		)
 		SELECT parsed.id::text,d->>'id_umpanbalik',COALESCE(d->>'attr_tanggal_ikm',''),COALESCE(d->>'attr_tahun',''),

@@ -61,6 +61,10 @@ func executiveScopeLabel(code string) string {
 }
 
 func aggregateExecutive(items []reportCertificate, requests []explorationRequest, year int, scope, reference string) executiveData {
+	return summarizeExecutive(items, executiveGroups(requests), year, scope, reference)
+}
+
+func summarizeExecutive(items []reportCertificate, requests []executiveRequests, year int, scope, reference string) executiveData {
 	d := executiveData{Scope: executiveScopeLabel(scope), Year: year, QueueReference: reference, Annual: []executiveAnnual{}, Monthly: []executiveAnnual{}, Directorates: []executiveDirectorate{}, Fields: []executiveCount{}, Relations: []executiveCount{}, Kinds: []executiveCount{}, Notes: []string{
 		"Sertifikat memakai tahun tanggal pengesahan; rekap pelanggan Rekap2 memakai tahun nomor sertifikat dan snapshot Juli 2026. Kedua kohort tidak dicampur.",
 		"2026 adalah periode berjalan. Jangan membaca perbandingannya dengan tahun penuh sebagai pertumbuhan tahunan.",
@@ -160,13 +164,11 @@ func aggregateExecutive(items []reportCertificate, requests []explorationRequest
 			continue
 		}
 		g := director(p.Directorate)
-		g.Requests++
-		d.Requests++
-		kinds[serviceKindNames[p.Kind]]++
-		if p.AnalyticalStatus == "diproses" {
-			g.Queue++
-			d.Queue++
-		}
+		g.Requests += p.Total
+		d.Requests += p.Total
+		kinds[serviceKindNames[p.Kind]] += p.Total
+		g.Queue += p.Queue
+		d.Queue += p.Queue
 	}
 	d.Customers = len(owners)
 	years := []int{}
@@ -268,7 +270,7 @@ func (api *spartaAPI) executiveSummary(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 503, map[string]string{"error": "Rekap sertifikat belum tersedia"})
 		return
 	}
-	requests, reference, err := api.fetchServiceRequests(r.Context())
+	requests, reference, err := api.fetchExecutiveRequests(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Rekap permohonan belum tersedia"})
 		return
@@ -286,5 +288,5 @@ func (api *spartaAPI) executiveSummary(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, data)
 		return
 	}
-	writeJSON(w, 200, aggregateExecutive(items, requests, year, directorateScope(r.Context()), reference))
+	writeJSON(w, 200, summarizeExecutive(items, requests, year, directorateScope(r.Context()), reference))
 }

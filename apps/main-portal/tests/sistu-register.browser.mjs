@@ -21,6 +21,7 @@ const works = Array.from({ length: 41 }, (_, index) => ({ ...work, id: "80000000
 const mappings = assets.map((asset, index) => ({ id: asset.id, laboratoryId: massaLab.id, kind: "CATALOG", title: "Pemetaan fixture " + String(index + 1).padStart(2, "0"), fields: ["Tekanan"], revision: 1, state: "UNMAPPED", subscopes: [], measurements: [], basis: "", source: "Fixture pemetaan; bukan produksi" }));
 const subscopes = { options: [], selected: { subscope: "", measurement: "" }, mappingVersion: "ci", rows: [], coverage: [], monthly: [], periods: { serviceBasis: "", recordBasis: "", requestThrough: "", certificateThrough: "", sourceCutoff: "", observedAt: "" }, notes: [] };
 const summary = { laboratories: [massaLab], labs: [{ ...massaLab, equipment: 41, equipmentDrafts: 41, unknownCondition: 0, personnel: 0, personnelDrafts: 0, personnelRecorded: 0, withEvaluation: 0, withTraining: 0, documents: 0, series: 0, updatedAt: null }], environment: [], schedule: [], years: [2026], year: 2026, coverage: [], subscopes, capabilities: { groups: [], results: [], scopes: [], cmc: [] }, works: { phases: [], returnCoverage: [] } };
+const registerReads = [];
 let releaseWorkPage;
 const plans = Array.from({ length: 36 }, (_, index) => ({ ...structuredClone(originalPlans[0]), id: "30000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"), data: { ...structuredClone(originalPlans[0].data), name: "Rencana fixture " + String(index + 1).padStart(2, "0") } }));
 const mock = createServer((request, response) => {
@@ -28,7 +29,18 @@ const mock = createServer((request, response) => {
   const send = (body, status = 200) => { response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" }); response.end(JSON.stringify(body)); };
   if (request.method !== "GET" && /^\/api\/sistu(?:\/|$)/.test(path)) { writes.push(path); return send({ error: "Fixture ini hanya menguji pembacaan." }, 405); }
   if (path === "/api/auth/me") return send({ username: "ci-register", displayName: "Fixture PIC daftar", profile: "lab", role: "laboratory_manager", laboratories: [massaLab], sessionExpiresAt: "2099-12-31T00:00:00Z" });
-  if (path === "/api/sistu") return send({ laboratories: [massaLab], assets, documents: [] });
+  if (path === "/api/sistu") {
+    const page = Number(url.searchParams.get("firstPage") || url.searchParams.get("registerPage"));
+    const q = url.searchParams.get("q") || "";
+    const filtered = assets.filter(a => a.name.includes(q));
+    registerReads.push({ page, q });
+    if (url.searchParams.get("state") === "INVALID") return send({ error: "Filter tidak valid" }, 400);
+    if (page) return send({
+      laboratories: [massaLab], assets: filtered.slice((page - 1) * 20, page * 20),
+      documents: [], registerTotal: filtered.length, registerPage: page,
+    });
+    return send({ laboratories: [massaLab], assets, documents: [] });
+  }
   if (path === "/api/sistu/workspaces") return send({ laboratories: [massaLab] });
   if (path === "/api/sistu/summary") return send(summary);
   if (path === "/api/sistu/subscopes") return send(subscopes);
@@ -92,9 +104,28 @@ try {
     await register.getByText("Alat fixture 21", { exact: true }).waitFor();
     await page.waitForFunction(() => { const active = document.activeElement, rect = active?.getBoundingClientRect(); return active?.tagName === "H1" && active.textContent === "Inventaris alat" && rect.width > 0 && rect.height > 0 && rect.top >= 64 && rect.bottom < innerHeight; });
     assert.equal(await register.getByText("21–40 dari 41", { exact: true }).count(), 2);
+    assert.equal(registerReads.at(-1).page, 2, "Page two must not download the full list");
+    assert.equal(await register.locator("tbody tr").count(), 20);
     await page.screenshot({ path: evidence + "/register-page2-" + width + ".png", animations: "disabled" });
     await page.reload(); await register.getByText("Alat fixture 21", { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement?.tagName === "H1"), false, "A direct/reloaded page cannot request pager focus");
+
+    await register.getByRole("button", { name: "Ke halaman berikutnya", exact: true }).click();
+    await register.getByText("41–41 dari 41", { exact: true }).first().waitFor();
+    assert.equal(registerReads.at(-1).page, 3);
+    assert.equal(await register.locator("tbody tr").count(), 1);
+    const registerSearch = register.getByRole("searchbox").first();
+    await registerSearch.fill("Alat fixture 02");
+    await registerSearch.press("Enter");
+    await register.getByText("Alat fixture 02", { exact: true }).waitFor();
+    assert.deepEqual(registerReads.at(-1), { page: 1, q: "Alat fixture 02" }, "Search covers earlier pages without downloading the entire list");
+    assert.equal(await register.locator("tbody tr").count(), 1);
+
+    await page.goto(equipment({ state: "INVALID", p: "2" }));
+    await page.getByRole("alert").getByRole("button", { name: "Reset filter" }).click();
+    await register.getByText("Alat fixture 01", { exact: true }).waitFor();
+    await page.waitForURL(url => url.pathname === "/labs/snsu-massa/equipment" && !url.searchParams.has("state") && !url.searchParams.has("p"));
+    assert.deepEqual(registerReads.at(-1), { page: 1, q: "" });
 
     await page.goto(origin + "/sistu/overview?" + new URLSearchParams({ lab: massaLab.id, recap: "mappings" }));
     const mappingRegister = page.getByRole("region", { name: "Kelola pemetaan sublingkup", exact: true });

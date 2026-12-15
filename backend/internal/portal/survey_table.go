@@ -127,15 +127,16 @@ func (api *spartaAPI) surveyTable(r *http.Request) (*tableData, int, error) {
 	// Read the latest complete imported table. Contacts and free-text customer
 	// comments are not selected for raw response/answer analyses or their exports.
 	rows, err = api.db.Query(r.Context(), `
-		WITH latest AS (
-		 SELECT admin_sparta_active_batch() batch_impor_id
-		)
 		SELECT r.id::text,COALESCE(d->>'id_umpanbalik',''),COALESCE(d->>'attr_noorder',''),
 		       COALESCE(d->>'attr_tanggal_ikm',''),COALESCE(d->>'attr_tahun',''),
-		       (SELECT jsonb_object_agg(k.key,k.value) FROM jsonb_each(d) k WHERE k.key ~ '^p([1-9]|1[0-9])$')
-		FROM baris_impor r JOIN latest b ON b.batch_impor_id=r.batch_impor_id
+		       to_jsonb(answers)
+		FROM baris_impor r
 		CROSS JOIN LATERAL (SELECT r.data_mentah d) x
-		WHERE r.lembar_sumber='tb_umpanbalik' ORDER BY r.nomor_baris_sumber,r.id`)
+		CROSS JOIN LATERAL jsonb_to_record(d) AS answers(
+		  p1 jsonb,p2 jsonb,p3 jsonb,p4 jsonb,p5 jsonb,p6 jsonb,p7 jsonb,p8 jsonb,p9 jsonb,p10 jsonb,
+		  p11 jsonb,p12 jsonb,p13 jsonb,p14 jsonb,p15 jsonb,p16 jsonb,p17 jsonb,p18 jsonb,p19 jsonb
+		)
+		WHERE r.batch_impor_id=(SELECT admin_sparta_active_batch()) AND r.lembar_sumber='tb_umpanbalik' ORDER BY r.nomor_baris_sumber,r.id`)
 	if err != nil {
 		return nil, 503, errors.New("Jawaban survei belum dapat dimuat")
 	}

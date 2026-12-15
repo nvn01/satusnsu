@@ -1,9 +1,9 @@
-import { directorYear } from "./director-period.ts";
+import { DIRECTOR_DEFAULT_YEAR, directorYear } from "./director-period.ts";
 import type { ExecutiveAnnual } from "./executive-period.ts";
 
 export function deputySingleYear(raw?: string | null) {
   const year = directorYear(raw);
-  return year.includes(",") ? "2026" : year;
+  return year.includes(",") ? DIRECTOR_DEFAULT_YEAR : year;
 }
 
 export function deputyMonthlySeries(rows: ExecutiveAnnual[], cutoff: string, year: string, scope: "" | "mrb" | "tk") {

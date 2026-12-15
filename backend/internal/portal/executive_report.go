@@ -685,6 +685,7 @@ func (x *executiveReport) sourceStream(sheet string, headers []string, count int
 	end := mrbColName(len(headers))
 	// Streaming serializes worksheet properties before its first row. Set
 	// widths, panes and print metadata first, and row styles through the stream.
+	x.check(x.w.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", end, count+1)))
 	x.check(x.w.SetColWidth(sheet, "A", end, 24))
 	x.check(x.w.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}))
 	x.check(x.w.AutoFilter(sheet, fmt.Sprintf("A1:%s%d", end, max(2, count+1)), nil))

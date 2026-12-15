@@ -55,7 +55,10 @@ type CompetenceInput struct {
 
 var competenceKinds = []string{"EVALUATION", "TRAINING", "GAP", "DEVELOPMENT", "AUTHORIZATION"}
 
-const personnelQuery = `SELECT jsonb_build_object('id',p.id,'laboratoryId',p.laboratorium_id,'name',p.nama,'role',COALESCE(p.peran_operasional,''),'fields',p.lingkup,'state',p.status_rekaman,'revision',p.revisi,'year',COALESCE(p.tahun_sumber,0),'source',p.referensi_sumber,'documentId',COALESCE(p.dokumen_id::text,''),'notes',COALESCE(p.catatan,''),'updatedAt',p.diperbarui_pada,'competenceCount',(SELECT count(*) FROM kompetensi_personel k WHERE k.personel_id=p.id)) FROM personel_laboratorium p WHERE p.laboratorium_id=ANY($1::uuid[]) ORDER BY p.nama,p.id`
+const personnelSelect = `SELECT jsonb_build_object('id',p.id,'laboratoryId',p.laboratorium_id,'name',p.nama,'role',COALESCE(p.peran_operasional,''),'fields',p.lingkup,'state',p.status_rekaman,'revision',p.revisi,'year',COALESCE(p.tahun_sumber,0),'source',p.referensi_sumber,'documentId',COALESCE(p.dokumen_id::text,''),'notes',COALESCE(p.catatan,''),'updatedAt',p.diperbarui_pada,'competenceCount',(SELECT count(*) FROM kompetensi_personel k WHERE k.personel_id=p.id)) FROM personel_laboratorium p WHERE p.laboratorium_id=ANY($1::uuid[])`
+const personnelOrder = ` ORDER BY p.nama,p.id`
+const personnelQuery = personnelSelect + personnelOrder
+const personnelByID = personnelSelect + ` AND p.id=$2::uuid`
 
 func validDocumentID(id string) bool { return id == "" || uuidPattern.MatchString(id) }
 func (v *PersonnelInput) validate() error {
@@ -151,13 +154,9 @@ func (api *API) personnelDetail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	items, err := loadRows[Personnel](r.Context(), api.db, strings.Replace(personnelQuery, "WHERE p.laboratorium_id=ANY($1::uuid[])", "WHERE p.laboratorium_id=ANY($1::uuid[]) AND p.id=$2::uuid", 1), ids, id)
+	item, err := loadScopedRecord[Personnel](r.Context(), api.db, personnelByID, ids, id, "Personel tidak ditemukan dalam akses akun")
 	if err != nil {
 		respondError(w, err)
-		return
-	}
-	if len(items) != 1 {
-		respondError(w, fail(404, "Personel tidak ditemukan dalam akses akun"))
 		return
 	}
 	records, err := loadRows[map[string]any](r.Context(), api.db, `SELECT jsonb_build_object('id',k.id,'sequence',k.urutan,'kind',k.jenis,'title',k.judul,'field',k.lingkup,'period',COALESCE(k.periode,''),'date',COALESCE(k.tanggal::text,''),'year',COALESCE(k.tahun,0),'validUntil',COALESCE(k.berlaku_sampai::text,''),'result',COALESCE(k.hasil_dilaporkan,''),'evaluator',COALESCE(k.penilai,''),'state',k.status_rekaman,'source',k.referensi_sumber,'documentId',COALESCE(k.dokumen_id::text,''),'recordedAt',k.dicatat_pada) FROM kompetensi_personel k WHERE k.personel_id=$1::uuid ORDER BY k.urutan DESC`, id)
@@ -170,7 +169,7 @@ func (api *API) personnelDetail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	respond(w, 200, map[string]any{"item": items[0], "competence": records, "history": history})
+	respond(w, 200, map[string]any{"item": item, "competence": records, "history": history})
 }
 func (api *API) savePersonnel(w http.ResponseWriter, r *http.Request) {
 	if !api.guard(w, r) {

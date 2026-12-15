@@ -154,30 +154,29 @@ func mrbNewPlot(id, title, kind, note, unit string) mrbPlot {
 func mrbFinishPlot(p *mrbPlot) {
 	p.Categories = []string{}
 	p.Series = []mrbSeries{}
-	cats := map[string]bool{}
-	series := map[string]bool{}
+	categories, series := map[string]int{}, map[string]int{}
 	for _, o := range p.Observations {
-		if !cats[o.Category] {
-			cats[o.Category] = true
+		if _, found := categories[o.Category]; !found {
+			categories[o.Category] = len(p.Categories)
 			p.Categories = append(p.Categories, o.Category)
 		}
-		if !series[o.Series] {
-			series[o.Series] = true
+		if _, found := series[o.Series]; !found {
+			series[o.Series] = len(p.Series)
 			p.Series = append(p.Series, mrbSeries{Label: o.Series, Color: mrbPalette[len(p.Series)%len(mrbPalette)]})
 		}
 	}
-	for s := range p.Series {
-		p.Series[s].Values = make([]*float64, len(p.Categories))
-		for c, cat := range p.Categories {
-			for _, o := range p.Observations {
-				if o.Category == cat && o.Series == p.Series[s].Label && o.Value != nil {
-					if p.Series[s].Values[c] == nil {
-						p.Series[s].Values[c] = mrbPointer(0)
-					}
-					*p.Series[s].Values[c] += *o.Value
-				}
-			}
+	for i := range p.Series {
+		p.Series[i].Values = make([]*float64, len(p.Categories))
+	}
+	for _, o := range p.Observations {
+		if o.Value == nil {
+			continue
 		}
+		values, index := p.Series[series[o.Series]].Values, categories[o.Category]
+		if values[index] == nil {
+			values[index] = mrbPointer(0)
+		}
+		*values[index] += *o.Value
 	}
 }
 func buildMrbPerformance(book mrbBook, count int) mrbPerformanceData {
@@ -457,7 +456,7 @@ func (api *spartaAPI) mrbPerformance(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
-	data, err := api.fetchMrbPerformance(r.Context())
+	data, err := api.fetchMrbOverview(r.Context())
 	if err != nil {
 		writeJSON(w, 503, map[string]string{"error": "Sumber rekap MRB belum dapat dimuat"})
 		return

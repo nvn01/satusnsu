@@ -56,14 +56,22 @@ func TestTelemetryDoesNotRetainRawPathQueryHeadersOrPanic(t *testing.T) {
 	h := New(nil, Config{TelemetryBuffer: 2})
 	secret := "private-user-data"
 	rec := httptest.NewRecorder()
-	handler := h.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { r.Pattern = "GET /api/items/{id}"; panic(secret) }))
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/items/{id}", func(http.ResponseWriter, *http.Request) { panic(secret) })
+	handler := h.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		servePublicationRead(r.Context(), mux, w, r)
+	}))
 	r := httptest.NewRequest("GET", "/api/items/"+secret+"?token="+secret, nil)
+	r.Pattern = "/main-portal/"
 	r.Header.Set("Authorization", secret)
 	handler.ServeHTTP(rec, r)
 	if rec.Code != 500 {
 		t.Fatalf("got %d", rec.Code)
 	}
 	observation := <-h.telemetry
+	if observation.Route != "GET /api/items/{id}" {
+		t.Fatalf("lost matched pattern after panic: %q", observation.Route)
+	}
 	b, _ := json.Marshal(observation)
 	if bytes.Contains(b, []byte(secret)) || strings.Contains(rec.Body.String(), secret) {
 		t.Fatal("private request material escaped sanitization")

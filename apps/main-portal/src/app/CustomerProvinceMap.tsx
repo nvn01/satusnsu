@@ -6,8 +6,7 @@ import { useRouter } from "./PortalRouting";
 import { Table2 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
 import DashboardSection from "./DashboardSection";
-import { useDashboardReady } from "./DashboardContent";
-import { Diagram, type Chart } from "./RecordTable";
+import { Diagram, type Chart } from "./RecordDiagram";
 import { startPortalNavigation } from "./NavigationFeedback";
 import styles from "./analysis-detail.module.css";
 import mapStyles from "./customer-province-map.module.css";
@@ -15,7 +14,6 @@ import mapStyles from "./customer-province-map.module.css";
 export default function CustomerProvinceMap() {
   const router = useRouter();
   const [result, setResult] = useState<{ chart?: Chart; total?: number; error?: string } | null>(null);
-  useDashboardReady("locations", result !== null);
   const href = "/services/customers?chart=customer-province-map&year=2026";
   useEffect(() => {
     const controller = new AbortController();

@@ -194,6 +194,7 @@ export function respondToFixture({ path, query, account }, send) {
     return send({ error: "Seri tidak ditemukan dalam akses akun" }, 404);
   }
   if (path === "/api/sistu") return send({ laboratories: account.laboratories, assets: inventoryAssets.filter(item => item.laboratoryId === massaLab.id), documents: [] });
+  if (path === "/api/sistu/summary" && query.get("projection") === "options") return send({ laboratories: account.laboratories, subscopes: { options: [] } });
   if (path === "/api/sistu/subscopes") return send({ options: [], selected: { subscope: "", measurement: "" }, rows: [], coverage: [], monthly: [], notes: [] });
   if (path === "/api/sistu/maintenance") return send({ items: originalPlans.filter(plan => plan.kind === query.get("kind")), assets: inventoryAssets, notes: [] });
   if (path.startsWith("/api/sistu/maintenance/")) {

@@ -1,3 +1,4 @@
+import { REPORTING_YEAR } from "./reporting-defaults.ts";
 export type FeedbackPerson = { id: string; name: string };
 export type FeedbackEvent = {
   id: string; revision: number; status: string; response: string; action: string; evidence: string; notes: string;
@@ -21,7 +22,7 @@ export const feedbackLabels: Record<string, string> = {
 };
 export function feedbackQuery(initial: FeedbackInitial, scope: string, changes: Record<string, string> = {}) {
   const query = new URLSearchParams();
-  const values = { year: initial.year || "2026", lab: initial.lab, status: initial.status ?? "", q: initial.q ?? "", p: initial.p ?? "", feedback: initial.feedback ?? "", explore: initial.explore ?? "", directorate: scope, ...changes };
+  const values = { year: initial.year || REPORTING_YEAR, lab: initial.lab, status: initial.status ?? "", q: initial.q ?? "", p: initial.p ?? "", feedback: initial.feedback ?? "", explore: initial.explore ?? "", directorate: scope, ...changes };
   for (const [key, value] of Object.entries(values)) if (value && !(key === "p" && value === "1")) query.set(key, value);
   return query;
 }

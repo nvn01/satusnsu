@@ -1,11 +1,20 @@
 "use client";
-import MrbPerformance from "./MrbPerformance";
-import CertificateHistory from "./CertificateHistory";
-import SpartaAnalytics from "./SpartaAnalytics";
-import DashboardContent from "./DashboardContent";
-import DashboardServiceFocus from "./DashboardServiceFocus";
-import RoleDashboard from "./RoleDashboard";
+
+import { REPORTING_YEAR } from "../lib/reporting-defaults";
+import { usePortalAccount } from "./PortalAccount";
+import { AdminDataWorkspace, AkipWorkspace, CooperationWorkspace, ExecutiveDashboard, FeedbackFollowup, ManualUpWorkspace, MrbDashboard, SistuOverview } from "./PortalFeatures";
 
 export default function PortalHome() {
-  return <RoleDashboard mrb={<DashboardContent sources={["mrb", "history", "certificates", "attention"]}><MrbPerformance /><CertificateHistory /><SpartaAnalytics summary showKpis={false} showProcess={false} /><DashboardServiceFocus /></DashboardContent>} />;
+  const { user } = usePortalAccount();
+  if (!user) return null;
+  switch (user.profile) {
+    case "up": return <ManualUpWorkspace />;
+    case "akip": return <AkipWorkspace />;
+    case "admin": return <AdminDataWorkspace section="overview" />;
+    case "cooperation": return <CooperationWorkspace />;
+    case "service": return <FeedbackFollowup scope="mrb" initial={{ year: REPORTING_YEAR, lab: "" }} />;
+    case "lab": return <SistuOverview />;
+    case "mrb": return <MrbDashboard />;
+    default: return <ExecutiveDashboard profile={user.profile} />;
+  }
 }

@@ -79,7 +79,7 @@ func (api *spartaAPI) registrationSummary(w http.ResponseWriter, r *http.Request
 	var checksum, fileName string
 	_ = api.db.QueryRow(r.Context(), `
 		SELECT COALESCE(checksum_berkas,''), COALESCE(nama_berkas_asli,'')
-		FROM batch_impor WHERE id=admin_sparta_active_batch()
+		FROM batch_impor WHERE id=(SELECT admin_sparta_active_batch())
 		ORDER BY diunggah_pada DESC LIMIT 1`).Scan(&checksum, &fileName)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"year": year, "field": field, "total": total, "monthly": monthly,

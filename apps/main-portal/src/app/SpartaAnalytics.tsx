@@ -1,15 +1,13 @@
 "use client";
-import { apiFetch } from "../lib/portal-api";
+import { usePortalResource } from "../lib/use-portal-resource";
+import { spartaInsights } from "../lib/portal-entry";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import RecordTable from "./RecordTable";
+import { RecordTable, SpartaActivities, ValidatedActivities } from "./PortalFeatures";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
-import { useDashboardReady } from "./DashboardContent";
 import styles from "./sparta-analytics.module.css";
-import SpartaActivities from "./SpartaActivities";
-import ValidatedActivities from "./ValidatedActivities";
 import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
 import { coveredMonthlyValues } from "../lib/time-series";
 import MrbVisual from "./MrbVisual";
@@ -54,16 +52,9 @@ function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { item
 
 export default function SpartaAnalytics({ summary = false, showKpis = true, showProcess = true }: { summary?: boolean; showKpis?: boolean; showProcess?: boolean }) {
   const shortcut = useAnalysisShortcut();
-  const [data, setData] = useState<Insights | null>(null);
-  const [error, setError] = useState("");
-  useDashboardReady("certificates", !!data || !!error);
+  const { data, error } = usePortalResource<Insights>(spartaInsights, 0, "Data SPARTA belum dapat dimuat. Coba muat ulang halaman.");
   const [active, setActive] = useState<Drilldown | null>(null);
 
-  useEffect(() => {
-    apiFetch("/api/sparta/insights?directorate=mrb", { credentials: "same-origin", cache: "no-store" })
-      .then(async response => { if (!response.ok) throw new Error("Data belum tersedia."); setData(await response.json()); })
-      .catch(() => setError("Data SPARTA belum dapat dimuat. Coba muat ulang halaman."));
-  }, []);
   const open = useCallback((dimension: string, value: string, title: string, description: string, group?: string, sourceChart?: string) => {
     const chartIds: Record<string, string> = { all: "sparta-divisions", division: "sparta-divisions", month: "sparta-months", instrument: "sparta-instruments", customer: "sparta-customers", duration: "sparta-duration", target: "sparta-target", status: "sparta-status", survey: "sparta-survey", Bulan: "sparta-months", "Alat Pelanggan": "sparta-instruments", "Kantor Pelanggan": "sparta-customers", "Rentang durasi": "sparta-duration", "Target selesai": "sparta-target", "Status SPARTA": "sparta-status" };
     const choices: Record<string, string[]> = {};

@@ -30,7 +30,8 @@ func (api *spartaAPI) feedbackAuthorize(r *http.Request) (feedbackAccess, error)
 	a := feedbackAccess{labs: []feedbackLab{}}
 	user, err := api.currentUser(r.Context(), r)
 	if err != nil {
-		return a, feedbackFail(401, "Silakan masuk")
+		status, message := sessionProblem(err)
+		return a, feedbackFail(status, message)
 	}
 	a.user = user
 	switch user.Profile {

@@ -1,9 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
 import { findAnalysisPage } from "../lib/analysis-pages";
 import { OverviewChart } from "./AnalysisOverview";
-import { useDashboardReady } from "./DashboardContent";
 import DashboardSection from "./DashboardSection";
 import styles from "./analysis-detail.module.css";
 
@@ -19,12 +17,9 @@ const cards = [
 });
 
 export default function DashboardServiceFocus() {
-  const [settled, setSettled] = useState<string[]>([]);
-  const onReady = useCallback((id: string) => setSettled(previous => previous.includes(id) ? previous : [...previous, id]), []);
-  useDashboardReady("attention", settled.length === cards.length);
   return <DashboardSection title="Pemantauan layanan · 2026" className={styles.page}>
     <div className={`${styles.overviewGrid} ${styles.smallGrid}`}>
-      {cards.map(card => <OverviewChart key={card.option.id} {...card} lab="" eager onReady={onReady} />)}
+      {cards.map(card => <OverviewChart key={card.option.id} {...card} lab="" eager />)}
     </div>
   </DashboardSection>;
 }

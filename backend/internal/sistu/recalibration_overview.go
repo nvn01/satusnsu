@@ -75,6 +75,7 @@ type recalibrationOverview struct {
 	} `json:"plans"`
 	Items          []recalibrationOverviewItem `json:"items"`
 	ItemsTruncated bool                        `json:"itemsTruncated"`
+	ItemsDeferred  bool                        `json:"itemsDeferred,omitempty"`
 	Notes          []string                    `json:"notes"`
 }
 
@@ -251,6 +252,16 @@ func buildRecalibrationOverview(lab string, today time.Time, assets []Asset, pla
 	return result
 }
 
+// A collapsed dashboard should not transfer every instrument and source
+// reference. Small sets open instantly. A larger schedule reloads its totals
+// and records together when expanded, preserving the snapshot boundary.
+func (result *recalibrationOverview) preview() {
+	if len(result.Items) > 20 {
+		result.Items = []recalibrationOverviewItem{}
+		result.ItemsDeferred = true
+	}
+}
+
 func (api *API) recalibrationOverview(w http.ResponseWriter, r *http.Request) {
 	tx, err := api.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -291,6 +302,9 @@ func (api *API) recalibrationOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	day, _ := time.Parse("2006-01-02", today)
 	result := buildRecalibrationOverview(lab.ID, day, assets, plans)
+	if r.URL.Query().Get("projection") == "preview" {
+		result.preview()
+	}
 	if err = tx.Commit(r.Context()); err != nil {
 		respondError(w, err)
 		return

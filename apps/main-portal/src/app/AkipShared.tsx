@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, LoaderCircle, X } from "lucide-react";
+import { useEntryValue } from "../lib/use-portal-resource";
 import { apiFetch } from "../lib/portal-api";
 import { akipResponse } from "../lib/akip-api";
 import { akipDate, akipDisplayValue, akipFieldLabels, akipPageCount, akipReviewState, akipSafeLink, type AkipData } from "../lib/akip";
@@ -11,9 +12,10 @@ import { akipWorkLabel } from "../lib/akip-work";
 import AkipAttachmentDownload from "./AkipAttachmentDownload";
 
 export function useAkipResource<T>(path: string | null, refresh = 0) {
-  const [state, setState] = useState<{ path: string | null; data: T | null; busy: boolean; error: string }>({ path: null, data: null, busy: true, error: "" });
+  const { initial, consume } = useEntryValue<T>(path);
+  const [state, setState] = useState<{ path: string | null; data: T | null; busy: boolean; error: string }>({ path, data: initial ?? null, busy: !initial, error: "" });
   useEffect(() => {
-    if (!path) return;
+    if (!path || consume()) return;
     const controller = new AbortController();
     async function load() {
       setState(previous => ({ path, data: previous.path === path ? previous.data : null, busy: true, error: "" }));
@@ -26,7 +28,7 @@ export function useAkipResource<T>(path: string | null, refresh = 0) {
     }
     void load();
     return () => controller.abort();
-  }, [path, refresh]);
+  }, [path, refresh, consume]);
   return path !== null && state.path === path ? state : { path, data: null, busy: !!path, error: "" };
 }
 

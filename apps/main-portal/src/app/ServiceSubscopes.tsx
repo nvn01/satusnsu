@@ -2,10 +2,9 @@
 
 import { useRouter, useSearchParams } from "./PortalRouting";
 import { useId, useTransition, type ReactNode } from "react";
-import type { OverviewSummary } from "../lib/sistu-overview";
 import { measurementOptions, scopeOptions } from "../lib/sistu-subscopes";
 import { SERVICE_COMPARE_VALUE, serviceFilterQuery, serviceOrderSource, serviceSubscopeQuery } from "../lib/service-subscopes";
-import { useSistuRequest } from "../lib/use-sistu";
+import { useSubscopeChoices } from "../lib/use-sistu";
 import styles from "./service-laboratories.module.css";
 import ServiceSubscopeComparison from "./ServiceSubscopeComparison";
 
@@ -25,8 +24,7 @@ export default function ServiceSubscopes({ children, filters, path = "/services/
   // This request supplies authorized laboratory and subscope choices only.
   // The child analytical queries remain the single source of visible counts.
   const query = serviceSubscopeQuery(params);
-  query?.delete("subscope"); query?.delete("measurement");
-  const { data, error } = useSistuRequest<OverviewSummary>(query ? "/api/sistu/summary?" + query : null);
+  const { data, error } = useSubscopeChoices(query?.get("lab") ?? null, query?.get("directorate") ?? "");
   const selected = data?.laboratories.find(item => item.id === query?.get("lab") || item.code === query?.get("lab"));
   const source = serviceOrderSource(params, selected);
   const subscope = params.get("subscope") || "", measurement = params.get("measurement") || "";

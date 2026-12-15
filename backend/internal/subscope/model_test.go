@@ -29,6 +29,20 @@ func TestFilterIDsKeepsSharedIdentityUniqueAndExplicitUnknown(t *testing.T) {
 	}
 }
 
+func TestFilterIDsKeepsUnrestrictedAndEmptySelectionsDistinct(t *testing.T) {
+	r := &Resolver{allowed: map[string]map[string]bool{"ASSET": {"a": true}}}
+	if r.FilterIDs("ASSET") != nil {
+		t.Fatal("no selection should have no SQL restriction")
+	}
+	r.Selection.Subscope = "massa"
+	if ids := r.FilterIDs("ASSET"); len(ids) != 1 || ids[0] != "a" {
+		t.Fatal("asset selection lost")
+	}
+	if ids := r.FilterIDs("DOCUMENT"); ids == nil || len(ids) != 0 {
+		t.Fatal("empty document selection must restrict all rows")
+	}
+}
+
 func TestAggregateWorkbookContainsOnlyProjectionAndDefinitions(t *testing.T) {
 	s := Empty()
 	s.Rows = []Row{{LaboratoryID: "lab-a", LaboratoryName: "Laboratorium Massa", Code: "massa", Name: "Massa", Capabilities: Capabilities{Scopes: 2, ScopeDrafts: 2}, Support: Support{Assets: 1}}}

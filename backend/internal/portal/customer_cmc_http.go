@@ -105,7 +105,8 @@ func (api *spartaAPI) registerCustomerCMCRoutes(mux *http.ServeMux) {
 func (api *spartaAPI) customerCMCAccess(r *http.Request) (signedInUser, []customerCMCLab, error) {
 	u, err := api.currentUser(r.Context(), r)
 	if err != nil {
-		return u, nil, customerCMCFail(401, "Silakan masuk")
+		status, message := sessionProblem(err)
+		return u, nil, customerCMCFail(status, message)
 	}
 	rows, err := api.db.Query(r.Context(), `SELECT l.id::text,l.kode,l.nama,l.kode_direktorat::text,bool_or(p.kode IN ('lab_staff','lab_head','lab_supervisor','lab_executor') AND m.pengguna_id IS NOT NULL) FROM laboratorium l JOIN aplikasi a ON a.kode='main-portal' AND a.aktif JOIN hak_akses g ON g.aplikasi_id=a.id AND g.pengguna_id=$1::uuid AND g.aktif AND g.berlaku_mulai<=now() AND (g.berlaku_sampai IS NULL OR g.berlaku_sampai>now()) JOIN peran p ON p.id=g.peran_id LEFT JOIN keanggotaan_laboratorium m ON m.laboratorium_id=l.id AND m.pengguna_id=g.pengguna_id AND (m.mulai_pada IS NULL OR m.mulai_pada<=current_date) AND (m.berakhir_pada IS NULL OR m.berakhir_pada>=current_date) WHERE l.aktif AND (p.kode='snsu_deputy' OR p.kode IN ('snsu_mrb_director','director_viewer') AND l.kode_direktorat='SNSU_MRB' OR p.kode IN ('snsu_tk_director','snsu_tk_viewer') AND l.kode_direktorat='SNSU_TK' OR p.kode IN ('lab_staff','lab_head','lab_supervisor','lab_executor') AND m.pengguna_id IS NOT NULL) GROUP BY l.id ORDER BY l.nama`, u.ID)
 	if err != nil {

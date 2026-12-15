@@ -21,7 +21,7 @@ type Overview = { laboratoryId: string; asOf: string; dueWithinDays: number;
   plans: { total: number; grouped: number; single: number; completed: number; awaitingCompletion: number;
     stages: { stage: string; count: number }[]; totalSourceMembers: number; linkedSourceMembers: number;
     unresolvedSourceMembers: number; unresolvedPlans: number; distinctLinkedAssets: number };
-  items: Item[]; itemsTruncated: boolean; notes: string[] };
+  itemsDeferred?: boolean; items: Item[]; itemsTruncated: boolean; notes: string[] };
 
 const categories: { key: Category; label: string }[] = [
   { key: "overdue", label: "Melewati jadwal tercatat" }, { key: "due90", label: "Jadwal 90 hari ke depan" },
@@ -32,18 +32,22 @@ const number = (value: number) => value.toLocaleString("id-ID");
 
 export default function SistuCalibrationOverview({ lab }: { lab: string }) {
   const id = useId(), [refresh, setRefresh] = useState(0);
-  const response = useSistuRequest<Overview>("/api/sistu/recalibration/overview?" + new URLSearchParams({ lab }), refresh);
+  const [open, setOpen] = useState(false), [requested, setRequested] = useState(false);
+  const url = "/api/sistu/recalibration/overview?" + new URLSearchParams({ lab });
+  const preview = useSistuRequest<Overview>(url + "&projection=preview", refresh);
+  const details = useSistuRequest<Overview>(requested && preview.data?.itemsDeferred ? url : null, refresh);
+  const response = details.data ? details : preview;
   const complete = response.data && response.data.assets && response.data.schedules && response.data.calibrationTypes && response.data.plans &&
     Array.isArray(response.data.items) && Array.isArray(response.data.plans.stages) && categories.every(({ key }) => response.data?.schedules[key]);
   const data = complete ? response.data : undefined;
   const error = response.error || (response.data && !complete ? "Ringkasan belum dapat dibaca. Coba muat ulang." : "");
-  const [open, setOpen] = useState(false), [category, setCategory] = useState(""), [kind, setKind] = useState(""), [query, setQuery] = useState(""), [page, setPage] = useState(1);
+  const [category, setCategory] = useState(""), [kind, setKind] = useState(""), [query, setQuery] = useState(""), [page, setPage] = useState(1);
   const destination = (patch: Record<string, string> = {}) => sistuScopeHref("equipment", new URLSearchParams(), { lab, ...patch });
   const records = (data?.items || []).filter(item => (!category || item.category === category) && (!kind || item.calibrationType === kind) &&
     (!query.trim() || [item.name, item.serial, item.assetCode, item.function].join(" ").toLocaleLowerCase("id-ID").includes(query.trim().toLocaleLowerCase("id-ID"))));
   const pages = Math.max(1, Math.ceil(records.length / 20)), current = Math.min(page, pages);
   const maximum = Math.max(1, ...categories.map(({ key }) => data?.schedules[key].records || 0));
-  function selectCategory(value: string) { setCategory(value); setPage(1); setOpen(true); }
+  function selectCategory(value: string) { setCategory(value); setPage(1); setRequested(true); setOpen(true); }
   return <section className={styles.section} aria-labelledby={id + "-title"} data-calibration-overview>
     <div className={styles.heading}><div><h2 id={id + "-title"}>Kalibrasi & rekalibrasi</h2>
       <p>{data ? `${number(data.assets.active)} alat aktif dalam inventaris · diperiksa per ${sistuDate(data.asOf)}` : "Jadwal alat dan perkembangan proses eksternal."}</p></div>
@@ -60,7 +64,7 @@ export default function SistuCalibrationOverview({ lab }: { lab: string }) {
             </button>)}</div>
             <p className={styles.caption}>Tanggal lengkap menentukan kategori waktu. Jadwal berupa tahun atau belum diketahui ditampilkan terpisah.</p>
           </div>
-          <button type="button" className={styles.footer} aria-controls={id + "-records"} aria-expanded={open} onClick={() => { setCategory(""); setKind(""); setPage(1); setOpen(value => !value); }}>
+          <button type="button" className={styles.footer} aria-controls={id + "-records"} aria-expanded={open} onClick={() => { setCategory(""); setKind(""); setPage(1); setRequested(true); setOpen(value => !value); }}>
             {open ? "Ringkas data jadwal" : "Lihat data jadwal"}<ArrowRight size={15} aria-hidden="true" />
           </button>
         </section>
@@ -79,7 +83,10 @@ export default function SistuCalibrationOverview({ lab }: { lab: string }) {
         <p><strong>Jenis pelaksanaan</strong> · catatan terakhir per fungsi: {number(data.calibrationTypes.internal.records)} internal · {number(data.calibrationTypes.external.records)} eksternal · {number(data.calibrationTypes.unknown.records)} belum diketahui.</p>
         <p>{number(data.plans.linkedSourceMembers)} dari {number(data.plans.totalSourceMembers)} baris identitas sumber sudah tertaut ke inventaris{data.plans.unresolvedPlans > 0 && ` · ${number(data.plans.unresolvedPlans)} rencana masih perlu pencocokan identitas`}.</p>
       </div>
-      {open && <section id={id + "-records"} className={styles.records} aria-labelledby={id + "-records-title"}>
+      {open && data.itemsDeferred && (details.error
+        ? <div role="alert" className={base.error}>{details.error} <button type="button" className={base.button} onClick={() => setRefresh(value => value + 1)}>Coba lagi</button></div>
+        : <p role="status">Memuat data jadwal…</p>)}
+      {open && !data.itemsDeferred && <section id={id + "-records"} className={styles.records} aria-labelledby={id + "-records-title"}>
         <h3 id={id + "-records-title"}>Data jadwal per lingkup</h3>
         <div className={styles.filters}>
           <label>Cari alat atau lingkup<input type="search" value={query} maxLength={200} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="Nama, nomor seri, atau lingkup" /></label>

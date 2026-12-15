@@ -1,0 +1,86 @@
+import { workspaceRequest } from "./sistu-register.ts";
+import { subscopeChoicesUrl } from "./sistu-subscopes.ts";
+import { executiveQuery, REPORTING_YEAR } from "./reporting-defaults.ts";
+import { feedbackAPIQuery, feedbackQuery } from "./feedback-followup.ts";
+import { manualUpQuery } from "./manual-up.ts";
+import { inventoryReviewQuery } from "./sistu-works.ts";
+import type { PortalProfile } from "./executive-pages.ts";
+import { portalHome, resolvePortalRoute, type RouteLab } from "./portal-routes.ts";
+
+export type Account = {
+  username: string; displayName: string; jobTitle?: string; role: string;
+  roles?: { role: string; profile: PortalProfile; label: string }[];
+  profile: PortalProfile; sessionExpiresAt: string; laboratories?: RouteLab[];
+};
+// A successful recheck may belong to another account or role in this browser.
+// Never resume an earlier workspace with a different authorization scope.
+export function samePortalAccess(before: Account, after: Account) {
+  const labs = (account: Account) => (account.laboratories ?? []).map(lab => lab.id).sort();
+  return before.username === after.username && before.profile === after.profile && before.role === after.role &&
+    JSON.stringify(labs(before)) === JSON.stringify(labs(after));
+}
+
+export type PortalSession = { user: Account; serverTime: number };
+export type EntryData = { values: Record<string, unknown>; publication?: string; receivedAt: string };
+
+export const sessionUnavailable = "Sesi belum dapat diperiksa. Periksa koneksi Anda dan coba lagi.";
+export const entryHeader = "x-snsu-entry-path";
+const supportedProfile = (value: unknown): value is PortalProfile =>
+  typeof value === "string" && ["mrb", "tk", "deputy", "lab", "service", "cooperation", "admin", "akip", "up"].includes(value);
+
+const nonempty = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+
+// Server entry and browser rechecks must accept the same complete session.
+export function isPortalAccount(value: unknown): value is Account {
+  if (!value || typeof value !== "object") return false;
+  const account = value as Partial<Account>;
+  const { profile, role, roles, laboratories, sessionExpiresAt } = account;
+  if (!supportedProfile(profile) || !nonempty(role) || !nonempty(account.username) ||
+      typeof account.displayName !== "string" || (account.jobTitle !== undefined && typeof account.jobTitle !== "string") ||
+      typeof sessionExpiresAt !== "string" || !Number.isFinite(Date.parse(sessionExpiresAt))) return false;
+  if (roles !== undefined && (!Array.isArray(roles) ||
+      !roles.every(item => item && nonempty(item.role) && supportedProfile(item.profile) && typeof item.label === "string") ||
+      !roles.some(item => item.role === role && item.profile === profile))) return false;
+  if (laboratories !== undefined && (!Array.isArray(laboratories) ||
+      !laboratories.every(lab => lab && nonempty(lab.id) && nonempty(lab.code) && nonempty(lab.name)))) return false;
+  return (profile !== "lab" && profile !== "up") || Boolean(laboratories?.length);
+}
+
+// A full document can authenticate in the server layout. Keep aliases, filters,
+// prefetches and soft navigations on the proxy path for canonical redirects.
+export function isEntryPath(path: string) {
+  return /^\/(?:dashboard\/(?:mrb|tk|deputy)|labs\/[a-z0-9-]+(?:\/(?:equipment|documents))?|service-desk|cooperation|admin-data|akip|up)$/.test(path);
+}
+
+export const mrbPerformance = "/api/analytics/mrb-performance?directorate=mrb";
+export const certificateHistory = "/api/certificates/history?directorate=mrb";
+export const spartaInsights = "/api/sparta/insights?directorate=mrb";
+
+export function entryReads(path: string, account: Account): string[] {
+  if (!isEntryPath(path)) return [];
+  const route = resolvePortalRoute(path, new URLSearchParams(), account);
+  if (route.error || route.href !== path) return [];
+  if (account.profile === "lab" && route.laboratory) {
+    const lab = route.laboratory.id;
+    const section = route.featurePath === "/sistu/equipment" ? "equipment" : route.featurePath === "/sistu/documents" ? "documents" : null;
+    if (section) return [workspaceRequest(section, lab, route.query).url, subscopeChoicesUrl(lab)];
+    return [
+      "/api/sistu/workspaces",
+      ...(route.laboratory.code === "SNSU-MASSA" ? ["/api/sistu/recalibration/overview?" + new URLSearchParams({ lab, projection: "preview" })] : []),
+      "/api/sistu/workbench?" + new URLSearchParams({ lab }),
+      "/api/sistu/works?" + new URLSearchParams({ lab, kind: "QUALITY", q: inventoryReviewQuery }),
+    ];
+  }
+  if (path !== portalHome(account)) return [];
+  switch (account.profile) {
+    case "mrb": return [mrbPerformance, certificateHistory, spartaInsights];
+    case "tk": return ["/api/analytics/executive?" + executiveQuery("tk")];
+    case "deputy": return ["/api/analytics/executive?" + executiveQuery("")];
+    case "service": return ["/api/feedback-followup?" + feedbackAPIQuery(feedbackQuery({ year: REPORTING_YEAR, lab: "" }, "mrb"))];
+    case "cooperation": return ["/api/cooperation/records?state=ALL"];
+    case "admin": return ["/api/admin-data/overview?range=24h"];
+    case "akip": return ["/api/akip/access"];
+    case "up": return ["/api/manual-up/access", "/api/manual-up/records?" + manualUpQuery("", REPORTING_YEAR)];
+    default: return [];
+  }
+}

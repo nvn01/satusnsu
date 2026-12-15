@@ -1,9 +1,8 @@
 "use client";
+import { AkipWorkspace, ReportLibrary } from "./PortalFeatures";
 import { usePortalRoute, useSearchParams } from "./PortalRouting";
 import RoleAnalysisPage from "./RoleAnalysisPage";
 import PortalHome from "./PortalHome";
-import AkipWorkspace from "./AkipWorkspace";
-import ReportLibrary from "./ReportLibrary";
 import { akipSections, type AkipSection } from "../lib/akip";
 
 export default function PortalDestination() {

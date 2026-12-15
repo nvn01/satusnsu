@@ -99,7 +99,10 @@ func (api *API) selectedSubscope(r *http.Request, ids []string) (*subscope.Resol
 }
 
 func filterSubscope[T any](items []T, resolver *subscope.Resolver, kind string, id func(T) string) []T {
-	out := []T{}
+	if resolver == nil || resolver.Selection.Subscope == "" && resolver.Selection.Measurement == "" {
+		return items
+	}
+	out := make([]T, 0, len(items))
 	for _, v := range items {
 		if resolver.Match(kind, id(v)) {
 			out = append(out, v)

@@ -78,10 +78,12 @@ func (api *spartaAPI) fetchServiceRequestsUncached(ctx context.Context) ([]explo
         COALESCE(p.tanggal_selesai_laporan::text,''),COALESCE(p.tanggal_verifikasi::text,''),COALESCE(p.tanggal_pengesahan_sumber::text,''),
         COALESCE(EXTRACT(year FROM p.tanggal_daftar)::int,p.tahun_sumber,0),COALESCE(p.alamat_pemilik,''),p.insitu,
         COALESCE(p.merek,''),COALESCE(p.model,''),COALESCE(p.nomor_seri,''),COALESCE(p.nomor_sertifikat_sumber,''),
-        EXISTS(SELECT 1 FROM sparta_aktif active JOIN sparta_publikasi publication ON publication.id=active.publication_id
-          JOIN sparta_proyeksi_order binding ON binding.publication_id=COALESCE(publication.evidence_origin_id,publication.id)
-          WHERE active.singleton AND binding.permohonan_id=p.id),COALESCE(p.tanggal_penyeliaan::text,''),COALESCE(p.tanggal_serah_alat::text,'')
+        binding.permohonan_id IS NOT NULL,COALESCE(p.tanggal_penyeliaan::text,''),COALESCE(p.tanggal_serah_alat::text,'')
         FROM sparta_permohonan_aktif p LEFT JOIN sparta_katalog_aktif k ON k.id=p.katalog_layanan_id LEFT JOIN laboratorium l ON l.id=COALESCE(p.laboratorium_id,k.laboratorium_id)
+        LEFT JOIN sparta_proyeksi_order binding ON binding.permohonan_id=p.id AND binding.publication_id=(
+          SELECT COALESCE(publication.evidence_origin_id,publication.id)
+          FROM sparta_aktif active JOIN sparta_publikasi publication ON publication.id=active.publication_id
+          WHERE active.singleton)
 		WHERE NOT p.dihapus_di_sumber AND ($1='' OR l.kode_direktorat::text=$1) ORDER BY p.id`, directorateScope(ctx))
 	if err != nil {
 		return nil, "", err

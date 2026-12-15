@@ -26,7 +26,10 @@ func (api *API) RegisterMaintenanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/sistu/recalibration-plans", api.maintenanceList)
 }
 
-const maintenanceRowsSQL = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada,'workflowEvidence',` + externalCalibrationEvidenceJSON + `,'completion',` + recalibrationCompletionJSON + `) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[]) ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
+const maintenanceSelect = `SELECT jsonb_build_object('id',r.id,'versionId',v.id,'laboratoryId',r.laboratorium_id,'labName',l.nama,'kind',r.jenis,'sourceKey',r.kunci_sumber,'revision',r.revisi,'data',v.data,'hash',v.hash_isi,'recordedAt',v.dibuat_pada,'workflowEvidence',` + externalCalibrationEvidenceJSON + `,'completion',` + recalibrationCompletionJSON + `) FROM rencana_pemeliharaan_lab r JOIN laboratorium l ON l.id=r.laboratorium_id JOIN versi_rencana_pemeliharaan_lab v ON v.rekaman_id=r.id AND v.urutan=r.revisi WHERE r.laboratorium_id=ANY($1::uuid[])`
+const maintenanceOrder = ` ORDER BY v.dibuat_pada DESC,r.id LIMIT 5001`
+const maintenanceRowsSQL = maintenanceSelect + maintenanceOrder
+const maintenanceByID = maintenanceSelect + ` AND r.id=$2::uuid`
 
 func (api *API) maintenanceExport(w http.ResponseWriter, r *http.Request) {
 	_, ids, err := api.scope(r)
@@ -209,20 +212,9 @@ func (api *API) maintenanceDetail(w http.ResponseWriter, r *http.Request) {
 		respondError(w, err)
 		return
 	}
-	items, err := loadRows[maintenanceRecord](r.Context(), api.db, maintenanceRowsSQL, ids)
+	item, err := loadScopedRecord[maintenanceRecord](r.Context(), api.db, maintenanceByID, ids, id, "Rekaman tidak tersedia dalam lab Anda")
 	if err != nil {
 		respondError(w, err)
-		return
-	}
-	var item *maintenanceRecord
-	for i := range items {
-		if items[i].ID == id {
-			item = &items[i]
-			break
-		}
-	}
-	if item == nil {
-		respondError(w, fail(404, "Rekaman tidak tersedia dalam lab Anda"))
 		return
 	}
 	history, err := loadRows[map[string]any](r.Context(), api.db, `SELECT jsonb_build_object('versionId',v.id,'revision',v.urutan,'data',v.data,'reason',v.alasan,'recordedAt',v.dibuat_pada,'workflowEvidence',`+externalCalibrationEvidenceJSON+`) FROM versi_rencana_pemeliharaan_lab v WHERE rekaman_id=$1::uuid ORDER BY urutan DESC`, id)

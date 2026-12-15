@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { CalendarDays, ChartNoAxesColumn, Coins, Download, ListChecks, Table2 } from "lucide-react";
 import { coverageKindLabels, changeSubscopeFilter, elapsedDays, measurementOptions, monthlyServiceTotals, scopeOptions, scopeParameters, sistuScopeHref, type SubscopeOption, type SubscopeSummary } from "../lib/sistu-subscopes";
 import { monthLabels } from "../lib/sistu";
-import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
+import { sistuDownload, useSubscopeChoices } from "../lib/use-sistu";
 import { CountBars } from "./SistuCharts";
 import SistuInfo from "./SistuInfo";
 import styles from "./sistu.module.css";
@@ -27,10 +27,10 @@ export function SubscopeFilters({ options, lab, pending = false, onChange, child
 // selected stable codes; the browser never infers membership from a title.
 export function SubscopeContext({ lab }: { lab: string }) {
   const params = useSearchParams(), router = useRouter(), pathname = usePathname();
-  const { data, error } = useSistuRequest<SubscopeSummary>("/api/sistu/subscopes?" + new URLSearchParams({ lab, year: "0" }));
+  const { data, error } = useSubscopeChoices(lab);
   function change(key: string, value: string) { const next = changeSubscopeFilter(params.toString(), key, value); router.replace(pathname + "?" + next, { scroll: false }); }
   return <div className={styles.compactScope}>
-    {error ? <p role="alert" className={styles.error}>{error}</p> : <SubscopeFilters options={data?.options || []} lab={lab} onChange={change} pending={!data} compact />}
+    {error ? <p role="alert" className={styles.error}>{error}</p> : <SubscopeFilters options={data?.subscopes?.options || []} lab={lab} onChange={change} pending={!data} compact />}
     <Link className={layout.link} href={sistuScopeHref("overview", params, { lab, recap: "subscopes" })}>Rekap sublingkup →</Link>
   </div>;
 }

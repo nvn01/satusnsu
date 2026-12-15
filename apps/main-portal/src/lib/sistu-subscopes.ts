@@ -24,6 +24,10 @@ export const mappingStates: Record<MappingState, string> = { MAPPED: "Terpetakan
 export const mappingKinds: Record<MappingKind, string> = { CATALOG: "Katalog layanan", ASSET: "Alat", PERSONNEL: "Personel", DOCUMENT: "Dokumen", ENVIRONMENT: "Seri lingkungan", CAPABILITY: "Kapabilitas & metode", CMC: "CMC", WORK: "Insitu / tindakan mutu" };
 export const coverageKindLabels: Record<string, string> = { ...mappingKinds, METHOD: "Metode", ASSURANCE: "Penjaminan hasil", SCOPE: "Lingkup KAN", INSITU: "Insitu", IMPROVEMENT: "Peningkatan", CORRECTION: "Perbaikan", REQUEST: "Permohonan", CERTIFICATE: "Sertifikat" };
 
+export function subscopeChoicesUrl(lab: string, directorate = "") {
+  return "/api/sistu/summary?" + new URLSearchParams({ lab, directorate, projection: "options" });
+}
+
 export function scopeParameters(params: Parameters): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of ["subscope", "measurement"]) { const value = params.get(key); if (value) out[key] = value; }

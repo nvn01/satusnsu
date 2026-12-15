@@ -44,6 +44,9 @@ const mock = createServer((request, response) => {
   }
   if (path === "/api/auth/me") return send({ username: "ci-filter", displayName: "Akun uji filter", role: profile === "tk" ? "snsu_tk_director" : "snsu_mrb_director", profile, sessionExpiresAt: "2099-12-31T00:00:00Z" });
   if (path === "/api/sistu/summary") {
+    if (url.searchParams.get("projection") !== "options" || ["subscope", "measurement", "year"].some(key => url.searchParams.has(key))) {
+      return send({ error: "Filter harus meminta pilihan tanpa memuat ringkasan" }, 400);
+    }
     if (failOptions) return send({ error: "Pilihan sublingkup belum dapat dimuat" }, 503);
     const laboratories = labs.filter(lab => profile === "tk" ? lab.field === "kelistrikan" : lab.field !== "kelistrikan");
     return send({ laboratories, years: [2025, 2026], subscopes: { options: options.filter(option => laboratories.some(lab => lab.id === option.laboratoryId)) } });

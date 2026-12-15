@@ -21,7 +21,7 @@ import BacklogMassaInsight from "./BacklogMassaInsight";
 import OperationsSourceNote from "./OperationsSourceNote";
 import SurveyScoreChart from "./SurveyScoreChart";
 import { startPortalNavigation } from "./NavigationFeedback";
-import { Diagram, type Chart } from "./RecordTable";
+import { Diagram, type Chart } from "./RecordDiagram";
 import MrbVisual from "./MrbVisual";
 import type { RecordRow } from "./RecordDrawer";
 import { surveyFeedbackPreview } from "../lib/survey-feedback-preview";
@@ -82,7 +82,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
   if (chart.type === "doughnut") {
     const total = chart.points.reduce((sum, point) => sum + point.value, 0);
     const circumference = 2 * Math.PI * 76;
-    return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{point.label}: {value(point.value)} ({count(total ? point.value / total * 100 : 0)}%)</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
+    return <div className={styles.donut}><svg viewBox="0 0 240 240" role="img" aria-label={chart.title}><circle cx="120" cy="120" r="76" fill="none" stroke="#edf3f7" strokeWidth="45" />{chart.points.map((point, i) => <circle key={point.label} cx="120" cy="120" r="76" fill="none" stroke={"#" + (point.color ?? colors[i % colors.length])} strokeWidth="45" strokeDasharray={(total ? point.value / total * circumference : 0) + " " + circumference} strokeDashoffset={-(total ? chart.points.slice(0, i).reduce((sum, p) => sum + p.value, 0) / total * circumference : 0)} transform="rotate(-90 120 120)"><title>{`${point.label}: ${value(point.value)} (${count(total ? point.value / total * 100 : 0)}%)`}</title></circle>)}<text x="120" y="125" textAnchor="middle" fontSize="22" fontWeight="600" fill="#173d52">{value(total)}</text></svg><ul>{chart.points.map((point, i) => <li key={point.label}><i style={{ background: "#" + (point.color ?? colors[i % colors.length]) }} /><span>{point.label}</span><strong>{point.missing ? "–" : value(point.value)}</strong></li>)}</ul></div>;
   }
   if (chart.type === "progress" || chart.type === "target") {
     return <TargetProgress chart={chart} />;
@@ -96,7 +96,7 @@ function OverviewVisual({ chart }: { chart: Chart }) {
   return <Diagram chart={chart} />;
 }
 
-export function OverviewChart({ page, option, lab, year, eager = false, onReady, unifiedYear = false, serviceContext }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string; eager?: boolean; onReady?: (id: string) => void; unifiedYear?: boolean; serviceContext?: Record<string, string> }) {
+export function OverviewChart({ page, option, lab, year, eager = false, unifiedYear = false, serviceContext }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string; eager?: boolean; unifiedYear?: boolean; serviceContext?: Record<string, string> }) {
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(eager);
@@ -134,7 +134,6 @@ export function OverviewChart({ page, option, lab, year, eager = false, onReady,
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
   }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary, unsupportedTimingContext]);
-  useEffect(() => { if (result.chart || result.error) onReady?.(option.id); }, [result.chart, result.error, onReady, option.id]);
   const title = analysisPeriodTitle(option.overviewTitle ?? analysisChartTitle(page, option, lab), result.period, String(source.year ?? "0"));
   const maintenanceEstimates = option.source.view === "mrb" && option.source.metric === "maintenance-estimates";
   const chart = result.chart ? { ...result.chart, title, ...(option.source.metric === "service-timing" ? { recordUnit: "order" } : {}), maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;

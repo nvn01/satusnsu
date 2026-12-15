@@ -105,9 +105,11 @@ try{
     assert.equal(await recordCalibration.isDisabled(), true, "Calibration waits for the destination record");
   } finally {
     releaseIdentity();
-    await page.unroute(identityRoute, holdRoute);
   }
+  // Unrouting a held request can resume it before route.continue() runs.
+  // Keep the handler until the response has committed the new URL.
   await page.waitForURL(identityRoute);
+  await page.unroute(identityRoute, holdRoute);
   await editIdentity.click();
   await page.locator("dialog[open]").waitFor();
   checks.push(viewport + ": editor opens on the destination after a delayed tab change");

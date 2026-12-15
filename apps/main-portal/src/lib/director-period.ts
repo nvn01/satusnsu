@@ -62,7 +62,11 @@ export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = ""
     const canonicalCustomers = page.section === "services" && page.slug === "customers";
     const field = (canonicalCertificates || canonicalRevisions || canonicalCustomers) && scope !== "tk" && ["massa", "SNSU-MASSA"].includes(lab) ? "massa" : "";
     const source = certificateAnalysisSource(page, directorAnalysisSource(chart, field, "0"));
-      if (page.section === "financial" && page.slug === "pnbp") source.directorate = scope;
+    if (page.section === "financial" && page.slug === "pnbp") source.directorate = scope;
+    if (page.slug === "turnaround-time" && source.view === "services" &&
+        (source.metric === "service-stages" || source.metric === "service-timing")) {
+      source.projection = "years";
+    }
     // Duration and target use the same canonical authorization-year cohort.
     // Measurement uses registration years and must keep its own discovery.
     const timingBasis = source.metric === "service-timing" && ["duration", "target"].includes(String(source.timing)) ? "authorization" : source.timing ?? "";

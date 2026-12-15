@@ -96,15 +96,15 @@ const serviceTimingSQL = `WITH source AS MATERIALIZED (
   AND process.lembar_sumber='kalibrasi_pelaksanaan' AND process.id_sumber_teks=binding.source_key
  WHERE binding.publication_id=(SELECT evidence_id FROM source)
 )
-SELECT p.id::text,p.id_sumber,COALESCE(p.tabel_sumber,''),
+SELECT p.id::text AS request_id,p.id_sumber,COALESCE(p.tabel_sumber,''),
  COALESCE(p.nomor_pesanan,''),COALESCE(NULLIF(p.bidang_sumber,''),k.bidang_sumber,''),
  COALESCE(p.nama_alat,''),COALESCE(p.nama_pemilik,''),COALESCE(p.status_sumber,''),
  CASE WHEN active_dates.permohonan_id IS NOT NULL THEN COALESCE(active_dates.registered,'')
   WHEN legacy.data_mentah ? 'attr_tanggal_daftar' THEN COALESCE(legacy.data_mentah->>'attr_tanggal_daftar','')
-  ELSE COALESCE(p.tanggal_daftar::text,'') END,
+  ELSE COALESCE(p.tanggal_daftar::text,'') END AS registered,
  CASE WHEN active_dates.permohonan_id IS NOT NULL THEN COALESCE(active_dates.authorized,'')
   WHEN legacy.data_mentah ? 'attr_pengesahan' THEN COALESCE(legacy.data_mentah->>'attr_pengesahan','')
-  ELSE COALESCE(p.tanggal_pengesahan_sumber::text,'') END,
+  ELSE COALESCE(p.tanggal_pengesahan_sumber::text,'') END AS authorized,
  CASE WHEN active_dates.permohonan_id IS NOT NULL THEN COALESCE(active_dates.target,'')
   WHEN legacy.data_mentah ? 'attr_target' THEN COALESCE(legacy.data_mentah->>'attr_target','')
   ELSE COALESCE(p.target_selesai::text,'') END,

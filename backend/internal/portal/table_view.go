@@ -813,6 +813,10 @@ func tableMetrics(data *tableData) []tableMetric {
 
 func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Query().Get("projection") == "years" {
+		api.serviceYears(w, r)
+		return
+	}
 	r, _, err := prepareTableRequest(w, r, false)
 	if err != nil {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})

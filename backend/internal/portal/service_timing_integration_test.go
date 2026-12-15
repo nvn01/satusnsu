@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -245,5 +246,32 @@ func TestCIServiceTimingUnified(t *testing.T) {
 		if test.process != nil && item.ProcessRowID == "" {
 			t.Errorf("%s: active process provenance was lost", test.name)
 		}
+	}
+
+	// The year picker must see the same coverage as its full source even
+	// with missing active literals, retained history and invalid dates.
+	const years = "/api/table-view?view=services&year=0&directorate=mrb&pageSize=5&metric="
+	for _, source := range []string{
+		"service-stages&phase=lab-total",
+		"service-timing&timing=duration",
+		"service-timing&timing=measurement",
+		"service-timing&timing=target&group=Bidang&chartType=target",
+	} {
+		full := decode(years + source)
+		response := call(director, years+source+"&projection=years", 200)
+		var compact map[string][]string
+		if err := json.Unmarshal(response.Body.Bytes(), &compact); err != nil {
+			t.Fatal(err)
+		}
+		if len(compact) != 1 || compact["years"] == nil || full.Period == nil || !slices.Equal(compact["years"], full.Period.Years) {
+			t.Fatal("year projection differs from table", source, compact, full.Period)
+		}
+	}
+	const picker = years + "service-timing&timing=duration&projection=years"
+	call(feedbackTestSession{}, picker, 401)
+	call(pic, picker, 403)
+	call(director, strings.Replace(picker, "directorate=mrb", "directorate=tk", 1), 403)
+	for _, suffix := range []string{"&field=massa", "&subscope=ci-timing", "&year=2026", "&customerType=external", "&exportScope=all"} {
+		call(director, picker+suffix, 400)
 	}
 }

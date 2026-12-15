@@ -64,9 +64,13 @@ test("source-year discovery includes different service metrics and survey forms"
 });
 
 test("TAT year discovery shares authorization years and retains distinct registration years", () => {
-  const requests = directorYearRequests(findAnalysisPage("services", "turnaround-time"), "mrb")
-    .map(path => new URL(path, "https://portal.test").searchParams)
-    .filter(params => params.get("metric") === "service-timing");
+  const page = findAnalysisPage("services", "turnaround-time");
+  const sources = directorYearRequests(page, "mrb").map(path => new URL(path, "https://portal.test").searchParams);
+  const requests = sources.filter(params => params.get("metric") === "service-timing");
+  assert.deepEqual(sources.filter(q => q.get("projection") === "years").map(q => q.get("metric")),
+    ["service-stages", "service-timing", "service-timing"]);
+  assert.deepEqual(directorResponseYears({years: ["2021","2026"]}), ["2021","2026"]);
+  assert.ok(page.charts.every(chart => !("projection" in directorAnalysisSource(chart, "massa", "2026"))));
   assert.deepEqual(requests.map(params => params.get("timing")), ["duration", "measurement"]);
   assert.deepEqual(requests.map(params => params.get("group")), ["Rentang durasi", "Bidang"]);
   assert.ok(requests.every(params => params.get("view") === "services" && params.get("year") === "0"));

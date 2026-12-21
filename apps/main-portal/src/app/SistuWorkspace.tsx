@@ -9,6 +9,7 @@ import {
   assetSchedules, conditionLabels, defaultSistuLab, documentKinds, sistuDate, sistuModules,
   sourceHref, stateLabels, type SistuCatalog, type SistuFilter,
 } from "../lib/sistu";
+import { workspaceSection } from "../lib/sistu-register";
 import { useSistuWorkspace } from "../lib/use-sistu-workspace";
 import { usePortalAccount } from "./PortalAccount";
 import { recalibrationPlanHref } from "../lib/sistu-maintenance";
@@ -49,7 +50,7 @@ const moduleDescriptions: Record<string, string> = {
 const clearedRegisterFilters = { q: "", state: "", field: "", due: "", kind: "" };
 
 export default function SistuWorkspace({ module = "overview" }: { module?: string }) {
-  return module === "overview" ? <SistuOverview /> : <SistuWorkspaceBody module={["recalibration", "maintenance", "insitu"].includes(module) ? "equipment" : module} equipmentModule={module} />;
+  return module === "overview" ? <SistuOverview /> : <SistuWorkspaceBody module={workspaceSection(module)} equipmentModule={module} />;
 }
 function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equipmentModule: string }) {
   const { user } = usePortalAccount();

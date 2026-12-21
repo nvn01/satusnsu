@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback } from "react";
-import { useRouter } from "../app/PortalRouting";
-import { dashboardDestination } from "./analysis-pages";
-import { startPortalNavigation } from "../app/NavigationFeedback";
+import { useRouter } from "./PortalRouting";
+import { dashboardDestination } from "../lib/analysis-pages";
+import { startPortalNavigation } from "./NavigationFeedback";
 
 export function useAnalysisShortcut() {
   const router = useRouter();

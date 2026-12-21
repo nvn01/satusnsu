@@ -359,6 +359,27 @@ func TestIsolatedSistuJourneys(t *testing.T) {
 				t.Fatal("asset search crossed a subscope", scope, err)
 			}
 		}
+		for _, tc := range []struct {
+			query string
+			id    string
+		}{
+			{"assets&field=Massa&due=exact&q=SN+" + asset.Serial, assetID},
+			{"documents&field=Tekanan&kind=RECORD&q=isolated.pdf", documentID},
+			{"documents&q=P02+isolated+file", documentID},
+		} {
+			response := call(mux, pic, "GET", "/api/sistu?lab="+mass+"&registerPage=99&catalog="+tc.query, nil)
+			code(t, response, 200)
+			var result registerPage
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.Total != 1 || result.Page != 1 {
+				t.Fatal("scoped search did not match the schedule or document evidence", tc.query, result.Total, err)
+			}
+			if len(result.Assets) == 1 && result.Assets[0].ID == tc.id && len(result.Assets[0].Schedules) > 0 {
+				continue
+			}
+			if len(result.Documents) != 1 || result.Documents[0].ID != tc.id || result.Documents[0].Latest == nil {
+				t.Fatal("search did not return the complete visible record", tc.query)
+			}
+		}
 		for _, catalog := range []string{"assets", "documents"} {
 			url := "/api/sistu?lab=" + mass + "&catalog=" + catalog + "&registerPage=2"
 			code(t, call(mux, foreign, "GET", url, nil), 403)

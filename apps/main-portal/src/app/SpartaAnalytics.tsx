@@ -8,7 +8,7 @@ import { RecordTable, SpartaActivities, ValidatedActivities } from "./RecordTool
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import styles from "./sparta-analytics.module.css";
-import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { useAnalysisShortcut } from "./use-analysis-shortcut";
 import { coveredMonthlyValues } from "../lib/time-series";
 import MrbVisual from "./MrbVisual";
 

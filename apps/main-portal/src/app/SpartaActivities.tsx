@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./sparta-analytics.module.css";
-import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { useAnalysisShortcut } from "./use-analysis-shortcut";
 
 type Activity = { kind: string; title: string; count: number; monthly: number[]; undated: number; paymentDateFilled?: number };
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];

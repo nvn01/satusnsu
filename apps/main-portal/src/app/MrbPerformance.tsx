@@ -11,7 +11,7 @@ import DashboardSection from "./DashboardSection";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
 import styles from "./mrb-performance.module.css";
 import detailStyles from "./data-exploration.module.css";
-import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { useAnalysisShortcut } from "./use-analysis-shortcut";
 import { sourceDataNote } from "../lib/analysis-notes";
 
 const widePreviewQuery = "(min-width: 1100px)";

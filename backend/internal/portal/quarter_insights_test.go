@@ -122,6 +122,25 @@ func TestCertificateQuarterCalendarDateBoundariesAndYears(t *testing.T) {
 		t.Fatal("year-separated quarterly export", err)
 	}
 	defer book.Close()
+	for sheet, want := range map[string]string{
+		"Diagram":          "A1:E5",
+		"Cakupan triwulan": "A1:H17",
+	} {
+		if bounds, err := book.GetSheetDimension(sheet); err != nil || bounds != want {
+			t.Fatalf("%s range = %s, want %s: %v", sheet, bounds, want, err)
+		}
+	}
+	cols, err := book.GetCols("Data")
+	if err != nil || len(cols) == 0 {
+		t.Fatal("export columns missing", err)
+	}
+	last, err := excelize.CoordinatesToCellName(len(cols), len(data.Records)+1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bounds, err := book.GetSheetDimension("Data"); err != nil || bounds != "A1:"+last {
+		t.Fatalf("data rows or hidden formula columns are outside the declared range: %s, last %s, %v", bounds, last, err)
+	}
 	if value, _ := book.GetCellValue("Diagram", "C2"); value != "2" {
 		t.Fatalf("2026Q1 export differs from authorization-date count: %q", value)
 	}

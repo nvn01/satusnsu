@@ -42,6 +42,7 @@ func TestHistoryPageMatchesCompleteExport(t *testing.T) {
 	for _, extra := range []url.Values{
 		{"page": {"2"}, "chartId": {"history-year"}},
 		{"q": {"ORD-1"}, "group": {"Bulan"}},
+		{"q": {"ORD-1"}, "chartId": {"history-year"}, "customerType": {"external"}},
 		{"customerType": {"external"}, "year": {"2026"}, "group": {"Jenis Pelanggan"}},
 		{"category": {"Massa"}, "years": {"2025,2026"}, "group": {"Tahun"}},
 		{"from": {"2025-01-01"}, "to": {"2025-12-31"}, "group": {"Triwulan"}},
@@ -78,6 +79,19 @@ func TestHistoryPageMatchesCompleteExport(t *testing.T) {
 			got, _, err := p.finish()
 			if err != nil {
 				t.Fatal(err)
+			}
+			if baseRequest, filtered := presentationSourceRequest(r); filtered {
+				baseQuery := baseRequest.URL.Query()
+				base, normalize := tableNormalizer("history", baseQuery, nil)
+				plain := newHistoryPage(baseRequest, base, contract)
+				for _, row := range source.Records {
+					plain.accept(normalize(row))
+				}
+				expected, _, err := plain.finish()
+				if err != nil || !reflect.DeepEqual(got.PresentationSource, &expected.Chart) {
+					t.Fatal("unfiltered chart changed during the single-pass search", err)
+				}
+				got.PresentationSource = nil
 			}
 			all := normalizeTable("history", q, source)
 			if err := filterTableCustomerType(all, q); err != nil {

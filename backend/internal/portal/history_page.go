@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,6 +31,8 @@ type historyPage struct {
 	choices   map[string][]string
 	relations map[string]int
 	counts    map[string]float64
+	reference map[string]float64
+	source    url.Values
 }
 
 func newHistoryPage(r *http.Request, data *tableData, contract dashboardChartContract) *historyPage {
@@ -64,13 +67,18 @@ func newHistoryPage(r *http.Request, data *tableData, contract dashboardChartCon
 	for _, label := range data.FacetLabels {
 		facets[label] = map[string]int{}
 	}
-	return &historyPage{
+	p := &historyPage{
 		data: data, group: group, contract: contract, choices: choices,
 		search: strings.ToLower(strings.TrimSpace(q.Get("q"))), years: years,
 		requested: max(1, requested), period: tablePeriod{Basis: data.DateLabel},
 		reported: map[string]bool{}, facets: facets, relations: map[string]int{},
 		counts: map[string]float64{}, last: make([]tableRow, 0, data.PageSize),
 	}
+	if request, filtered := presentationSourceRequest(r); filtered {
+		p.reference = make(map[string]float64)
+		p.source = request.URL.Query()
+	}
+	return p
 }
 
 func (p *historyPage) accept(row tableRow) {
@@ -84,10 +92,15 @@ func (p *historyPage) accept(row tableRow) {
 	for label, counts := range p.facets {
 		counts[tableFacetValue(data, row, label)]++
 	}
-	if category := q.Get("category"); category != "" && category != tableFacetValue(data, row, "Bidang") {
+	if len(p.years) > 0 && !reportingperiod.Contains(p.years, tableReportingYear(row, q)) {
 		return
 	}
-	if len(p.years) > 0 && !reportingperiod.Contains(p.years, tableReportingYear(row, q)) {
+	// Preserve the selected years and customer scope for the unfiltered
+	// chart. A search must not rescan all certificates just to retain colors.
+	if p.reference != nil {
+		countChartRow(data, p.group, row, p.reference)
+	}
+	if category := q.Get("category"); category != "" && category != tableFacetValue(data, row, "Bidang") {
 		return
 	}
 	for label, allowed := range p.choices {
@@ -141,11 +154,17 @@ func (p *historyPage) finish() (*tableData, int, error) {
 	if !containsTableLabel(data.Groups, p.group) {
 		return nil, http.StatusBadRequest, errors.New("Kelompok diagram tidak valid")
 	}
-	data.Chart = chartFromCounts(data, p.group, p.counts)
-	if p.contract.Group != "" {
-		applyDashboardValues(data, q, p.contract, p.counts)
-	} else if err := configureTableChart(data, q); err != nil {
+	chart, err := p.chart(q, p.counts)
+	if err != nil {
 		return nil, http.StatusBadRequest, err
+	}
+	data.Chart = chart
+	if p.reference != nil {
+		source, err := p.chart(p.source, p.reference)
+		if err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		data.PresentationSource = &source
 	}
 	data.Metrics = historyMetrics(data.Total, p.relations)
 	data.Page = min(p.requested, max(1, (data.Total+data.PageSize-1)/data.PageSize))
@@ -154,4 +173,15 @@ func (p *historyPage) finish() (*tableData, int, error) {
 		data.Records = p.window
 	}
 	return data, http.StatusOK, nil
+}
+
+func (p *historyPage) chart(q url.Values, counts map[string]float64) (tableChart, error) {
+	view := *p.data
+	view.Chart = chartFromCounts(&view, p.group, counts)
+	if p.contract.Group != "" {
+		applyDashboardValues(&view, q, p.contract, counts)
+	} else if err := configureTableChart(&view, q); err != nil {
+		return tableChart{}, err
+	}
+	return view.Chart, nil
 }

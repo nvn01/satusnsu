@@ -13,27 +13,27 @@ import (
 // A workbook owns its column positions, styles and cached formula values.
 // The first Excel error is propagated even if a later sheet succeeds.
 type tableWorkbook struct {
-	workbook     *excelize.File
-	data         *tableData
-	firstError   error
+	workbook      *excelize.File
+	data          *tableData
+	firstError    error
 	formulaCaches map[string]map[string]tableFormulaCache
 
-	columns             []tableColumn
-	rows                [][]any
-	feedbackWeightCol   int
-	originalGroupCol    int
-	originalSeriesCol   int
-	comparisonYearCol   int
-	comparisonMonthCol  int
-	comparisonYearSources []int
-	groupCol, codeCol, seriesCodeCol, tagStart int
+	columns                                           []tableColumn
+	rows                                              [][]any
+	feedbackWeightCol                                 int
+	originalGroupCol                                  int
+	originalSeriesCol                                 int
+	comparisonYearCol                                 int
+	comparisonMonthCol                                int
+	comparisonYearSources                             []int
+	groupCol, codeCol, seriesCodeCol, tagStart        int
 	groupLetter, codeLetter, seriesLetter, lastLetter string
-	pointStart int
-	valueLetter string
+	pointStart                                        int
+	valueLetter                                       string
 
-	headerStyle int
-	base excelize.Style
-	styleIDs map[string]int
+	headerStyle    int
+	base           excelize.Style
+	styleIDs       map[string]int
 	currencyFormat string
 }
 
@@ -186,7 +186,14 @@ func (x *tableWorkbook) prepareStyles() {
 	x.check(err)
 }
 
+// Streaming readers stop at the declared worksheet boundary. Include the
+// hidden source and formula columns as well as all visible cells.
+func (x *tableWorkbook) setBounds(sheet, lastColumn string, rows int) {
+	x.check(x.workbook.SetSheetDimension(sheet, fmt.Sprintf("A1:%s%d", lastColumn, rows)))
+}
+
 func (x *tableWorkbook) writeData() {
+	x.setBounds("Data", x.lastLetter, len(x.rows)+1)
 	widths := make([]int, len(x.columns))
 	for i, column := range x.columns {
 		cell, err := excelize.CoordinatesToCellName(i+1, 1)
@@ -424,6 +431,7 @@ func (x *tableWorkbook) writeNotes() {
 		wrap, err := x.workbook.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: 11}, Alignment: &excelize.Alignment{WrapText: true, Vertical: "top"}})
 		x.check(err)
 		x.check(x.workbook.SetCellStyle("Catatan data", "B1", fmt.Sprintf("B%d", len(notes)), wrap))
+		x.setBounds("Catatan data", "B", len(notes))
 		x.check(x.workbook.SetColWidth("Catatan data", "A", "A", 30))
 		x.check(x.workbook.SetColWidth("Catatan data", "B", "B", 105))
 	}
@@ -457,6 +465,7 @@ func (x *tableWorkbook) writeNotes() {
 		x.check(x.workbook.SetCellValue(sheet, fmt.Sprintf("A%d", len(x.data.QuarterCoverage)+4), x.data.SourceLabel))
 		x.check(x.workbook.SetCellValue(sheet, fmt.Sprintf("A%d", len(x.data.QuarterCoverage)+5), x.data.GrainNote))
 		x.check(x.workbook.SetCellStyle(sheet, "A1", "H1", x.headerStyle))
+		x.setBounds(sheet, "H", len(x.data.QuarterCoverage)+5)
 		x.check(x.workbook.SetColWidth(sheet, "A", "H", 24))
 	}
 	calcMode, enabled := "auto", true

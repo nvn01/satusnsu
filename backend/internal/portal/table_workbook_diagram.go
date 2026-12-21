@@ -25,6 +25,7 @@ func (x *tableWorkbook) writeDiagram() {
 	x.check(x.workbook.SetColWidth("Diagram", "B", "B", 23))
 	x.check(x.workbook.SetColWidth("Diagram", "C", "C", 3))
 	x.check(x.workbook.SetColWidth("Diagram", "D", "M", 12))
+	lastColumn := x.valueLetter
 	if len(x.data.Chart.Series) > 0 {
 		for index, series := range x.data.Chart.Series {
 			letter, err := excelize.ColumnNumberToName(index + 2)
@@ -35,10 +36,13 @@ func (x *tableWorkbook) writeDiagram() {
 		}
 		totalLetter, err := excelize.ColumnNumberToName(len(x.data.Chart.Series) + 2)
 		x.check(err)
+		lastColumn = totalLetter
 		x.check(x.workbook.SetCellValue("Diagram", totalLetter+"1", "Total"))
 		x.check(x.workbook.SetCellStyle("Diagram", totalLetter+"1", totalLetter+"1", x.headerStyle))
 		x.check(x.workbook.SetColWidth("Diagram", totalLetter, totalLetter, 12))
 	}
+	// A chart with no observations still writes its empty-state message in A2.
+	x.setBounds("Diagram", lastColumn, max(2, x.pointStart+len(x.data.Chart.Points)-1))
 	groupRange := fmt.Sprintf("'Data'!$%s$2:$%s$%d", x.codeLetter, x.codeLetter, endRow)
 	amountRange := ""
 	valueCol := x.data.AmountCol

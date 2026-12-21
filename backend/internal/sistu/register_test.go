@@ -31,12 +31,17 @@ func TestRegisterSearchPrioritizesExactSerialBeforePaging(t *testing.T) {
 	p.Assets = append(p.Assets, Asset{ID: "exact", Serial: "12"}, Asset{Serial: "12", State: "ARCHIVED"})
 	for _, q := range []string{"12", "sn12", "SN+12"} {
 		req := httptest.NewRequest("GET", "/api/sistu?q="+q, nil)
-		first, err := p.filtered(req, "assets", 1)
-		if err != nil || first.Total != 24 || len(first.Assets) != 20 || first.Assets[0].ID != "exact" || first.Assets[1].ID != "0" {
+		filter, err := parseRegisterFilter(req, "assets")
+		var matches registerMatches
+		for _, asset := range p.Assets {
+			matches.addAsset(filter, asset)
+		}
+		first, page, total := matches.page(1)
+		if err != nil || page != 1 || total != 24 || len(first) != 20 || first[0] != "exact" || first[1] != "0" {
 			t.Fatal("missing serial priority", q, err)
 		}
-		last, err := p.filtered(req, "assets", 2)
-		if err != nil || len(last.Assets) != 4 || last.Assets[0].ID != "19" || last.Assets[3].ID != "22" {
+		last, page, total := matches.page(999)
+		if page != 2 || total != 24 || len(last) != 4 || last[0] != "19" || last[3] != "22" {
 			t.Fatal("wrong page boundary", q, err)
 		}
 	}
@@ -48,7 +53,7 @@ func TestRegisterFilterLimitsCountCharacters(t *testing.T) {
 			for _, n := range []int{limit, limit + 1} {
 				query := url.Values{key: {strings.Repeat("µ", n)}}
 				req := httptest.NewRequest("GET", "/api/sistu?"+query.Encode(), nil)
-				_, err := (registerPage{}).filtered(req, catalog, 1)
+				_, err := parseRegisterFilter(req, catalog)
 				if (err != nil) != (n > limit) {
 					t.Errorf("%s %s with %d characters: %v", catalog, key, n, err)
 				}

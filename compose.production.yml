@@ -1,3 +1,4 @@
+# Historical configuration only. Production uses compose.ui-preview.yml via promote-production.yml.
 name: ${COMPOSE_PROJECT_NAME:-satusnsu-production}
 
 x-api-common: &api-common

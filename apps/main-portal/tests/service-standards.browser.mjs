@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
-import { productionServiceTimingResult, serviceTimingResult } from "./fixtures/service-timing.mjs";
+import { productionServiceTimingResult, serviceTimingResult, timingOverview } from "./fixtures/service-timing.mjs";
 import { assertTimingCards } from "./service-timing.browser-helpers.mjs";
 
 import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
@@ -130,6 +130,10 @@ const mock = createServer((request, response) => {
     calls.push(Object.fromEntries(q));
     if (q.get("metric") === "service-timing") {
       assert.equal(q.get("view"), "services");
+      if (q.get("projection") === "timing-overview") {
+        for (const key of ["timing", "group", "executorId", "customerType"]) assert.equal(q.has(key), false);
+        return send(timingOverview(q, overviewSnapshot ? timingProductionFixture : undefined));
+      }
       assert.equal(q.get("group"), q.get("timing") === "duration" ? "Rentang durasi" : "Bidang");
       assert.equal(q.has("executorId"), false, "Timing observations are not executor assignments");
       assert.equal(q.has("customerType"), false, "Unsupported origins cannot become timing totals");

@@ -1,4 +1,4 @@
-"""Send a reviewed source archive to Oracle; all checks/builds run on the server."""
+"""Historical build path only. Current releases follow docs/github-oracle-release.md."""
 from __future__ import annotations
 
 import argparse

@@ -137,20 +137,9 @@ func configureTableFilters(data *tableData, q url.Values) {
 	default:
 		return
 	}
-	for i := range data.Records {
-		row := &data.Records[i]
-		order := tableFacetValue(data, *row, "No. Order")
-		if row.Groups == nil {
-			row.Groups = map[string]string{}
-		}
-		for _, column := range data.Columns {
-			if column.Label == "No. Order" {
-				if _, exists := row.Groups["Jenis Order"]; !exists {
-					row.Details = append(row.Details, mrqField{Label: "Jenis Order", Value: tableOrderKind(order)})
-				}
-				row.Groups["Jenis Order"] = tableOrderKind(order)
-				break
-			}
+	if tableHasOrderColumn(data) {
+		for i := range data.Records {
+			addOrderGroup(data, &data.Records[i])
 		}
 	}
 	// Metadata makes an all-unknown source filterable too, without inventing an
@@ -242,4 +231,24 @@ func containsTableLabel(labels []string, label string) bool {
 		}
 	}
 	return false
+}
+
+func tableHasOrderColumn(data *tableData) bool {
+	for _, column := range data.Columns {
+		if column.Label == "No. Order" {
+			return true
+		}
+	}
+	return false
+}
+
+func addOrderGroup(data *tableData, row *tableRow) {
+	if row.Groups == nil {
+		row.Groups = map[string]string{}
+	}
+	kind := tableOrderKind(tableFacetValue(data, *row, "No. Order"))
+	if _, exists := row.Groups["Jenis Order"]; !exists {
+		row.Details = append(row.Details, mrqField{Label: "Jenis Order", Value: kind})
+	}
+	row.Groups["Jenis Order"] = kind
 }

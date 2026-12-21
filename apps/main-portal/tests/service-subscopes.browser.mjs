@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as pause } from "node:timers/promises";
 import { chromium } from "playwright";
-import { serviceTimingResult, timingKinds } from "./fixtures/service-timing.mjs";
+import { serviceTimingResult, timingKinds, timingOverview } from "./fixtures/service-timing.mjs";
 import { assertTimingCards } from "./service-timing.browser-helpers.mjs";
 
 import { assertBrowserTestEnvironment } from "./browser-test-environment.mjs";
@@ -64,6 +64,10 @@ const mock = createServer((request, response) => {
   if (path !== "/api/table-view") return send({});
   calls.push(Object.fromEntries(q));
   if (q.get("view") === "services" && q.get("metric") === "service-timing") {
+    if (q.get("projection") === "timing-overview") {
+      for (const key of ["timing", "group", "executorId", "customerType"]) assert.equal(q.has(key), false);
+      return send(timingOverview(q));
+    }
     assert.equal(q.get("group"), q.get("timing") === "duration" ? "Rentang durasi" : "Bidang");
     assert.equal(q.has("executorId"), false, "Timing observations do not inherit the executor selection");
     assert.equal(q.has("customerType"), false, "Unsupported origins cannot become timing totals");
@@ -314,10 +318,13 @@ try {
   await assertTimingCards(tk, { field: "kelistrikan", directorate: "tk", subscope: "kelistrikan" }, serviceTimingResult, 1);
 
   for (const width of [1440, 390]) {
+    const startOfVisit = calls.length;
     const timingPage = await open(width, "mrb", "/services/turnaround-time?year=2026&lab=massa&subscope=gaya-torsi&measurement=torsi");
     const query = { field: "massa", subscope: "gaya-torsi", measurement: "torsi" };
     await expectEvents(timingPage, 1);
     await assertTimingCards(timingPage, query);
+    const timingReads = calls.slice(startOfVisit).filter(call => call.metric === "service-timing" && call.projection !== "years");
+    assert.deepEqual(timingReads.map(call => call.projection), ["timing-overview"], "Three cards share a single scoped request");
     // A person can filter target-change history without narrowing the timing cohort.
     await apiResponse(timingPage, { view: "deadlines", executorId: "8" }, () => control(timingPage, "Pelaksana individu").selectOption("8"));
     await timingPage.waitForURL(url => JSON.parse(url.searchParams.get("explore") || "{}").person === "8");

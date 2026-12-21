@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
-	"strings"
+	"strconv"
 
 	"github.com/nvn01/satusnsu/backend/internal/subscope"
 )
@@ -141,6 +141,25 @@ func (api *spartaAPI) serviceTimingTable(r *http.Request) (*tableData, int, erro
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
+	items, status, err := api.readServiceTiming(r, field, mode, year)
+	if err != nil {
+		return nil, status, err
+	}
+	return buildServiceTimingTable(items, mode, year), http.StatusOK, nil
+}
+
+// Collapse duplicate identities before narrowing the cohort. Either supported
+// date spelling contains the four-digit year. Keep parsing, date validity and
+// the choice of registration vs authorization in the shared Go calculation.
+const scopedTimingSQL = `SELECT * FROM (
+ SELECT DISTINCT ON (request_id) * FROM (` + serviceTimingSQL + `) scoped ORDER BY request_id
+) canonical
+WHERE $3::text = ''
+   OR ($4::text <> 'measurement' AND strpos(authorized, $3) > 0)
+   OR ($4 IN ('measurement', 'overview') AND strpos(registered, $3) > 0)
+ORDER BY request_id`
+
+func (api *spartaAPI) readServiceTiming(r *http.Request, field, mode string, year int) ([]serviceTimingRequest, int, error) {
 	resolver, err := api.serviceSubscopeResolver(r, field)
 	if err != nil {
 		if errors.Is(err, subscope.ErrInvalidSelection) {
@@ -148,7 +167,11 @@ func (api *spartaAPI) serviceTimingTable(r *http.Request) (*tableData, int, erro
 		}
 		return nil, http.StatusServiceUnavailable, errors.New("Pemetaan sublingkup layanan belum dapat dimuat")
 	}
-	rows, err := api.db.Query(r.Context(), serviceTimingSQL, directorateScope(r.Context()), serviceLaboratoryCodes[field])
+	filterYear := ""
+	if year != 0 {
+		filterYear = strconv.Itoa(year)
+	}
+	rows, err := api.db.Query(r.Context(), scopedTimingSQL, directorateScope(r.Context()), serviceLaboratoryCodes[field], filterYear, mode)
 	if err != nil {
 		return nil, http.StatusServiceUnavailable, errors.New("Tanggal layanan terpadu belum dapat dimuat")
 	}
@@ -170,7 +193,7 @@ func (api *spartaAPI) serviceTimingTable(r *http.Request) (*tableData, int, erro
 	if rows.Err() != nil {
 		return nil, http.StatusServiceUnavailable, errors.New("Tanggal layanan terpadu belum dapat dibaca")
 	}
-	return buildServiceTimingTable(items, mode, year), http.StatusOK, nil
+	return items, http.StatusOK, nil
 }
 
 func serviceTimingPair(item serviceTimingRequest, mode string) (*float64, string, string) {
@@ -210,6 +233,10 @@ func serviceTimingBucket(days float64) string {
 }
 
 func buildServiceTimingTable(items []serviceTimingRequest, mode string, year int) *tableData {
+	return serviceTimingRows(items, mode, year, false)
+}
+
+func serviceTimingRows(items []serviceTimingRequest, mode string, year int, preview bool) *tableData {
 	titles := map[string]string{"duration": "Durasi daftar sampai pengesahan", "target": "Pengesahan dibanding target selesai tersimpan", "measurement": "Observasi tanggal pengukuran"}
 	dateLabel, dateCol, primary := "Tanggal Pengesahan", 6, "Bidang"
 	if mode == "duration" {
@@ -238,6 +265,7 @@ func buildServiceTimingTable(items []serviceTimingRequest, mode string, year int
 	if mode == "target" {
 		data.GrainNote += " Target selesai adalah batas pengesahan yang tersimpan. Persentase memakai pasangan target dan pengesahan valid saja; target atau pengesahan yang belum tersedia/invalid dikecualikan dari denominator."
 	}
+	yearText := strconv.Itoa(year)
 	seen := map[string]bool{}
 	for _, item := range items {
 		if seen[item.ID] {
@@ -248,7 +276,7 @@ func buildServiceTimingTable(items []serviceTimingRequest, mode string, year int
 		if mode == "measurement" {
 			day = sourcePhaseDay(item.Registered)
 		}
-		if year != 0 && (day == "" || day[:4] != strings.TrimSpace(textValue(year))) {
+		if year != 0 && (day == "" || day[:4] != yearText) {
 			continue
 		}
 		days, quality, targetStatus := serviceTimingPair(item, mode)
@@ -256,6 +284,20 @@ func buildServiceTimingTable(items []serviceTimingRequest, mode string, year int
 		bucket := "Belum dapat dinilai"
 		if days != nil {
 			duration, bucket = *days, serviceTimingBucket(*days)
+		}
+		if preview {
+			// The overview needs only the cohort date, duration and group
+			// labels. Never build the expandable record or evidence details.
+			cells := make([]any, 11)
+			cells[10] = duration
+			data.Records = append(data.Records, tableRow{
+				Date: day, Cells: cells,
+				Groups: map[string]string{
+					"Bidang": explorationLabName(item.Field), timingDurationGroup: bucket,
+					timingQualityGroup: quality, timingTargetGroup: targetStatus,
+				},
+			})
+			continue
 		}
 		coverage := "Riwayat tersimpan"
 		if item.Current {

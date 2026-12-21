@@ -5,9 +5,6 @@ import PageSkeleton from "./PageSkeleton";
 
 // Keep these imports explicit so Next can split each feature at build time.
 // The access boundary mounts only the workspace selected by the current route.
-export const RecordTable = dynamic(() => import("./RecordTable"), { loading: PageSkeleton });
-export const SpartaActivities = dynamic(() => import("./SpartaActivities"), { loading: PageSkeleton });
-export const ValidatedActivities = dynamic(() => import("./ValidatedActivities"), { loading: PageSkeleton });
 export const ManualUpWorkspace = dynamic(() => import("./ManualUpWorkspace"), { loading: PageSkeleton });
 export const AkipWorkspace = dynamic(() => import("./AkipWorkspace"), { loading: PageSkeleton });
 export const AdminDataWorkspace = dynamic(() => import("./AdminDataWorkspace"), { loading: PageSkeleton });

@@ -3,15 +3,12 @@ package sistu
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
-// The same filters as Excel exports apply before paging. They need schedules
-// and document versions. Keep the complete candidate set inside the API.
-const searchAssets = `SELECT array_to_json(ARRAY(` + scopedAssets + `)), ` + registerFields
-const searchDocuments = `SELECT array_to_json(ARRAY(` + documentSelect +
-	` AND ($3::uuid[] IS NULL OR d.id=ANY($3))` + documentOrder + `)), ` + registerFields
-
+// The register and Excel export must use the same text, state and date rules.
 func hasRegisterFilters(query url.Values) bool {
 	for _, key := range []string{"q", "field", "state", "due", "kind"} {
 		if query.Get(key) != "" {
@@ -21,48 +18,104 @@ func hasRegisterFilters(query url.Values) bool {
 	return false
 }
 
-func (p registerPage) filtered(r *http.Request, catalog string, requested int) (registerPage, error) {
-	if catalog == "assets" {
-		items, err := filteredAssets(p.Assets, r)
-		if err != nil {
-			return registerPage{}, err
-		}
-		items = exactAssetsFirst(items, strings.TrimSpace(r.URL.Query().Get("q")))
-		p.Assets, p.Page, p.Total = matchingPage(items, requested)
-	} else {
-		items, err := filteredDocuments(p.Documents, r)
-		if err != nil {
-			return registerPage{}, err
-		}
-		p.Documents, p.Page, p.Total = matchingPage(items, requested)
-	}
-	return p, nil
+type registerFilter struct {
+	q, state, field, due, kind string
 }
 
-func matchingPage[T any](items []T, requested int) ([]T, int, int) {
-	page := min(requested, max(1, (len(items)+19)/20))
-	rows, _ := paginate(items, page)
-	return rows, page, len(items)
+func parseRegisterFilter(r *http.Request, catalog string) (registerFilter, error) {
+	q := r.URL.Query()
+	f := registerFilter{
+		q: strings.TrimSpace(q.Get("q")), state: q.Get("state"), field: q.Get("field"),
+		due: q.Get("due"), kind: q.Get("kind"),
+	}
+	if utf8.RuneCountInString(f.q) > 200 || utf8.RuneCountInString(f.field) > 80 ||
+		f.state != "" && !slices.Contains(states, f.state) ||
+		catalog == "assets" && !slices.Contains([]string{"", "exact", "year", "unknown"}, f.due) ||
+		catalog == "documents" && f.kind != "" && !slices.Contains(kinds, f.kind) {
+		return registerFilter{}, fail(400, "Filter tidak valid")
+	}
+	return f, nil
 }
 
-// Match the register's exact code and serial priority without changing the
-// ordering of exports or the original ordering within each group.
-func exactAssetsFirst(items []Asset, q string) []Asset {
-	if q == "" {
-		return items
+func (f registerFilter) matches(state string, fields []string) bool {
+	if f.field != "" && !slices.Contains(fields, f.field) {
+		return false
 	}
-	var exact []Asset
-	others := items[:0]
+	if f.state != "" {
+		return state == f.state
+	}
+	return state != "ARCHIVED"
+}
+
+func (f registerFilter) matchesAsset(v Asset) bool {
+	if !f.matches(v.State, v.Fields) {
+		return false
+	}
+	if f.q != "" {
+		searchable := []string{v.Name, v.AssetCode, v.Serial, v.Manufacturer, v.Model, v.Location}
+		if v.Serial != "" {
+			searchable = append(searchable, "SN"+v.Serial, "SN "+v.Serial)
+		}
+		if !strings.Contains(strings.ToLower(strings.Join(searchable, " ")), strings.ToLower(f.q)) {
+			return false
+		}
+	}
+	if f.due == "" {
+		return true
+	}
+	schedules := assetSchedules(v)
+	for _, c := range schedules {
+		precision := "unknown"
+		if c.DueAt != "" {
+			precision = "exact"
+		} else if c.DueYear != 0 {
+			precision = "year"
+		}
+		if precision == f.due {
+			return true
+		}
+	}
+	return len(schedules) == 0 && f.due == "unknown"
+}
+
+func (f registerFilter) matchesDocument(v Document) bool {
+	if !f.matches(v.State, v.Fields) || f.kind != "" && v.Kind != f.kind {
+		return false
+	}
+	if f.q == "" {
+		return true
+	}
+	searchable := []string{v.Title, v.Code, v.Notes}
+	if v.Latest != nil {
+		searchable = append(searchable, v.Latest.FileName, v.Latest.Source)
+	}
+	return strings.Contains(strings.ToLower(strings.Join(searchable, " ")), strings.ToLower(f.q))
+}
+
+func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
+	filter, err := parseRegisterFilter(r, "assets")
+	if err != nil {
+		return nil, err
+	}
+	out := []Asset{}
 	for _, v := range items {
-		if strings.EqualFold(v.AssetCode, q) || strings.EqualFold(v.Serial, q) ||
-			v.Serial != "" && (strings.EqualFold("SN"+v.Serial, q) || strings.EqualFold("SN "+v.Serial, q)) {
-			exact = append(exact, v)
-		} else {
-			others = append(others, v)
+		if filter.matchesAsset(v) {
+			out = append(out, v)
 		}
 	}
-	if len(exact) == 0 {
-		return others
+	return out, nil
+}
+
+func filteredDocuments(items []Document, r *http.Request) ([]Document, error) {
+	filter, err := parseRegisterFilter(r, "documents")
+	if err != nil {
+		return nil, err
 	}
-	return append(exact, others...)
+	out := []Document{}
+	for _, v := range items {
+		if filter.matchesDocument(v) {
+			out = append(out, v)
+		}
+	}
+	return out, nil
 }

@@ -9,6 +9,9 @@ import (
 	"net/http"
 )
 
+// Bound client-supplied IDs independently of the number of matching rows.
+const maxSelectionIDs = 100000
+
 type tableSelectionKey struct{}
 
 // Exclude mode represents all matching rows except the explicitly unchecked
@@ -64,7 +67,7 @@ func prepareTableRequest(w http.ResponseWriter, r *http.Request, allowImage bool
 			return nil, nil, errors.New("Pilih baris yang ingin diekspor")
 		}
 		selection := body.Selection
-		if selection.Mode != "include" && selection.Mode != "exclude" || len(selection.IDs) > completeTableLimit || selection.Mode == "include" && len(selection.IDs) == 0 {
+		if selection.Mode != "include" && selection.Mode != "exclude" || len(selection.IDs) > maxSelectionIDs || selection.Mode == "include" && len(selection.IDs) == 0 {
 			return nil, nil, errors.New("Pilihan baris tidak valid")
 		}
 		seen := map[string]bool{}

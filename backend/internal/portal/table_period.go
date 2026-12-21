@@ -23,21 +23,29 @@ func configureTablePeriod(data *tableData, q url.Values) {
 	p := &tablePeriod{Basis: data.DateLabel}
 	years := map[string]bool{}
 	for _, row := range data.Records {
-		if day := tableDay(row.Date); day != "" {
-			if p.FirstDate == "" || day < p.FirstDate {
-				p.FirstDate = day
-			}
-			if day > p.LastDate {
-				p.LastDate = day
-			}
-			years[day[:4]] = true
+		p.observe(row, years)
+	}
+	p.describe(data, q, years)
+}
+
+func (p *tablePeriod) observe(row tableRow, years map[string]bool) {
+	if day := tableDay(row.Date); day != "" {
+		if p.FirstDate == "" || day < p.FirstDate {
+			p.FirstDate = day
 		}
-		for _, label := range []string{"Tahun", "Tahun Sumber", "Tahun Survei"} {
-			if y := row.Groups[label]; len(y) == 4 && y >= "1900" && y <= "2099" {
-				years[y] = true
-			}
+		if day > p.LastDate {
+			p.LastDate = day
+		}
+		years[day[:4]] = true
+	}
+	for _, label := range []string{"Tahun", "Tahun Sumber", "Tahun Survei"} {
+		if y := row.Groups[label]; len(y) == 4 && y >= "1900" && y <= "2099" {
+			years[y] = true
 		}
 	}
+}
+
+func (p *tablePeriod) describe(data *tableData, q url.Values, years map[string]bool) {
 	list := []string{}
 	for y := range years {
 		list = append(list, y)

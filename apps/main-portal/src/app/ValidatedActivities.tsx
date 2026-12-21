@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import RecordTable from "./RecordTable";
 import DashboardChartPreview from "./DashboardChartPreview";
 import styles from "./validated-activities.module.css";
-import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { useAnalysisShortcut } from "./use-analysis-shortcut";
 
 type Chart = {
   kind: string; label: string; count: number; quarterly: number[];

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -273,5 +274,54 @@ func TestCIServiceTimingUnified(t *testing.T) {
 	call(director, strings.Replace(picker, "directorate=mrb", "directorate=tk", 1), 403)
 	for _, suffix := range []string{"&field=massa", "&subscope=ci-timing", "&year=2026", "&customerType=external", "&exportScope=all"} {
 		call(director, picker+suffix, 400)
+	}
+
+	const overview = base + "&projection=timing-overview"
+	for _, period := range []string{"year=2026", "year=2025", "year=0", "year=0&years=2025,2026&compareYears=1", "year=2026&subscope=ci-timing&measurement=ci-torque"} {
+		var cards map[string]timingCard
+		response := call(director, overview+"&"+period, 200)
+		if err := json.Unmarshal(response.Body.Bytes(), &cards); err != nil || len(cards) != 3 || strings.Contains(response.Body.String(), `"records":`) {
+			t.Fatal("expected only the three overview cards", period, err)
+		}
+		for _, mode := range []string{"duration", "target", "measurement"} {
+			kind := "bar"
+			if mode == "target" {
+				kind = "target"
+			}
+			detail := decode(base + "&timing=" + mode + "&chartType=" + kind + "&" + period)
+			want := timingCard{Chart: detail.Chart, Period: detail.Period, Total: detail.Total, Review: detail.ServiceTimingReview}
+			if !reflect.DeepEqual(cards[mode], want) {
+				t.Fatalf("%s %s overview differs from detail: got %+v, want %+v", mode, period, cards[mode], want)
+			}
+		}
+	}
+	call(feedbackTestSession{}, overview, 401)
+	call(pic, overview, 403)
+	call(director, strings.Replace(overview, "directorate=mrb", "directorate=tk", 1), 403)
+	for _, suffix := range []string{"&q=hidden", "&field=massa", "&customerType=external", "&year=2026&years=2024", "&exportScope=all"} {
+		call(director, overview+suffix, 400)
+	}
+
+	// Exercise the actual pgx reader as well as the boundary unit tests.
+	// This insert is guarded by the disposable database check above.
+	exec(`WITH raw AS (
+		INSERT INTO baris_impor(batch_impor_id,lembar_sumber,nomor_baris_sumber,data_mentah,status_validasi)
+		SELECT $1::uuid,'ci-history',n,'{}','VALID' FROM generate_series(1,100001) n
+		RETURNING id,nomor_baris_sumber
+	)
+	INSERT INTO fakta_sertifikat(nomor_sertifikat,batch_impor_id,baris_impor_id,nomor_pesanan,
+		bidang_pengukuran,kode_direktorat,tanggal_pengesahan,tanggal_data_sumber)
+	SELECT 'CI-PAGE-'||lpad(nomor_baris_sumber::text,6,'0'),$1::uuid,id,'CI-'||nomor_baris_sumber,
+		'massa','SNSU_MRB','2026-01-11','2026-01-11T00:00:00Z' FROM raw`, v1)
+	const history = "?view=history&year=0&directorate=mrb&chartId=history-year&pageSize=10"
+	last := decode("/api/table-view" + history + "&page=10001")
+	if last.Total != 100001 || last.SourceTotal != 100001 || last.Page != 10001 || len(last.Records) != 1 ||
+		len(last.Chart.Points) != 1 || last.Chart.Points[0].Value != 100001 {
+		t.Fatal("large history totals, chart or last page mismatch", last.Total, last.SourceTotal, last.Page, len(last.Records), last.Chart)
+	}
+	certificate := textValue(last.Records[0].Cells[0])
+	export := call(director, "/api/table-view/export"+history+"&format=csv&q="+certificate, 200)
+	if !strings.HasPrefix(certificate, "CI-PAGE-") || !strings.Contains(export.Body.String(), certificate) {
+		t.Fatal("last certificate missing from export", certificate)
 	}
 }

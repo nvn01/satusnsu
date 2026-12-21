@@ -61,7 +61,8 @@ exact Actions artifact without rebuilding locally.
 ## Reading portal data
 
 - Give a primary workspace a direct Next.js page. Import secondary tools
-  through `src/app/PortalFeatures.tsx` and keep chart renderers independent
+  through `src/app/PortalFeatures.tsx`. Use `src/app/RecordTools.tsx` for
+  on-demand record tools. Keep chart renderers independent
   of record tables, date pickers and exports. Use `PageSkeleton` for deferred
   features. A register and its record paths share one workspace so opening
   a detail does not reload the general feature router. Portal links keep
@@ -174,12 +175,16 @@ province chart that remains connected to `Data`.
 
 ## Release
 
-Send a clean Git archive to Oracle for isolated checks, a native ARM64 build,
-deployment of the same local image with `--pull never`, and registry backup.
-GitHub Actions remains a manually dispatched fallback. No staging deployment,
-Debian step or laptop application build is part of this path. Database changes
-use separately reviewed immutable migrations and a verified private backup.
-See [Oracle releases](docs/oracle-release.md).
+Follow the [GitHub Actions and Oracle runbook](docs/github-oracle-release.md).
+GitHub Actions verifies the selected components and builds source-tagged Docker Hub
+images. Promote the verified SHA without rebuilding. Oracle pulls those images
+over Tailnet and runs the production checks. Use a separate immutable migration
+and verify the backup before any database change.
+
+The live manifest is `compose.ui-preview.yml`. The project name and filename
+are retained to preserve the existing database and network bindings. The
+other Compose variants and local or Oracle build scripts are historical.
+There is no staging step.
 
 Production image tags:
 

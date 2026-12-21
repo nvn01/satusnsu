@@ -128,3 +128,12 @@ export function productionServiceTimingResult(input, aggregates) {
     chart: { ...response.chart, points, ...(series ? { series } : {}) },
   };
 }
+
+export function timingOverview(query, aggregates) {
+  return Object.fromEntries(timingKinds.map(timing => {
+    const q = new URLSearchParams(query);
+    q.set("timing", timing);
+    const { chart, period, total, serviceTimingReview } = aggregates ? productionServiceTimingResult(q, aggregates) : serviceTimingResult(q);
+    return [timing, { chart, period, total, serviceTimingReview }];
+  }));
+}

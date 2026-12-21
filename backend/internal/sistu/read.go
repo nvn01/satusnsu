@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -122,7 +121,7 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if requested > 0 {
-		page, err := loadRegisterPage(r, api.db, catalog, requested, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
+		page, err := api.register(r, catalog, requested, a.labs, ids, resolver.FilterIDs("ASSET"), resolver.FilterIDs("DOCUMENT"))
 		if err != nil {
 			respondError(w, err)
 			return
@@ -170,71 +169,7 @@ func (api *API) overview(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, result)
 }
-func filteredAssets(items []Asset, r *http.Request) ([]Asset, error) {
-	query := r.URL.Query()
-	q := strings.ToLower(strings.TrimSpace(query.Get("q")))
-	state, field, due := query.Get("state"), query.Get("field"), query.Get("due")
-	if utf8.RuneCountInString(q) > 200 || state != "" && !slices.Contains(states, state) || utf8.RuneCountInString(field) > 80 || !slices.Contains([]string{"", "exact", "year", "unknown"}, due) {
-		return nil, fail(400, "Filter tidak valid")
-	}
-	out := []Asset{}
-	for _, v := range items {
-		if state == "" && v.State == "ARCHIVED" || state != "" && v.State != state || field != "" && !slices.Contains(v.Fields, field) {
-			continue
-		}
-		searchable := []string{v.Name, v.AssetCode, v.Serial, v.Manufacturer, v.Model, v.Location}
-		if v.Serial != "" {
-			searchable = append(searchable, "SN"+v.Serial, "SN "+v.Serial)
-		}
-		if q != "" && !strings.Contains(strings.ToLower(strings.Join(searchable, " ")), q) {
-			continue
-		}
-		matched := due == ""
-		schedules := assetSchedules(v)
-		if len(schedules) == 0 && due == "unknown" {
-			matched = true
-		}
-		for _, c := range schedules {
-			precision := "unknown"
-			if c.DueAt != "" {
-				precision = "exact"
-			} else if c.DueYear != 0 {
-				precision = "year"
-			}
-			if precision == due {
-				matched = true
-			}
-		}
-		if !matched {
-			continue
-		}
-		out = append(out, v)
-	}
-	return out, nil
-}
-func filteredDocuments(items []Document, r *http.Request) ([]Document, error) {
-	query := r.URL.Query()
-	q := strings.ToLower(strings.TrimSpace(query.Get("q")))
-	state, field, kind := query.Get("state"), query.Get("field"), query.Get("kind")
-	if utf8.RuneCountInString(q) > 200 || state != "" && !slices.Contains(states, state) || kind != "" && !slices.Contains(kinds, kind) || utf8.RuneCountInString(field) > 80 {
-		return nil, fail(400, "Filter tidak valid")
-	}
-	out := []Document{}
-	for _, v := range items {
-		if state == "" && v.State == "ARCHIVED" || state != "" && v.State != state || field != "" && !slices.Contains(v.Fields, field) || kind != "" && v.Kind != kind {
-			continue
-		}
-		searchable := []string{v.Title, v.Code, v.Notes}
-		if v.Latest != nil {
-			searchable = append(searchable, v.Latest.FileName, v.Latest.Source)
-		}
-		if q != "" && !strings.Contains(strings.ToLower(strings.Join(searchable, " ")), q) {
-			continue
-		}
-		out = append(out, v)
-	}
-	return out, nil
-}
+
 func assetSchedules(v Asset) []Calibration {
 	if len(v.Schedules) > 0 {
 		return v.Schedules

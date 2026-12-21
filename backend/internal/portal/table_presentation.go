@@ -74,13 +74,17 @@ func chartPresentations(chart tableChart) []tablePresentation {
 }
 
 func (api *spartaAPI) loadPresentedTable(r *http.Request) (*tableData, int, error) {
-	data, status, err := api.loadTable(r)
+	return api.presentTable(r, false)
+}
+
+func (api *spartaAPI) presentTable(r *http.Request, paged bool) (*tableData, int, error) {
+	data, status, err := api.readTable(r, paged)
 	if err != nil {
 		return nil, status, err
 	}
 	source := data
 	if request, filtered := presentationSourceRequest(r); filtered {
-		source, status, err = api.loadTable(request)
+		source, status, err = api.readTable(request, true)
 		if err != nil {
 			return nil, status, err
 		}

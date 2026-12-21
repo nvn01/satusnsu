@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Default pages contain up to 20 active rows. Resolve the rows, the total
@@ -64,28 +66,34 @@ type registerPage struct {
 	Total         int        `json:"registerTotal"`
 }
 
+func (api *API) register(r *http.Request, catalog string, requested int, labs []Lab, ids, assets, documents []string) (registerPage, error) {
+	if !hasRegisterFilters(r.URL.Query()) {
+		return loadRegisterPage(r, api.db, catalog, requested, labs, ids, assets, documents)
+	}
+	// Search, page details and related fields must see the same revisions.
+	tx, err := api.db.BeginTx(r.Context(), pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return registerPage{}, err
+	}
+	defer tx.Rollback(r.Context())
+	return loadRegisterPage(r, tx, catalog, requested, labs, ids, assets, documents)
+}
+
 func loadRegisterPage(r *http.Request, db querier, catalog string, requested int, labs []Lab, ids, assets, documents []string) (registerPage, error) {
 	page := registerPage{Laboratories: labs, Assets: []Asset{}, Documents: []Document{}}
 	var raw []byte
 	var target any
-	var query, candidates string
+	var query string
 	switch catalog {
 	case "assets":
-		query, candidates, target = pageAssets, searchAssets, &page.Assets
+		query, target = pageAssets, &page.Assets
 	case "documents":
-		query, candidates, target = pageDocuments, searchDocuments, &page.Documents
+		query, target = pageDocuments, &page.Documents
 	default:
 		return page, fail(400, "Pilihan katalog tidak valid")
 	}
 	if hasRegisterFilters(r.URL.Query()) {
-		err := db.QueryRow(r.Context(), candidates, ids, assets, documents).Scan(&raw, &page.RelatedFields)
-		if err != nil {
-			return page, err
-		}
-		if err := json.Unmarshal(raw, target); err != nil {
-			return page, err
-		}
-		return page.filtered(r, catalog, requested)
+		return page.search(r, db, catalog, requested, ids, assets, documents)
 	}
 	err := db.QueryRow(r.Context(), query, ids, assets, documents, requested).Scan(&raw, &page.Total, &page.RelatedFields, &page.Page)
 	if err != nil {

@@ -1,8 +1,7 @@
-# Oracle-native releases
+# Historical Oracle-native release procedure
 
-Historical fallback only. The user replaced this workflow on 2 November 2026 with [GitHub builds and direct Oracle deployment](github-oracle-release.md): no staging, and no application builds on Oracle or the laptop.
-
-The current release path, selected on18 October2026, is:
+Use the [GitHub Actions and Oracle runbook](github-oracle-release.md) for all current releases.
+The steps below document the superseded October 2026 process and require a new explicit override.
 
 ```text
 reviewed clean Git commit -> small source archive sent by SSH/SCP

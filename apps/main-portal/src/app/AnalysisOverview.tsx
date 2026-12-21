@@ -96,11 +96,53 @@ function OverviewVisual({ chart }: { chart: Chart }) {
   return <Diagram chart={chart} />;
 }
 
-export function OverviewChart({ page, option, lab, year, eager = false, unifiedYear = false, serviceContext }: { page: AnalysisPage; option: AnalysisOption; lab: string; year: string; eager?: boolean; unifiedYear?: boolean; serviceContext?: Record<string, string> }) {
+type OverviewResult = { chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; metrics?: { label: string; value: number }[]; customerReview?: { priceKnown: number; priceMissing: number; unmappedProvince: number }; serviceTimingReview?: ServiceTimingReview; error?: string };
+type OverviewScope = { page: AnalysisPage; lab: string; year: string; unifiedYear?: boolean; serviceContext?: Record<string, string> };
+
+function TimingOverview(scope: OverviewScope) {
+  const { page, lab, year, unifiedYear, serviceContext } = scope;
+  const options = page.charts.filter(option => option.source.metric === "service-timing");
+  const first = options[0];
+  if (!first) return null;
+  const source = unifiedYear ? directorAnalysisSource(first, lab, year) : analysisSource(first, lab, year);
+  const params = new URLSearchParams({ projection: "timing-overview", ...analysisCohortContext(first.source, serviceContext) });
+  for (const [key, value] of Object.entries(source)) {
+    if (key !== "timing" && key !== "chartType" && key !== "group") params.set(key, String(value));
+  }
+  const query = serviceContext?.customerType ? "" : params.toString();
+  return <TimingCards key={query} query={query} options={options} scope={scope} />;
+}
+
+function TimingCards({ query, options, scope }: { query: string; options: AnalysisOption[]; scope: OverviewScope }) {
+  const [cards, setCards] = useState<Record<string, OverviewResult>>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    apiFetch("/api/table-view?" + query, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat.");
+        if (!controller.signal.aborted) setCards(body);
+      })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause.message); });
+    return () => controller.abort();
+  }, [query]);
+
+  return options.map(option => {
+    const card = cards?.[String(option.source.timing)];
+    const preview = card ?? { error: error ?? (cards ? "Diagram belum dapat dimuat." : undefined) };
+    return <OverviewChart key={option.id} {...scope} option={option} eager preview={preview} />;
+  });
+}
+
+export function OverviewChart({ page, option, lab, year, eager = false, unifiedYear = false, serviceContext, preview }: OverviewScope & { option: AnalysisOption; eager?: boolean; preview?: OverviewResult }) {
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(eager);
-  const [result, setResult] = useState<{ chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; metrics?: { label: string; value: number }[]; customerReview?: { priceKnown: number; priceMissing: number; unmappedProvince: number }; serviceTimingReview?: ServiceTimingReview; error?: string }>({});
+  const [loaded, setResult] = useState<OverviewResult>({});
+  const result = preview ?? loaded;
+  const shared = preview !== undefined;
   const customerSummary = page.slug === "customers" && lab === "massa" && ["customer-orders", "history-customer-relations"].includes(option.id);
   const comments = option.source.view === "survey" && option.source.metric === "comments";
   const comparisonRegister = option.preview === "comparison-register";
@@ -134,14 +176,14 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
     return () => { window.clearTimeout(timer); observer.disconnect(); };
   }, [eager]);
   useEffect(() => {
-    if (!ready || unsupportedTimingContext) return;
+    if (!ready || shared || unsupportedTimingContext) return;
     const controller = new AbortController();
     apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
       .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, customerReview: body.customerReview, serviceTimingReview: body.serviceTimingReview, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(scores || postponementRegister || customerSummary ? { metrics: body.metrics } : {}) }); })
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
-  }, [ready, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary, unsupportedTimingContext]);
+  }, [ready, shared, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary, unsupportedTimingContext]);
   const title = analysisPeriodTitle(option.overviewTitle ?? analysisChartTitle(page, option, lab), result.period, String(source.year ?? "0"));
   const maintenanceEstimates = option.source.view === "mrb" && option.source.metric === "maintenance-estimates";
   const chart = result.chart ? { ...result.chart, title, ...(option.source.metric === "service-timing" ? { recordUnit: "order" } : {}), maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
@@ -226,7 +268,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     <TurnaroundOverview page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} renderScopeFilters={renderScopeFilters} onScopeChange={(field, period) => { setLab(field); setYear(period); }} />
     <section className={styles.overviewGroup} aria-label="Durasi dan target penyelesaian"><h2>Durasi dan target penyelesaian</h2>
       <p className={styles.focusNote}>Mengikuti laboratorium, sublingkup, dan tahun yang dipilih. Pilihan pelaksana berlaku pada riwayat perubahan target di atas.</p>
-      <div className={`${styles.overviewGrid} ${styles.smallGrid}`}>{page.charts.filter(option => option.source.metric === "service-timing").map(option => <OverviewChart key={option.id + lab + year + JSON.stringify(serviceContext)} page={page} option={option} lab={lab} year={year} eager unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div>
+      <div className={`${styles.overviewGrid} ${styles.smallGrid}`}><TimingOverview page={page} lab={lab} year={year} unifiedYear={unifiedYear} serviceContext={serviceContext} /></div>
     </section>
   </section>;
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;

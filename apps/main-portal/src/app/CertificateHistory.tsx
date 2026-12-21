@@ -4,12 +4,12 @@ import { certificateHistory } from "../lib/portal-entry";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { RecordTable } from "./PortalFeatures";
+import { RecordTable } from "./RecordTools";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import MrbVisual from "./MrbVisual";
 import styles from "./certificate-history.module.css";
-import { useAnalysisShortcut } from "../lib/use-analysis-shortcut";
+import { useAnalysisShortcut } from "./use-analysis-shortcut";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
 const format = (value: number) => value.toLocaleString("id-ID");

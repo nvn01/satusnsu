@@ -30,8 +30,8 @@ export function useSistuRegisterFocus(page: number, ready: boolean, context = ""
   return { anchor: registerRef, requestPageFocus: (next: number) => { intent.current = { page: next, from: page, context }; } };
 }
 
-export function SistuPager({ page, total, pageSize = 20, onChange, pending = false, label = "Halaman daftar Sistu", position = "bottom", pageHref }: {
-  page: number; total: number; pageSize?: number; onChange: (page: number) => void; pending?: boolean; label?: string; position?: "top" | "bottom"; pageHref?: (page: number) => string;
+export function SistuPager({ page, total, pageSize = 20, onChange, pending = false, label = "Halaman daftar Sistu", position = "bottom", pageHref, scope }: {
+  page: number; total: number; pageSize?: number; onChange: (page: number) => void; pending?: boolean; label?: string; position?: "top" | "bottom"; pageHref?: (page: number) => string; scope?: string;
 }) {
   const range = registerPagination(page, total, pageSize);
   const top = position === "top";
@@ -45,7 +45,7 @@ export function SistuPager({ page, total, pageSize = 20, onChange, pending = fal
       <button type="button" className={styles.button} aria-label={ariaLabel} disabled={disabled} onClick={() => onChange(next)}>{content}</button>;
   }
   return <nav className={styles.registerPager} data-position={position} aria-label={top ? label + " · atas" : label}>
-    <span className={styles.registerRange}>{range.start}–{range.end} dari {range.total}</span>
+    <span className={styles.registerRange}><span>{range.start}–{range.end} dari {range.total}</span>{scope && <span className={styles.rangeScope}>{scope}</span>}</span>
     {range.pages > 1 && <div className={styles.registerPageControls}>{control(range.page - 1, true)}<span>{top ? `${range.page} / ${range.pages}` : `Halaman ${range.page} / ${range.pages}`}</span>{control(range.page + 1, false)}</div>}
   </nav>;
 }

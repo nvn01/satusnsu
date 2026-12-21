@@ -53,7 +53,7 @@ function MetadataFields({ form, lab, state, onState }: { form: SistuForm; lab: S
       <label>Status rekaman<select name="state" value={state} onChange={e => onState(e.target.value)}>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <div className={styles.spanAll}><Fields lab={lab} initial={a?.fields ?? d?.fields ?? []} /></div>
     </div></SistuFormSection>
-    {form.type === "asset" && <details open={!!a?.range || !!a?.assetCode}><summary>Spesifikasi dan kode alat</summary><div className={styles.formGrid}><label>Kode alat<input name="assetCode" defaultValue={a?.assetCode} maxLength={64} placeholder="Dibuat otomatis jika kosong" /></label><label>Kategori<input name="category" defaultValue={a?.category} maxLength={128} /></label><label>Rentang pengukuran<input name="range" defaultValue={a?.range} maxLength={240} /></label><label>Satuan<input name="unit" defaultValue={a?.unit} maxLength={64} /></label></div></details>}
+    {form.type === "asset" && <details className={styles.assetSpecs} open={!!a?.range || !!a?.assetCode}><summary>Spesifikasi dan kode alat</summary><div className={styles.formGrid}><label>Kode alat<input name="assetCode" defaultValue={a?.assetCode} maxLength={64} placeholder="Dibuat otomatis jika kosong" /></label><label>Kategori<input name="category" defaultValue={a?.category} maxLength={128} /></label><label>Rentang pengukuran<input name="range" defaultValue={a?.range} maxLength={240} /></label><label>Satuan<input name="unit" defaultValue={a?.unit} maxLength={64} /></label></div></details>}
     <SistuFormSection title="Sumber dan catatan"><div className={styles.formGrid}>{form.type === "asset" && <label className={styles.spanAll}>Referensi sumber<input name="source" defaultValue={a?.source} maxLength={2000} required={state === "RECORDED"} placeholder="Dokumen, tabel/baris, atau tautan sumber" /></label>}<label className={styles.spanAll}>{state === "ARCHIVED" ? "Catatan dan alasan pengarsipan" : "Catatan"}<textarea name="notes" defaultValue={a?.notes ?? d?.notes} maxLength={4000} required={state === "ARCHIVED"} rows={2} /></label></div><p className={styles.note}>“Dicatat” adalah status rekaman, bukan pengesahan teknis. Pengarsipan tetap menyimpan riwayat.</p></SistuFormSection>
   </>;
 }
@@ -115,22 +115,26 @@ export default function SistuEditor({ form, lab, documents, documentError, retry
       <p className={styles.formContext}><strong>{form.asset?.name}</strong> <span>{form.asset?.serial ? "SN " + form.asset.serial : form.asset?.assetCode}</span></p>
       <SistuFormSection title="Kegiatan kalibrasi"><div className={styles.formGrid}>
         {massaPilot && <label>Jenis pelaksanaan kalibrasi<select name="calibrationType" defaultValue="UNKNOWN">{Object.entries(calibrationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
-        <label className={styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" list={functionsID} maxLength={240} placeholder="Pilih atau ketik fungsi" /></label>
+        <label className={massaPilot ? undefined : styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" list={functionsID} maxLength={240} placeholder={knownFunctions.length ? "Pilih atau ketik fungsi" : "Ketik fungsi atau parameter"} /></label>
         <datalist id={functionsID}>{knownFunctions.map(name => <option key={name} value={name} />)}</datalist>
       </div></SistuFormSection>
-      <SistuFormSection title="Tanggal kalibrasi"><DatePart label="Kalibrasi" name="calibrated" /></SistuFormSection>
-      <SistuFormSection title="Jadwal berikutnya" description="Isi sesuai jadwal yang diketahui; sistem tidak menentukan interval.">
-      <DatePart label="Jadwal" name="due" />
-      <div className={styles.formGrid} style={{ marginTop: 12 }}>
-        <label className={styles.spanAll}>Keterangan jadwal sumber<input name="dueText" maxLength={240} placeholder="Misalnya tanda –, CNR, atau keterangan pada sumber" /></label>
-      </div></SistuFormSection><SistuFormSection title="Sertifikat dan hasil"><div className={styles.formGrid}>
+      <SistuFormSection title="Tanggal dan jadwal">
+        <div className={styles.calibrationDates}>
+          <DatePart label="Kalibrasi" name="calibrated" />
+          <DatePart label="Jadwal" name="due" />
+          <div className={styles.formGrid}>
+            <label className={styles.spanAll}>Keterangan jadwal sumber<input name="dueText" maxLength={240} placeholder="Misalnya tanda –, CNR, atau keterangan pada sumber" /></label>
+          </div>
+        </div>
+      </SistuFormSection>
+      <SistuFormSection title="Sertifikat dan hasil"><div className={styles.formGrid}>
         <label>Nomor sertifikat<input name="certificate" maxLength={240} /></label>
         <label>Penyedia<input name="provider" maxLength={240} /></label>
         <label className={styles.spanAll}>Hasil yang dilaporkan<textarea name="result" maxLength={4000} /></label>
         <label className={styles.spanAll}><span>Referensi bukti<RequiredField /></span><input name="source" maxLength={2000} required aria-label="Referensi bukti" aria-describedby={sourceHintID} placeholder="Nomor sertifikat, dokumen, atau rekaman kalibrasi" /><small id={sourceHintID}>{massaPilot ? "Referensi SPARTA dapat dicantumkan bila tersedia." : "Sertakan sumber catatan kalibrasi ini."}</small></label>
         <label className={styles.spanAll}>Catatan<textarea name="notes" maxLength={4000} /></label>
       </div></SistuFormSection>
-      <p className={styles.note}>{massaPilot ? "Referensi dicatat sebagai teks sumber. Isi tanggal/tahun atau nomor sertifikat yang diketahui; jadwal dan hasil tidak dihitung otomatis." : "Isi tanggal/tahun kalibrasi atau nomor sertifikat yang diketahui. Tanggal, interval dan hasil tidak dihitung otomatis."}</p>
+      <p className={styles.note}>Isi tanggal, tahun kalibrasi, atau nomor sertifikat yang diketahui. Sistem tidak menghitung jadwal dan hasil secara otomatis.</p>
     </>}
     {form.type === "link" && <>
       <p>Pilih bukti dari katalog laboratorium yang sama. Berkas tidak diunggah ulang.</p>

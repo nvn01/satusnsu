@@ -29,7 +29,11 @@
 .lab-shell .page-intro h1 { font-size:28px; line-height:1.2; letter-spacing:-.02em; }
 .lab-shell .page-intro p { font-size:13px; }
 .lab-shell .main-nav .nav-group .nav-label { margin-top:20px; margin-bottom:12px; }
-@media print { body.sistu-print-label * { visibility:hidden!important; }body.sistu-print-label [data-sistu-label],body.sistu-print-label [data-sistu-label] * { visibility:visible!important; } }
+@media print {
+  /* Hidden history still paginates and repeats a fixed label on every sheet. */
+  body.sistu-print-label :has([data-sistu-label]) { display: contents !important; }
+  body.sistu-print-label *:not(:has([data-sistu-label]), [data-sistu-label], [data-sistu-label] *) { display: none !important; }
+}
 .page-intro { padding-top: 26px; padding-bottom: 28px; }
 @media (max-width: 760px) { .dashboard-canvas { padding: 18px 10px 26px; } }
 

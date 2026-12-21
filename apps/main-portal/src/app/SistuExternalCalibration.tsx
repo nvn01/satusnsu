@@ -22,9 +22,13 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
       <label>Tahap rekalibrasi eksternal<select data-process-stage value={current.stage} onChange={event => field("stage", event.target.value as ExternalCalibration["stage"])}><option value="UNKNOWN">Tahap belum diketahui</option>{externalCalibrationStages.map(stage => <option key={stage.code} value={stage.code}>{stage.label}</option>)}</select></label>
       {selectedStage && <label>{selectedStage.label} · tanggal<input data-process-date={selectedStage.date} type="date" min="1900-01-01" max="2200-12-31" value={current.dates[selectedStage.date]} onChange={event => field("dates", { ...current.dates, [selectedStage.date]: event.target.value })} /></label>}
     </div>
-    <p className={styles.note}>Isi tahap dan tanggal sesuai catatan yang tersedia.</p>
     <details className={styles.workSection}><summary>Tanggal dan pengiriman</summary>
-      <div className={styles.formGrid}>{externalCalibrationStages.filter(stage => stage.code !== current.stage).map(stage => <label key={stage.code}>{stage.label} · tanggal<input data-process-date={stage.date} type="date" min="1900-01-01" max="2200-12-31" value={current.dates[stage.date]} onChange={event => field("dates", { ...current.dates, [stage.date]: event.target.value })} /></label>)}
+      <div className={styles.formGrid}>
+        {externalCalibrationStages.filter(stage => stage.code !== current.stage).map(stage => <label key={stage.code}>
+          {stage.label}
+          <input aria-label={stage.label + " · tanggal"} data-process-date={stage.date} type="date" min="1900-01-01" max="2200-12-31"
+            value={current.dates[stage.date]} onChange={event => field("dates", { ...current.dates, [stage.date]: event.target.value })} />
+        </label>)}
         <label>Forwarder pengiriman keluar<input value={current.outboundForwarder} maxLength={240} onChange={event => field("outboundForwarder", event.target.value)} /></label>
         <label>Forwarder pengiriman kembali<input value={current.returnForwarder} maxLength={240} onChange={event => field("returnForwarder", event.target.value)} /></label>
       </div>
@@ -36,12 +40,11 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
         {costField("Biaya kalibrasi aktual", "calibration")}{costField("Biaya pengiriman keluar aktual", "outboundShipping")}{costField("Biaya pengiriman kembali aktual", "returnShipping")}
       </div>
       <dl className={`${styles.facts} ${styles.externalCostTotals}`} aria-live="polite"><div><dt>Total pengiriman aktual</dt><dd data-external-total="shipping">{scheduleCost(totals.shipping)}</dd></div><div><dt>Total aktual · kalibrasi dan pengiriman</dt><dd data-external-total="actual">{scheduleCost(totals.actual)}</dd></div></dl>
-      <p className={styles.note}>Total tersedia bila semua biaya penyusunnya diketahui. Nol perlu dicatat sebagai 0. Estimasi, penawaran, dan biaya sumber tidak masuk total aktual.</p>
+      <p className={styles.note}>Total kalibrasi dan pengiriman muncul setelah ketiga biaya aktual diisi. Masukkan 0 untuk biaya nihil dan kosongkan biaya yang belum diketahui. Estimasi, penawaran, dan biaya sumber tidak ikut dihitung.</p>
     </details>
     </fieldset>
     <details className={styles.workSection} data-process-proofs open={openCertificate || undefined}><summary>Bukti penawaran dan sertifikat ({current.proofs.length})</summary>
       <SistuCalibrationProofs lab={lab} proofs={current.proofs} evidence={[...evidence, ...addedEvidence]} disabled={disabled} initialPurpose={openCertificate ? "CERTIFICATE" : undefined} initiallyAdding={openCertificate} saveLabel={saveLabel} onBusy={busy => { setProofBusy(busy); onBusy(busy); }} onChange={(proofs, added) => { if (added) setAddedEvidence(items => [...items, added]); field("proofs", proofs); }} />
     </details>
-    {!value && <p className={styles.note}>Tahap dan rincian proses belum dicatat.</p>}
   </section>;
 }

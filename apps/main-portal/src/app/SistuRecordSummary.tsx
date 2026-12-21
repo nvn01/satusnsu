@@ -9,14 +9,17 @@ export function State({ value }: { value: string }) {
   return <span className={styles.tag} data-state={value}>{stateLabels[value] ?? value}</span>;
 }
 
+export function YearOnly({ year }: { year: number }) {
+  return <span>{year} <span className={styles.yearPrecision}>(tahun saja)</span></span>;
+}
+
 export function Schedules({ asset }: { asset: LabAsset }) {
   const schedules = assetSchedules(asset);
   if (!schedules.length) return <>{asset.sourceScheduleText || "Belum tercatat"}</>;
   return <>{schedules.map(c => (
-    <span key={c.id} style={{ display: "block", marginBottom: 5 }}>
-      {c.function && <small>{c.function}</small>}
-      {calibrationDue(c)}
-      {duePrecision(c) === "year" && <small>Tahun saja</small>}
+    <span key={c.id} className={styles.scheduleLine}>
+      {c.function && <span className={styles.scheduleFunction}>{c.function} · </span>}
+      {duePrecision(c) === "year" ? <YearOnly year={c.dueYear} /> : calibrationDue(c)}
     </span>
   ))}</>;
 }

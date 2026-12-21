@@ -5,12 +5,12 @@ import { evidenceDestination } from "../lib/sistu-capabilities";
 import { externalCalibrationStages, externalCalibrationTotals, externalCalibrationValue, type ExternalCalibration, type ExternalCalibrationCost, type WorkflowEvidence } from "../lib/sistu-calibration-workflow";
 import styles from "./sistu.module.css";
 
-export default function SistuExternalCalibrationHistory({ lab, value, evidence = [] }: { lab: string; value?: ExternalCalibration; evidence?: WorkflowEvidence[] }) {
+export default function SistuExternalCalibrationHistory({ lab, value, evidence = [], inPlan = false }: { lab: string; value?: ExternalCalibration; evidence?: WorkflowEvidence[]; inPlan?: boolean }) {
   const process = externalCalibrationValue(value), totals = externalCalibrationTotals(process.costs);
   const costs: [ExternalCalibrationCost, string][] = [["estimate", "Estimasi biaya rekalibrasi"], ["quotation", "Biaya pada penawaran"], ["calibration", "Biaya kalibrasi aktual"], ["outboundShipping", "Biaya pengiriman keluar aktual"], ["returnShipping", "Biaya pengiriman kembali aktual"]];
   return <>
-    <p>Total aktual: {scheduleCost(totals.actual)} · {process.proofs.length} versi bukti</p>
-    <details className={styles.workSection}><summary>Rincian proses pada versi ini</summary>
+    {!inPlan && <p>Total aktual: {scheduleCost(totals.actual)} · {process.proofs.length} versi bukti</p>}
+    <details className={styles.workSection}><summary>{inPlan ? `Rincian proses dan bukti (${process.proofs.length})` : "Rincian proses pada versi ini"}</summary>
       <dl className={styles.facts}>{externalCalibrationStages.map(stage => <div key={stage.code}><dt>{stage.label} · tanggal</dt><dd data-history-date={stage.date}>{process.dates[stage.date] ? sistuDate(process.dates[stage.date]) : "Belum tercatat"}</dd></div>)}
         <div><dt>Forwarder pengiriman keluar</dt><dd>{process.outboundForwarder || "Belum tercatat"}</dd></div>
         <div><dt>Forwarder pengiriman kembali</dt><dd>{process.returnForwarder || "Belum tercatat"}</dd></div>

@@ -11,6 +11,7 @@ import { emptyMaintenance, maintenanceAmount, maintenanceAssetChoices, maintenan
 import { scheduleCost, scheduleMonths, schedulePeriod } from "../lib/recalibration-calendar";
 import type { LabAsset } from "../lib/sistu";
 import SistuModal from "./SistuModal";
+import { YearOnly } from "./SistuRecordSummary";
 import SistuInfo from "./SistuInfo";
 import SistuRupiahInput from "./SistuRupiahInput";
 import SistuExternalCalibration from "./SistuExternalCalibration";
@@ -44,6 +45,7 @@ function requestId(attempt: { current: Attempt | null }, key: string) {
   return id;
 }
 function maintenancePeriod(data: MaintenanceData) {
+  if (data.recalibration && data.dueYear && !data.dueAt && !data.recalibration.month) return <YearOnly year={data.dueYear} />;
   return data.recalibration ? schedulePeriod({ ...data, month: data.recalibration.month }) : data.period || data.year || "Belum tercatat";
 }
 function maintenanceStatus(data: MaintenanceData) {
@@ -51,11 +53,28 @@ function maintenanceStatus(data: MaintenanceData) {
   return maintenanceStates[data.state] ?? data.state;
 }
 function PlanIdentity({ data }: { data: MaintenanceData }) {
-  const members = data.recalibration?.members;
-  return members?.length ? <details className={styles.planMembers}>
-    <summary>{members.length} alat dalam rencana gabungan</summary>
-    <ul>{members.map((member, index) => <li key={index}>{member.name} · {member.serial ? "SN sumber " + member.serial : "Nomor seri sumber belum tercatat"}</li>)}</ul>
-  </details> : <p className={styles.planIdentity}>{[data.manufacturer, data.recalibration?.serial ? "SN sumber " + data.recalibration.serial : "Nomor seri sumber belum tercatat", data.specification].filter(Boolean).join(" · ")}</p>;
+  if (data.recalibration?.members?.length) return null;
+  const serial = data.recalibration?.serial;
+  return <p className={styles.planIdentity}>{[data.manufacturer, serial ? "SN sumber " + serial : "Nomor seri sumber belum tercatat", data.specification].filter(Boolean).join(" · ")}</p>;
+}
+
+function PlanStatus({ data, compact = false }: { data: MaintenanceData; compact?: boolean }) {
+  const inactive = data.state === "CANCELLED" || data.state === "ARCHIVED";
+  const stage = data.externalCalibration?.stage;
+  const unknown = !stage || stage === "UNKNOWN";
+  return <span className={styles.planStatus} data-progress={(!inactive && !unknown) || undefined}>
+    {compact && !inactive && unknown ? "Belum diketahui" : recalibrationStatusLabel(data)}
+  </span>;
+}
+
+function PlanReference({ data }: { data: MaintenanceData }) {
+  const { linked, total } = recalibrationLinkCoverage(data);
+  const grouped = !!data.recalibration?.members?.length;
+  const identity = [data.manufacturer, data.recalibration?.serial && "SN sumber " + data.recalibration.serial].filter(Boolean);
+  if (grouped) return <small>Gabungan · {linked} dari {total} baris tertaut</small>;
+  return <small>{identity.length > 0 && <><span>{identity.join(" · ")}</span> · </>}
+    <span title={linked ? "Tertaut ke inventaris" : "Belum tertaut ke inventaris"}>{linked ? "Tertaut" : "Belum tertaut"}{!identity.length && " ke inventaris"}</span>
+  </small>;
 }
 function recordedCost(data: MaintenanceData) {
   return data.recalibration ? scheduleCost(data.costRupiah) : maintenanceAmount(data.costRupiah);
@@ -121,16 +140,26 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
       {detail.error && <p className={styles.error} role="alert">{detail.error}</p>}
       {differentKind && <p className={styles.error} role="alert">Rekaman pada tautan ini bukan {kind === "RECALIBRATION_PLAN" ? "rencana rekalibrasi" : "rekaman pemeliharaan"}. Kembali ke daftar untuk memilih rekaman yang sesuai.</p>}
       {!item && !detail.error && !differentKind && <p role="status">Memuat rincian…</p>}
-      {item && <article className={`${styles.section} ${styles.maintenanceDetail} ${styles.recordSurface}`}>
-        <header className={styles.detailHeading}><div><h2 ref={detailHeading} tabIndex={-1}>{item.data.name}</h2>{kind === "RECALIBRATION_PLAN" && <PlanIdentity data={item.data} />}<p>{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? recalibrationStatusLabel(item.data) : maintenanceStatus(item.data)}</p></div>
+      {item && <article className={`${styles.section} ${styles.maintenanceDetail} ${styles.recordSurface}`} data-plan={kind === "RECALIBRATION_PLAN" || undefined}>
+        <header className={styles.detailHeading}>
+          <div>
+            <div className={styles.recordTitle}>
+              <h2 ref={detailHeading} tabIndex={-1}>{item.data.name}</h2>
+              {externalPlan && <PlanStatus data={item.data} />}
+            </div>
+            {kind === "RECALIBRATION_PLAN" && <PlanIdentity data={item.data} />}
+            {!externalPlan && <p>{maintenanceStatus(item.data)}</p>}
+          </div>
           <div className={styles.actions}>
+            {kind === "RECALIBRATION_PLAN" && item.data.assetId && !item.data.recalibration?.members?.length &&
+              <Link className={styles.quiet} href={"/sistu/equipment?" + new URLSearchParams({ lab, asset: item.data.assetId })}>Buka alat inventaris →</Link>}
             {item.completion ? <button className={styles.primary} onClick={() => setCompletionFor(item.id)}>Bukti penyelesaian</button> : <>
               {canComplete && <button className={styles.primary} onClick={() => setCompletionFor(item.id)}>Selesaikan & catat kalibrasi</button>}
               <button className={canComplete ? styles.button : styles.primary} onClick={() => openEditor()}>{kind === "RECALIBRATION_PLAN" ? "Edit rekalibrasi" : "Edit pemeliharaan"}</button>
             </>}
           </div>
         </header>
-        {item.data.assetId && !item.data.recalibration?.members?.length && <p><Link href={"/sistu/equipment?" + new URLSearchParams({ lab, asset: item.data.assetId })}>Buka alat inventaris →</Link></p>}
+        {kind === "MAINTENANCE" && item.data.assetId && !item.data.recalibration?.members?.length && <p><Link href={"/sistu/equipment?" + new URLSearchParams({ lab, asset: item.data.assetId })}>Buka alat inventaris →</Link></p>}
         <dl className={`${styles.facts} ${styles.planSummary}`}><div><dt>{kind === "RECALIBRATION_PLAN" ? "Jadwal" : "Periode sumber"}</dt><dd>{maintenancePeriod(item.data)}</dd></div><div><dt>Penyedia</dt><dd>{item.data.provider || "Belum tercatat"}</dd></div>{assetLinksEnabled && kind === "RECALIBRATION_PLAN" && <div><dt>Total aktual kalibrasi & pengiriman</dt><dd>{scheduleCost(item.externalTotals?.actual ?? null)}</dd></div>}<div><dt>Biaya sumber</dt><dd>{recordedCost(item.data)} · {maintenanceCostKinds[item.data.costKind]}</dd></div></dl>
         {externalPlan && !item.completion && !!eligible?.issues.length && <details className={styles.completionChecklist}>
           <summary>Persiapan penyelesaian <span>{eligible.issues.length} hal perlu dilengkapi</span></summary>
@@ -143,7 +172,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
         </details>}
         {!!item.data.recalibration?.members?.length && <section><h3>Alat dalam rencana</h3><p className={styles.note}>{recalibrationLinkCoverage(item.data).linked} dari {recalibrationLinkCoverage(item.data).total} baris sumber ditautkan. Satu rencana gabungan tetap memiliki satu jadwal dan biaya.</p><ul className={styles.reviewList}>{item.data.recalibration.members.map((member, index) => <li key={index}><div><strong>{member.name}</strong><p>{[member.manufacturer, member.serial, member.specification].filter(Boolean).join(" · ")}</p></div>{member.assetId ? <Link href={"/sistu/equipment?" + new URLSearchParams({ lab, asset: member.assetId })}>Buka alat</Link> : <span>Belum ditautkan</span>}</li>)}</ul></section>}
         {item.data.notes && <p className={styles.note}>{item.data.notes}</p>}
-        {item.data.externalCalibration && <SistuExternalCalibrationHistory lab={lab} value={item.data.externalCalibration} evidence={item.workflowEvidence} />}
+        {item.data.externalCalibration && <SistuExternalCalibrationHistory inPlan={externalPlan} lab={lab} value={item.data.externalCalibration} evidence={item.workflowEvidence} />}
         <details className={styles.source}><summary>Sumber dan riwayat pencatatan</summary><p>{item.data.source || "Sumber belum tercatat"}</p>{item.data.sourceSheet && <p>{item.data.sourceSheet} · baris {item.data.sourceRow || "belum tercatat"}</p>}<ol>{detail.data?.history.map(version => <li key={version.revision}>Versi {version.revision} · {version.reason || "Alasan belum tercatat"}</li>)}</ol></details>
       </article>}
       {item && editing && <MaintenanceEditor key={item.id + ":" + item.revision} item={item} lab={lab} kind={kind} focusTarget={editorFocus} canSchedule={calendarEnabled && kind === "RECALIBRATION_PLAN"} assetLinksEnabled={assetLinksEnabled && kind === "RECALIBRATION_PLAN"} assets={catalogAssets} onClose={closeEditor} onSaved={(_id, linksChanged) => changed(linksChanged ? "Rekalibrasi dan tautan bukti tersimpan." : "Perubahan tersimpan pada rekaman ini.")} />}
@@ -151,7 +180,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
     </section>;
   }
   return <section className={styles.page} aria-label="Pemeliharaan dan rencana rekalibrasi">
-    <WorkspaceRegister hideTitle title={kind === "MAINTENANCE" ? "Rekaman pemeliharaan" : "Rencana rekalibrasi"} count={data?.items.length}
+    <WorkspaceRegister hideTitle inlineTools={kind === "RECALIBRATION_PLAN"} title={kind === "MAINTENANCE" ? "Rekaman pemeliharaan" : "Rencana rekalibrasi"} count={data?.items.length}
       description="Jadwal, status, dan biaya sebagaimana tercantum pada sumber laboratorium."
       actions={<>
         <details ref={utilities} className={styles.registerUtilities}>
@@ -163,7 +192,7 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
         </details>
         <button className={styles.primary} onClick={() => setEditor("new")}><Plus size={15} aria-hidden="true" />{kind === "RECALIBRATION_PLAN" ? "Buat rencana" : "Tambah pemeliharaan"}</button>
       </>}
-      filters={<form className={styles.registerFilters} onSubmit={event => { event.preventDefault(); navigateRegister({ q: String(new FormData(event.currentTarget).get("q") || "").trim(), p: "" }); }}>
+      filters={<form className={kind === "RECALIBRATION_PLAN" ? `${styles.registerFilters} ${styles.compactRegisterFilters}` : styles.registerFilters} onSubmit={event => { event.preventDefault(); navigateRegister({ q: String(new FormData(event.currentTarget).get("q") || "").trim(), p: "" }); }}>
         <SistuSearch label="Cari rekaman"><input key={q} name="q" type="search" defaultValue={q} maxLength={200} placeholder="Nama, sumber, atau catatan" /></SistuSearch>
         <label>Tahun sumber<select value={year} onChange={event => navigateRegister({ year: event.target.value === "0" ? "" : event.target.value, p: "" })}><option value="0">Semua tahun</option>{[...new Set([...years, ...(year === "0" ? [] : [Number(year)])])].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
         <SistuActiveFilters values={[q && `Pencarian: ${q}`, year !== "0" && `Tahun: ${year}`]} onReset={() => navigateRegister({ q: "", year: "", p: "" })} />
@@ -172,13 +201,21 @@ function SistuMaintenanceBody({ lab, calendarEnabled, assetLinksEnabled = false,
     {!data && !error && <p role="status">Memuat register…</p>}
     {data && <div ref={registerRef} className={styles.registerAnchor}>
       <SistuPager page={page} total={data.items.length} position="top" label="Halaman pemeliharaan dan rekalibrasi" onChange={changePage} />
-      {data.items.length ? <table className={`${styles.table} ${styles.maintenanceRegister}`}>
+      {data.items.length ? <table data-plan={kind === "RECALIBRATION_PLAN" || undefined} className={`${styles.table} ${styles.maintenanceRegister}`}>
         <thead><tr><th scope="col">{kind === "MAINTENANCE" ? "Pemeliharaan" : "Standar / rencana rekalibrasi"}</th><th scope="col">{kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}</th><th scope="col">Status</th><th scope="col">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? "Biaya aktual & sumber" : "Biaya tercatat"}</th><th scope="col">Aksi</th></tr></thead>
         <tbody>{data.items.slice((page - 1) * 20, page * 20).map(item => <tr key={item.id}>
-          <td><strong>{item.data.name}</strong>{item.data.recalibration?.members?.length ? <small>{item.data.recalibration.members.length} baris alat</small> : <small>{[item.data.manufacturer, item.data.recalibration?.serial && "SN sumber " + item.data.recalibration.serial].filter(Boolean).join(" · ")}</small>}{assetLinksEnabled && kind === "RECALIBRATION_PLAN" && <small>{recalibrationLinkCoverage(item.data).linked}/{recalibrationLinkCoverage(item.data).total} baris sumber tertaut</small>}</td>
+          <td>
+            <strong>{item.data.name}</strong>
+            {assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? <PlanReference data={item.data} /> :
+              item.data.recalibration?.members?.length ? <small>{item.data.recalibration.members.length} baris alat</small> :
+                <small>{[item.data.manufacturer, item.data.recalibration?.serial && "SN sumber " + item.data.recalibration.serial].filter(Boolean).join(" · ")}</small>}
+          </td>
           <td data-label={kind === "RECALIBRATION_PLAN" ? "Periode jadwal" : "Periode sumber"}>{maintenancePeriod(item.data)}</td>
-          <td data-label="Status">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? recalibrationStatusLabel(item.data) : maintenanceStatus(item.data)}</td>
-          <td data-label="Biaya">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? <div className={styles.planCosts}><div><small title="Total aktual kalibrasi dan pengiriman">Aktual</small><span>{scheduleCost(item.externalTotals?.actual ?? null)}</span></div><div><small>{item.data.costKind === "UNKNOWN" ? "Sumber · jenis belum dipastikan" : maintenanceCostKinds[item.data.costKind] + " sumber"}</small><span>{recordedCost(item.data)}</span></div></div> : <>{recordedCost(item.data)}<small>{maintenanceCostKinds[item.data.costKind]}</small></>}</td>
+          <td data-label="Status">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? <PlanStatus data={item.data} compact /> : maintenanceStatus(item.data)}</td>
+          <td data-label="Biaya">{assetLinksEnabled && kind === "RECALIBRATION_PLAN" ? <div className={styles.planCosts}>
+            <div><small title="Total aktual kalibrasi dan pengiriman">Aktual</small><span>{scheduleCost(item.externalTotals?.actual ?? null)}</span></div>
+            <div><small>{item.data.costKind === "UNKNOWN" ? "Sumber · jenis belum dipastikan" : maintenanceCostKinds[item.data.costKind] + " sumber"}</small><span>{recordedCost(item.data)}</span></div>
+          </div> : <>{recordedCost(item.data)}<small>{maintenanceCostKinds[item.data.costKind]}</small></>}</td>
           <td><Link className={styles.button} href={recordHref(item.id)}>Rincian</Link></td>
         </tr>)}</tbody>
       </table> : <p className={styles.empty}>Belum ada rekaman pada pilihan ini. Sumber tersimpan dapat diperiksa lewat Impor dan review.</p>}
@@ -275,8 +312,10 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
       <div><strong>{data.name}</strong><p className={styles.note}>{calendar.members.length} anggota jadwal gabungan · {recalibrationLinkCoverage(data).linked} dari {recalibrationLinkCoverage(data).total} baris sumber ditautkan ke inventaris.</p></div>
       <button type="button" className={styles.quiet} onClick={() => { memberHeading.current?.focus({ preventScroll: true }); memberHeading.current?.scrollIntoView({ block: "start" }); }}>Tinjau tautan anggota →</button>
     </div>}
-    {item && calendar && !calendar.members?.length && !!identityDifferences.length && <p className={styles.note}>{identityDifferences.join(", ")} sumber dan inventaris berbeda. Cocokkan identitas sebelum mengganti tautan; data sumber tetap disimpan.</p>}
-    <SistuFormSection title={kind === "RECALIBRATION_PLAN" ? "Alat dan jadwal" : "Catatan pemeliharaan"} description={externalPlan ? "Identitas, jadwal, proses, biaya, dan bukti disimpan bersama pada rencana ini." : !item ? "Mulai dari alat yang direncanakan dan waktu yang diketahui." : undefined}><div className={styles.formGrid}>
+    {item && calendar && !calendar.members?.length && !!identityDifferences.length && <p className={styles.identityWarning}>
+      <strong>Identitas sumber dan inventaris berbeda.</strong> Periksa {new Intl.ListFormat("id-ID").format(identityDifferences.map(field => field.toLocaleLowerCase("id-ID")))} sebelum mengganti tautan. Data sumber tetap tersimpan.
+    </p>}
+    <SistuFormSection title={kind === "RECALIBRATION_PLAN" ? "Alat dan jadwal" : "Catatan pemeliharaan"} description={!item ? "Mulai dari alat yang direncanakan dan waktu yang diketahui." : undefined}><div className={styles.formGrid}>
     <label><span>{calendar || assetLinksEnabled ? "Nama alat / standar" : "Nama pemeliharaan / standar"}<RequiredField /></span><input required aria-label={calendar || assetLinksEnabled ? "Nama alat / standar" : "Nama pemeliharaan / standar"} aria-describedby={assetLinksEnabled ? nameHint : undefined} maxLength={500} value={data.name} onChange={e => field("name", e.target.value)} />{assetLinksEnabled && <small id={nameHint}>{calendar?.serial ? "SN sumber " + calendar.serial : "Sesuai nama pada jadwal sumber."}</small>}</label>
     {!calendar && <>{!assetLinksEnabled && assetField}{sourcePeriodFields}</>}
     {canSchedule && !item?.data.recalibration && !!item && <label className={styles.orderOption}><input type="checkbox" checked={!!calendar} onChange={e => field("recalibration", e.target.checked ? {} : undefined)} /><span>Tampilkan di Jadwal Rekalibrasi MRB</span></label>}
@@ -292,7 +331,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     </> : <><label>Jatuh tempo tanggal pasti<input type="date" value={data.dueAt} disabled={!!data.dueYear} onChange={e => field("dueAt", e.target.value)} /></label><label>Atau hanya tahun jatuh tempo<input type="number" min={1900} max={2200} value={data.dueYear || ""} disabled={!!data.dueAt} onChange={e => field("dueYear", Number(e.target.value))} /></label></>}
     {!externalPlan && sourceStateAndCost}
     <label>Penyedia / NMI<input value={data.provider} maxLength={2000} onChange={e => field("provider", e.target.value)} /></label>
-    <label><span>{kind === "RECALIBRATION_PLAN" ? "Dokumen acuan jadwal" : "Sumber / bukti"}<RequiredField /></span><input required aria-label={kind === "RECALIBRATION_PLAN" ? "Dokumen acuan jadwal" : "Sumber / bukti"} value={data.source} maxLength={2000} onChange={e => field("source", e.target.value)} /><small>{kind === "RECALIBRATION_PLAN" ? "Contoh: Jadwal Rekalibrasi 2027.xlsx, lembar Massa." : "Nama dokumen atau catatan yang menjadi acuan."}</small></label>
+    <label className={kind === "RECALIBRATION_PLAN" ? styles.spanAll : undefined}><span>{kind === "RECALIBRATION_PLAN" ? "Dokumen acuan jadwal" : "Sumber / bukti"}<RequiredField /></span><input required aria-label={kind === "RECALIBRATION_PLAN" ? "Dokumen acuan jadwal" : "Sumber / bukti"} value={data.source} maxLength={2000} onChange={e => field("source", e.target.value)} />{(!item || !data.source) && <small>{kind === "RECALIBRATION_PLAN" ? "Misalnya Jadwal Rekalibrasi 2027.xlsx, lembar Massa." : "Nama dokumen atau catatan yang menjadi acuan."}</small>}</label>
     <label className={styles.spanAll}><span>Catatan{(data.state === "CANCELLED" || data.state === "ARCHIVED") && <RequiredField />}</span><textarea rows={2} required={data.state === "CANCELLED" || data.state === "ARCHIVED"} maxLength={6000} value={data.notes} onChange={e => field("notes", e.target.value)} />{(data.state === "CANCELLED" || data.state === "ARCHIVED") && <small>Jelaskan alasan pembatalan atau pengarsipan.</small>}</label></div></SistuFormSection>
     {assetLinksEnabled && !calendar?.members?.length && <section className={styles.linkedPlanAsset} aria-label="Alat inventaris terkait">
       <details className={styles.workSection} data-asset-link-editor open={assetLinkOpen} onToggle={event => setAssetLinkOpen(event.currentTarget.open)}>
@@ -302,7 +341,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     </section>}
     {externalPlan && <SistuExternalCalibration lab={lab} value={data.externalCalibration} evidence={item?.workflowEvidence} disabled={busy} openCertificate={focusTarget === "certificate"} saveLabel={saveLabel} onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} />}
     {externalPlan && <details className={styles.recalibrationEvidence} data-historical-plan-fields><summary>Catatan pada sumber lama</summary><dl className={styles.facts}><div><dt>Status sumber</dt><dd>{maintenanceStatus(data)}</dd></div><div><dt>Biaya sumber</dt><dd>{recordedCost(data)} · {maintenanceCostKinds[data.costKind]}</dd></div><div><dt>Tanggal realisasi pada sumber</dt><dd>{data.at || "Belum tercatat"}</dd></div></dl><p className={styles.note}>Nilai sumber tetap disimpan. Perbarui tahap dan rincian biaya proses pada bagian di atas.</p></details>}
-    {calendar && <p className={styles.note}>Jadwal yang disimpan tampil pada kalender Direktur MRB. Nomor seri, sumber, dan riwayat tersedia di register lab.</p>}
+    {calendar && <p className={styles.note}>Jadwal yang disimpan tampil di kalender Direktur MRB.</p>}
     {calendar && <details className={styles.recalibrationEvidence}><summary>{calendar.members?.length ? "Periode menurut sumber" : "Identitas alat dan periode sumber"}</summary>
       <div className={styles.formGrid}>
         {!calendar.members?.length && <>

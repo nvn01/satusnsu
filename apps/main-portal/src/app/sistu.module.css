@@ -482,6 +482,7 @@ form.filters { margin-bottom:16px; }
 .registerFilters select { width: 100%; }
 .registerSearch { flex: 1 1 290px; max-width: 540px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; min-width: 0; }
 .registerSearch input, .liveSearch input { width: 100%; min-width: 0; }
+.compactRegisterFilters .registerSearch input { text-overflow: ellipsis; }
 .registerSearch button { flex-shrink: 0; white-space: nowrap; }
 .liveSearch { flex: 1 1 280px; width: min(100%, 540px); }
 .page .registerFilters .advancedFilters {
@@ -509,6 +510,14 @@ form.filters { margin-bottom:16px; }
 .page .registerFilters .advancedFilters > summary::-webkit-details-marker { display: none; }
 .advancedFields { display: flex; flex-wrap: wrap; align-items: end; gap: 9px 12px; padding: 9px 0 0; }
 .advancedFields label { flex: 0 1 auto; min-width: min(132px,100%); }
+.page .registerFilters[data-inventory] .advancedFilters[open] { display: contents; }
+.page .registerFilters[data-inventory] .advancedFilters[open] > summary { margin: 0; background: var(--ui-accent-soft); border: 1px solid #acd3e7; }
+.registerFilters[data-inventory] .advancedFilters[open]::details-content,
+.registerFilters[data-inventory] .advancedFields { flex-basis: 100%; grid-column: 1 / -1; padding-top: 0; }
+@container (max-width: 540px) {
+  .registerFilters[data-inventory] .advancedFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+  .registerFilters[data-inventory] .advancedFields select { min-width: 0; }
+}
 .page .registerModes { margin: 0 0 13px; }
 .page .registerModes button { background: transparent; border-color: transparent; }
 .page .registerModes button[aria-pressed=true] { background: #fff; border-color: #bdd8e7; color: #075e8d; font-weight: 650; }
@@ -589,6 +598,12 @@ form.filters { margin-bottom:16px; }
 .registerPager { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 16px; padding:14px 16px; border-top:1px solid var(--sistu-line); color:var(--sistu-muted); font-size:12px; }
 .registerPager[data-position=top] { border-top:0; border-bottom:1px solid var(--sistu-line); }
 .registerRange { font-variant-numeric:tabular-nums; }
+.rangeScope::before { content: "·"; padding-inline: 8px; }
+.page [data-page-heading]:has(.advancedFilters[open]) .rangeScope { display: none; }
+@container (max-width: 420px) {
+  .rangeScope { display: block; font-size: 11px; }
+  .rangeScope::before { content: none; }
+}
 .registerPageControls { display:flex; align-items:center; gap:12px; margin-left:auto; }
 .registerPageControls>span { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .page .registerPageControls .button { min-height:40px; }
@@ -666,6 +681,16 @@ form.filters { margin-bottom:16px; }
 :global(.lab-shell) .inventoryTable td:first-child small:last-child { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; color: #526579; }
 :global(.lab-shell) .page .inventoryTable th:first-child { width: 32%; }
 :global(.lab-shell) .page .inventoryTable th:last-child { width: 150px; }
+.scheduleLine { display: block; overflow-wrap: anywhere; }
+.scheduleLine + .scheduleLine { margin-top: 4px; }
+.yearPrecision, .scheduleFunction { font-size: 12px; color: var(--sistu-muted); }
+.yearPrecision { white-space: nowrap; }
+:global(.lab-shell) .page .inventoryTable td .calibrationLink { min-height: 26px; font-size: 12px; }
+:global(.lab-shell) .page .inventoryTable .calibrationLink:hover { text-decoration-thickness: 2px; }
+@container (min-width: 901px) {
+  .inventoryTable .assetStatus > div { display: block; }
+  .inventoryTable .assetStatus dt { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
 :global(.lab-shell) .page .documentTable th:last-child { width: 130px; }
 :global(.lab-shell) .page .table .button { min-width: 82px; white-space: nowrap; }
 :global(.lab-shell) .page .table :is(button,a) > svg { flex-shrink: 0; }
@@ -730,9 +755,7 @@ form.filters { margin-bottom:16px; }
   :global(.lab-shell) .page .table td:first-child { padding-bottom: 12px; }
   :global(.lab-shell) .page .table td:first-child > strong { font-size: 15px; }
   :global(.lab-shell) .page .table td small { font-size: 12px; }
-  :global(.lab-shell) .page .inventoryTable td[data-label="Lokasi / lingkup"] small { display: inline; margin-left: 8px; }
-  :global(.lab-shell) .page .inventoryTable td:nth-child(3) > span { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 12px; }
-  :global(.lab-shell) .page .inventoryTable td:nth-child(3) a { min-height: 40px; display: inline-flex; align-items: center; font-size: 12px; }
+  :global(.lab-shell) .page .inventoryTable td:nth-child(3) a { min-height: 32px; }
   :global(.lab-shell) .page .inventoryTable .assetStateCell { display: block; padding-block: 8px; }
   :global(.lab-shell) .assetStatus { display: flex; flex-wrap: wrap; gap: 6px 20px; }
   :global(.lab-shell) .assetStatus > div { gap: 6px; }
@@ -767,6 +790,11 @@ form.filters { margin-bottom:16px; }
 
 /* Five inventory columns need more room than a tablet or a narrow desktop
    panel provides. Reflow inside the register, including with the rail open. */
+@container (max-width: 900px) {
+  :global(.lab-shell) .page .inventoryTable td[data-label="Lokasi / lingkup"] small { display: inline; }
+  .inventoryTable td[data-label="Lokasi / lingkup"] small::before { content: " · "; }
+  :global(.lab-shell) .page .inventoryTable td:nth-child(3) > span { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; }
+}
 @container (min-width: 560px) and (max-width: 900px) {
   :global(.lab-shell) .inventoryTable, :global(.lab-shell) .inventoryTable tbody { display: block; }
   :global(.lab-shell) .inventoryTable thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -775,8 +803,6 @@ form.filters { margin-bottom:16px; }
   :global(.lab-shell) .inventoryTable td:first-child { grid-column: 1 / -1; }
   :global(.lab-shell) .inventoryTable td:first-child > strong { font-size: 15px; }
   :global(.lab-shell) .inventoryTable td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--sistu-muted); font-size: 12px; }
-  :global(.lab-shell) .page .inventoryTable td[data-label="Lokasi / lingkup"] small { display: inline; margin-left: 8px; }
-  :global(.lab-shell) .inventoryTable td:nth-child(3) > span { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 16px; }
   :global(.lab-shell) .inventoryTable .assetStatus { align-content: start; }
   :global(.lab-shell) .inventoryTable td:last-child { align-self: end; }
   :global(.lab-shell) .page .inventoryTable .rowActions { justify-content: flex-end; }
@@ -787,17 +813,44 @@ form.filters { margin-bottom:16px; }
 .registerUtilityMenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 12; display: grid; gap: 4px; width: 220px; padding: 7px; border: 1px solid var(--sistu-line); border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #172f451a; }
 .registerUtilityMenu > button { width: 100%; justify-content: flex-start; text-align: left; }
 .planIdentity { overflow-wrap: anywhere; }
-.page .planMembers, .dialog .planMembers { margin: 6px 0; padding: 0; border: 0; }
-.page .planMembers > summary, .dialog .planMembers > summary { margin: 0; padding: 4px 0; min-height: 36px; }
-.planMembers ul { padding-left: 18px; margin: 6px 0; }
 .linkedPlanAsset { margin: 16px 0; }
-.planCosts { display: grid; gap: 7px; }
-.planCosts > div { display: grid; grid-template-columns: minmax(96px,1fr) minmax(0,1.2fr); gap: 6px; align-items: baseline; }
+.planStatus { display: inline-block; width: fit-content; max-width: 100%; background: #f0f4f7; color: #506477; border-radius: 5px; padding: 3px 8px; font-size: 12px; line-height: 1.45; font-weight: 500; }
+.planStatus[data-progress] { background: #eaf5fb; color: #075e8d; }
+.planCosts { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.planCosts > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
+:global(.lab-shell) .page .table .planCosts small { margin: 0; font-size: 12px; }
+:global(.lab-shell) .page .maintenanceRegister[data-plan] th:first-child { width: 30%; }
+:global(.lab-shell) .page .maintenanceRegister[data-plan] th:nth-child(4) { width: 27%; }
+:global(.lab-shell) .page .maintenanceRegister[data-plan] th:last-child { width: 114px; text-align: center; }
+@container (min-width: 901px) {
+  :global(.lab-shell) .page .maintenanceRegister[data-plan] td:last-child { text-align: center; }
+}
+@container (min-width: 560px) and (max-width: 900px) {
+  :global(.lab-shell) .maintenanceRegister[data-plan], :global(.lab-shell) .maintenanceRegister[data-plan] tbody { display: block; }
+  .maintenanceRegister[data-plan] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :global(.lab-shell) .page .maintenanceRegister[data-plan] tbody tr {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 20px;
+    padding: 14px 18px; border-bottom: 1px solid var(--sistu-line);
+  }
+  :global(.lab-shell) .page .maintenanceRegister[data-plan] tbody tr td { display: block; padding: 0; border: 0; }
+  .maintenanceRegister[data-plan] td:first-child { grid-column: 1 / -1; grid-row: 1; margin-right: 96px; }
+  .maintenanceRegister[data-plan] td:last-child { grid-area: 1 / 2; justify-self: end; }
+  .maintenanceRegister[data-plan] td:nth-child(3) { grid-area: 2 / 2; }
+  .maintenanceRegister[data-plan] td:nth-child(4) { grid-area: 3 / 1 / auto / -1; }
+  .maintenanceRegister[data-plan] td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--sistu-muted); margin-bottom: 3px; }
+  .maintenanceRegister[data-plan] td:has(.planCosts)::before { display: none; }
+  .planCosts { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+  .planCosts > div { justify-content: flex-start; }
+}
+@container (max-width: 559px) {
+  .page .table.maintenanceRegister[data-plan] tbody td:has(.planCosts) { display: block; }
+  .maintenanceRegister[data-plan] td:has(.planCosts)::before { content: none; }
+  .planCosts > div { justify-content: flex-start; display: grid; grid-template-columns: 100px minmax(0,1fr); }
+}
 .maintenanceDetail { max-width: 960px; }
 .maintenanceForm [aria-label="Proses rekalibrasi eksternal"] > h3 { margin: 0 0 12px; }
 :global(.lab-shell) .maintenanceRegister th:nth-child(4) { width: 24%; }
 .requiredHint { color: #435b70; font-size: 12px; font-weight: 550; margin-left: 8px; }
-.table .planCosts small { margin: 0 0 2px; }
 .dialog[open]:has(> .maintenanceForm) { display: flex; flex-direction: column; overflow: hidden; }
 .dialog:has(> .maintenanceForm) > .dialogHeading { flex: none; }
 .dialog .maintenanceForm { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
@@ -845,6 +898,34 @@ form.filters { margin-bottom:16px; }
 .page[data-record-view] .record { padding: 18px 0; }
 .page[data-record-view] .record:first-of-type { padding-top: 0; }
 .page[data-record-view] .record h4 { font-size: 15px; }
+.recordTitle, .labelHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.page[data-record-view] .detailHeading .recordTitle h2, .labelHeading h3 { margin: 0; }
+.page[data-record-view] > .detailHeading.assetHeading { padding-bottom: 10px; align-items: center; }
+.page[data-record-view] .assetHeading p { overflow-wrap: anywhere; }
+.page[data-record-view] .assetPanel { container-type: inline-size; }
+.assetPanel:focus-visible { outline: 2px solid #168fdb; outline-offset: -3px; }
+.page[data-record-view] .assetPanel .facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 16px 24px; margin-bottom: 16px; }
+@container (min-width: 960px) {
+  .page[data-record-view] .assetPanel .facts { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
+.assetPanel .factNotes { grid-column: 1 / -1; max-width: 100ch; }
+.assetPanel .record h4 { flex-wrap: wrap; gap: 4px 14px; overflow-wrap: anywhere; }
+.assetPanel .record h4 .note { font-weight: 400; }
+.assetPanel .source { margin-top: 12px; }
+.assetPanel .sectionHead { align-items: center; }
+.assetPanel .reviewList li > div { min-width: 0; overflow-wrap: anywhere; }
+.assetPanel .reviewList li > a { flex-shrink: 0; display: inline-flex; min-height: 40px; align-items: center; }
+.assetPanel .labelPrint { overflow-wrap: anywhere; }
+.labelCodes { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.page .assetPanel .labelPrint + .note { margin: 12px 0 0; }
+.labelPrint .yearPrecision, .labelPrint .scheduleFunction { color: inherit; }
+.labelPrint .scheduleLine:only-child { display: inline; }
+.page .assetTabs button:focus-visible { outline-offset: -3px; }
+@media (max-width: 560px) {
+  .page[data-record-view] > .tabs.assetTabs { padding-inline: 10px; gap: 0; justify-content: space-between; }
+  .assetTabs button { font-size: 13px; padding-inline: 3px; }
+  .assetPanel .reviewList li { gap: 12px; }
+}
 .page .recordHint { color: #627585; font-size: 12px; line-height: 1.6; margin: 18px 0 0; max-width: 850px; }
 .page .recordDisclosure { margin-top: 8px; }
 .page .recordDisclosure > summary { font-weight: 550; }
@@ -860,12 +941,35 @@ form.filters { margin-bottom:16px; }
 .page .maintenanceDetail .reviewList li p { margin: 3px 0 0; font-size: 13px; line-height: 1.5; }
 .maintenanceDetail .reviewList a { flex-shrink: 0; font-size: 13px; }
 .page .completionChecklist { margin: 20px 0 14px; background: #f8fafc; }
-.completionChecklist > summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; font-weight: 600; }
-.completionChecklist > summary::before { content: "›"; color: var(--sistu-blue); }
+.completionChecklist > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; font-weight: 600; }
 .completionChecklist > summary span { margin-left: auto; font-size: 12px; color: #617689; font-weight: 400; }
 .completionChecklist ul { padding: 0; list-style: none; margin: 0 0 8px; }
 .completionChecklist li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #e3eaf0; font-size: 13px; }
 .completionChecklist .quiet { flex-shrink: 0; }
+.page[data-record-view] .maintenanceDetail[data-plan] .detailHeading { align-items: center; }
+.maintenanceDetail[data-plan] .detailHeading > .actions { max-width: 100%; }
+.page[data-record-view] .maintenanceDetail[data-plan] .planSummary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px),1fr)); gap: 15px 20px; margin: 16px 0;
+}
+.page .maintenanceDetail[data-plan] > details:last-child { margin-bottom: 0; }
+:is(.maintenanceDetail[data-plan] > details, .assetPanel .sourceReference details, .assetPanel + .section .history details,
+    .maintenanceForm[data-editor-intent="recalibration"] :is(.recalibrationEvidence,.workSection), .assetSpecs) {
+  & > summary {
+    position: relative; padding-left: 21px; list-style: none; cursor: pointer;
+    color: #254359; font-weight: 550;
+  }
+  & > summary::-webkit-details-marker { display: none; }
+  & > summary::before {
+    content: ""; position: absolute; left: 1px; top: 16px; width: 7px; height: 7px;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg);
+  }
+  &[open] > summary::before { transform: rotate(45deg); }
+}
+.assetPanel + .section .history details > summary::before { top: 7px; }
+.assetPanel + .section .history summary strong { font-weight: 600; }
+.assetPanel + .section .history summary span { font-weight: 400; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] .externalProcess .workSection > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] .formSection + .infoButton { margin-top: 12px; }
 
 /* One form rhythm shared by person, equipment, calibration and plan editors. */
 .dialog { width: min(800px, calc(100vw - 32px)); }
@@ -883,6 +987,19 @@ form.filters { margin-bottom:16px; }
 .dialog .formSection { border: 0; border-top: 1px solid #e5ecf1; margin: 22px 0 0; padding: 20px 0 0; min-width: 0; }
 .dialog .formSection:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .dialog .memberLinkSummary + .formSection { border-top: 0; margin-top: 0; padding-top: 0; }
+.dialog .identityWarning { margin: 0 0 16px; padding: 10px 12px; font-size: 13px; line-height: 1.55; background: #fff8e9; color: #785315; border-radius: 6px; }
+.dialog :is(.identityWarning,.formContext) + .formSection { border-top: 0; margin-top: 0; padding-top: 0; }
+.dialog .assetSpecs { margin-block: 16px; border: 1px solid var(--sistu-line); border-radius: 6px; padding: 0 12px; }
+.dialog .assetSpecs > summary { padding-block: 10px; margin: 0; font-size: 13px; }
+.dialog .assetSpecs[open], .dialog .maintenanceForm[data-editor-intent="recalibration"] :is(.workSection,.recalibrationEvidence)[open] { padding-bottom: 14px; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] :is(.workSection,.recalibrationEvidence)[open] > :last-child { margin-bottom: 0; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] .processSectionMeta { margin-left: auto; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] .externalProcess .fields { min-width: 0; }
+.dialog .maintenanceForm[data-editor-intent="recalibration"] .externalProcess .fields > details:last-child { margin-bottom: 0; }
+.dialog .calibrationDates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 20px; align-items: start; }
+.dialog .calibrationDates > .formGrid { grid-template-columns: minmax(0,1fr); }
+.calibrationDates > .formGrid:last-child { grid-column: 1 / -1; }
+.dialog :is(.editorFields,.maintenanceFields) { scroll-padding-block: 16px; }
 .dialog .formSection > header { margin-bottom: 14px; }
 .dialog .formSection > header > h3 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.45; color: #203c51; }
 .dialog .formSection > header > p { margin: 4px 0 0; font-size: 12px; color: #627585; line-height: 1.5; }
@@ -910,8 +1027,6 @@ form.filters { margin-bottom:16px; }
 .processContext strong { font-size: 14px; color: #29465c; }
 .processContext > div > span { margin-left: auto; font-size: 12px; color: #52697b; }
 .dialog .processContext .planIdentity { margin: 5px 0 0; font-size: 12px; line-height: 1.4; color: #52697b; }
-.dialog .processContext .planMembers { border: 0; margin: 5px 0 0; padding: 0; background: transparent; }
-.dialog .processContext .planMembers > summary { min-height: 28px; padding: 3px 0; font-size: 12px; }
 .dialog .externalProcess { margin: 0; padding: 0; min-width: 0; }
 .dialog .maintenanceForm[data-editor-intent="recalibration"] .externalProcess { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5ecf1; }
 .dialog .externalProcess > h3 { margin: 0 0 14px; font-size: 15px; font-weight: 650; }
@@ -939,6 +1054,13 @@ form.filters { margin-bottom:16px; }
 .dialog .documentPicker .evidenceSource > summary { min-height: 28px; padding: 3px 0; margin: 0; border: 0; font-size: 12px; color: #52697b; }
 .evidenceSource > p { overflow-wrap: anywhere; margin: 6px 0 0; padding: 10px 12px; background: #f5f8fa; border-radius: 6px; font-size: 12px; line-height: 1.6; }
 .registerUtilityMenu { left: 0; right: auto; width: 220px; max-width: calc(100vw - 64px); gap: 2px; padding: 6px; }
+@container (max-width: 340px) {
+  :global(.lab-shell) .page .registerUtilities > summary,
+  :global(.lab-shell) .page .registerUtilities[open] > summary,
+  :global(.lab-shell) .page .registerUtilities + .primary { padding-inline: 8px; gap: 4px; }
+  :global(.lab-shell) .page .registerUtilities > summary svg { display: none; }
+  :global(.lab-shell) .compactRegisterFilters:has(> label) { grid-template-columns: minmax(0, 1fr); }
+}
 :global(.lab-shell) .page .registerUtilityMenu > button { border: 0; background: transparent; min-height: 40px; border-radius: 5px; padding: 8px 11px; gap: 9px; color: #34566d; font-size: 13px; }
 :global(.lab-shell) .page .registerUtilityMenu > button:hover { background: #edf5fa; }
 @media (max-width: 700px) {
@@ -954,17 +1076,20 @@ form.filters { margin-bottom:16px; }
   .page[data-record-view] .planSummary { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .personnelDetail .tabs { gap: 22px; margin-bottom: 18px; }
   .completionChecklist li { align-items: flex-start; flex-direction: column; gap: 2px; }
-  .completionChecklist > summary span { margin-left: 0; }
+  .completionChecklist > summary span { margin-left: 0; flex-basis: 100%; }
   .dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
   .dialogHeading { padding: 14px 18px; }
   .dialogHeading h2 { font-size: 18px; }
   .editorFields { padding: 18px; }
   .dialog .formGrid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .dialog .calibrationDates { grid-template-columns: minmax(0,1fr); gap: 15px; }
   .dialog .scopeChoices .checkboxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dialog .checkboxes label { padding: 8px; font-size: 12px; }
   .editorFooter { padding: 12px 18px; }
   .dialog .editorFooter .formFooter { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .dialog .editorFooter .formFooter button { min-height: 44px; }
+  .dialog .maintenanceForm[data-editor-intent="recalibration"] .maintenanceSave { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .dialog .maintenanceForm[data-editor-intent="recalibration"] .maintenanceSave button { min-height: 44px; }
   .dialog .editorFooter .formFooter button:nth-child(3):last-child { grid-column: 1 / -1; }
   .dialog .environmentFooter .formFooter { grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; }
   .dialog .environmentFooter .formFooter button { padding: 8px; font-size: 12px; }
@@ -981,8 +1106,6 @@ form.filters { margin-bottom:16px; }
   .dialog .processContext strong { font-size: 13px; line-height: 1.4; }
   .dialog .processContext > div > span { font-size: 11px; line-height: 1.4; }
   .dialog .processContext .planIdentity { font-size: 11px; margin-top: 2px; }
-  .dialog .processContext .planMembers { margin-top: 2px; }
-  .dialog .processContext .planMembers > summary { min-height: 24px; padding: 1px 0; font-size: 11px; }
   .maintenanceForm[data-editor-intent="process"] .externalProcess > h3 { display: none; }
   .dialog .editorForm[data-editor-kind="calibration"] .formContext { padding: 7px 10px; margin-bottom: 8px; }
   .dialog .editorForm[data-editor-kind="calibration"] .formSection { margin-top: 12px; padding-top: 10px; }
@@ -990,4 +1113,5 @@ form.filters { margin-bottom:16px; }
   .dialog .editorForm[data-editor-kind="calibration"] .formContext + .formSection > header { display: none; }
   .dialog .editorForm[data-editor-kind="calibration"] .formSection > header { margin-bottom: 8px; }
   .dialog .editorForm[data-editor-kind="calibration"] .formGrid { gap: 10px 20px; }
+  .dialog .calibrationDates { gap: 10px; }
 }

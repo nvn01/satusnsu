@@ -86,6 +86,17 @@ try{
   await page.locator("#asset-tab-label").click();
   await page.waitForURL(url => url.pathname.endsWith("/label"));
   await page.locator("#asset-panel-label").waitFor();
+  if (strict) {
+    const label = page.locator("[data-sistu-label]");
+    assert.match(await label.textContent(), /Tekanan · 2027 \(tahun saja\)/, "Label separates the function, year and precision");
+    await page.emulateMedia({ media: "print" });
+    await page.evaluate(() => document.body.classList.add("sistu-print-label"));
+    assert.equal(await label.isVisible(), true);
+    assert.equal(await page.getByText("Riwayat pencatatan", { exact: true }).evaluate(node => node.getClientRects().length), 0,
+      "History consumes no printed pages behind the label");
+    await page.evaluate(() => document.body.classList.remove("sistu-print-label"));
+    await page.emulateMedia({ media: "screen" });
+  }
   // Hold the route response, not the tab click. The optimistic panel is
   // visible before the destination can safely own a new form.
   let releaseIdentity;
@@ -114,10 +125,26 @@ try{
   await page.locator("dialog[open]").waitFor();
   checks.push(viewport + ": editor opens on the destination after a delayed tab change");
   await shot("equipment-edit");await close();
-  await page.getByRole("tab",{name:"Kalibrasi",exact:true}).click();await shot("equipment-calibration-history");
+  await page.getByRole("tab", { name: "Identitas", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForURL(url => url.pathname.endsWith("/calibration"));
+  await shot("equipment-calibration-history");
+  if (strict) {
+    await page.locator("#asset-tab-calibration:focus").waitFor();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "asset-panel-calibration", "Tab enters the panel after a routed keyboard change");
+    const facts = page.locator("#asset-panel-calibration article").first();
+    assert.equal(await facts.getByText("2027", { exact: true }).count(), 1, "An identical source year is not repeated as a second fact");
+  }
   await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");if(strict&&height===500){assert.equal(await page.getByRole("combobox",{name:"Tanggal kalibrasi yang diketahui",exact:true}).evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-editor-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"Calibration date choice visible at 390x500");}await bottom();await shot("calibration-form-bottom");await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration");await page.getByRole("button",{name:"Buat rencana",exact:true}).waitFor();await shot("recalibration-register");
   await page.getByText("Ekspor & impor",{exact:true}).click();await shot("recalibration-utilities");
+  if (strict && width === 390 && height === 844) {
+    await page.setViewportSize({ width: 320, height });
+    const narrowMenu = await page.locator("details[open]").filter({ hasText: "Unduh Excel" }).locator("div").first().boundingBox();
+    assert.ok(narrowMenu && narrowMenu.x >= 0 && narrowMenu.x + narrowMenu.width <= 320, "The export menu stays inside a narrow phone");
+    await page.setViewportSize({ width, height });
+  }
   if(strict){const menu=page.locator("details[open]").filter({hasText:"Unduh Excel"}).first();const b=await menu.locator("div").first().boundingBox();assert.ok(b&&b.x>=0&&b.x+b.width<=width,"Utility menu stays inside viewport");}
   await page.getByText("Ekspor & impor",{exact:true}).click();
   await page.getByRole("button",{name:"Buat rencana",exact:true}).click();await shot("new-plan-top");

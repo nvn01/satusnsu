@@ -2,9 +2,9 @@
 
 import Link from "./PortalRouting";
 import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { Download } from "lucide-react";
-import { documentVersionLabel } from "../lib/document-presentation";
+import { documentVersionLabel, evidenceVersionLabel } from "../lib/document-presentation";
 import {
   calibrationDue, conditionLabels, documentKinds, eventLabels,
   sistuDate, sourceHref, stateLabels, type AssetDetail, type DocumentDetail, type DocumentVersion,
@@ -17,6 +17,10 @@ import { sistuDownload } from "../lib/use-sistu";
 import { Empty, Schedules, State } from "./SistuRecordSummary";
 import styles from "./sistu.module.css";
 
+// The new route mounts a different tablist. Carry only a keyboard request
+// across that replacement, without focusing a tab on direct entry.
+const tabFocus = new WeakMap<Document, { assetId: string; tab: string }>();
+
 function SourceReference({ value }: { value: string }) {
   const url = value.match(/https:\/\/[^\s]+/)?.[0];
   const href = url ? sourceHref(url) : undefined;
@@ -24,7 +28,17 @@ function SourceReference({ value }: { value: string }) {
   const technical = Boolean(href) || /\b[0-9a-f]{64}\b/i.test(value);
   return technical ? <div className={styles.sourceReference}>{summary && <span>{summary}</span>}{href && <a href={href} target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>}{value !== url && <details><summary>Rincian sumber</summary><p>{value}</p></details>}</div> : <>{value || "Belum tercatat"}</>;
 }
-function Facts({ entries }: { entries: [string, string | number | null | undefined][] }) { return <dl className={styles.facts}>{entries.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value === "" || value == null ? "Belum tercatat" : value}</dd></div>)}</dl>; }
+type Fact = [string, string | number | null | undefined];
+
+function Facts({ entries, notes }: { entries: Fact[]; notes?: string }) {
+  return <dl className={styles.facts}>
+    {entries.map(([label, value]) => <div key={label}>
+      <dt>{label}</dt>
+      <dd>{value === "" || value == null ? "Belum tercatat" : value}</dd>
+    </div>)}
+    {notes && <div className={styles.factNotes}><dt>Catatan</dt><dd>{notes}</dd></div>}
+  </dl>;
+}
 function History({ events }: { events: SistuEvent[] }) {
   const labels: Record<string, string> = { name: "Nama alat", title: "Judul", assetCode: "Kode alat", manufacturer: "Pabrikan", model: "Model", serial: "Serial", range: "Rentang", unit: "Satuan", location: "Lokasi", function: "Fungsi / parameter", source: "Sumber", state: "Status rekaman", condition: "Kondisi tercatat", notes: "Catatan", fields: "Lingkup", calibratedAt: "Tanggal kalibrasi", calibratedYear: "Tahun kalibrasi", dueAt: "Tanggal jadwal", dueYear: "Tahun jadwal", dueText: "Teks jadwal sumber", certificate: "Sertifikat", provider: "Penyedia", result: "Hasil dilaporkan", documentId: "Dokumen terkait", versionLabel: "Versi sumber", sourceUrl: "Tautan sumber", checksum: "SHA256" };
   return <section className={styles.section}><h3>Riwayat pencatatan</h3>{events.length ? <ol className={styles.history}>{events.map(event => {
@@ -39,10 +53,20 @@ export function EquipmentDetail({ detail, assetLinksEnabled, initialTab, back, d
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const current = ["identity", "calibration", "documents", "label"].includes(initialTab) ? initialTab : "identity";
   const [tab, selectTab] = useOptimistic(current);
+  useEffect(() => {
+    const requested = tabFocus.get(document);
+    tabFocus.delete(document);
+    if (requested?.assetId === a.id && requested.tab === current && document.activeElement === document.body) {
+      document.getElementById("asset-tab-" + current)?.focus({ preventScroll: true });
+    }
+  }, [a.id, current]);
   // Tab routes replace this workspace. Until the new route owns the form,
   // opening an editor here would discard it when the navigation commits.
   const [changingTab, startTabTransition] = useTransition();
-  function setTab(value: string) {
+  function setTab(value: string, keyboard = false) {
+    if (value === tab) return;
+    if (keyboard) tabFocus.set(document, { assetId: a.id, tab: value });
+    else tabFocus.delete(document);
     const next = new URLSearchParams(params);
     if (value === "identity") next.delete("tab");
     else next.set("tab", value);
@@ -54,18 +78,101 @@ export function EquipmentDetail({ detail, assetLinksEnabled, initialTab, back, d
     });
   }
   const assetTabs = [["identity", "Identitas"], ["calibration", "Kalibrasi"], ["documents", "Dokumen"], ["label", "Label"]];
-  function moveTab(key: string, current: number) { const next = key === "Home" ? 0 : key === "End" ? assetTabs.length - 1 : key === "ArrowRight" ? (current + 1) % assetTabs.length : key === "ArrowLeft" ? (current + assetTabs.length - 1) % assetTabs.length : -1; if (next < 0) return false; setTab(assetTabs[next][0]); document.getElementById("asset-tab-" + assetTabs[next][0])?.focus(); return true; }
-  function printLabel() { document.body.classList.add("sistu-print-label"); window.print(); document.body.classList.remove("sistu-print-label"); }
-  return <><Link className={styles.back} href={back}>← Kembali ke daftar alat</Link><div className={styles.detailHeading}><div><h2>{a.name}</h2><p>{[a.manufacturer, a.model, a.serial && "SN " + a.serial].filter(Boolean).join(" · ")}</p><p><State value={a.state} /></p></div>{detail.canEdit && <div className={styles.actions}><button className={styles.button} disabled={changingTab} onClick={onEdit}>Edit identitas</button>{a.state !== "ARCHIVED" && <button className={styles.primary} disabled={changingTab} onClick={onCalibration}>Catat kalibrasi</button>}</div>}</div><div className={styles.tabs} role="tablist" aria-busy={changingTab} aria-label="Rincian alat">{assetTabs.map(([key, label], index) => <button key={key} role="tab" id={"asset-tab-" + key} tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} aria-controls={"asset-panel-" + key} onKeyDown={event => { if (moveTab(event.key, index)) event.preventDefault(); }} onClick={() => setTab(key)}>{label}</button>)}</div>
-    <section className={styles.section} role="tabpanel" id="asset-panel-identity" aria-labelledby="asset-tab-identity" hidden={tab !== "identity"}><Facts entries={[["Kode alat", a.assetCode], ["Kategori", a.category], ["Pabrikan / model", [a.manufacturer, a.model].filter(Boolean).join(" · ")], ["Nomor seri", a.serial], ["Lingkup", a.fields.join(" · ")], ["Lokasi", a.location], ["Rentang pengukuran", a.range], ["Satuan", a.unit], ["Kondisi tercatat", conditionLabels[a.condition] || "Belum tercatat"], ["Status rekaman", stateLabels[a.state]], ["Catatan", a.notes]]} /><div className={styles.source}><h4>Sumber identitas</h4><SourceReference value={a.source} /></div></section>
-    <section className={styles.section} role="tabpanel" id="asset-panel-calibration" aria-labelledby="asset-tab-calibration" hidden={tab !== "calibration"}><div className={styles.sectionHead}><h3>Catatan kalibrasi</h3></div>{detail.calibrations.length ? detail.calibrations.map(c => <article className={styles.record} key={c.id}><h4>{c.function ? c.function + " · " : ""}{c.certificate || "Nomor sertifikat belum tercatat"}<span className={styles.note}>Dicatat {sistuDate(c.recordedAt)}</span></h4><Facts entries={[...(assetLinksEnabled ? [["Jenis pelaksanaan", calibrationTypes[c.calibrationType || "UNKNOWN"]] as [string, string]] : []), ["Tanggal / tahun kalibrasi", sistuDate(c.calibratedAt, c.calibratedYear)], ["Jadwal berikutnya", calibrationDue(c)], ["Penyedia", c.provider], ["Hasil yang dilaporkan", c.result], ["Keterangan jadwal sumber", c.dueText], ["Catatan", c.notes]]} /><div className={styles.source}><SourceReference value={c.source} /></div></article>) : <Empty title="Belum ada catatan kalibrasi" text="Catat tanggal atau tahun yang diketahui, nomor sertifikat, dan sumbernya." />}<p className={styles.sourceNote}>Koreksi dicatat sebagai catatan baru. Rekaman sebelumnya tetap tersedia; tanggal dan hasil tidak disimpulkan dari tahun atau nama berkas.</p>
+  function moveTab(key: string, index: number) {
+    const count = assetTabs.length;
+    const next = key === "Home" ? 0 : key === "End" ? count - 1 :
+      key === "ArrowRight" ? (index + 1) % count : key === "ArrowLeft" ? (index + count - 1) % count : -1;
+    if (next < 0) return false;
+    const target = assetTabs[next][0];
+    document.getElementById("asset-tab-" + target)?.focus();
+    setTab(target, true);
+    return true;
+  }
+  function printLabel() {
+    document.body.classList.add("sistu-print-label");
+    try { window.print(); } finally { document.body.classList.remove("sistu-print-label"); }
+  }
+  const make = [a.manufacturer, a.model].filter(Boolean).join(" · ");
+  return <>
+    <Link className={styles.back} href={back}>← Kembali ke daftar alat</Link>
+    <div className={`${styles.detailHeading} ${styles.assetHeading}`}>
+      <div>
+        <div className={styles.recordTitle}><h2>{a.name}</h2><State value={a.state} /></div>
+        <p>{make || "Pabrikan dan model belum tercatat"} · {a.serial ? "SN " + a.serial : "Nomor seri belum tercatat"}</p>
+      </div>
+      {detail.canEdit && <div className={styles.actions}>
+        <button className={styles.button} disabled={changingTab} onClick={onEdit}>Edit identitas</button>
+        {a.state !== "ARCHIVED" && <button className={styles.primary} disabled={changingTab} onClick={onCalibration}>Catat kalibrasi</button>}
+      </div>}
+    </div>
+    <div className={`${styles.tabs} ${styles.assetTabs}`} role="tablist" aria-busy={changingTab} aria-label="Rincian alat">
+      {assetTabs.map(([key, label], index) => <button key={key} role="tab" id={"asset-tab-" + key}
+        tabIndex={tab === key ? 0 : -1} aria-selected={tab === key} aria-controls={"asset-panel-" + key}
+        onKeyDown={event => { if (moveTab(event.key, index)) event.preventDefault(); }}
+        onBlur={event => { if (event.relatedTarget) tabFocus.delete(document); }}
+        onClick={event => setTab(key, event.detail === 0)}>{label}</button>)}
+    </div>
+    <section className={`${styles.section} ${styles.assetPanel}`} role="tabpanel" tabIndex={0}
+      id="asset-panel-identity" aria-labelledby="asset-tab-identity" hidden={tab !== "identity"}>
+      <Facts entries={[
+        ["Kode alat", a.assetCode], ["Kategori", a.category], ["Lingkup", a.fields.join(" · ")], ["Lokasi", a.location],
+        ["Rentang pengukuran", a.range], ["Satuan", a.unit], ["Kondisi tercatat", conditionLabels[a.condition]],
+      ]} notes={a.notes} />
+      <div className={styles.source}><h4>Sumber identitas</h4><SourceReference value={a.source} /></div>
+    </section>
+    <section className={`${styles.section} ${styles.assetPanel}`} role="tabpanel" tabIndex={0}
+      id="asset-panel-calibration" aria-labelledby="asset-tab-calibration" hidden={tab !== "calibration"}>
+      <div className={styles.sectionHead}><h3>Catatan kalibrasi</h3></div>
+      {detail.calibrations.length ? detail.calibrations.map(c => {
+        const due = calibrationDue(c);
+        const fields: Fact[] = [
+          ["Tanggal / tahun kalibrasi", sistuDate(c.calibratedAt, c.calibratedYear)],
+          ["Jadwal berikutnya", due], ["Penyedia", c.provider], ["Hasil yang dilaporkan", c.result],
+        ];
+        if (assetLinksEnabled) fields.unshift(["Jenis pelaksanaan", calibrationTypes[c.calibrationType || "UNKNOWN"]]);
+        if (c.dueText?.trim() && c.dueText.trim() !== due.trim()) fields.push(["Keterangan jadwal sumber", c.dueText]);
+        return <article className={styles.record} key={c.id}>
+          <h4>{c.function ? c.function + " · " : ""}{c.certificate || "Nomor sertifikat belum tercatat"}
+            <span className={styles.note}>Dicatat {sistuDate(c.recordedAt)}</span>
+          </h4>
+          <Facts entries={fields} notes={c.notes} />
+          <div className={styles.source}><SourceReference value={c.source} /></div>
+        </article>;
+      }) : <Empty title="Belum ada catatan kalibrasi" text="Catat tanggal atau tahun yang diketahui, nomor sertifikat, dan sumbernya." />}
+      <p className={styles.sourceNote}>Untuk mengoreksi data, tambahkan catatan baru. Riwayat tetap tersimpan. Tahun saja tidak menentukan tanggal atau hasil kalibrasi.</p>
       {assetLinksEnabled && <section className={styles.source} aria-label="Rencana rekalibrasi terkait"><h3>Rencana rekalibrasi terkait</h3>
         {relatedPlans.length ? <ul className={styles.reviewList}>{relatedPlans.map(plan => <li key={plan.id}><div><strong><Link href={planHref(plan.id)}>{plan.data.name}</Link></strong><p>{schedulePeriod({ ...plan.data, month: plan.data.recalibration?.month })} · {externalCalibrationStageLabel(plan.data.externalCalibration?.stage)}</p><p>Total aktual: {scheduleCost(plan.externalTotals?.actual ?? null)} · satu biaya pada rencana</p><p>Biaya sumber: {scheduleCost(plan.data.costRupiah)} · {maintenanceCostKinds[plan.data.costKind] || plan.data.costKind}</p>{plan.data.recalibration?.members?.some(member => member.assetId === a.id) && <p>Baris sumber terkait: {plan.data.recalibration.members.filter(member => member.assetId === a.id).map(member => member.name).join("; ")}</p>}<p>Versi {plan.revision} · {plan.data.source || "Sumber belum tercatat"}</p></div></li>)}</ul> : <p>Belum ada rencana rekalibrasi yang ditautkan ke alat ini.</p>}
         <p className={styles.note}>Tautan rencana menunjukkan jadwal yang tersimpan. Bukti pelaksanaan tetap pada catatan kalibrasi di atas.</p>
       </section>}
     </section>
-    <section className={styles.section} role="tabpanel" id="asset-panel-documents" aria-labelledby="asset-tab-documents" hidden={tab !== "documents"}><div className={styles.sectionHead}><h3>Dokumen terkait</h3>{detail.canEdit && a.state !== "ARCHIVED" && <div className={styles.actions}><button className={styles.button} disabled={changingTab} onClick={onLink}>Tautkan dokumen</button><button className={styles.primary} disabled={changingTab} onClick={onDocument}>Tambah bukti</button></div>}</div>{detail.documents.length ? <ul className={styles.reviewList}>{detail.documents.map(d => <li key={d.id}><div><strong>{d.title}</strong><p>{documentKinds[d.kind]} · {d.latest?.label || "Versi belum dicantumkan"}</p></div><Link href={documentHref(d.id)}>Rincian</Link></li>)}</ul> : <Empty title="Belum ada bukti yang ditautkan" text="Gunakan dokumen dari katalog atau tambahkan bukti yang belum tersedia." />}</section>
-    <section className={styles.section} role="tabpanel" id="asset-panel-label" aria-labelledby="asset-tab-label" hidden={tab !== "label"}><div className={styles.sectionHead}><h3>Label identitas dan jadwal</h3><button className={styles.button} onClick={printLabel}>Cetak label</button></div><div className={styles.labelPrint} data-sistu-label><small>SATU SNSU · {a.labName}</small><strong>{a.name}</strong><p>{a.assetCode} · {a.serial || "Serial belum tercatat"}</p><div>Jadwal tercatat: <Schedules asset={a} /></div><p>{stateLabels[a.state]} · {conditionLabels[a.condition] || "Kondisi belum tercatat"}</p></div><p className={styles.note}>Label mengikuti rekaman ini. Pengesahan/kelayakan teknis mengikuti bukti yang berlaku.</p></section><History events={detail.history} /></>;
+    <section className={`${styles.section} ${styles.assetPanel}`} role="tabpanel" tabIndex={0}
+      id="asset-panel-documents" aria-labelledby="asset-tab-documents" hidden={tab !== "documents"}>
+      <div className={styles.sectionHead}><h3>Dokumen terkait</h3>
+        {detail.canEdit && a.state !== "ARCHIVED" && <div className={styles.actions}>
+          <button className={styles.button} disabled={changingTab} onClick={onLink}>Tautkan dokumen</button>
+          <button className={styles.primary} disabled={changingTab} onClick={onDocument}>Tambah bukti</button>
+        </div>}
+      </div>
+      {detail.documents.length ? <ul className={styles.reviewList}>{detail.documents.map(d => <li key={d.id}>
+        <div><strong>{d.title}</strong><p>{documentKinds[d.kind]} · {d.latest?.label ? evidenceVersionLabel(d.latest.label) : "Versi belum dicantumkan"}</p></div>
+        <Link href={documentHref(d.id)}>Rincian</Link>
+      </li>)}</ul> : <Empty title="Belum ada bukti yang ditautkan" text="Gunakan dokumen dari katalog atau tambahkan bukti yang belum tersedia." />}
+    </section>
+    <section className={`${styles.section} ${styles.assetPanel}`} role="tabpanel" tabIndex={0}
+      id="asset-panel-label" aria-labelledby="asset-tab-label" hidden={tab !== "label"}>
+      <div className={styles.labelHeading}><h3>Label identitas dan jadwal</h3>
+        <button className={styles.button} onClick={printLabel}>Cetak label</button>
+      </div>
+      <div className={styles.labelPrint} data-sistu-label>
+        <small>SATU SNSU · {a.labName}</small><strong>{a.name}</strong>
+        <p className={styles.labelCodes}>{a.assetCode && <span>{a.assetCode}</span>}<span>{a.serial ? "SN " + a.serial : "Nomor seri belum tercatat"}</span></p>
+        <div>Jadwal kalibrasi · <Schedules asset={a} /></div>
+        <p>{stateLabels[a.state]} · {conditionLabels[a.condition] || "Kondisi belum tercatat"}</p>
+      </div>
+      <p className={styles.note}>Label mengikuti rekaman alat. Pengesahan dan kelayakan teknis mengacu pada bukti yang berlaku.</p>
+    </section>
+    <History events={detail.history} />
+  </>;
 }
 
 export function DocumentDetailView({ detail, versionId, back, assetHref, onEdit, onVersion }: { detail: DocumentDetail; versionId: string; back: string; assetHref: (id: string) => string; onEdit: () => void; onVersion: () => void }) {

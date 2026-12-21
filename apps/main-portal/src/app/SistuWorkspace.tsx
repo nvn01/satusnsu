@@ -131,12 +131,12 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
       {module === "equipment" && params.get("view") === "maintenance" && selectedLab?.canEdit && <SistuMaintenance key={[selectedLab.id, params.get("kind"), params.get("plan"), params.get("record")].join(":")} lab={selectedLab.id} catalogAssets={catalog.data.assets} calendarEnabled={selectedLab.directorate === "SNSU_MRB"} assetLinksEnabled={selectedLab.code === "SNSU-MASSA"} />}
       {module === "equipment" && params.get("view") === "insitu" && selectedLab && <SistuWorks key={lab} lab={selectedLab} insitu />}
       {module === "equipment" && !["insitu", "maintenance"].includes(params.get("view") || "") && (selectedAsset ? <>{assetDetail.error ? <p className={styles.error} role="alert">{assetDetail.error}</p> : !assetDetail.data ? <p role="status">Memuat rincian alat…</p> : <EquipmentDetail detail={assetDetail.data} assetLinksEnabled={selectedLab?.code === "SNSU-MASSA"} initialTab={params.get("tab") || ""} back={destination("equipment", Object.fromEntries([...params].filter(([key]) => !["asset", "tab", "lab"].includes(key))))} documentHref={id => destination("documents", { document: id })} planHref={id => recalibrationPlanHref(assetDetail.data!.item.laboratoryId, id, params)} onEdit={() => setForm({ type: "asset", asset: assetDetail.data!.item })} onCalibration={() => setForm({ type: "calibration", asset: assetDetail.data!.item })} onDocument={() => setForm({ type: "document", assetId: assetDetail.data!.item.id })} onLink={() => setForm({ type: "link", asset: assetDetail.data!.item, linked: assetDetail.data!.documents.map(d => d.id) })} />}</> : <>
-        <WorkspaceRegister hideTitle title="Inventaris alat" count={total} countLabel="alat" compactActions
+        <WorkspaceRegister hideTitle inlineTools title="Inventaris alat" count={total} countLabel="alat"
           description="Kondisi tercatat dan jadwal kalibrasi per alat."
           actions={<><button className={styles.button} disabled={downloading} aria-label={downloading ? "Menyiapkan Excel" : "Unduh Excel"} title="Unduh Excel" onClick={() => download("assets")}><Download size={16} aria-hidden="true" /><span className={styles.compactActionLabel}>{downloading ? "Menyiapkan…" : "Unduh Excel"}</span><span className={styles.mobileActionLabel} aria-hidden="true">Excel</span></button>{canEdit && <button className={styles.primary} aria-label="Tambah alat" title="Tambah alat" onClick={() => setForm({ type: "asset" })}><Plus size={17} aria-hidden="true" /><span className={styles.compactActionLabel}>Tambah alat</span><span className={styles.mobileActionLabel} aria-hidden="true">Tambah</span></button>}</>}
           filters={<Filters key={params.toString()} filter={filter} fields={fields} equipment onChange={patch => navigate({ ...patch, p: "" })} />}>
         <div ref={registerRef} className={styles.registerAnchor}>
-        <SistuPager page={page} total={total} position="top" onChange={changePage} />
+        <SistuPager page={page} total={total} position="top" scope={filter.state ? undefined : "Belum diarsipkan"} onChange={changePage} />
         {assets.length ? <table className={`${styles.table} ${styles.inventoryTable}`}>
           <thead><tr><th scope="col">Alat &amp; identitas</th><th scope="col">Lokasi / lingkup</th><th scope="col">Kalibrasi berikutnya</th><th scope="col">Kondisi / rekaman</th><th scope="col">Aksi</th></tr></thead>
           <tbody>{assets.map(a => <tr key={a.id}>
@@ -200,7 +200,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
 
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {
   const [query, setQuery] = useState(filter.q);
-  return <form className={`${styles.registerFilters} ${styles.compactRegisterFilters}`} onSubmit={event => { event.preventDefault(); onChange({ q: query.trim() }); }}>
+  return <form className={`${styles.registerFilters} ${styles.compactRegisterFilters}`} data-inventory={equipment || undefined} onSubmit={event => { event.preventDefault(); onChange({ q: query.trim() }); }}>
     <SistuSearch label={equipment ? "Cari alat" : "Cari dokumen"}>
       <input type="search" value={query} maxLength={200} placeholder={equipment ? "Nama atau nomor seri" : "Berkas, kode, atau folder"} onChange={event => setQuery(event.target.value)} />
     </SistuSearch>
@@ -209,7 +209,7 @@ function Filters({ filter, fields, equipment = false, onChange }: { filter: Sist
       {fields.length > 0 && <label>Lingkup tercatat<select value={filter.field} onChange={event => onChange({ field: event.target.value })}><option value="">Semua lingkup</option>{fields.map(field => <option key={field}>{field}</option>)}</select></label>}
       {equipment ? <label>Ketelitian jadwal<select value={filter.due} onChange={event => onChange({ due: event.target.value })}><option value="">Semua jadwal</option><option value="exact">Tanggal lengkap</option><option value="year">Tahun saja</option><option value="unknown">Tanpa tanggal/tahun</option></select></label> : <label>Jenis dokumen<select value={filter.kind} onChange={event => onChange({ kind: event.target.value })}><option value="">Semua jenis</option>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>}
     </SistuFilterDetails>
-    {!filter.state && <p className={styles.filterScope} aria-label="Status rekaman">Belum diarsipkan</p>}
+    {!equipment && !filter.state && <p className={styles.filterScope} aria-label="Status rekaman">Belum diarsipkan</p>}
     <SistuActiveFilters values={[filter.q && `Pencarian: ${filter.q}`, filter.state && `Status: ${stateLabels[filter.state] || filter.state}`, filter.field && `Lingkup: ${filter.field}`, filter.due && `Jadwal: ${filter.due === "exact" ? "Tanggal lengkap" : filter.due === "year" ? "Tahun saja" : "Tanpa tanggal/tahun"}`, filter.kind && `Jenis: ${documentKinds[filter.kind] || filter.kind}`]} onReset={() => onChange(clearedRegisterFilters)} />
   </form>;
 }

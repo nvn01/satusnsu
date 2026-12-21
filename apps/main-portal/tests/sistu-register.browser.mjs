@@ -79,6 +79,21 @@ try {
     await page.getByRole("heading", { level: 1, name: "Inventaris alat", exact: true }).waitFor();
     const register = page.getByRole("region", { name: "Inventaris alat", exact: true });
     await register.getByText("Alat fixture 01", { exact: true }).waitFor();
+    const inventorySearch = register.getByRole("searchbox", { name: "Cari alat" });
+    const add = register.getByRole("button", { name: "Tambah alat" });
+    await inventorySearch.waitFor();
+    const searchBox = await inventorySearch.boundingBox();
+    assert.ok(searchBox.width >= 150, "Inventory actions leave enough space for a name or serial");
+    if (width === 1440) {
+      assert.ok(Math.abs(searchBox.y - (await add.boundingBox()).y) < 3, "Desktop inventory actions align with search");
+    }
+    const filter = register.locator("summary").filter({ hasText: /^Filter$/ });
+    const trigger = await filter.boundingBox();
+    await filter.click();
+    await register.getByRole("combobox", { name: "Ketelitian jadwal" }).waitFor();
+    const expanded = await filter.boundingBox();
+    assert.ok(Math.abs(trigger.x - expanded.x) < 3 && Math.abs(trigger.y - expanded.y) < 3, "Opening filters keeps the toggle in place");
+    await filter.click();
     if (width === 390) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.getByRole("button", { name: "Buka navigasi", exact: true }).click();
@@ -158,6 +173,14 @@ try {
     await page.getByRole("heading", { level: 1, name: "Rekalibrasi", exact: true }).waitFor();
     const maintenance = page.getByRole("region", { name: "Rencana rekalibrasi", exact: true });
     await maintenance.getByText("Rencana fixture 21", { exact: true }).waitFor();
+    const planSearch = maintenance.getByRole("searchbox", { name: "Cari rekaman" });
+    if (width === 1440) {
+      const create = maintenance.getByRole("button", { name: "Buat rencana" });
+      assert.ok(Math.abs((await planSearch.boundingBox()).y - (await create.boundingBox()).y) < 3, "Desktop plan actions align with search");
+      const gutter = await maintenance.locator("tbody tr").first().evaluate(row =>
+        row.getBoundingClientRect().right - row.querySelector("td:last-child a").getBoundingClientRect().right);
+      assert.ok(gutter >= 12, "Plan actions have space at the edge of the register");
+    }
     assert.equal(await maintenance.locator("tbody tr").count(), 16);
     assert.equal(await maintenance.getByText(/SN sumber SOURCE-SERIAL-001$/).count(), 16, "Single plans expose their literal source serial before opening details");
     assert.equal(await maintenance.getByText("21–36 dari 36", { exact: true }).count(), 2);

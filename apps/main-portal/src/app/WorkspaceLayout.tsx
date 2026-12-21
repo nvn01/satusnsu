@@ -18,7 +18,7 @@ export function WorkspaceHeading({ title, context, description, tools, compact =
   </header>;
 }
 
-export function WorkspaceRegister({ title, count, countLabel, description, actions, filters, children, compactActions = false, hideTitle = false }: {
+export function WorkspaceRegister({ title, count, countLabel, description, actions, filters, children, compactActions = false, hideTitle = false, inlineTools = false }: {
   title: string;
   count?: number;
   countLabel?: string;
@@ -28,16 +28,18 @@ export function WorkspaceRegister({ title, count, countLabel, description, actio
   children: ReactNode;
   compactActions?: boolean;
   hideTitle?: boolean;
+  inlineTools?: boolean;
 }) {
   return <section className={styles.register} aria-label={title} data-compact-actions={compactActions || undefined} data-page-heading={hideTitle || undefined}>
-    <div className={styles.registerHeading}>
+    <div className={inlineTools ? styles.registerToolbar : styles.registerHeading}>
       <div className={hideTitle ? styles.visuallyHidden : styles.identity}>
         <h2>{title}{count != null && <span className={styles.count}>{count.toLocaleString("id-ID")}{countLabel && <span className={styles.countLabel}>{countLabel}</span>}</span>}</h2>
         {description && <p className={styles.description}>{description}</p>}
       </div>
+      {inlineTools && filters}
       {actions && <div className={styles.actions}>{actions}</div>}
     </div>
-    {filters && <div className={styles.filters}>{filters}</div>}
+    {!inlineTools && filters && <div className={styles.filters}>{filters}</div>}
     <div className={styles.results}>{children}</div>
   </section>;
 }

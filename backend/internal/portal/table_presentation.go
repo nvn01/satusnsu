@@ -83,7 +83,12 @@ func (api *spartaAPI) presentTable(r *http.Request, paged bool) (*tableData, int
 		return nil, status, err
 	}
 	source := data
-	if request, filtered := presentationSourceRequest(r); filtered {
+	if data.PresentationSource != nil {
+		overview := *data
+		overview.Chart = *data.PresentationSource
+		source = &overview
+		data.PresentationSource = nil
+	} else if request, filtered := presentationSourceRequest(r); filtered {
 		source, status, err = api.readTable(request, true)
 		if err != nil {
 			return nil, status, err

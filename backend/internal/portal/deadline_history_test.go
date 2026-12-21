@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -102,6 +103,9 @@ func TestTargetDatesPreserveLiteralsAndDoNotComputeImpossibleDurations(t *testin
 	notes, err := book.GetRows("Catatan data")
 	if err != nil || len(notes) < 4 {
 		t.Fatal("snapshot/grain notes missing from real workbook")
+	}
+	if bounds, err := book.GetSheetDimension("Catatan data"); err != nil || bounds != fmt.Sprintf("A1:B%d", len(notes)) {
+		t.Fatalf("notes outside worksheet range %s: %v", bounds, err)
 	}
 	columns, exported := tableExportRows(data)
 	literals := map[string]string{"Target Lama (literal sumber)": "04-03-2022", "Target Baru (literal sumber)": "2022-03-09", "Tanggal Perubahan (literal sumber)": "2022-03-07"}

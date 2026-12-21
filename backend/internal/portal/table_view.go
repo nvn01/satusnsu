@@ -98,6 +98,7 @@ type tableData struct {
 	PageSize                int                       `json:"pageSize"`
 	Metrics                 []tableMetric             `json:"metrics"`
 	Chart                   tableChart                `json:"chart"`
+	PresentationSource      *tableChart               `json:"-"`
 	NativeChartType         string                    `json:"nativeChartType,omitempty"`
 	Presentations           []tablePresentation       `json:"presentations,omitempty"`
 	Groups                  []string                  `json:"groups"`

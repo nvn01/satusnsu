@@ -160,74 +160,78 @@ func buildTableFilterOptions(data *tableData) {
 				counts[value]++
 			}
 		}
-		// Keep contradictory advanced customer choices valid (zero results),
-		// instead of turning their intersection with the quick filter into an
-		// invalid request. Counts still describe only this customer cohort.
-		if data.Query.Get("customerType") != "" {
-			classes := map[string][]string{
-				"Jenis Order":     {"Eksternal (E)", "Internal (I)", "Belum terklasifikasi"},
-				"Jenis Pelanggan": {"Eksternal", "Internal/antar lab", "Tidak diketahui"},
+		appendTableFacet(data, label, counts)
+	}
+}
+
+func appendTableFacet(data *tableData, label string, counts map[string]int) {
+	// Keep contradictory advanced customer choices valid (zero results),
+	// instead of turning their intersection with the quick filter into an
+	// invalid request. Counts still describe only this customer cohort.
+	if data.Query.Get("customerType") != "" {
+		classes := map[string][]string{
+			"Jenis Order":     {"Eksternal (E)", "Internal (I)", "Belum terklasifikasi"},
+			"Jenis Pelanggan": {"Eksternal", "Internal/antar lab", "Tidak diketahui"},
+		}
+		for _, class := range classes[label] {
+			if _, exists := counts[class]; !exists {
+				counts[class] = 0
 			}
-			for _, class := range classes[label] {
-				if _, exists := counts[class]; !exists {
-					counts[class] = 0
+		}
+	}
+	if data.Query.Get("compareYears") == "1" {
+		if label == "Bulan kalender" {
+			for _, month := range dashboardMonthNames {
+				if _, exists := counts[month]; !exists {
+					counts[month] = 0
 				}
 			}
 		}
-		if data.Query.Get("compareYears") == "1" {
-			if label == "Bulan kalender" {
-				for _, month := range dashboardMonthNames {
-					if _, exists := counts[month]; !exists {
-						counts[month] = 0
-					}
+		if label == "Tahun perbandingan" {
+			years, _ := reportingperiod.Parse(data.Query.Get("years"))
+			for _, year := range years {
+				key := strconv.Itoa(year)
+				if _, exists := counts[key]; !exists {
+					counts[key] = 0
 				}
 			}
-			if label == "Tahun perbandingan" {
-				years, _ := reportingperiod.Parse(data.Query.Get("years"))
-				for _, year := range years {
-					key := strconv.Itoa(year)
+		}
+	}
+	// Calendar marks can include zero months or quarters. Their filters are
+	// still valid and select an empty table within the opened source.
+	if label == "Bulan" {
+		if data.Chart.MonthOfYear {
+			for _, month := range dashboardMonthNames {
+				if _, exists := counts[month]; !exists {
+					counts[month] = 0
+				}
+			}
+		}
+		for value := range counts {
+			if len(value) == 7 && value[4] == '-' {
+				for month := 1; month <= 12; month++ {
+					key := fmt.Sprintf("%s-%02d", value[:4], month)
 					if _, exists := counts[key]; !exists {
 						counts[key] = 0
 					}
 				}
 			}
 		}
-		// Calendar marks can include zero months or quarters. Their filters are
-		// still valid and select an empty table within the opened source.
-		if label == "Bulan" {
-			if data.Chart.MonthOfYear {
-				for _, month := range dashboardMonthNames {
-					if _, exists := counts[month]; !exists {
-						counts[month] = 0
-					}
-				}
-			}
-			for value := range counts {
-				if len(value) == 7 && value[4] == '-' {
-					for month := 1; month <= 12; month++ {
-						key := fmt.Sprintf("%s-%02d", value[:4], month)
-						if _, exists := counts[key]; !exists {
-							counts[key] = 0
-						}
-					}
-				}
-			}
-		}
-		if label == "Triwulan" {
-			for quarter := 1; quarter <= 4; quarter++ {
-				key := fmt.Sprintf("TW %d", quarter)
-				if _, exists := counts[key]; !exists {
-					counts[key] = 0
-				}
-			}
-		}
-		options := []tableFacetOption{}
-		for value, count := range counts {
-			options = append(options, tableFacetOption{Value: value, Count: count})
-		}
-		sort.Slice(options, func(i, j int) bool { return options[i].Value < options[j].Value })
-		data.Facets = append(data.Facets, tableFacet{Label: label, DisplayLabel: tableFacetTitle(data.Query, label), Options: options})
 	}
+	if label == "Triwulan" {
+		for quarter := 1; quarter <= 4; quarter++ {
+			key := fmt.Sprintf("TW %d", quarter)
+			if _, exists := counts[key]; !exists {
+				counts[key] = 0
+			}
+		}
+	}
+	options := []tableFacetOption{}
+	for value, count := range counts {
+		options = append(options, tableFacetOption{Value: value, Count: count})
+	}
+	sort.Slice(options, func(i, j int) bool { return options[i].Value < options[j].Value })
+	data.Facets = append(data.Facets, tableFacet{Label: label, DisplayLabel: tableFacetTitle(data.Query, label), Options: options})
 }
 
 func filterTableFacets(data *tableData, query url.Values) error {

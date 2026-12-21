@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -183,16 +184,17 @@ func (api *spartaAPI) insights(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+	serveRecordPage(w, r, api.readInsightRecords)
+}
+
+func (api *spartaAPI) readInsightRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if _, err := api.currentUser(r.Context(), r); err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
-		return
+		return nil, http.StatusUnauthorized, errors.New("Silakan masuk")
 	}
 	query := r.URL.Query()
 	dimension, value := query.Get("dimension"), query.Get("value")
 	if len(value) > 200 || len(query.Get("q")) > 120 {
-		writeJSON(w, 400, map[string]string{"error": "Filter terlalu panjang"})
-		return
+		return nil, 400, errors.New("Filter terlalu panjang")
 	}
 	page, _ := strconv.Atoi(query.Get("page"))
 	if page < 1 || page > 10000 {
@@ -222,8 +224,7 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 	case "month":
 		month, err := strconv.Atoi(value)
 		if err != nil || month < 1 || month > 12 {
-			writeJSON(w, 400, map[string]string{"error": "Bulan tidak valid"})
-			return
+			return nil, 400, errors.New("Bulan tidak valid")
 		}
 		add("EXTRACT(MONTH FROM f.tanggal_pengesahan)::int=$%d", month)
 	case "division":
@@ -247,8 +248,7 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		case ">180 hari":
 			where = append(where, "f.tanggal_pengesahan-f.tanggal_daftar > 180")
 		default:
-			writeJSON(w, 400, map[string]string{"error": "Rentang tidak valid"})
-			return
+			return nil, 400, errors.New("Rentang tidak valid")
 		}
 	case "target":
 		switch value {
@@ -257,8 +257,7 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		case "lewat":
 			where = append(where, "f.tanggal_pengesahan>NULLIF(r.data_mentah->>'Tgl target selesai','')::date")
 		default:
-			writeJSON(w, 400, map[string]string{"error": "Target tidak valid"})
-			return
+			return nil, 400, errors.New("Target tidak valid")
 		}
 	case "survey":
 		switch value {
@@ -267,12 +266,10 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		case "belum":
 			where = append(where, "COALESCE(NULLIF(r.data_mentah->>'Tanggal Pengisian Survey',''),'')=''")
 		default:
-			writeJSON(w, 400, map[string]string{"error": "Filter tidak valid"})
-			return
+			return nil, 400, errors.New("Filter tidak valid")
 		}
 	default:
-		writeJSON(w, 400, map[string]string{"error": "Grafik tidak valid"})
-		return
+		return nil, 400, errors.New("Grafik tidak valid")
 	}
 	if q := strings.TrimSpace(query.Get("q")); q != "" {
 		q = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
@@ -281,11 +278,12 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 	filter := strings.Join(where, " AND ")
 	from := ` FROM fakta_sertifikat f JOIN baris_impor r ON r.id=f.baris_impor_id WHERE ` + filter
 	var total int
-	if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int`+from, args...).Scan(&total); err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
+	if scan == nil {
+		if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int`+from, args...).Scan(&total); err != nil {
+			return nil, 503, errors.New("Data belum tersedia")
+		}
 	}
-	args = append(args, pageSize, (page-1)*pageSize)
+	args = append(args, scan.limit(pageSize), (page-1)*pageSize)
 	rows, err := api.db.Query(r.Context(), `SELECT f.nomor_sertifikat, f.nomor_pesanan, f.bidang_pengukuran,
 		COALESCE(r.data_mentah->>'Kantor Pelanggan',''), COALESCE(r.data_mentah->>'Alat Pelanggan',''),
 		COALESCE(r.data_mentah->>'Merk',''), COALESCE(r.data_mentah->>'Model',''),
@@ -295,8 +293,7 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		COALESCE(f.kode_relasi_pelanggan,'')`+from+
 		fmt.Sprintf(` ORDER BY f.tanggal_pengesahan DESC, f.nomor_sertifikat DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
 	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
+		return nil, 503, errors.New("Data belum tersedia")
 	}
 	defer rows.Close()
 	type record struct {
@@ -322,14 +319,26 @@ func (api *spartaAPI) insightRecords(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&item.Certificate, &item.Order, &item.Division, &item.Customer,
 			&item.Instrument, &item.Brand, &item.Model, &item.Registered, &item.Authorized,
 			&item.Target, &item.Status, &item.SourceRow, &item.DurationDays, &item.SurveyFilled, &item.Relation); err != nil {
-			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-			return
+			return nil, 503, errors.New("Data belum tersedia")
 		}
-		records = append(records, item)
+		if scan != nil {
+			var target any
+			if item.Target != nil {
+				target = item.Target.Format(time.RFC3339Nano)
+			}
+			scan.add(map[string]any{
+				"certificate": item.Certificate, "order": item.Order, "division": item.Division,
+				"customer": item.Customer, "instrument": item.Instrument, "brand": item.Brand,
+				"model": item.Model, "registered": item.Registered.Format(time.RFC3339Nano), "authorized": item.Authorized.Format(time.RFC3339Nano),
+				"target": target, "status": item.Status, "sourceRow": item.SourceRow,
+				"durationDays": item.DurationDays, "surveyFilled": item.SurveyFilled, "relation": item.Relation,
+			})
+		} else {
+			records = append(records, item)
+		}
 	}
 	if rows.Err() != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
+		return nil, 503, errors.New("Data belum tersedia")
 	}
-	writeJSON(w, 200, map[string]any{"total": total, "page": page, "pageSize": pageSize, "records": records})
+	return map[string]any{"total": total, "page": page, "pageSize": pageSize, "records": records}, http.StatusOK, nil
 }

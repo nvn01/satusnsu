@@ -110,6 +110,10 @@ func applyDashboardChart(data *tableData, query url.Values, contract dashboardCh
 		}
 		values[label] += value
 	}
+	applyDashboardValues(data, query, contract, values)
+}
+
+func applyDashboardValues(data *tableData, query url.Values, contract dashboardChartContract, values map[string]float64) {
 	points := []tablePoint{}
 	for label, value := range values {
 		points = append(points, tablePoint{Label: label, Value: value, Color: contract.Color})

@@ -1,3 +1,4 @@
+# Historical configuration only. Satu SNSU deploys directly to Oracle without staging.
 name: ${COMPOSE_PROJECT_NAME:-satusnsu-staging}
 
 x-api-common: &api-common

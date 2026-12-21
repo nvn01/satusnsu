@@ -199,12 +199,11 @@ func tableInsightMetrics(data *tableData, q url.Values) []tableMetric {
 		}
 		addAmount("Nilai Tagihan")
 	case "history":
-		add("Sertifikat disahkan", float64(len(data.Records)))
-		add("Sertifikat eksternal", rows("Jenis Pelanggan", "Eksternal"))
-		add("Sertifikat internal/antar lab", rows("Jenis Pelanggan", "Internal/antar lab"))
-		if n := rows("Jenis Pelanggan", "Tidak diketahui"); n > 0 {
-			add("Jenis pelanggan belum diketahui", n)
+		relations := map[string]int{}
+		for _, row := range data.Records {
+			relations[tableFacetValue(data, row, "Jenis Pelanggan")]++
 		}
+		return historyMetrics(len(data.Records), relations)
 	case "sparta":
 		add("Sertifikat disahkan", float64(len(data.Records)))
 		addOrders(true)
@@ -387,6 +386,18 @@ func mrbInsightMetrics(data *tableData, plot *mrbPlot) []tableMetric {
 	}
 	if missing > 0 && plot.ID != "iku" && len(metrics) < 6 {
 		add("Nilai belum diisi", missing, "")
+	}
+	return metrics
+}
+
+func historyMetrics(total int, relations map[string]int) []tableMetric {
+	metrics := []tableMetric{
+		{Label: "Sertifikat disahkan", Value: float64(total)},
+		{Label: "Sertifikat eksternal", Value: float64(relations["Eksternal"])},
+		{Label: "Sertifikat internal/antar lab", Value: float64(relations["Internal/antar lab"])},
+	}
+	if n := relations["Tidak diketahui"]; n > 0 {
+		metrics = append(metrics, tableMetric{Label: "Jenis pelanggan belum diketahui", Value: float64(n)})
 	}
 	return metrics
 }

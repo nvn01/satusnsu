@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"errors"
 	"database/sql"
 	"fmt"
 	"net/http"
@@ -540,16 +541,17 @@ func (api *spartaAPI) mrqDashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+	serveRecordPage(w, r, api.readMrqDashboardRecords)
+}
+
+func (api *spartaAPI) readMrqDashboardRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if _, err := api.currentUser(r.Context(), r); err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
-		return
+		return nil, http.StatusUnauthorized, errors.New("Silakan masuk")
 	}
 	const start, end = "2026-01-01", "2027-01-01"
 	catalogueScopes, mappingErr := api.mrqCatalogueScopes(r.Context())
 	if mappingErr != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup belum tersedia"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Pemetaan sublingkup belum tersedia")
 	}
 	pageSize := recordPageSize(r)
 	metric := strings.TrimSpace(r.URL.Query().Get("metric"))
@@ -579,8 +581,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			AND p.tanggal_daftar >= $1::date AND p.tanggal_daftar < $2::date
 			ORDER BY p.tanggal_daftar DESC, p.id_sumber DESC`, start, end)
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian permohonan belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian permohonan belum tersedia")
 		}
 		defer rows.Close()
 		var list []mrqRecordRow
@@ -590,8 +591,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			var targetDate sql.NullTime
 			var onsite sql.NullBool
 			if err := rows.Scan(&sourceID, &orderNo, &catalogue, &instrument, &brand, &model, &serial, &customer, &address, &status, &rawStatus, &regDate, &targetDate, &certNo, &onsite, &catalogueID); err != nil {
-				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian permohonan belum tersedia"})
-				return
+				return nil, http.StatusServiceUnavailable, errors.New("Rincian permohonan belum tersedia")
 			}
 			if metric == "insitu" && (!onsite.Valid || !onsite.Bool) {
 				continue
@@ -673,11 +673,10 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			})
 		}
 		if rows.Err() != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian permohonan belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian permohonan belum tersedia")
 		}
 		columns := []string{"No. Order", "Sublingkup", "Layanan / Alat", "Pelanggan", "Provinsi", "Tgl Daftar", "Status"}
-		writeJSON(w, http.StatusOK, mrqPaginate(list, page, pageSize, columns, 0))
+		return scan.mrqRecords(list, page, pageSize, columns, 0), http.StatusOK, nil
 
 	case "certificates":
 		rows, err := api.db.Query(r.Context(), `SELECT c.nomor_sertifikat,COALESCE(c.nomor_pesanan,p.nomor_pesanan,'–'),
@@ -690,8 +689,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			AND c.tanggal_pengesahan >= $1::date AND c.tanggal_pengesahan < $2::date
 			ORDER BY c.tanggal_pengesahan DESC, c.nomor_sertifikat DESC`, start, end)
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian sertifikat belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian sertifikat belum tersedia")
 		}
 		defer rows.Close()
 		var list []mrqRecordRow
@@ -700,8 +698,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			var regDate sql.NullTime
 			var authDate time.Time
 			if err := rows.Scan(&certNo, &orderNo, &reqID, &catalogue, &instrument, &brand, &model, &customer, &address, &relation, &regDate, &authDate, &catalogueID); err != nil {
-				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian sertifikat belum tersedia"})
-				return
+				return nil, http.StatusServiceUnavailable, errors.New("Rincian sertifikat belum tersedia")
 			}
 			scope := mrqCatalogueScope(catalogueScopes, catalogueID)
 			if scopeFilter != "" && scope != scopeFilter {
@@ -755,11 +752,10 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			})
 		}
 		if rows.Err() != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian sertifikat belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian sertifikat belum tersedia")
 		}
 		columns := []string{"No. Sertifikat", "No. Order", "Sublingkup", "Layanan / Alat", "Pelanggan", "Jenis Pelanggan", "Tgl Pengesahan"}
-		writeJSON(w, http.StatusOK, mrqPaginate(list, page, pageSize, columns, 0))
+		return scan.mrqRecords(list, page, pageSize, columns, 0), http.StatusOK, nil
 
 	case "pnbp":
 		ranking := r.URL.Query().Get("chartId") == "mrq-paid-customers" || r.URL.Query().Get("externalOnly") == "true"
@@ -768,8 +764,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			var attributionErr error
 			attributions, attributionErr = api.mrqBillingCustomerAttributions(r.Context(), start, end)
 			if attributionErr != nil {
-				writeJSON(w, 503, map[string]string{"error": "Atribusi pelanggan tagihan belum tersedia"})
-				return
+				return nil, 503, errors.New("Atribusi pelanggan tagihan belum tersedia")
 			}
 		}
 		rows, err := api.db.Query(r.Context(), `SELECT a.id_sumber,COALESCE(a.kode_tagihan,''),a.jumlah_rupiah,
@@ -783,8 +778,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			AND a.jumlah_rupiah IS NOT NULL AND a.jumlah_rupiah > 0
 			ORDER BY a.tanggal_bayar DESC, a.id_sumber ASC`, start, end)
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian tagihan belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian tagihan belum tersedia")
 		}
 		defer rows.Close()
 		seenBilling := map[string]bool{}
@@ -797,8 +791,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			var paidDate time.Time
 			var seq int
 			if err := rows.Scan(&actID, &billCode, &amount, &catalogue, &instrument, &customer, &orderNo, &reqID, &certNo, &billDate, &paidDate, &seq, &catalogueID); err != nil {
-				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian tagihan belum tersedia"})
-				return
+				return nil, http.StatusServiceUnavailable, errors.New("Rincian tagihan belum tersedia")
 			}
 			key := billCode
 			if key == "" {
@@ -870,11 +863,10 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			})
 		}
 		if rows.Err() != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian tagihan belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian tagihan belum tersedia")
 		}
 		columns := []string{"Kode Billing", "No. Order", "Sublingkup", "Layanan / Alat", "Pelanggan", "Tgl Bayar", "Nilai Tagihan"}
-		writeJSON(w, http.StatusOK, mrqPaginate(list, page, pageSize, columns, totalAmount))
+		return scan.mrqRecords(list, page, pageSize, columns, totalAmount), http.StatusOK, nil
 
 	case "executor", "supervisor":
 		kind := "pelaksana"
@@ -893,8 +885,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			AND p.bidang_sumber='massa' AND a.tanggal_kejadian >= $2::date AND a.tanggal_kejadian < $3::date
 			ORDER BY a.tanggal_kejadian DESC, a.id_sumber DESC`, kind, start, end)
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian aktivitas petugas belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian aktivitas petugas belum tersedia")
 		}
 		defer rows.Close()
 		var list []mrqRecordRow
@@ -903,8 +894,7 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			var eventDate time.Time
 			var startDate, endDate, reportDate sql.NullTime
 			if err := rows.Scan(&actID, &actor, &eventDate, &startDate, &endDate, &reportDate, &orderNo, &reqID, &catalogue, &instrument, &customer, &certNo, &catalogueID); err != nil {
-				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian aktivitas petugas belum tersedia"})
-				return
+				return nil, http.StatusServiceUnavailable, errors.New("Rincian aktivitas petugas belum tersedia")
 			}
 			actor = strings.TrimSpace(actor)
 			if actor == "" {
@@ -973,13 +963,12 @@ func (api *spartaAPI) mrqDashboardRecords(w http.ResponseWriter, r *http.Request
 			})
 		}
 		if rows.Err() != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Rincian aktivitas petugas belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Rincian aktivitas petugas belum tersedia")
 		}
 		columns := []string{"Nama Petugas", "Peran", "Tgl Kegiatan", "Triwulan", "No. Order", "Sublingkup", "Layanan / Alat", "Pelanggan"}
-		writeJSON(w, http.StatusOK, mrqPaginate(list, page, pageSize, columns, 0))
+		return scan.mrqRecords(list, page, pageSize, columns, 0), http.StatusOK, nil
 
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Jenis rincian MRQ tidak dikenali"})
+		return nil, http.StatusBadRequest, errors.New("Jenis rincian MRQ tidak dikenali")
 	}
 }

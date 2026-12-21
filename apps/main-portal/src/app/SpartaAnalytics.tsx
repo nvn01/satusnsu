@@ -4,7 +4,7 @@ import { spartaInsights } from "../lib/portal-entry";
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { RecordTable, SpartaActivities, ValidatedActivities } from "./PortalFeatures";
+import { RecordTable, SpartaActivities, ValidatedActivities } from "./RecordTools";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import styles from "./sparta-analytics.module.css";

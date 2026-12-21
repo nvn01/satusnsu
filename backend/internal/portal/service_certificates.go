@@ -44,58 +44,50 @@ type serviceCertificateRecord struct {
 
 // Internal source for table-view. The route applies portal role and directorate
 // scope before invoking it. The shared table pipeline handles charts and exports.
-func (api *spartaAPI) serviceCertificateRecords(w http.ResponseWriter, r *http.Request) {
+func (api *spartaAPI) readServiceCertificateRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if directorateScope(r.Context()) == "SNSU_TK" {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Sertifikat Massa berada di luar cakupan TK"})
-		return
+		return nil, http.StatusForbidden, errors.New("Sertifikat Massa berada di luar cakupan TK")
 	}
 	if api.reportField(r) != "massa" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pilih Lab Massa untuk sertifikat layanan"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Pilih Lab Massa untuk sertifikat layanan")
 	}
 	year, err := strconv.Atoi(r.URL.Query().Get("year"))
 	if err != nil || year != 0 && (year < 2000 || year > 2100) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Tahun tidak valid")
 	}
 	resolver, err := api.serviceSubscopeResolver(r, "massa")
 	if err != nil {
 		if errors.Is(err, subscope.ErrInvalidSelection) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		} else {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup sertifikat belum dapat dimuat"})
+			return nil, http.StatusBadRequest, err
 		}
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Pemetaan sublingkup sertifikat belum dapat dimuat")
 	}
 	rows, err := api.db.Query(r.Context(), serviceCertificateSQL, year)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Sertifikat layanan belum dapat dimuat"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Sertifikat layanan belum dapat dimuat")
 	}
 	defer rows.Close()
-	records := []serviceCertificateRecord{}
 	for rows.Next() {
 		record := serviceCertificateRecord{certificateRecord: certificateRecord{Field: "massa", Directorate: "SNSU_MRB"}}
 		var occurrences int
 		if err := rows.Scan(&record.RequestID, &record.Certificate, &record.Order, &record.Relation, &record.Owner,
 			&record.Authorized, &record.Registered, &record.Status, &occurrences); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Sertifikat layanan belum dapat dimuat"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Sertifikat layanan belum dapat dimuat")
 		}
 		if !resolver.Match("REQUEST", record.RequestID) {
 			continue
 		}
 		if occurrences > 1 {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Nomor sertifikat berulang perlu diperiksa"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Nomor sertifikat berulang perlu diperiksa")
 		}
-		records = append(records, record)
+		fields := record.fields()
+		fields["requestId"], fields["registered"], fields["status"] = record.RequestID, record.Registered, record.Status
+		scan.add(fields)
 	}
 	if rows.Err() != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Sertifikat layanan belum dapat dimuat"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Sertifikat layanan belum dapat dimuat")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(records), "records": records})
+	return nil, http.StatusOK, nil
 }
 
 // Observed dates describe the selected records. The combined register has no

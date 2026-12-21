@@ -55,63 +55,52 @@ type serviceRevisionRecord struct {
 
 // The table adapter supplies authorization, charts, filtering and exports for
 // this source. Original activity readers retain their existing source scope.
-func (api *spartaAPI) serviceRevisionRecords(w http.ResponseWriter, r *http.Request) {
+func (api *spartaAPI) readServiceRevisionRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if directorateScope(r.Context()) == "SNSU_TK" {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Revisi Massa berada di luar cakupan TK"})
-		return
+		return nil, http.StatusForbidden, errors.New("Revisi Massa berada di luar cakupan TK")
 	}
 	if api.reportField(r) != "massa" || r.URL.Query().Get("kind") != "revisi" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pilih revisi sertifikat Lab Massa"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Pilih revisi sertifikat Lab Massa")
 	}
 	year, err := strconv.Atoi(r.URL.Query().Get("year"))
 	if err != nil || year != 0 && (year < 2000 || year > 2100) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Tahun tidak valid")
 	}
 	quarter := 0
 	if raw := r.URL.Query().Get("quarter"); raw != "" {
 		quarter, err = strconv.Atoi(raw)
 		if err != nil || quarter < 0 || quarter > 4 {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Triwulan tidak valid"})
-			return
+			return nil, http.StatusBadRequest, errors.New("Triwulan tidak valid")
 		}
 	}
 	through := r.URL.Query().Get("through")
 	if through != "" {
 		if _, err := time.Parse("2006-01-02", through); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tanggal akhir tidak valid"})
-			return
+			return nil, http.StatusBadRequest, errors.New("Tanggal akhir tidak valid")
 		}
 	}
 	authorizationYear, valid := activityAuthorizationFilter(r)
 	if !valid {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun pengesahan asal tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Tahun pengesahan asal tidak valid")
 	}
 	resolver, err := api.serviceSubscopeResolver(r, "massa")
 	if err != nil {
 		if errors.Is(err, subscope.ErrInvalidSelection) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-		} else {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup revisi belum dapat dimuat"})
+			return nil, http.StatusBadRequest, err
 		}
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Pemetaan sublingkup revisi belum dapat dimuat")
 	}
 	rows, err := api.db.Query(r.Context(), serviceRevisionSQL, year)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Riwayat revisi belum dapat dimuat"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Riwayat revisi belum dapat dimuat")
 	}
 	defer rows.Close()
-	records := []serviceRevisionRecord{}
 	for rows.Next() {
 		record := serviceRevisionRecord{Field: "massa", AuthorizationYear: "unknown"}
 		if err := rows.Scan(&record.ID, &record.RequestID, &record.Certificate, &record.Order,
 			&record.EventDate, &record.Authorized, &record.Actor, &record.Reason, &record.SourceSheet, &record.SourceRow,
 			&record.RevisionAuthorized, &record.SourceRevisionNumber, &record.Approval); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Riwayat revisi belum dapat dimuat"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Riwayat revisi belum dapat dimuat")
 		}
 		if record.Authorized != "" {
 			record.AuthorizationYear = record.Authorized[:4]
@@ -122,13 +111,18 @@ func (api *spartaAPI) serviceRevisionRecords(w http.ResponseWriter, r *http.Requ
 			authorizationYear != "" && authorizationYear != "all" && record.AuthorizationYear != authorizationYear {
 			continue
 		}
-		records = append(records, record)
+		scan.add(map[string]any{
+			"id": record.ID, "requestId": record.RequestID, "certificate": record.Certificate,
+			"order": record.Order, "field": record.Field, "eventDate": record.EventDate,
+			"authorized": record.Authorized, "authorizationYear": record.AuthorizationYear, "actor": record.Actor,
+			"reason": record.Reason, "sourceSheet": record.SourceSheet, "sourceRow": record.SourceRow,
+			"revisionAuthorized": record.RevisionAuthorized, "sourceRevisionNumber": record.SourceRevisionNumber, "approval": record.Approval,
+		})
 	}
 	if rows.Err() != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Riwayat revisi belum dapat dimuat"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Riwayat revisi belum dapat dimuat")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(records), "records": records})
+	return nil, http.StatusOK, nil
 }
 
 func configureServiceRevisionChart(data *tableData) {

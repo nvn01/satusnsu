@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"errors"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -99,16 +100,17 @@ func (api *spartaAPI) activities(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+	serveRecordPage(w, r, api.readActivityRecords)
+}
+
+func (api *spartaAPI) readActivityRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if _, err := api.currentUser(r.Context(), r); err != nil {
-		writeJSON(w, 401, map[string]string{"error": "Silakan masuk"})
-		return
+		return nil, 401, errors.New("Silakan masuk")
 	}
 	kind := r.URL.Query().Get("kind")
 	definition, ok := activityDefinitions[kind]
 	if !ok {
-		writeJSON(w, 400, map[string]string{"error": "Jenis data tidak valid"})
-		return
+		return nil, 400, errors.New("Jenis data tidak valid")
 	}
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	if page < 1 || page > 10000 {
@@ -116,13 +118,11 @@ func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
 	}
 	month, _ := strconv.Atoi(r.URL.Query().Get("month"))
 	if month < 0 || month > 12 {
-		writeJSON(w, 400, map[string]string{"error": "Bulan tidak valid"})
-		return
+		return nil, 400, errors.New("Bulan tidak valid")
 	}
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len(search) > 120 {
-		writeJSON(w, 400, map[string]string{"error": "Pencarian terlalu panjang"})
-		return
+		return nil, 400, errors.New("Pencarian terlalu panjang")
 	}
 	pageSize := recordPageSize(r)
 	where := `batch_impor_id=(SELECT id FROM batch_impor WHERE sistem_sumber='SPARTA' AND status='APPLIED'
@@ -142,16 +142,16 @@ func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
 		where += fmt.Sprintf(` AND data_mentah::text ILIKE $%d`, len(args))
 	}
 	var total int
-	if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int FROM baris_impor WHERE `+where, args...).Scan(&total); err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
+	if scan == nil {
+		if err := api.db.QueryRow(r.Context(), `SELECT count(*)::int FROM baris_impor WHERE `+where, args...).Scan(&total); err != nil {
+			return nil, 503, errors.New("Data belum tersedia")
+		}
 	}
-	args = append(args, pageSize, (page-1)*pageSize)
+	args = append(args, scan.limit(pageSize), (page-1)*pageSize)
 	rows, err := api.db.Query(r.Context(), `SELECT nomor_baris_sumber,data_mentah FROM baris_impor WHERE `+where+
 		fmt.Sprintf(` ORDER BY nomor_baris_sumber DESC LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
 	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
+		return nil, 503, errors.New("Data belum tersedia")
 	}
 	defer rows.Close()
 	type item struct {
@@ -163,23 +163,24 @@ func (api *spartaAPI) activityRecords(w http.ResponseWriter, r *http.Request) {
 		var sourceRow int
 		var raw []byte
 		if err := rows.Scan(&sourceRow, &raw); err != nil {
-			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-			return
+			return nil, 503, errors.New("Data belum tersedia")
 		}
 		var all map[string]any
 		if err := json.Unmarshal(raw, &all); err != nil {
-			writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-			return
+			return nil, 503, errors.New("Data belum tersedia")
 		}
 		fields := map[string]any{}
 		for _, column := range definition.Columns {
 			fields[column] = all[column]
 		}
-		items = append(items, item{SourceRow: sourceRow, Fields: fields})
+		if scan != nil {
+			scan.add(map[string]any{"sourceRow": sourceRow, "fields": fields})
+		} else {
+			items = append(items, item{SourceRow: sourceRow, Fields: fields})
+		}
 	}
 	if rows.Err() != nil {
-		writeJSON(w, 503, map[string]string{"error": "Data belum tersedia"})
-		return
+		return nil, 503, errors.New("Data belum tersedia")
 	}
-	writeJSON(w, 200, map[string]any{"kind": kind, "title": definition.Title, "columns": definition.Columns, "total": total, "page": page, "pageSize": pageSize, "records": items})
+	return map[string]any{"kind": kind, "title": definition.Title, "columns": definition.Columns, "total": total, "page": page, "pageSize": pageSize, "records": items}, http.StatusOK, nil
 }

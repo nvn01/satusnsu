@@ -1,8 +1,7 @@
-# Local build and Oracle production release
+# Historical laptop release procedure
 
-**Historical fallback:** later on18 October2026 the user moved checks/builds to Oracle to avoid laptop load. Use [Oracle releases](oracle-release.md) for current deployments. Do not choose this laptop workflow by default.
-
-The user changed the release path on 18 October 2026 to avoid reliance on GitHub Actions minutes:
+Use the [GitHub Actions and Oracle runbook](github-oracle-release.md) for all current releases.
+The steps below document the superseded October 2026 process and require a new explicit override.
 
 ```text
 reviewed Git commit -> local checks -> local Docker build -> Docker Hub candidate

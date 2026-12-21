@@ -71,22 +71,22 @@ type certificateRecord struct {
 }
 
 func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+	serveRecordPage(w, r, api.readCertificateRecords)
+}
+
+func (api *spartaAPI) readCertificateRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if _, err := api.currentUser(r.Context(), r); err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
-		return
+		return nil, http.StatusUnauthorized, errors.New("Silakan masuk")
 	}
 	year, yearErr := strconv.Atoi(r.URL.Query().Get("year"))
 	page, pageErr := strconv.Atoi(r.URL.Query().Get("page"))
 	if yearErr != nil || (year != 0 && (year < 2000 || year > 2100)) || pageErr != nil || page < 1 || page > 100000 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun atau halaman tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Tahun atau halaman tidak valid")
 	}
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
 	pageSize := recordPageSize(r)
 	if len(search) > 100 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pencarian terlalu panjang"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Pencarian terlalu panjang")
 	}
 	resolver, resolveErr := api.serviceSubscopeResolver(r, api.reportField(r))
 	if resolveErr != nil {
@@ -96,25 +96,25 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 			status = http.StatusBadRequest
 			message = resolveErr.Error()
 		}
-		writeJSON(w, status, map[string]string{"error": message})
-		return
+		return nil, status, errors.New(message)
 	}
 	var selectedCertificates []string
 	if resolver != nil {
 		selectedCertificates = resolver.ServiceCertificates()
 	}
 	var total int
-	err := api.db.QueryRow(r.Context(), `
-		SELECT count(*)::int FROM fakta_sertifikat f
-		WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
-		  AND ($2='' OR bidang_pengukuran=$2)
-		  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
-		       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
-		  AND ($5::text[] IS NULL OR f.nomor_sertifikat=ANY($5::text[]))
-		  AND `+certificateScopeSQL("f", 4), year, api.reportField(r), search, directorateScope(r.Context()), selectedCertificates).Scan(&total)
-	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
-		return
+	if scan == nil {
+		err := api.db.QueryRow(r.Context(), `
+			SELECT count(*)::int FROM fakta_sertifikat f
+			WHERE ($1=0 OR (tanggal_pengesahan >= make_date(NULLIF($1,0),1,1) AND tanggal_pengesahan < make_date(NULLIF($1,0)+1,1,1)))
+			  AND ($2='' OR bidang_pengukuran=$2)
+			  AND ($3='' OR nomor_sertifikat ILIKE '%'||$3||'%' OR nomor_pesanan ILIKE '%'||$3||'%'
+			       OR COALESCE(nama_pemilik,'') ILIKE '%'||$3||'%')
+			  AND ($5::text[] IS NULL OR f.nomor_sertifikat=ANY($5::text[]))
+			  AND `+certificateScopeSQL("f", 4), year, api.reportField(r), search, directorateScope(r.Context()), selectedCertificates).Scan(&total)
+		if err != nil {
+			return nil, http.StatusServiceUnavailable, errors.New("Daftar belum tersedia")
+		}
 	}
 	rows, err := api.db.Query(r.Context(), `
 		SELECT nomor_sertifikat, nomor_pesanan, bidang_pengukuran,
@@ -128,10 +128,9 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		  AND ($5::text[] IS NULL OR f.nomor_sertifikat=ANY($5::text[]))
 		  AND `+certificateScopeSQL("f", 4)+`
 		ORDER BY tanggal_pengesahan DESC, nomor_sertifikat DESC LIMIT $6 OFFSET $7`,
-		year, api.reportField(r), search, directorateScope(r.Context()), selectedCertificates, pageSize, (page-1)*pageSize)
+		year, api.reportField(r), search, directorateScope(r.Context()), selectedCertificates, scan.limit(pageSize), (page-1)*pageSize)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Daftar belum tersedia")
 	}
 	defer rows.Close()
 	records := []certificateRecord{}
@@ -139,14 +138,16 @@ func (api *spartaAPI) certificateRecords(w http.ResponseWriter, r *http.Request)
 		var record certificateRecord
 		if err := rows.Scan(&record.Certificate, &record.Order, &record.Field,
 			&record.Directorate, &record.Relation, &record.Owner, &record.Authorized); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Daftar belum tersedia")
 		}
-		records = append(records, record)
+		if scan != nil {
+			scan.add(record.fields())
+		} else {
+			records = append(records, record)
+		}
 	}
 	if rows.Err() != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Daftar belum tersedia"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Daftar belum tersedia")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": total, "page": page, "pageSize": pageSize, "records": records})
+	return map[string]any{"total": total, "page": page, "pageSize": pageSize, "records": records}, http.StatusOK, nil
 }

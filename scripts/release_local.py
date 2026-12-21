@@ -1,4 +1,4 @@
-"""Verify/build locally, publish immutable images and deploy to Oracle without Actions."""
+"""Historical build path only. Current releases follow docs/github-oracle-release.md."""
 from __future__ import annotations
 
 import argparse

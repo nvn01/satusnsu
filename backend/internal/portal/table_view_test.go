@@ -3,7 +3,6 @@ package portal
 import (
 	"archive/zip"
 	"bytes"
-	"context"
 	"encoding/csv"
 	"encoding/xml"
 	"io"
@@ -15,6 +14,21 @@ import (
 
 	"github.com/xuri/excelize/v2"
 )
+
+// Test fixtures use the same normalizer as database rows.
+type tableSourceResponse struct {
+	Total   int
+	Columns []string
+	Records []map[string]any
+}
+
+func normalizeTable(view string, query url.Values, source tableSourceResponse) *tableData {
+	data, normalize := tableNormalizer(view, query, source.Columns)
+	for _, record := range source.Records {
+		data.Records = append(data.Records, normalize(record))
+	}
+	return data
+}
 
 func TestTableSourceIdentitiesAndEmptyFilters(t *testing.T) {
 	source := tableSourceResponse{Records: []map[string]any{
@@ -50,11 +64,6 @@ func TestTablePageSizesDoNotExposeCompleteMode(t *testing.T) {
 		if got := recordPageSize(request); got != expected {
 			t.Fatalf("pageSize %q: got %d, want %d", input, got, expected)
 		}
-	}
-	request := httptest.NewRequest("GET", "/", nil)
-	request = request.WithContext(context.WithValue(request.Context(), completeTableKey{}, true))
-	if recordPageSize(request) != completeTableLimit {
-		t.Fatal("internal source selection must load all rows")
 	}
 }
 

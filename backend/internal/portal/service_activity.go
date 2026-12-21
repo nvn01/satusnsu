@@ -175,22 +175,20 @@ func canonicalActivityKind(kind string) string {
 	}
 }
 
-func activityFilters(w http.ResponseWriter, r *http.Request, sourceAsOf time.Time) (time.Time, string, bool) {
+func activityFilters(r *http.Request, sourceAsOf time.Time) (time.Time, string, error) {
 	cutoff := sourceAsOf.In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02")
 	if requested := r.URL.Query().Get("through"); requested != "" {
 		cutoff = requested
 	}
 	through, err := time.Parse("2006-01-02", cutoff)
 	if err != nil || through.Year() != 2026 || cutoff > sourceAsOf.In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02") {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tanggal cutoff tidak valid"})
-		return time.Time{}, "", false
+		return time.Time{}, "", errors.New("Tanggal cutoff tidak valid")
 	}
 	field := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("field")))
 	if len(field) > 64 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Bidang tidak valid"})
-		return time.Time{}, "", false
+		return time.Time{}, "", errors.New("Bidang tidak valid")
 	}
-	return through, field, true
+	return through, field, nil
 }
 
 func activityInPeriod(event linkedActivity, through time.Time, field string) bool {
@@ -247,8 +245,9 @@ func (api *spartaAPI) validatedActivities(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Analisis belum tersedia"})
 		return
 	}
-	through, field, ok := activityFilters(w, r, snapshot.SourceAsOf)
-	if !ok {
+	through, field, err := activityFilters(r, snapshot.SourceAsOf)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	type person struct {
@@ -357,56 +356,50 @@ func (api *spartaAPI) validatedActivities(w http.ResponseWriter, r *http.Request
 }
 
 func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+	serveRecordPage(w, r, api.readValidatedActivityRecords)
+}
+
+func (api *spartaAPI) readValidatedActivityRecords(r *http.Request, scan *tableScan) (any, int, error) {
 	if _, err := api.currentUser(r.Context(), r); err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Silakan masuk"})
-		return
+		return nil, http.StatusUnauthorized, errors.New("Silakan masuk")
 	}
 	kind := r.URL.Query().Get("kind")
 	if _, valid := activityKinds[kind]; !valid {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Jenis catatan tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Jenis catatan tidak valid")
 	}
 	quarter, err := strconv.Atoi(r.URL.Query().Get("quarter"))
 	if err != nil || quarter < 0 || quarter > 4 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Triwulan tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Triwulan tidak valid")
 	}
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
 	if err != nil || page < 1 || page > 10000 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Halaman tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Halaman tidak valid")
 	}
 	snapshot, err := api.loadActivitySnapshot(r)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Analisis belum tersedia"})
-		return
+		return nil, http.StatusServiceUnavailable, errors.New("Analisis belum tersedia")
 	}
-	through, field, ok := activityFilters(w, r, snapshot.SourceAsOf)
-	if !ok {
-		return
+	through, field, err := activityFilters(r, snapshot.SourceAsOf)
+	if err != nil {
+		return nil, http.StatusBadRequest, err
 	}
 	authorizationYear, validAuthorizationYear := activityAuthorizationFilter(r)
 	if !validAuthorizationYear {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tahun pengesahan asal tidak valid"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Tahun pengesahan asal tidak valid")
 	}
 	var resolver *subscope.Resolver
 	if kind == "revisi" {
 		resolver, err = api.serviceSubscopeResolver(r, field)
 		if errors.Is(err, subscope.ErrInvalidSelection) {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-			return
+			return nil, http.StatusBadRequest, err
 		}
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Pemetaan sublingkup belum dapat dimuat"})
-			return
+			return nil, http.StatusServiceUnavailable, errors.New("Pemetaan sublingkup belum dapat dimuat")
 		}
 	}
 	search := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	if len(search) > 100 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pencarian terlalu panjang"})
-		return
+		return nil, http.StatusBadRequest, errors.New("Pencarian terlalu panjang")
 	}
 	type record struct {
 		Certificate       string `json:"certificate"`
@@ -435,8 +428,8 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 		}, " ")), search) {
 			continue
 		}
-		if total >= (page-1)*pageSize && len(result) < pageSize {
-			result = append(result, record{
+		if scan != nil || total >= (page-1)*pageSize && len(result) < pageSize {
+			item := record{
 				Certificate: event.Certificate.Number, Order: event.Certificate.Order,
 				Field: event.Certificate.Field, EventDate: event.EventDate.Format("2006-01-02"),
 				Authorized:        activityAuthorizationDate(event),
@@ -444,14 +437,24 @@ func (api *spartaAPI) validatedActivityRecords(w http.ResponseWriter, r *http.Re
 				Actor:             event.Actor,
 				Reason:            event.Reason,
 				SourceSheet:       event.Sheet, SourceRow: event.SourceRow,
-			})
+			}
+			if scan != nil {
+				scan.add(map[string]any{
+					"certificate": item.Certificate, "order": item.Order, "field": item.Field,
+					"eventDate": item.EventDate, "authorized": item.Authorized, "authorizationYear": item.AuthorizationYear,
+					"actor": item.Actor, "reason": item.Reason, "sourceSheet": item.SourceSheet,
+					"sourceRow": item.SourceRow,
+				})
+			} else {
+				result = append(result, item)
+			}
 		}
 		total++
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	return map[string]any{
 		"kind": kind, "quarter": quarter, "field": field, "authorizationYear": authorizationYear,
 		"through": through.Format("2006-01-02"), "total": total,
 		"page": page, "pageSize": pageSize, "records": result,
 		"source": map[string]any{"sha256": snapshot.Checksum, "asOf": snapshot.SourceAsOf},
-	})
+	}, http.StatusOK, nil
 }

@@ -1,8 +1,6 @@
 package portal
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -15,16 +13,7 @@ import (
 	"time"
 )
 
-// Only the in-process table adapter can request the complete source selection.
-// Public pageSize values never activate this mode.
-type completeTableKey struct{}
-
-const completeTableLimit = 100000
-
 func recordPageSize(r *http.Request) int {
-	if complete, _ := r.Context().Value(completeTableKey{}).(bool); complete {
-		return completeTableLimit
-	}
 	size, _ := strconv.Atoi(r.URL.Query().Get("pageSize"))
 	switch size {
 	case 5, 10, 25, 50, 100:
@@ -135,21 +124,6 @@ type tableData struct {
 	QuarterCoverage         []quarterCoverage         `json:"quarterCoverage,omitempty"`
 }
 
-type tableSourceResponse struct {
-	Total   int              `json:"total"`
-	Columns []string         `json:"columns"`
-	Records []map[string]any `json:"records"`
-}
-
-type tableResponseBuffer struct {
-	bytes.Buffer
-	header http.Header
-	status int
-}
-
-func (w *tableResponseBuffer) Header() http.Header  { return w.header }
-func (w *tableResponseBuffer) WriteHeader(code int) { w.status = code }
-
 func textValue(value any) string {
 	if value == nil {
 		return ""
@@ -204,6 +178,12 @@ func tableColumnType(label string) string {
 // source cutoffs, validated joins and chart filters. Table filters/paging happen
 // once after normalization so table totals and both exports use the same rows.
 func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
+	return api.readTable(r, false)
+}
+
+// paged is set only by the interactive endpoint. Exports, composed reports
+// and comparisons always receive every authorized row.
+func (api *spartaAPI) readTable(r *http.Request, paged bool) (*tableData, int, error) {
 	query := r.URL.Query()
 	if err := validateCustomerTypeFilter(query); err != nil {
 		return nil, http.StatusBadRequest, err
@@ -215,7 +195,7 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		copyURL := *r.URL
 		copyURL.RawQuery = query.Encode()
 		copyRequest.URL = &copyURL
-		return api.loadTable(copyRequest)
+		return api.readTable(copyRequest, paged)
 	}
 	if err := validateTableYears(query); err != nil {
 		return nil, 400, err
@@ -267,54 +247,14 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 		}
 		return api.loadExplorationTable(r)
 	}
-	var handler http.HandlerFunc
-	switch view {
-	case "history":
-		handler = api.certificateRecords
-		if isServiceCertificateSource(query) {
-			handler = api.serviceCertificateRecords
-		}
-	case "sparta":
-		handler = api.insightRecords
-	case "activities":
-		handler = api.activityRecords
-	case "validated":
-		handler = api.validatedActivityRecords
-		if isServiceRevisionSource(query) {
-			handler = api.serviceRevisionRecords
-		}
-	case "mrq":
-		handler = api.mrqDashboardRecords
-	default:
-		return nil, 400, errors.New("Tabel tidak valid")
+	scan, status, err := api.scanTableSource(r, query, paged, contract)
+	if err != nil {
+		return nil, status, err
 	}
-	sourceRequest := r.Clone(context.WithValue(r.Context(), completeTableKey{}, true))
-	copyURL := *r.URL
-	sourceRequest.URL = &copyURL
-	sourceQuery := sourceRequest.URL.Query()
-	sourceQuery.Set("page", "1")
-	sourceQuery.Set("q", "")
-	sourceRequest.URL.RawQuery = sourceQuery.Encode()
-	response := &tableResponseBuffer{header: make(http.Header), status: http.StatusOK}
-	handler(response, sourceRequest)
-	if response.status != http.StatusOK {
-		var body struct {
-			Error string `json:"error"`
-		}
-		_ = json.Unmarshal(response.Bytes(), &body)
-		if body.Error == "" {
-			body.Error = "Data tabel belum tersedia"
-		}
-		return nil, response.status, errors.New(body.Error)
+	if scan.page != nil {
+		return scan.page.finish()
 	}
-	var source tableSourceResponse
-	if err := json.Unmarshal(response.Bytes(), &source); err != nil {
-		return nil, 503, errors.New("Data tabel belum tersedia")
-	}
-	if source.Total != len(source.Records) {
-		return nil, 503, errors.New("Data terlalu besar untuk ekspor lengkap; persempit filter grafik")
-	}
-	data := normalizeTable(view, query, source)
+	data := scan.data
 	if err := filterTableSourceYear(data, query); err != nil {
 		return nil, http.StatusBadRequest, err
 	}
@@ -407,8 +347,8 @@ func (api *spartaAPI) loadTable(r *http.Request) (*tableData, int, error) {
 	return data, http.StatusOK, nil
 }
 
-func normalizeTable(view string, query url.Values, source tableSourceResponse) *tableData {
-	data := &tableData{Records: make([]tableRow, 0, len(source.Records)), AmountCol: -1, DateCol: -1}
+func tableNormalizer(view string, query url.Values, columns []string) (*tableData, func(map[string]any) tableRow) {
+	data := &tableData{Records: []tableRow{}, AmountCol: -1, DateCol: -1}
 	serviceCertificates := view == "history" && isServiceCertificateSource(query)
 	serviceRevisions := view == "validated" && isServiceRevisionSource(query)
 	var labels []string
@@ -442,7 +382,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 		dateKey, primaryGroup = "authorized", "Bidang"
 	case "activities":
 		definition := activityDefinitions[query.Get("kind")]
-		data.Title, data.DateLabel, labels, dateKey = definition.Title, definition.DateKey, source.Columns, definition.DateKey
+		data.Title, data.DateLabel, labels, dateKey = definition.Title, definition.DateKey, columns, definition.DateKey
 	case "validated":
 		data.Title, data.DateLabel = "Aktivitas layanan tervalidasi", "Tanggal kejadian"
 		labels = []string{"No. Sertifikat", "No. Order", "Bidang", "Tanggal Kejadian", "Tanggal Pengesahan", "Nama Petugas", "Alasan"}
@@ -461,7 +401,7 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			keys = append(keys, "id", "requestId", "sourceSheet", "sourceRow", "revisionAuthorized", "sourceRevisionNumber", "approval")
 		}
 	case "mrq":
-		labels = source.Columns
+		labels = columns
 		primaryGroup = "Sublingkup"
 		switch query.Get("metric") {
 		case "requests", "insitu":
@@ -493,9 +433,24 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 	nativeID := view == "mrq" || serviceCertificates || serviceRevisions
 	var occurrences map[[32]byte]int
 	if !nativeID {
-		occurrences = make(map[[32]byte]int, len(source.Records))
+		occurrences = make(map[[32]byte]int)
 	}
-	for _, record := range source.Records {
+	data.Groups = []string{primaryGroup}
+	for _, group := range []string{"Bulan", "Triwulan", "Tahun", "Direktorat", "Bidang", "Sublingkup", "Jenis Pelanggan", "Kantor Pelanggan", "Pelanggan", "Nama Pemilik", "Alat Pelanggan", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia", "Status", "Status SPARTA", "Provinsi", "Rentang durasi", "Target selesai"} {
+		if group == primaryGroup {
+			continue
+		}
+		available := group == "Bulan" || group == "Triwulan" || (view == "history" || serviceRevisions) && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
+		for _, column := range data.Columns {
+			if column.Label == group {
+				available = true
+			}
+		}
+		if available {
+			data.Groups = append(data.Groups, group)
+		}
+	}
+	return data, func(record map[string]any) tableRow {
 		row := tableRow{Details: []mrqField{}, Groups: make(map[string]string, len(labels)+3)}
 		if !nativeID {
 			encoded, _ := json.Marshal(record)
@@ -511,6 +466,9 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 			row.ID, row.SourceTable, row.SourceID = textValue(record["id"]), textValue(record["sourceTable"]), textValue(record["sourceId"])
 			cells, _ := record["cells"].([]any)
 			row.Cells = append(row.Cells, cells...)
+			if fields, ok := record["details"].([]mrqField); ok {
+				row.Details = append(row.Details, fields...)
+			}
 			details, _ := record["details"].([]any)
 			for _, raw := range details {
 				field, ok := raw.(map[string]any)
@@ -642,24 +600,8 @@ func normalizeTable(view string, query url.Values, source tableSourceResponse) *
 				row.Groups["Tahun"] = row.Date[:4]
 			}
 		}
-		data.Records = append(data.Records, row)
+		return row
 	}
-	data.Groups = []string{primaryGroup}
-	for _, group := range []string{"Bulan", "Triwulan", "Tahun", "Direktorat", "Bidang", "Sublingkup", "Jenis Pelanggan", "Kantor Pelanggan", "Pelanggan", "Nama Pemilik", "Alat Pelanggan", "Nama Petugas", "Nama Pelaksana", "Nama Penyelia", "Status", "Status SPARTA", "Provinsi", "Rentang durasi", "Target selesai"} {
-		if group == primaryGroup {
-			continue
-		}
-		available := group == "Bulan" || group == "Triwulan" || (view == "history" || serviceRevisions) && group == "Tahun" || view == "sparta" && (group == "Rentang durasi" || group == "Target selesai" || group == "Status SPARTA")
-		for _, column := range data.Columns {
-			if column.Label == group {
-				available = true
-			}
-		}
-		if available {
-			data.Groups = append(data.Groups, group)
-		}
-	}
-	return data
 }
 
 func filterTable(data *tableData, search, from, to string) {
@@ -676,21 +618,8 @@ func filterTable(data *tableData, search, from, to string) {
 	}
 	filtered := make([]tableRow, 0, len(data.Records))
 	for _, row := range data.Records {
-		if (from != "" || to != "") && (row.Date == "" || from != "" && row.Date < from || to != "" && row.Date > to) {
+		if !matchesTableRow(row, search, from, to) {
 			continue
-		}
-		if search != "" {
-			values := make([]string, 0, 2+len(row.Cells)+len(row.Details))
-			values = append(values, row.SourceTable, row.SourceID)
-			for _, cell := range row.Cells {
-				values = append(values, textValue(cell))
-			}
-			for _, field := range row.Details {
-				values = append(values, field.Value)
-			}
-			if !strings.Contains(strings.ToLower(strings.Join(values, " ")), search) {
-				continue
-			}
 		}
 		filtered = append(filtered, row)
 		if row.Date == "" {
@@ -700,7 +629,50 @@ func filterTable(data *tableData, search, from, to string) {
 	data.Records, data.Total = filtered, len(filtered)
 }
 
+func matchesTableRow(row tableRow, search, from, to string) bool {
+	if (from != "" || to != "") && (row.Date == "" || from != "" && row.Date < from || to != "" && row.Date > to) {
+		return false
+	}
+	if search != "" {
+		values := make([]string, 0, 2+len(row.Cells)+len(row.Details))
+		values = append(values, row.SourceTable, row.SourceID)
+		for _, cell := range row.Cells {
+			values = append(values, textValue(cell))
+		}
+		for _, field := range row.Details {
+			values = append(values, field.Value)
+		}
+		if !strings.Contains(strings.ToLower(strings.Join(values, " ")), search) {
+			return false
+		}
+	}
+	return true
+}
+
 func buildTableChart(data *tableData, group string) tableChart {
+	counts := map[string]float64{}
+	for _, row := range data.Records {
+		countChartRow(data, group, row, counts)
+	}
+	return chartFromCounts(data, group, counts)
+}
+
+func countChartRow(data *tableData, group string, row tableRow, counts map[string]float64) {
+	label := row.Groups[group]
+	if strings.TrimSpace(label) == "" || label == "–" {
+		label = "Tidak tercatat"
+	}
+	value := 1.0
+	if data.WeightCol != nil {
+		value = tableNumber(row.Cells[*data.WeightCol])
+	}
+	if data.AmountCol >= 0 {
+		value = tableNumber(row.Cells[data.AmountCol])
+	}
+	counts[label] += value
+}
+
+func chartFromCounts(data *tableData, group string, counts map[string]float64) tableChart {
 	chart := tableChart{Title: data.Title + " · " + group, Group: group, GroupLabel: group, ValueLabel: "Jumlah baris", Type: "bar", Currency: data.AmountCol >= 0, Points: []tablePoint{}}
 	if chart.Currency {
 		chart.ValueLabel = "Nilai tagihan (Rp)"
@@ -710,21 +682,6 @@ func buildTableChart(data *tableData, group string) tableChart {
 	}
 	if group == "Jenis Pelanggan" || group == "Target selesai" {
 		chart.Type = "doughnut"
-	}
-	counts := map[string]float64{}
-	for _, row := range data.Records {
-		label := row.Groups[group]
-		if strings.TrimSpace(label) == "" || label == "–" {
-			label = "Tidak tercatat"
-		}
-		value := 1.0
-		if data.WeightCol != nil {
-			value = tableNumber(row.Cells[*data.WeightCol])
-		}
-		if chart.Currency {
-			value = tableNumber(row.Cells[data.AmountCol])
-		}
-		counts[label] += value
 	}
 	for label, value := range counts {
 		chart.Points = append(chart.Points, tablePoint{Label: label, Value: value})
@@ -822,7 +779,7 @@ func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
 		return
 	}
-	data, status, err := api.loadPresentedTable(r)
+	data, status, err := api.presentTable(r, true)
 	if err != nil {
 		writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
@@ -830,6 +787,13 @@ func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("exportScope") != "" {
 		w.Header().Set("X-Export-Filename", tableExportFilename(data, "png", time.Now()))
 	}
+	if data.PageSize == 0 {
+		paginateTable(data, r)
+	}
+	writeJSON(w, http.StatusOK, data)
+}
+
+func paginateTable(data *tableData, r *http.Request) {
 	data.PageSize = recordPageSize(r)
 	data.Page, _ = strconv.Atoi(r.URL.Query().Get("page"))
 	if data.Page < 1 {
@@ -842,5 +806,4 @@ func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 	start := (data.Page - 1) * data.PageSize
 	end := min(start+data.PageSize, data.Total)
 	data.Records = data.Records[start:end]
-	writeJSON(w, http.StatusOK, data)
 }

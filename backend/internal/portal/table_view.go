@@ -770,7 +770,11 @@ func tableMetrics(data *tableData) []tableMetric {
 
 func (api *spartaAPI) tableView(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if r.URL.Query().Get("projection") == "years" {
+	switch r.URL.Query().Get("projection") {
+	case "timing-overview":
+		api.serviceTimingOverview(w, r)
+		return
+	case "years":
 		api.serviceYears(w, r)
 		return
 	}

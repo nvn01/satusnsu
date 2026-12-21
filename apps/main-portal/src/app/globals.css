@@ -41,7 +41,7 @@ button, select, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 / 30%); outline-offset: 2px; }
 .portal-controls { display: contents; }
 .portal-controls:disabled :is(button, input, select, textarea) { cursor: progress; }
-.app-shell { min-height: 100vh; }
+.app-shell { --drawer-duration: 140ms; min-height: 100vh; }
 
 .sidebar {
   position: fixed;
@@ -55,9 +55,9 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
   border-right: 1px solid #d8e3e9;
   box-shadow: 8px 0 28px rgb(25 70 97 / 4%);
   transform: translateX(0);
-  transition: transform 220ms ease, visibility 0s;
+  transition: transform var(--drawer-duration) ease-out, visibility 0s;
 }
-.sidebar-collapsed .sidebar { transform: translateX(-104%); visibility: hidden; transition-delay: 0s, 220ms; }
+.sidebar-collapsed .sidebar { transform: translateX(-104%); visibility: hidden; transition-delay: 0s, var(--drawer-duration); }
 
 .brand-block { display: flex; flex: 0 0 auto; min-height: 94px; align-items: center; gap: 13px; padding: 18px 22px; border-bottom: 1px solid #e6eef3; }
 .brand-mark { width: 58px; height: 58px; flex: 0 0 58px; object-fit: contain; }
@@ -80,12 +80,12 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 .nav-parent:hover { color: var(--blue-deep); background: #f3f9fd; }
 .nav-parent.active { color: #075f86; background: #dbeefd; box-shadow: inset 4px 0 0 var(--blue); }
 .nav-icon { display: grid; width: 30px; height: 30px; place-items: center; }
-.nav-disclosure { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms ease, opacity 150ms ease; }
+.nav-disclosure { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--drawer-duration) ease-out, opacity 120ms ease-out; }
 .nav-disclosure[data-expanded="true"] { grid-template-rows: 1fr; opacity: 1; }
 .nav-children { min-height: 0; overflow: hidden; }
 .nav-links { position: relative; display: grid; gap: 3px; margin: 5px 0 12px 30px; padding-left: 14px; }
 .nav-links::before { position: absolute; inset: 5px auto 5px 0; width: 1px; content: ""; background: #dbe7ed; }
-.nav-chevron { transition: transform 200ms ease; }
+.nav-chevron { transition: transform var(--drawer-duration) ease-out; }
 .nav-parent[aria-expanded="true"] .nav-chevron { transform: rotate(180deg); }
 .nav-parent { text-decoration: none; }
 .nav-children a { position: relative; min-height: 38px; display: flex; align-items: center; padding: 9px 12px; color: #637c8c; text-align: left; border-radius: 7px; text-decoration: none; font-size: 12px; line-height: 1.5; }
@@ -98,7 +98,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 
 .header-profile > span:first-child { display: grid; place-items: center; color: #fff; background: #6257d4; border-radius: 12px; font-weight: 800; }
 
-.main-area { min-height: 100vh; margin-left: var(--sidebar-width); transition: margin-left 220ms ease; }
+.main-area { min-height: 100vh; margin-left: var(--sidebar-width); transition: margin-left var(--drawer-duration) ease-out; }
 .sidebar-collapsed .main-area { margin-left: 0; }
 .topbar, .top-header { color: #fff; background: linear-gradient(90deg, #148edb 0%, #239eef 68%, #1489d5 100%); }
 .top-header { position: relative; z-index: 5; min-height: 158px; padding: 0 34px; border-radius: 0 0 26px 26px; }
@@ -278,7 +278,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 }
 
 @media (max-width: 920px) {
-  .app-shell .sidebar { width: 282px; transform: translateX(-104%); visibility: hidden; transition-delay: 0s, 220ms; }
+  .app-shell .sidebar { width: 282px; transform: translateX(-104%); visibility: hidden; transition-delay: 0s, var(--drawer-duration); }
   .app-shell.sidebar-mobile-open .sidebar { transform: translateX(0); visibility: visible; transition-delay: 0s; }
   .sidebar-close { display: block; }
   .sidebar-mobile-open .sidebar-scrim { position: fixed; inset: 0; z-index: 20; display: block; background: rgb(12 35 50 / 38%); border: 0; }
@@ -316,6 +316,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid rgb(22 143 219 /
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .app-shell { --drawer-duration: 0s; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .sidebar, .main-area { transition: none; }
   .nav-disclosure, .nav-chevron { transition: none; }

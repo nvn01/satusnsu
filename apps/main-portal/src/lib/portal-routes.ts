@@ -43,6 +43,15 @@ const recordSelectors = ["asset", "document", "person", "series", "plan", "recor
 const routeSegment = /^[a-z][a-z0-9-]{0,63}$/;
 const queryLimits: Record<string, number> = { q: 200, explore: 8192 };
 
+// Only the task index and named document lists are direct workspace entries.
+// Editors, individual records and non-canonical links keep their normal routing.
+const labIndexes = new Set<string>(Object.values(taskDefinitions).map(task => task.segment));
+export function isLabIndexPath(path: string) {
+  const match = /^\/labs\/([a-z0-9-]+)(?:\/([a-z0-9-]+)(?:\/(sources|folders))?)?$/.exec(path);
+  if (!match || !routeSegment.test(match[1])) return false;
+  return match[3] ? match[2] === "documents" : labIndexes.has(match[2] ?? "");
+}
+
 export function labPathCode(code: string) { return code.toLowerCase(); }
 export function grantedLaboratory(account: RouteAccount, value: string) {
   return account.laboratories?.find(lab => lab.id === value || lab.code === value || labPathCode(lab.code) === value);

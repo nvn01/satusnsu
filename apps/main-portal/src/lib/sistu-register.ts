@@ -43,6 +43,12 @@ export function requestedRegisterPage(query: RegisterQuery) {
   return Number.isFinite(page) ? Math.max(1, Math.min(Math.floor(page), 2_147_483_647)) : 1;
 }
 
+// Equipment tasks share one workspace. The route's view and record keys
+// determine whether this needs a register page or just the access manifest.
+export function workspaceSection(module: string) {
+  return ["recalibration", "maintenance", "insitu"].includes(module) ? "equipment" : module;
+}
+
 export function workspaceRequest(section: string, lab: string, query: RegisterQuery) {
   const view = query.get("view");
   const sourceView = section === "documents" && view === "sources";
@@ -77,7 +83,7 @@ export function workspaceRequest(section: string, lab: string, query: RegisterQu
       request.set(page === 1 && !filtered ? "firstPage" : "registerPage", String(page));
     }
   }
-  return { url: "/api/sistu?" + request, sourceView, folderView, maintenanceView, scopeLists, selectedAsset, selectedDocument, showRecord };
+  return { url: "/api/sistu?" + request, accessOnly: catalog === "access", sourceView, folderView, maintenanceView, scopeLists, selectedAsset, selectedDocument, showRecord };
 }
 
 export function registerRows<T>(rows: T[], page: ReturnType<typeof registerPagination>, serverTotal?: number) {

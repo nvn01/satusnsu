@@ -1,4 +1,4 @@
-import { workspaceRequest } from "./sistu-register.ts";
+import { workspaceRequest, workspaceSection } from "./sistu-register.ts";
 import { subscopeChoicesUrl } from "./sistu-subscopes.ts";
 import { executiveQuery, REPORTING_YEAR } from "./reporting-defaults.ts";
 import { feedbackAPIQuery, feedbackQuery } from "./feedback-followup.ts";
@@ -7,7 +7,7 @@ import { serviceLaboratoryField, serviceSubscopePage } from "./service-subscopes
 import { manualUpQuery } from "./manual-up.ts";
 import { inventoryReviewQuery } from "./sistu-works.ts";
 import type { PortalProfile } from "./executive-pages.ts";
-import { portalHome, resolvePortalRoute, type RouteLab } from "./portal-routes.ts";
+import { isLabIndexPath, portalHome, resolvePortalRoute, type RouteLab } from "./portal-routes.ts";
 
 export type Account = {
   username: string; displayName: string; jobTitle?: string; role: string;
@@ -52,7 +52,7 @@ export function isPortalAccount(value: unknown): value is Account {
 // Queries, aliases and soft navigations still go through the routing proxy.
 export function isEntryPath(path: string) {
   return /^\/dashboard\/(?:mrb|tk|deputy)(?:\/[a-z0-9-]+){0,2}$/.test(path)
-    || /^\/labs\/[a-z0-9-]+(?:\/(?:equipment|documents(?:\/sources)?|feedback))?$/.test(path)
+    || isLabIndexPath(path)
     || ["/service-desk", "/cooperation", "/admin-data", "/akip", "/up"].includes(path);
 }
 
@@ -66,10 +66,12 @@ export function entryReads(path: string, account: Account): string[] {
   if (route.error || route.href !== path) return [];
   if (account.profile === "lab" && route.laboratory) {
     const lab = route.laboratory.id;
-    const section = route.featurePath === "/sistu/equipment" ? "equipment" : route.featurePath === "/sistu/documents" ? "documents" : null;
-    if (section) {
-      const request = workspaceRequest(section, lab, route.query);
-      return request.sourceView ? [request.url] : [request.url, subscopeChoicesUrl(lab)];
+    if (!route.home && route.section === "sistu") {
+      const request = workspaceRequest(workspaceSection(route.slug), lab, route.query);
+      if (request.scopeLists) return [request.url, subscopeChoicesUrl(lab)];
+      // The personnel and folder screens use the complete document catalogue.
+      // They can render navigation now without duplicating large downloads.
+      return request.accessOnly ? [request.url] : [];
     }
     if (route.featurePath === "/services/feedback-followup") {
       const field = serviceLaboratoryField(route.laboratory.code);

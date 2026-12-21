@@ -368,6 +368,22 @@ try {
     }
   });
 
+  await scenario("lab-index-documents", async () => {
+    const { context } = await newPage("lab", 390);
+    try {
+      for (const task of ["recalibration", "maintenance", "movements", "documents/folders", "personnel", "quality", "capabilities", "recap", "environment", "customer-coverage"]) {
+        const start = requests.length;
+        const response = await context.request.get(app + labPath + "/" + task, { maxRedirects: 0 });
+        assert.equal(response.status(), 200, task);
+        assert.match(await response.text(), /id="dashboard-navigation"/, task);
+        const reads = requests.slice(start);
+        assert.equal(reads.filter(r => r.path === "/api/auth/me").length, 1, task);
+        assert.ok(reads.every(r => r.path === "/api/auth/me" ||
+          r.path === "/api/sistu" && r.query.catalog === "access" && r.query.lab === massaLab.id), task);
+      }
+    } finally { await context.close(); }
+  });
+
   await scenario("session-outage", async () => {
     const { page, context } = await newPage("tk");
     try {

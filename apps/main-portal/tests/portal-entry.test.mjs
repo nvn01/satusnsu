@@ -6,7 +6,7 @@ import { entryReads, isEntryPath, isPortalAccount, samePortalAccess } from "../s
 import { readEntryData, readSession } from "../src/lib/portal-server.ts";
 
 test("only exact document routes in the current context prepare reads", () => {
-  for (const path of ["/login", "/api/auth/me", "/labs/snsu-massa/documents/folders", "/dashboard/mrb?year=0", "/up/records", "//evil.invalid"]) {
+  for (const path of ["/login", "/api/auth/me", "/labs/snsu-massa/documents/folders/123", "/labs/snsu-massa/maintenance/123", "/labs/snsu-massa/unknown", "/dashboard/mrb?year=0", "/up/records", "//evil.invalid"]) {
     assert.equal(isEntryPath(path), false);
   }
   assert.deepEqual(entryReads("/dashboard/tk", accountFor("mrb")), []);
@@ -34,6 +34,24 @@ test("direct navigation prepares only the selected authorized feature", () => {
   assert.equal(sources.length, 1);
   assert.equal(new URL(sources[0], "https://example.invalid").searchParams.get("lab"), massaLab.id);
   assert.deepEqual(entryReads("/labs/snsu-kimia/documents/sources", accountFor("lab")), []);
+});
+
+test("lab indexes share navigation and keep large catalogues on the browser path", () => {
+  const root = "/labs/snsu-massa/";
+  const user = accountFor("lab");
+  for (const task of ["recalibration", "maintenance", "movements", "quality", "capabilities"]) {
+    assert.ok(isEntryPath(root + task), task);
+    assert.deepEqual(entryReads(root + task, user), ["/api/sistu?lab=" + massaLab.id + "&catalog=access"], task);
+    assert.deepEqual(entryReads(root + task, accountFor("mrb")), []);
+    assert.deepEqual(entryReads("/labs/snsu-kimia/" + task, user), []);
+  }
+  for (const task of ["documents/folders", "personnel", "recap", "environment", "customer-coverage"]) {
+    assert.ok(isEntryPath(root + task), task);
+    assert.deepEqual(entryReads(root + task, user), [], task);
+  }
+  for (const suffix of ["equipment/sources", "documents/other", "unknown", "equipment?year=2026", "maintenance/"]) {
+    assert.equal(isEntryPath(root + suffix), false, suffix);
+  }
 });
 
 test("unavailable sessions fail closed and responses never persist between users", async t => {

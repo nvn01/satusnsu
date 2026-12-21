@@ -23,8 +23,8 @@ const searchDocuments = `SELECT d.id::text,d.status_rekaman::text,d.lingkup_peng
  d.judul,COALESCE(d.kode_dokumen,''),COALESCE(d.catatan,''),COALESCE(v.nama_berkas,''),COALESCE(v.referensi_sumber,'')
  FROM dokumen_laboratorium d
  LEFT JOIN LATERAL (
-  SELECT nama_berkas,referensi_sumber FROM versi_dokumen_laboratorium
-  WHERE $3 AND dokumen_laboratorium_id=d.id ORDER BY urutan DESC LIMIT 1
+  SELECT version.nama_berkas,version.referensi_sumber FROM versi_dokumen_laboratorium version
+  WHERE $3 AND version.dokumen_id=d.id ORDER BY version.urutan DESC LIMIT 1
  ) v ON true
  WHERE d.laboratorium_id=ANY($1::uuid[]) AND ($2::uuid[] IS NULL OR d.id=ANY($2))` + documentOrder
 

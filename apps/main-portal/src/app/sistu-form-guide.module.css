@@ -4,11 +4,12 @@
 }
 .destinations { display: flex; align-items: center; min-width: 0; max-width: 300px; position: relative; }
 .destinations > svg { position: absolute; right: 6px; pointer-events: none; }
-.destinations > select, .guide > button {
+/* The generic dialog controls can load after this module on client navigation. */
+.guide .destinations > select, .guide > button {
   appearance: none; min-width: 0; min-height: 32px; font: inherit; font-weight: 600;
   border-radius: 5px; color: inherit; cursor: pointer; white-space: nowrap;
 }
-.destinations > select {
+.guide .destinations > select {
   padding: 4px 26px 4px 8px; border: 1px solid #c9dfe9; background: #f4f9fc;
   text-overflow: ellipsis; max-width: 100%;
 }
@@ -21,9 +22,9 @@
 @media (max-width: 600px) {
   .guide { font-size: 12px; gap: 5px; }
   .destinations { flex: 1 1 auto; }
-  .destinations > select { width: 100%; }
+  .guide .destinations > select { width: 100%; }
 }
 @media (max-height: 560px) {
   .guide { margin-top: 2px; }
-  .destinations > select, .guide > button { min-height: 28px; }
+  .guide .destinations > select, .guide > button { min-height: 28px; }
 }

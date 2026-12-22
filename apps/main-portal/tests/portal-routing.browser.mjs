@@ -640,6 +640,23 @@ try {
     await page.getByRole("group", { name: "Cakupan sublingkup" }).locator("select:enabled").first().waitFor();
     const options = requests.slice(inventoryStart).filter(r => r.path === "/api/sistu/summary" && r.query.projection === "options");
     assert.deepEqual(options.map(r => r.query.lab), [massaLab.id]);
+    if (width === 390) {
+      // Arriving via the lab home can load the general dialog CSS last.
+      const viewport = page.viewportSize();
+      await page.locator("main tbody tr").filter({ hasText: inventoryAssets[0].name })
+        .getByRole("link", { name: "Rincian", exact: true }).click();
+      await page.getByRole("button", { name: "Catat kalibrasi", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Catat kalibrasi" });
+      const guide = dialog.getByRole("combobox", { name: "Lompat ke bagian formulir" });
+      await guide.waitFor();
+      await page.setViewportSize({ width, height: 500 });
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok((await guide.boundingBox()).height <= 30, "Compact form guide survives navigation from the lab home");
+      await capture(page, "sistu-calibration-from-home-390x500");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await page.setViewportSize(viewport);
+    }
     await deny(page, "/labs/snsu-panjang/equipment", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     await deny(page, "/sistu/equipment?lab=SNSU-PANJANG", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     const asset = inventoryAssets[0], plan = originalPlans[0];

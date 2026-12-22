@@ -1,3 +1,4 @@
+import { isManualUpLab } from "./manual-up.ts";
 import type { PortalProfile } from "./executive-pages.ts";
 import { pagesForProfile } from "./executive-pages.ts";
 import { analysisRoutePage } from "./analysis-pages.ts";
@@ -241,7 +242,7 @@ export function resolvePortalRoute(pathname: string, search: URLSearchParams, ac
     if (parts[1] === "summary" && parts.length === 2) { query.set("view", "summary"); query.delete("record"); }
     else if (parts[1] === "records" && parts.length === 3 && uuidPattern.test(parts[2])) { query.set("record", parts[2]); query.delete("view"); }
     else if (parts.length > 1) error = "not-found";
-    const eligibleProfiles = upWorkspaceProfiles.filter(profile => profile !== "lab" || account.laboratories?.some(lab => ["SNSU-KIMIA", "SNSU-BIOLOGI"].includes(lab.code)));
+    const eligibleProfiles = upWorkspaceProfiles.filter(profile => profile !== "lab" || account.laboratories?.some(isManualUpLab));
     if (!error && !eligibleProfiles.includes(account.profile)) {
       error = "profile";
       requiredProfile = eligibleProfiles.find(profile => account.roles?.some(role => role.profile === profile));

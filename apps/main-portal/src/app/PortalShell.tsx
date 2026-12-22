@@ -14,7 +14,7 @@ import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
-import { labDestinations, labNavigation, labTaskHref } from "../lib/sistu-navigation";
+import { labDestinations, labNavigation, labServiceHref, labTaskHref } from "../lib/sistu-navigation";
 import { labIcons } from "./sistu-icons";
 import { defaultSistuLab } from "../lib/sistu";
 import { sistuScopeHref } from "../lib/sistu-subscopes";
@@ -99,6 +99,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const currentPage = profile ? analysisRoutePage(pagesForProfile(profile), routeSection, routeSlug) : undefined;
   const label = profile ? profileLabel(profile) : "SNSU";
   const labContext = searchParams.get("lab") || defaultSistuLab(profile, user?.laboratories);
+  const activeLab = profile === "lab" ? user?.laboratories?.find(lab => lab.id === labContext || lab.code.toLowerCase() === labContext.toLowerCase()) : undefined;
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [changingContext, setChangingContext] = useState(false);
@@ -226,7 +227,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
               return <Link key={path} href={href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><NavIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>{label}</span></Link>;
             })}
           </div>);
-          if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : profile === "up" ? pathname === group.href || pathname === "/" : group.section === "services" ? pathname === group.href : section === group.section; return <Link href={group.href} key={group.href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
+          if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : profile === "up" ? pathname === group.href || pathname === "/" : group.section === "services" ? pathname === group.href : section === group.section; return <Link href={labServiceHref(group.href, activeLab)} key={group.href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
           const links = arrange(analysisPages.filter(page => page.section === group.section), panels?.["menu." + group.section], page => page.slug);
           if (!links.length) return null;
           const override = groupOverrides[group.section];

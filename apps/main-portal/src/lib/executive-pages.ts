@@ -1,3 +1,4 @@
+import { isManualUpLab } from "./manual-up.ts";
 import { analysisPages, mrbLaboratories, quarterlyCertificates, customerComposition, requestOutcomeOption, type AnalysisOption, type AnalysisPage, navigationGroups } from "./analysis-pages.ts";
 
 export type PortalProfile = "mrb" | "tk" | "deputy" | "lab" | "service" | "cooperation" | "admin" | "akip" | "up";
@@ -112,7 +113,7 @@ export function navigationForProfile(profile: PortalProfile, laboratories: reado
   const sistu: NavigationGroup = { label: "Rekap Sistu lab", section: "sistu", icon: "qms", href: "/sistu/overview" };
   if (profile === "service") return [followup];
   if (profile === "cooperation") return [{ label: "Register kerja sama", section: "cooperation", icon: "cooperation", href: "/cooperation/manage" }];
-  if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, followup, ...(laboratories.some(lab => ["SNSU-KIMIA","SNSU-BIOLOGI"].includes(lab.code)) ? [manualUP] : [])];
+  if (profile === "lab") return [{ ...sistu, label: "Sistu laboratorium", href: undefined }, followup, ...(laboratories.some(isManualUpLab) ? [manualUP] : [])];
   if (profile === "mrb") return [...navigationGroups, akip, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }];
   return [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),

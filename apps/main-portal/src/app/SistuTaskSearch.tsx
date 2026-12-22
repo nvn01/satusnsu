@@ -10,20 +10,20 @@ import Link, { useRouter, useSearchParams } from "./PortalRouting";
 import styles from "./sistu.module.css";
 import css from "./sistu-task-search.module.css";
 
-export default function SistuTaskSearch({ lab, query }: { lab: string; query: string }) {
+export default function SistuTaskSearch({ lab, query }: { lab: { id: string; code: string }; query: string }) {
   const params = useSearchParams(), router = useRouter();
   const [draft, setDraft] = useState(query);
   const [all, setAll] = useState(false);
   const list = useId();
   const filter = draft.trim();
-  const matches = findLabTasks(all ? "" : filter);
+  const matches = findLabTasks(all ? "" : filter, lab.code);
   // After submitting, keep the record results directly below the search.
   const suggesting = filter !== query && filter.length >= 2;
   const show = all || (suggesting && matches.length > 0);
   return <form className={styles.homeSearch} role="search" aria-label="Cari rekaman lab" onSubmit={event => {
     event.preventDefault();
     setAll(false);
-    router.push(sistuScopeHref("overview", params, { lab, year: "", subscope: "", measurement: "", q: filter }), { scroll: false });
+    router.push(sistuScopeHref("overview", params, { lab: lab.id, year: "", subscope: "", measurement: "", q: filter }), { scroll: false });
   }}>
     <label htmlFor="sistu-home-search">Cari fitur, dokumen, alat, atau kegiatan insitu</label>
     <div className={styles.homeSearchRow}>
@@ -43,7 +43,7 @@ export default function SistuTaskSearch({ lab, query }: { lab: string; query: st
         <strong role="status">{all ? "Semua fitur" : "Fitur yang cocok"} ({matches.length})</strong>
         <div>{matches.map(({ path, label, description }) => {
           const Icon = labIcons[path];
-          return <Link key={path} href={labTaskHref(path, params, lab)}>
+          return <Link key={path} href={labTaskHref(path, params, lab.id)}>
             <Icon size={18} aria-hidden /><span><b>{label}</b><small>{description}</small></span><ArrowRight size={15} aria-hidden />
           </Link>;
         })}</div>

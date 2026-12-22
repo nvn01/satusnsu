@@ -2,7 +2,7 @@
 
 ## Daily work and internal documents
 
-On **Ruang kerja lab**, type a task such as *pinjam alat* or *suhu* to find a feature. **Semua fitur lab** opens the Sistu catalogue. Typing matches local menu entries. **Cari** runs the existing record search for documents, equipment and field work. Opening a feature keeps the current authorized laboratory.
+On **Ruang kerja lab**, type a task such as *pinjam alat* or *suhu* to find a feature. **Semua fitur lab** opens the Sistu catalogue and the lab's service shortcuts. Feedback follow-up and customer CMC coverage retain the selected lab. The manual proficiency testing shortcut appears for Kimia and Biologi. Typing matches local menu entries. **Cari** runs the existing record search for documents, equipment and field work. Opening a feature keeps the current authorized laboratory.
 
 In a long form, use the selector under its title to jump to a section. The required-field shortcut moves focus to the first missing enabled HTML field and opens its enclosing disclosures. The count covers empty required controls only. Cross-field validation and evidence checks still apply on submission. Navigation itself neither edits nor saves the record.
 

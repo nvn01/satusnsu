@@ -44,11 +44,13 @@ export default function SistuOverview() {
     {workspaces.error ? <p className={styles.error} role="alert">{workspaces.error}</p> :
       !workspaces.data ? <p role="status">Memuat ruang kerja…</p> :
       !selected ? <p className={styles.empty}>{labs.length ? <>Laboratorium pada tautan ini tidak tersedia. <Link href={"/sistu/overview?" + new URLSearchParams({ lab: labs[0].id })}>Buka {labs[0].name} →</Link></> : "Belum ada ruang kerja lab yang dapat dikelola oleh akun ini."}</p> :
-      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} calibrationPilot={sistuLabFeatures(selected).externalRecalibration} />}
+      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} selected={selected} query={query} />}
   </section>;
 }
 
-function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string; calibrationPilot: boolean }) {
+function LabHome({ selected, query }: { selected: SistuLab; query: string }) {
+  const lab = selected.id;
+  const calibrationPilot = sistuLabFeatures(selected).externalRecalibration;
   const params = useSearchParams();
   const [expanded, setExpanded] = useState(false);
   const bench = useSistuRequest<Workbench>(query ? null : "/api/sistu/workbench?" + new URLSearchParams({ lab }));
@@ -56,7 +58,7 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
   const href = (module: string, patch: Record<string, string> = {}) => sistuScopeHref(module, params, { lab, year: "", subscope: "", measurement: "", ...patch });
 
   return <>
-    <SistuTaskSearch key={query} lab={lab} query={query} />
+    <SistuTaskSearch key={query} lab={selected} query={query} />
     {query ? <LabSearchResults lab={lab} query={query} /> : <>
       <section className={styles.homeTasks} aria-labelledby="sistu-tasks">
         <h2 id="sistu-tasks">Mulai kerja</h2>

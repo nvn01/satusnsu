@@ -506,7 +506,12 @@ try {
     const start = requests.length;
     await view(page, "/labs/snsu-kimia", "Mulai kerja");
     await page.getByRole("button", { name: "Semua fitur lab" }).click();
-    await page.getByRole("region", { name: "Fitur lab" }).getByRole("link", { name: /Metode & kapabilitas/ }).click();
+    const directory = page.getByRole("region", { name: "Fitur lab" });
+    assert.equal(await directory.getByRole("link").count(), 13);
+    const up = new URL(await directory.getByRole("link", { name: /^UP manual/ }).getAttribute("href"), app);
+    assert.equal(up.pathname, "/up");
+    assert.equal(up.searchParams.get("lab"), kimia.id);
+    await directory.getByRole("link", { name: /Metode & kapabilitas/ }).click();
     await page.getByRole("button", { name: "Tambah metode" }).click();
     const form = page.getByRole("dialog", { name: "Tambah metode" });
     await form.getByRole("checkbox", { name: "Gas uji", exact: true }).waitFor();
@@ -618,7 +623,11 @@ try {
     await input.fill("suhu");
     await matches.getByRole("link", { name: /Pengamatan ruangan/ }).waitFor();
     await finder.getByRole("button", { name: "Semua fitur lab" }).click();
-    assert.equal(await matches.getByRole("link").count(), 10);
+    assert.equal(await matches.getByRole("link").count(), 12);
+    assert.equal(await matches.getByRole("link", { name: /^UP manual/ }).count(), 0);
+    for (const [label, path] of [[/^Tindak lanjut masukan/, "feedback"], [/^Cakupan pelanggan/, "customer-coverage"]]) {
+      assert.equal(new URL(await matches.getByRole("link", { name: label }).getAttribute("href"), app).pathname, labPath + "/" + path);
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await capture(page, "sistu-tasks-" + width);
     assert.equal(requests.slice(beforeSearch).some(r => r.path.startsWith("/api/sistu/")), false, "Finding a task does not fetch records");
@@ -708,6 +717,9 @@ try {
     await capture(page, "sistu-plan-costs-" + width);
     await editor.getByRole("button", { name: /Ke isian wajib yang kosong/ }).click();
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Alasan perubahan");
+    await page.waitForFunction(() => document.querySelector('dialog[open] [aria-label="Lompat ke bagian formulir"] option:checked')
+      ?.textContent?.endsWith("Sebelum menyimpan"));
+    await capture(page, "sistu-plan-required-" + width);
     assert.equal(writes.length, startWrites, "Moving between sections never saves a plan");
     await verifyMaintenanceFooter(page, editor, "Simpan rekalibrasi", "Alasan perubahan");
     await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();

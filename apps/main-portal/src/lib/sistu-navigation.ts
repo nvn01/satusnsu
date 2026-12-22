@@ -1,3 +1,4 @@
+import { isManualUpLab } from "./manual-up.ts";
 import { sistuScopeHref } from "./sistu-subscopes.ts";
 
 export const labNavigation = [
@@ -19,19 +20,36 @@ export const labNavigation = [
   ] },
 ] as const;
 
-export type LabDestination = typeof labNavigation[number]["links"][number];
+// These destinations have their own workspaces. Keep them discoverable
+// without duplicating the service links in the Sistu sidebar section.
+const labServices = [
+  { path: "feedback", href: "/services/feedback-followup", label: "Tindak lanjut masukan", description: "Tinjau masukan pelanggan dan catat tindak lanjut.", terms: "keluhan komplain feedback survei layanan" },
+  { path: "customer-coverage", href: "/customers/cmc-coverage", label: "Cakupan pelanggan & CMC", description: "Periksa kecocokan permohonan layanan dengan CMC.", terms: "permintaan kandidat cakupan pelanggan" },
+  { path: "manual-up", href: "/services/manual-up", label: "UP manual", description: "Catat uji profisiensi dan lihat ringkasan lab.", terms: "uji profisiensi skema up" },
+] as const;
+
+export type LabDestination = typeof labNavigation[number]["links"][number] | typeof labServices[number];
 export const labDestinations = labNavigation.flatMap<LabDestination>(group => group.links);
 
-export function findLabTasks(value: string) {
+export function labServiceHref(href: string, lab?: { id: string; code: string }) {
+  const service = labServices.find(item => item.href === href);
+  if (!lab || !service || (service.path === "manual-up" && !isManualUpLab(lab))) return href;
+  return href + "?" + new URLSearchParams({ lab: lab.id });
+}
+
+export function findLabTasks(value: string, code = "") {
   const words = value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   if (value.trim() && !words.length) return [];
-  return labDestinations.filter(({ label, description, terms }) => {
+  const services = labServices.filter(item => item.path !== "manual-up" || isManualUpLab({ code }));
+  return [...labDestinations, ...services].filter(({ label, description, terms }) => {
     const index = [label, description, terms].join(" ").toLowerCase();
-    return words.every(word => index.includes(word));
+    return words.every(word => word === "up" ? index.split(/[^a-z0-9]+/).includes(word) : index.includes(word));
   });
 }
 
 export function labTaskHref(path: LabDestination["path"], params: Pick<URLSearchParams, "get">, lab: string) {
+  const service = labServices.find(item => item.path === path);
+  if (service) return service.href + "?" + new URLSearchParams({ lab });
   return sistuScopeHref(path, params, path === "overview"
     ? { lab, view: "recap" }
     : { lab, year: "", subscope: "", measurement: "" });

@@ -20,6 +20,23 @@ function reveal(target: HTMLElement) {
   }
 }
 
+function currentSection(body: HTMLElement, markers: HTMLElement[]) {
+  const bounds = body.getBoundingClientRect();
+  const focused = document.activeElement;
+  // A short section at the end of a form cannot always scroll to the top.
+  // Use the focused field while it is in view, then follow manual scrolling.
+  if (focused && body.contains(focused)) {
+    const rect = focused.getBoundingClientRect();
+    if (rect.bottom > bounds.top && rect.top < bounds.bottom) {
+      const index = markers.findLastIndex(marker => marker === focused ||
+        Boolean(marker.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (index >= 0) return index;
+    }
+  }
+  return Math.max(0, markers.findLastIndex(marker =>
+    marker.getClientRects().length > 0 && marker.getBoundingClientRect().top <= bounds.top + 36));
+}
+
 // Controls live outside the form. Navigating must never mark a record as modified.
 export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTMLDialogElement | null>; busy: boolean }) {
   const [guide, setGuide] = useState<Guide>();
@@ -32,12 +49,10 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
       if (!body) return;
       const markers = Array.from(body.querySelectorAll<HTMLElement>(sectionSelector));
       const sections = markers.map(marker => marker.dataset.formSection || "");
-      const start = body.getBoundingClientRect().top + 36;
       const scrollable = body.scrollHeight - body.clientHeight > 5;
       const more = body.scrollHeight - body.clientHeight - body.scrollTop > 5;
       node.toggleAttribute("data-more-form-fields", more);
-      const current = markers.reduce((index, marker, i) =>
-        marker.getClientRects().length && marker.getBoundingClientRect().top <= start ? i : index, 0);
+      const current = currentSection(body, markers);
       const missing = missingFields(body).length;
       setGuide(previous => previous && previous.current === current && previous.missing === missing &&
         previous.scrollable === scrollable && previous.sections.length === sections.length &&
@@ -51,6 +66,7 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
     const body = node.querySelector<HTMLElement>(scrollSelector);
     if (body) resize.observe(body);
     content.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "disabled", "required", "data-form-section"] });
+    node.addEventListener("focusin", schedule, true);
     node.addEventListener("scroll", schedule, true);
     node.addEventListener("input", schedule, true);
     node.addEventListener("change", schedule, true);
@@ -58,6 +74,7 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
     schedule();
     return () => {
       resize.disconnect(); content.disconnect(); cancelAnimationFrame(frame);
+      node.removeEventListener("focusin", schedule, true);
       node.removeEventListener("scroll", schedule, true);
       node.removeEventListener("input", schedule, true);
       node.removeEventListener("change", schedule, true);

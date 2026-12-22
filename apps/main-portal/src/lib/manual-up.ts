@@ -1,4 +1,5 @@
 import { REPORTING_YEAR } from "./reporting-defaults.ts";
+export const isManualUpLab = (lab: { code: string }) => lab.code === "SNSU-KIMIA" || lab.code === "SNSU-BIOLOGI";
 export type ManualUpData = { sourceYear: number; orderNumber: string; scheme: string; customer: string; customerKind: string; registeredAt: string; certificateNumber: string; authorizedAt: string; billedRupiah: number | null; paidAt: string; sourceReference: string; sourceUrl: string; notes: string; withdrawn: boolean };
 export type ManualUpLaboratory = { id: string; code: string; name: string; directorate: string; canEdit: boolean; canReview: boolean };
 export type ManualUpRecord = { id: string; laboratoryId: string; laboratory: string; sourceKey: string; revision: number; versionId: string; reviewedVersionId: string; state: string; data: ManualUpData; conflicts: number; included: boolean; updatedAt: string };

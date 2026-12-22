@@ -79,20 +79,27 @@ ORDER BY CASE p.kode WHEN 'admin_data_technical' THEN -2 WHEN 'admin_data_manage
 	return nil
 }
 
+func (api *spartaAPI) validPortalRequest(w http.ResponseWriter, r *http.Request) bool {
+	var origin string
+	err := api.db.QueryRow(r.Context(), `SELECT COALESCE(url_dasar,'') FROM aplikasi WHERE kode=$1 AND aktif`, api.application).Scan(&origin)
+	if err != nil {
+		writeJSON(w, 503, map[string]string{"error": "Konteks tugas belum dapat diperiksa"})
+		return false
+	}
+	if origin == "" || strings.TrimSuffix(r.Header.Get("Origin"), "/") != strings.TrimSuffix(origin, "/") || r.Header.Get("X-SatuSNSU-Request") != "portal" || strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) != "application/json" {
+		writeJSON(w, 403, map[string]string{"error": "Asal permintaan tidak sesuai aplikasi"})
+		return false
+	}
+	return true
+}
+
 func (api *spartaAPI) changePortalContext(w http.ResponseWriter, r *http.Request) {
 	user, err := api.currentUser(r.Context(), r)
 	if err != nil {
 		writeSessionError(w, err)
 		return
 	}
-	var origin string
-	err = api.db.QueryRow(r.Context(), `SELECT COALESCE(url_dasar,'') FROM aplikasi WHERE kode=$1 AND aktif`, api.application).Scan(&origin)
-	if err != nil {
-		writeJSON(w, 503, map[string]string{"error": "Konteks tugas belum dapat diperiksa"})
-		return
-	}
-	if origin == "" || strings.TrimSuffix(r.Header.Get("Origin"), "/") != strings.TrimSuffix(origin, "/") || r.Header.Get("X-SatuSNSU-Request") != "portal" || strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) != "application/json" {
-		writeJSON(w, 403, map[string]string{"error": "Asal permintaan tidak sesuai aplikasi"})
+	if !api.validPortalRequest(w, r) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)

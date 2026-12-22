@@ -248,6 +248,27 @@ try {
     await restricted.close();
   }
   evidence.checks.push("Real foreign-lab and director operational boundaries deny access");
+  const director = await browser.newContext();
+  await director.addCookies([{ name: "satusnsu_main_session", value: fixture.cookies.director, url: origin, httpOnly: true, sameSite: "Lax" }]);
+  const me = async ctx => (await ctx.request.get(origin + "/api/auth/me")).json();
+  const { username, role, dashboard } = await me(director);
+  assert.deepEqual(dashboard, { revision: 0, panels: {} });
+  const prefs = { username, role, revision: 0, panels: { home: { order: ["volume", "people"], hidden: ["history"] } } };
+  const savePrefs = (ctx, data, from = origin) => ctx.request.post(origin + "/api/auth/dashboard", {
+    data, headers: { Origin: from, "X-SatuSNSU-Request": "portal" },
+  });
+  assert.equal((await savePrefs(context, prefs)).status(), 403);
+  assert.equal((await savePrefs(director, prefs, "https://example.invalid")).status(), 403);
+  assert.equal((await savePrefs(director, { ...prefs, username: "different-account" })).status(), 409);
+  assert.equal((await savePrefs(director, { ...prefs, panels: { access: {} } })).status(), 400);
+  assert.equal((await savePrefs(director, prefs)).status(), 200);
+  assert.equal((await savePrefs(director, prefs)).status(), 409);
+  assert.deepEqual((await me(director)).dashboard, { revision: 1, panels: prefs.panels });
+  assert.equal((await me(context)).dashboard, undefined);
+  assert.equal((await savePrefs(director, { ...prefs, revision: 1, panels: {} })).status(), 200);
+  assert.deepEqual((await me(director)).dashboard, { revision: 2, panels: {} });
+  await director.close();
+  evidence.checks.push("Director preference round trip, reset, stale session, origin, revision and PIC isolation");
   assert.deepEqual(evidence.consoleErrors, []); evidence.passed = true;
   await context.close();
 } catch (error) {

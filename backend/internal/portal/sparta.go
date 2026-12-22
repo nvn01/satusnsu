@@ -98,6 +98,7 @@ func registerSpartaRoutes(mux *http.ServeMux, service string, db *pgxpool.Pool) 
 	mux.HandleFunc("POST /api/auth/login", api.login)
 	mux.HandleFunc("POST /api/auth/logout", api.logout)
 	mux.HandleFunc("GET /api/auth/me", api.me)
+	mux.HandleFunc("POST /api/auth/dashboard", api.saveDashboard)
 	mux.HandleFunc("POST /api/auth/context", api.changePortalContext)
 	mux.HandleFunc("GET /api/feedback-followup", api.feedbackList)
 	mux.HandleFunc("GET /api/feedback-followup/export", api.feedbackExport)
@@ -273,10 +274,12 @@ func (api *spartaAPI) me(w http.ResponseWriter, r *http.Request) {
 		writeSessionError(w, err)
 		return
 	}
+	layout := api.readDashboard(r.Context(), user)
 	writeJSON(w, 200, struct {
 		signedInUser
-		SessionExpiresAt time.Time `json:"sessionExpiresAt"`
-	}{user, user.SessionExpiresAt})
+		SessionExpiresAt time.Time        `json:"sessionExpiresAt"`
+		Dashboard        *dashboardLayout `json:"dashboard,omitempty"`
+	}{user, user.SessionExpiresAt, layout})
 }
 
 func (api *spartaAPI) logout(w http.ResponseWriter, r *http.Request) {

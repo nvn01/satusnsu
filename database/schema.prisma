@@ -178,7 +178,20 @@ model Laboratory {
   sistuWorks SistuWork[]
 }
 
+model DashboardPreference {
+  userId    String   @db.Uuid @map("pengguna_id")
+  profile   String   @db.VarChar(16) @map("profil")
+  revision  Int      @default(1) @map("revisi")
+  panels    Json     @map("tampilan")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6) @map("diubah_pada")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, profile])
+  @@map("preferensi_dashboard")
+}
+
 model User {
+  dashboardPreferences DashboardPreference[]
   recalibrationCompletions RecalibrationCompletion[]
   manualUPVersions ManualUPVersion[]
   manualUPReviews ManualUPReview[]

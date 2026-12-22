@@ -207,8 +207,50 @@ export function analysisDetailPath(page: AnalysisPage, chart: AnalysisOption, la
   return analysisPath(page) + "?" + query;
 }
 
+// IDs are stored in account preferences. Keep them independent of display
+// copy, filters and reporting year, including when two groups share a title.
+function analysisGroup(page: AnalysisPage, chart: AnalysisOption): [string, string] {
+  const { view, metric, directorate, direction } = chart.source;
+  switch (page.slug) {
+    case "human-resources":
+      return metric === "training" ? ["training", "Pengembangan kompetensi"] : ["staff", "Komposisi SDM"];
+    case "certificate-issued":
+      if (view === "mrb") return ["report", "Rekap pelaporan MRB"];
+      if (view === "history") return ["history", "Riwayat sertifikat"];
+      if (view === "sparta") return ["sparta", "Sertifikat SPARTA · 2026"];
+      return ["service", "Sertifikat layanan Massa"];
+    case "pnbp": {
+      const unit = directorate === "tk" ? "tk" : directorate === "" ? "snsu" : "mrb";
+      return view === "mrb" ? ["report-" + unit, "PNBP pelaporan " + unit.toUpperCase()] : ["bills", "Tagihan layanan · Massa"];
+    }
+    case "customers":
+      if (view === "services") return ["locations", "Sebaran pelanggan"];
+      if (view === "sparta" || view === "history") return ["customers", "Pelanggan layanan"];
+      return metric === "government" ? ["government", "Instansi pemerintah dan PTN"] : ["bills", "Layanan dan tagihan pelanggan"];
+    case "operations":
+      if (metric === "operations") return ["stages", "Tahapan layanan bertanggal"];
+      if (view === "services") return metric === "materials" ? ["materials", "Pesanan bahan acuan"] : ["requests", "Permohonan layanan"];
+      if (view === "mrq") return ["delivery", "Pelaksanaan layanan Massa"];
+      return view === "validated" ? ["dated", "Kegiatan layanan bertanggal"] : ["export", "Catatan ekspor kegiatan"];
+    case "turnaround-time":
+      if (view === "deadlines") return direction === "postponed" ? ["postponed", "Target selesai yang dimundurkan"] : ["changes", "Seluruh perubahan target selesai"];
+      return view === "delays" ? ["late", "Alat yang melewati target terakhir"] : ["duration", "Durasi dan target pada ekspor sertifikat 2026"];
+    case "certificate-accuracy":
+      return view === "validated" ? ["dated", "Aktivitas revisi bertanggal"] : ["export", "Catatan revisi ekspor"];
+    case "satisfaction-score":
+      return metric === "responses" ? ["responses", "Isian survei SPARTA"] : ["feedback", "Masukan pelanggan"];
+  }
+  if (page.labEntry) {
+    if (view === "history" || view === "sparta" && chart.id !== "sparta-customers") return ["certificates", "Sertifikat dan penyelesaian layanan"];
+    if (view === "recap") return ["bills", "Nilai tagihan sertifikat"];
+    if (view === "sparta" || metric === "locations") return ["customers", "Pelanggan dan lokasi layanan"];
+    return ["requests", "Permohonan dan pelaksanaan layanan"];
+  }
+  return ["main", page.label];
+}
+
 export function analysisGroups(page: AnalysisPage, lab = "") {
-  const groups = new Map<string, AnalysisOption[]>();
+  const groups = new Map<string, { id: string; label: string; charts: AnalysisOption[] }>();
   for (const chart of page.charts) {
     const massaOperations = page.slug === "operations" && lab === "massa";
     if (massaOperations && chart.source.view !== "services") continue;
@@ -216,21 +258,11 @@ export function analysisGroups(page: AnalysisPage, lab = "") {
     if (chart.overview === false && !(massaOperations && chart.source.metric === "operations") && !massaCustomers) continue;
     if (lab && chart.combinedOnly) continue;
     if (lab && chart.fixedLab && chart.fixedLab !== lab) continue;
-    const view = chart.source.view;
-    let label = page.label;
-    if (page.slug === "human-resources") label = chart.source.metric === "training" ? "Pengembangan kompetensi" : "Komposisi SDM";
-    else if (page.slug === "certificate-issued") label = view === "mrb" ? "Rekap pelaporan MRB" : view === "history" ? "Riwayat sertifikat" : view === "sparta" ? "Sertifikat SPARTA · 2026" : "Sertifikat layanan Massa";
-    else if (page.slug === "pnbp") label = view === "mrb" ? "PNBP pelaporan " + (chart.source.directorate === "tk" ? "TK" : chart.source.directorate === "" ? "SNSU" : "MRB") : "Tagihan layanan · Massa";
-    else if (page.slug === "customers") label = view === "services" ? "Sebaran pelanggan" : view === "sparta" || view === "history" ? "Pelanggan layanan" : chart.source.metric === "government" ? "Instansi pemerintah dan PTN" : "Layanan dan tagihan pelanggan";
-    else if (page.slug === "operations") label = chart.source.metric === "operations" ? "Tahapan layanan bertanggal" : view === "services" ? chart.source.metric === "materials" ? "Pesanan bahan acuan" : "Permohonan layanan" : view === "mrq" ? "Pelaksanaan layanan Massa" : view === "validated" ? "Kegiatan layanan bertanggal" : "Catatan ekspor kegiatan";
-    else if (page.labEntry) label = view === "history" || view === "sparta" && !["sparta-customers"].includes(chart.id) ? "Sertifikat dan penyelesaian layanan" : view === "recap" ? "Nilai tagihan sertifikat" : view === "sparta" || chart.source.metric === "locations" ? "Pelanggan dan lokasi layanan" : "Permohonan dan pelaksanaan layanan";
-    else if (page.slug === "turnaround-time") label = view === "deadlines" ? chart.source.direction === "postponed" ? "Target selesai yang dimundurkan" : "Seluruh perubahan target selesai" : view === "delays" ? "Alat yang melewati target terakhir" : "Durasi dan target pada ekspor sertifikat 2026";
-    else if (page.slug === "certificate-accuracy") label = view === "validated" ? "Aktivitas revisi bertanggal" : "Catatan revisi ekspor";
-    else if (page.slug === "satisfaction-score") label = chart.source.metric === "responses" ? "Isian survei SPARTA" : "Masukan pelanggan";
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label)!.push(chart);
+    const [id, label] = analysisGroup(page, chart);
+    if (!groups.has(id)) groups.set(id, { id, label, charts: [] });
+    groups.get(id)!.charts.push(chart);
   }
-  return [...groups].map(([label, charts]) => ({ label, charts }));
+  return [...groups.values()];
 }
 
 const recap2026Charts: Record<string, readonly string[]> = {
@@ -258,14 +290,14 @@ function fixed2026Chart(chart: AnalysisOption) {
 }
 
 export function analysisOverviewGroups(page: AnalysisPage, lab = "", year = "2026", form = "p19") {
-  if (page.slug === "certificate-accuracy" && lab === "massa") return [{ label: "Riwayat revisi", year, charts: analysisGroups(page, lab).flatMap(group => group.charts) }];
+  if (page.slug === "certificate-accuracy" && lab === "massa") return [{ id: "revisions", label: "Riwayat revisi", year, charts: analysisGroups(page, lab).flatMap(group => group.charts) }];
   if (page.slug === "certificate-issued") return [
-    { label: "Sertifikat dalam database", year, charts: page.charts.filter(chart => chart.overview !== false && chart.group !== "Tahun") },
-    { label: "Perbandingan tahunan", year: "0", charts: page.charts.filter(chart => chart.overview !== false && chart.group === "Tahun") },
+    { id: "certificates", label: "Sertifikat dalam database", year, charts: page.charts.filter(chart => chart.overview !== false && chart.group !== "Tahun") },
+    { id: "annual", label: "Perbandingan tahunan", year: "0", charts: page.charts.filter(chart => chart.overview !== false && chart.group === "Tahun") },
   ];
-  if (page.periodYears) return [{ label: page.label, year, charts: page.charts.filter(chart => chart.overview !== false) }];
-  if (page.slug === "satisfaction-score") return [{ label: "Penilaian tiap pertanyaan", year, charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
-  if (page.slug === "turnaround-time") return [{ label: "Pengunduran target selesai", year, charts: page.charts.filter(chart => chart.overview !== false) }];
+  if (page.periodYears) return [{ id: "main", label: page.label, year, charts: page.charts.filter(chart => chart.overview !== false) }];
+  if (page.slug === "satisfaction-score") return [{ id: "scores", label: "Penilaian tiap pertanyaan", year, charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
+  if (page.slug === "turnaround-time") return [{ id: "postponed", label: "Pengunduran target selesai", year, charts: page.charts.filter(chart => chart.overview !== false) }];
   const groups = analysisGroups(page, lab);
   const visible = groups.flatMap(group => group.charts);
   const currentIds = page.charts[0]?.source.directorate === undefined
@@ -274,7 +306,7 @@ export function analysisOverviewGroups(page: AnalysisPage, lab = "", year = "202
   const current = visible.filter(chart => fixed2026Chart(chart) || currentIds.includes(chart.id));
   if (page.slug === "satisfaction-score") current.sort((a, b) => page.charts.indexOf(a) - page.charts.indexOf(b));
   const history = groups.map(group => ({ ...group, year: "0", charts: group.charts.filter(chart => !fixed2026Chart(chart) && !chart.currentOnly) })).filter(group => group.charts.length);
-  return [...(current.length ? [{ label: "Rekap 2026", year: "2026", charts: current }] : []), ...history];
+  return [...(current.length ? [{ id: "current", label: "Rekap 2026", year: "2026", charts: current }] : []), ...history];
 }
 
 export function dashboardDestination(source: Record<string, string | number>, group?: string): string | undefined {

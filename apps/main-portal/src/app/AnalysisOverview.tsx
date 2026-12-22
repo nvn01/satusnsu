@@ -9,7 +9,7 @@ import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-
 import { apiFetch } from "../lib/portal-api";
 import DashboardSettings from "./DashboardSettings";
 import { usePortalAccount } from "./PortalAccount";
-import { arrange, visibleGroups } from "../lib/dashboard-layout";
+import { visibleGroups } from "../lib/dashboard-layout";
 import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
@@ -30,7 +30,7 @@ import MrbVisual from "./MrbVisual";
 import type { RecordRow } from "./RecordDrawer";
 import { surveyFeedbackPreview } from "../lib/survey-feedback-preview";
 import { analysisPeriodTitle, type AnalysisPeriodData } from "../lib/analysis-period";
-import { directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorYear } from "../lib/director-period";
+import { analysisArea, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorYear, overviewWidgets, turnaroundWidgets } from "../lib/director-period";
 import { analysisCohortContext, customerTypeSupported } from "../lib/customer-type";
 import { serviceSubscopeSupported, withServiceContext } from "../lib/service-subscopes";
 import QuickCustomerFilter from "./QuickCustomerFilter";
@@ -222,7 +222,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
   </article>;
 }
 
-export default function AnalysisOverview({ page, initialLab, initialYear = "2026", initialForm = "p19", initialSelection, unifiedYear = false, serviceContext, quickCustomerFilter = false, subscopeFilter = false, renderScopeFilters }: { page: AnalysisPage; initialLab: string; initialYear?: string; initialForm?: string; initialSelection?: string; unifiedYear?: boolean; serviceContext?: Record<string, string>; quickCustomerFilter?: boolean; subscopeFilter?: boolean; renderScopeFilters?: RenderScopeFilters }) {
+export default function AnalysisOverview({ page, layoutInFrame = false, initialLab, initialYear = "2026", initialForm = "p19", initialSelection, unifiedYear = false, serviceContext, quickCustomerFilter = false, subscopeFilter = false, renderScopeFilters }: { page: AnalysisPage; layoutInFrame?: boolean; initialLab: string; initialYear?: string; initialForm?: string; initialSelection?: string; unifiedYear?: boolean; serviceContext?: Record<string, string>; quickCustomerFilter?: boolean; subscopeFilter?: boolean; renderScopeFilters?: RenderScopeFilters }) {
   const router = useRouter(), params = useSearchParams();
   const scope = (page.charts[0]?.source.directorate ?? "mrb") as Directorate;
   const mrbLaboratories = laboratoriesFor(scope);
@@ -238,14 +238,9 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
   const backlogAvailable = massaBacklog && !serviceContext?.customerType;
   const available = allGroups.map(group => ({ ...group, charts: group.charts.filter(chart => (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source))) })).filter(group => group.charts.length);
   const { user } = usePortalAccount();
-  const area = "view." + page.section + "." + page.slug;
+  const area = analysisArea(page);
   const panels = user?.dashboard?.panels ?? {};
-  const groupKey = (group: { label: string }) => group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "charts";
-  const catalogue = available.map(group => ({
-    id: groupKey(group), // Stable across the active year and scope filters.
-    label: group.label,
-    items: group.charts.map(chart => ({ id: chart.id, label: chart.overviewTitle || chart.title })),
-  }));
+  const catalogue = overviewWidgets(available);
   if (backlogAvailable) catalogue.push({
     id: "backlog-massa", label: "Backlog Massa · SPARTA",
     items: [{ id: backlogStatusOption.id, label: "Status pendaftaran" }, { id: backlogAgeOption.id, label: "Umur sejak daftar" }],
@@ -254,7 +249,12 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     id: "indicators", label: "Indikator PK MRB", items: [{ id: "sources", label: "Indikator PK MRB" }],
   });
   const visibleSections = visibleGroups(catalogue, panels, area);
-  const groups = available.map(group => ({ ...group, charts: arrange(group.charts, panels[area + "." + groupKey(group)], chart => chart.id) }));
+  const groups = visibleSections.flatMap(section => {
+    const group = available.find(entry => entry.id === section.id);
+    if (!group) return [];
+    const charts = section.items.flatMap(item => group.charts.filter(chart => chart.id === item.id));
+    return [{ ...group, charts }];
+  });
   const scopedSources = page.charts.filter(chart => chart.overview === false && chart.source.metric !== "operations" && (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source)));
   const partialScope = hasSubscope && !(page.slug === "operations" && lab === "massa") && page.charts.some(chart => !serviceSubscopeSupported(chart.source));
   const pairedGroups = visibleSections.length === 2 && groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
@@ -287,14 +287,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
   }
   if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) {
     const timing = page.charts.filter(option => option.source.metric === "service-timing");
-    const monitoring = [
-      ...(page.charts.some(option => option.source.metric === "service-standards") ? [{ id: "standards", label: "Tahap yang melewati target" }] : []),
-      { id: "executors", label: "Pengunduran menurut pelaksana" },
-    ];
-    const sections = [
-      { id: "monitoring", label: "Monitoring dan perubahan target", items: monitoring },
-      { id: "timing", label: "Durasi dan target penyelesaian", items: timing.map(option => ({ id: option.id, label: option.title })) },
-    ];
+    const sections = turnaroundWidgets(page);
     const visible = visibleGroups(sections, panels, area);
     const display = (id: string) => visible.find(section => section.id === id)?.items.map(item => item.id) ?? [];
     const displayTiming = display("timing").flatMap(id => timing.filter(option => option.id === id));
@@ -312,7 +305,7 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
-    <DashboardSettings groups={catalogue} area={area} />
+    {!layoutInFrame && <DashboardSettings groups={catalogue} area={area} />}
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && serviceContext === undefined && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>
@@ -338,9 +331,9 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         <div className={pairedGroups ? styles.pairedGroups : undefined}>{visibleSections.map(section => {
           if (section.id === "backlog-massa") return <BacklogMassaInsight key={section.id + year} widgets={section.items.map(item => item.id)} page={page} year={year} unifiedYear={unifiedYear} serviceContext={serviceContext} />;
           if (section.id === "indicators") return <div key={section.id} className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>;
-          const group = groups.find(entry => groupKey(entry) === section.id);
+          const group = groups.find(entry => entry.id === section.id);
           if (!group) return null;
-          return <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(backlogAvailable || groups.length > 1 || group.label !== page.label) && <h2>{backlogAvailable ? "Antrean layanan tersimpan" : group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>;
+          return <section className={styles.overviewGroup} key={group.id + group.year} aria-label={group.label}>{(backlogAvailable || groups.length > 1 || group.label !== page.label) && <h2>{backlogAvailable ? "Antrean layanan tersimpan" : group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>;
         })}</div>
         {massaBacklog && !backlogAvailable && <p className={styles.focusNote}>Backlog Massa tersedia pada pilihan seluruh jenis pelanggan.</p>}
         {page.slug === "operations" && lab === "massa" && <details className={styles.sourceDetails}><summary>Rincian parameter kalibrasi</summary><div>{page.charts.filter(chart => chart.source.metric === "service-parameters").map(chart => <Link key={chart.id} href={withServiceContext(unifiedYear ? directorDetailPath(page,chart,lab,year) : analysisDetailPath(page,chart,lab,year),serviceContext)}>Parameter dan kaitan tarif sumber<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}

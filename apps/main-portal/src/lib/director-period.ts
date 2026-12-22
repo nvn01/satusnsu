@@ -1,3 +1,4 @@
+import { visibleGroups, type Panels, type WidgetGroup } from "./dashboard-layout.ts";
 import { REPORTING_YEAR } from "./reporting-defaults.ts";
 import { analysisDetailPath, analysisGroups, analysisSource, certificateAnalysisSource, isCertificatePage, type AnalysisOption, type AnalysisPage } from "./analysis-pages.ts";
 
@@ -35,7 +36,7 @@ export function directorDetailPath(page: AnalysisPage, chart: AnalysisOption, la
 }
 export function directorOverviewGroups(page: AnalysisPage, lab = "", year = DIRECTOR_DEFAULT_YEAR, form = "p19") {
   if (page.pending) return [];
-  if (page.slug === "satisfaction-score") return [{ label: "Penilaian tiap pertanyaan", year: directorYear(year), charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
+  if (page.slug === "satisfaction-score") return [{ id: "scores", label: "Penilaian tiap pertanyaan", year: directorYear(year), charts: page.charts.filter(chart => chart.source.metric === "scores" && chart.source.form === form) }];
   const groups = analysisGroups(page, lab);
   return groups.map(group => ({ ...group, year: directorYear(year) }));
 }
@@ -46,16 +47,71 @@ export function directorPeriodQuery(params: URLSearchParams, year: string) {
   return next;
 }
 
+export const analysisArea = (page: AnalysisPage) => "view." + page.section + "." + page.slug;
+
+export function overviewWidgets(groups: { id: string; label: string; charts: AnalysisOption[] }[]): WidgetGroup[] {
+  return groups.map(group => ({
+    id: group.id, label: group.label,
+    items: group.charts.map(chart => ({ id: chart.id, label: chart.overviewTitle || chart.title })),
+  }));
+}
+
+export function recalibrationWidgets(page: AnalysisPage): WidgetGroup[] {
+  return [
+    { id: "calendar", label: "Jadwal Rekalibrasi", items: [
+      { id: "schedule", label: "Daftar jadwal per lab" },
+      { id: "costs", label: "Biaya rekalibrasi per lab" },
+    ] },
+    ...overviewWidgets(directorOverviewGroups(page)).map(group => ({ ...group, label: "Riwayat pelaksanaan" })),
+  ];
+}
+
+export function turnaroundWidgets(page: AnalysisPage): WidgetGroup[] {
+  return [
+    { id: "monitoring", label: "Monitoring dan perubahan target", items: [
+      ...(page.charts.some(option => option.source.metric === "service-standards") ? [{ id: "standards", label: "Tahap yang melewati target" }] : []),
+      { id: "executors", label: "Pengunduran menurut pelaksana" },
+    ] },
+    { id: "timing", label: "Durasi dan target penyelesaian", items: page.charts
+      .filter(option => option.source.metric === "service-timing").map(option => ({ id: option.id, label: option.title })) },
+  ];
+}
+
+// Filter before deduplicating sources. Hiding the first chart in a group
+// must not remove year choices still used by its visible siblings.
+function yearCharts(page: AnalysisPage, lab: string, panels: Panels): AnalysisOption[] {
+  const area = analysisArea(page);
+  const groups = analysisGroups(page, page.slug === "customers" ? lab : "");
+  const charts = groups.flatMap(group => group.charts);
+  if (page.slug === "turnaround-time" && page.charts.some(chart => chart.preview === "postponement-register")) {
+    const sections = visibleGroups(turnaroundWidgets(page), panels, area);
+    if (!sections.length) return [];
+    // Monitoring uses stage years. The timing widgets have separate cohorts.
+    const timing = sections.find(group => group.id === "timing")?.items ?? [];
+    return [...(sections.some(group => group.id === "monitoring") ? charts : []),
+      ...page.charts.filter(chart => timing.some(item => item.id === chart.id))];
+  }
+  if (page.slug === "budget") {
+    // The annual budget supplies the year choices for both budget widgets.
+    return page.charts.every(chart => panels[area]?.hidden.includes(chart.id)) ? [] : charts;
+  }
+  if (page.slug === "satisfaction-score") {
+    return panels[area]?.hidden.includes("scores") ? [] : page.charts.filter(chart =>
+      chart.source.metric === "scores" && !panels[area + ".scores"]?.hidden.includes(chart.id));
+  }
+  return groups.flatMap(group => panels[area]?.hidden.includes(group.id) ? []
+    : group.charts.filter(chart => !panels[area + "." + group.id]?.hidden.includes(chart.id)));
+}
+
 // These are existing permission-scoped, read-only source APIs. Their all-year
 // metadata supplies real reporting years without treating a title as evidence.
-export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = "") {
+export function directorYearRequests(page: AnalysisPage, scope = "mrb", lab = "", panels: Panels = {}) {
   if (page.slug === "cmc") return ["/api/cmc/insights?directorate=mrb&year=0"];
   if (page.section === "cooperation") return ["/api/cooperation/summary?directorate=" + scope + "&year=0"];
   if (page.section === "sistu") return ["/api/sistu/summary?directorate=" + scope];
   if (page.slug === "feedback-followup") return ["/api/feedback-followup?directorate=" + scope + "&year=0&pageSize=5"];
   const seen = new Set<string>(), requests: string[] = [];
-  const charts = page.slug === "satisfaction-score" ? page.charts.filter(chart => chart.source.metric === "scores") : [...analysisGroups(page, page.slug === "customers" ? lab : "").flatMap(group => group.charts), ...(page.slug === "turnaround-time" ? page.charts.filter(chart => chart.source.metric === "service-timing") : [])];
-  for (const chart of charts) {
+  for (const chart of yearCharts(page, lab, panels)) {
     if (!directorSupportsYear(chart)) continue;
     const canonicalCertificates = isCertificatePage(page) && chart.source.view === "history";
     const canonicalRevisions = page.section === "services" && page.slug === "certificate-accuracy" && chart.source.view === "validated";

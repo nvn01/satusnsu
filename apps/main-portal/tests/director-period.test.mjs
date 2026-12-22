@@ -63,6 +63,40 @@ test("source-year discovery includes different service metrics and survey forms"
   for(const form of ["p19","p10","p9"]) assert.deepEqual(directorOverviewGroups(findAnalysisPage("services","satisfaction-score"),"massa","2025",form).flatMap(group=>group.charts.map(chart=>chart.source.form)),[form]);
 });
 
+test("layout keys survive copy changes and hidden widgets do not discover years", () => {
+  for (const page of analysisPages) for (const lab of ["", "massa", "panjang"]) {
+    const groups = directorOverviewGroups(page, lab);
+    const renamed = directorOverviewGroups({ ...page, label: "New display title" }, lab, "2024");
+    assert.deepEqual(groups.map(g => g.id), renamed.map(g => g.id));
+    assert.equal(new Set(groups.map(g => g.id)).size, groups.length);
+    for (const group of groups) assert.match(group.id, /^[a-z0-9-]+$/);
+  }
+  const page = findAnalysisPage("scientific", "recalibration");
+  const hidden = (...ids) => ({ order: [], hidden: ids });
+  const all = directorYearRequests(page);
+  assert.equal(all.length, 1);
+  assert.equal(directorYearRequests(page, "mrb", "", {
+    "view.scientific.recalibration.main": hidden("mrb-recalibration"),
+  }).length, 1, "the second chart shares the first chart's source");
+  assert.deepEqual(directorYearRequests(page, "mrb", "", {
+    "view.scientific.recalibration": hidden("main"),
+  }), []);
+  assert.deepEqual(directorYearRequests(page, "mrb", "", {
+    "view.scientific.recalibration.main": hidden("mrb-recalibration", "mrb-recalibration-lab"),
+  }), []);
+  assert.deepEqual(directorYearRequests(findAnalysisPage("financial", "budget"), "mrb", "", {
+    "view.financial.budget": hidden("mrb-budget", "budget-ro"),
+  }), []);
+  const tat = findAnalysisPage("services", "turnaround-time");
+  const monitoring = directorYearRequests(tat, "mrb", "", {
+    "view.services.turnaround-time": hidden("timing"),
+  });
+  assert.ok(monitoring.length && monitoring.every(path => !path.includes("service-timing")));
+  assert.deepEqual(directorYearRequests(tat, "mrb", "", {
+    "view.services.turnaround-time": hidden("monitoring", "timing"),
+  }), []);
+});
+
 test("TAT year discovery shares authorization years and retains distinct registration years", () => {
   const page = findAnalysisPage("services", "turnaround-time");
   const sources = directorYearRequests(page, "mrb").map(path => new URL(path, "https://portal.test").searchParams);

@@ -4,6 +4,7 @@
 .title span { color:var(--muted); font-size:12px; white-space:nowrap; }
 .headingGroup{min-width:0}.stageBack{display:inline-flex;align-items:center;gap:6px;color:#176f90;text-decoration:none;font-size:12px;line-height:1.6;margin-bottom:10px}.stageBack:hover{text-decoration:underline}.stageBack:focus-visible{outline:2px solid #188dd9;outline-offset:3px}
 @media(max-width:600px){.stageHeader .title h1{font-size:20px;line-height:1.35}.stageHeader .title{gap:6px}.stageHeader .period{align-self:flex-end}.stageBack{font-size:12px;margin-bottom:8px}}
+.history { margin-bottom: 24px; }
 .historyHeader { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; margin:0 0 12px; }
 .historyHeader h2 { margin:0; color:var(--navy); font-size:17px; line-height:1.4; }
 .period { display:flex; align-items:flex-end; gap:8px; flex-shrink:0; }

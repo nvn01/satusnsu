@@ -496,6 +496,8 @@ try {
     assert.equal(await form.locator('input[name="fields"]').count(), 1);
     const calls = requests.slice(start).filter(r => r.path.startsWith("/api/sistu/"));
     assert.ok(calls.every(r => !r.query.lab || r.query.lab === kimia.id));
+    assert.equal(calls.filter(r => r.path === "/api/sistu/summary" && r.query.projection === "options").length, 1,
+      "the filter and the active lab form share a single catalogue read");
     assert.equal(calls.some(r => r.path === "/api/sistu/recalibration/overview"), false);
     await capture(page, "sistu-kimia-method-390");
     await context.close();
@@ -517,6 +519,50 @@ try {
     await button("Atur ulang").click();
     await button("Simpan").click();
     await page.getByRole("heading", { name: "Mitra dan kelengkapan dokumen" }).waitFor();
+    await context.close();
+  });
+
+  await scenario("director-calendar-widgets", async () => {
+    const { context, page } = await newPage("mrb", 390);
+    const button = name => page.getByRole("button", { name, exact: true });
+    const settings = page.getByRole("dialog", { name: "Atur tampilan" });
+    const schedule = page.getByRole("region", { name: "Jadwal Rekalibrasi", exact: true });
+    const history = page.getByRole("combobox", { name: "Tahun riwayat" });
+    const costs = page.locator("[data-recalibration-cost-summary]");
+    const save = async () => {
+      await button("Simpan").click();
+      await settings.waitFor({ state: "hidden" });
+    };
+    await view(page, "/dashboard/mrb/scientific/recalibration", "Biaya rekalibrasi per lab");
+    await history.waitFor();
+    await button("Atur widget").click();
+    await settings.getByText("Jadwal Rekalibrasi", { exact: true }).locator("../..").locator("summary").click();
+    await button("Sembunyikan Daftar jadwal per lab").click();
+    await button("Naikkan Riwayat pelaksanaan").click();
+    await capture(page, "atur-rekalibrasi-390");
+    await save();
+    await reload(page);
+    await costs.waitFor();
+    await history.waitFor();
+    assert.equal(await schedule.getByRole("heading", { name: /^Jadwal [0-9]+$/ }).count(), 0);
+    assert.ok((await history.boundingBox()).y < (await schedule.boundingBox()).y);
+    await button("Atur widget").click();
+    await button("Sembunyikan Jadwal Rekalibrasi").click();
+    await button("Sembunyikan Riwayat pelaksanaan").click();
+    await save();
+    const start = requests.length;
+    await reload(page);
+    await page.getByText("Semua widget disembunyikan", { exact: true }).waitFor();
+    assert.equal(await schedule.count(), 0);
+    assert.equal(await history.count(), 0);
+    assert.equal(requests.slice(start).some(r => ["/api/analytics/recalibration-calendar", "/api/table-view"].includes(r.path)), false);
+    await button("Atur widget").click();
+    await button("Atur ulang").click();
+    await save();
+    await costs.waitFor();
+    await schedule.getByRole("heading", { name: /^Jadwal [0-9]+$/ }).waitFor();
+    await history.waitFor();
+    assert.ok((await history.boundingBox()).y > (await schedule.boundingBox()).y);
     await context.close();
   });
 

@@ -1,4 +1,5 @@
 "use client";
+import { createContext, useContext } from "react";
 import { usePortalResource } from "./use-portal-resource";
 import { apiFetch } from "./portal-api";
 import type { SistuLab } from "./sistu";
@@ -8,10 +9,18 @@ export const useSistuRequest = usePortalResource;
 
 type SubscopeChoices = { laboratories: SistuLab[]; subscopes: { options: SubscopeOption[] } };
 
+type ChoiceResult = ReturnType<typeof useSistuRequest<SubscopeChoices>>;
+export const WorkspaceChoices = createContext<{ url: string; result: ChoiceResult } | null>(null);
+
 // Choices depend on authorized labs, not the year, selected metric or chart.
 // Use the same URL across year changes so a mounted selector keeps its data.
 export function useSubscopeChoices(lab: string | null, directorate = "") {
-  return useSistuRequest<SubscopeChoices>(lab === null ? null : subscopeChoicesUrl(lab, directorate));
+  const url = lab === null ? null : subscopeChoicesUrl(lab, directorate);
+  const workspace = useContext(WorkspaceChoices);
+  const shared = workspace && workspace.url === url ? workspace.result : undefined;
+  // A record opened directly may not have a register or a scope selector.
+  const own = useSistuRequest<SubscopeChoices>(shared ? null : url);
+  return shared ?? own;
 }
 
 export async function sistuDownload(url: string, name: string) {

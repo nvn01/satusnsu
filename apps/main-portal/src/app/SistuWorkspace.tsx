@@ -22,9 +22,9 @@ import styles from "./sistu.module.css";
 import { equipmentDestinations } from "../lib/portal-routes";
 import SistuInfo from "./SistuInfo";
 import { sistuLabFeatures } from "../lib/sistu-lab";
-import { sistuDownload } from "../lib/use-sistu";
+import { sistuDownload, useSubscopeChoices, WorkspaceChoices } from "../lib/use-sistu";
 import SistuOverview from "./SistuOverview";
-import { changeSubscopeFilter, scopeParameters, sistuScopeHref } from "../lib/sistu-subscopes";
+import { changeSubscopeFilter, scopeParameters, sistuScopeHref, subscopeChoicesUrl } from "../lib/sistu-subscopes";
 import { SubscopeContext } from "./SistuSubscopes";
 import { WorkspaceHeading, WorkspaceRegister } from "./WorkspaceLayout";
 import { SistuActiveFilters, SistuFilterDetails, SistuSearch } from "./SistuRegisterFilters";
@@ -72,6 +72,8 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
     filter, assets, documents, fields, total, page,
   } = useSistuWorkspace(module, lab, params, refresh, form?.type === "link");
   const canEdit = selectedLab?.canEdit ?? false;
+  const scopeLab = selectedLab && !showRecord && !sourceView && !folderView && !maintenanceView ? selectedLab.id : null;
+  const scopeChoices = useSubscopeChoices(scopeLab);
   const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
   function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }
   const base = pathname.startsWith("/sistu/") ? pathname : "/sistu/" + module;
@@ -105,7 +107,8 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
     catch(cause) { setNotice(cause instanceof Error ? cause.message : "Berkas belum dapat diunduh."); }
     finally { setDownloading(false); }
   }
-  return <section className={styles.page} aria-label="Ruang kerja Sistu" data-record-view={showRecord || undefined}>
+  return <WorkspaceChoices.Provider value={scopeLab ? { url: subscopeChoicesUrl(scopeLab, ""), result: scopeChoices } : null}>
+    <section className={styles.page} aria-label="Ruang kerja Sistu" data-record-view={showRecord || undefined}>
     <WorkspaceHeading title={module === "equipment" ? equipmentDestinations.find(item => item.module === equipmentModule)?.title || (params.get("view") === "insitu" ? "Alat keluar & kembali" : "Inventaris alat") : sistuModules.find(item => item.slug === module)?.label || "Ruang kerja Sistu"}
       context={selectedLab ? `Sistu · ${selectedLab.name}` : "Sistu · Ruang kerja laboratorium"}
       description={!showRecord && !["equipment", "documents"].includes(module) ? moduleDescriptions[module] : undefined}
@@ -117,7 +120,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
           for (const key of ["due", "state"]) next.delete(key);
           router.replace(base + "?" + next, { scroll: false });
         }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
-        {selectedLab && !showRecord && !sourceView && !folderView && !maintenanceView && <SubscopeContext lab={selectedLab.id} />}
+        {scopeLab && <SubscopeContext lab={scopeLab} />}
       </>} />
     {notice && <p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
     {catalog.error ? <p className={styles.error} role="alert">
@@ -196,7 +199,8 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
         documents={choices.data?.documents} documentError={choices.error} retryDocuments={retryChoices}
         onClose={() => { setForm(null); if (params.has("new")) navigate({new:""}); }} onSaved={saved} />}
     </>}
-  </section>;
+    </section>
+  </WorkspaceChoices.Provider>;
 }
 
 function Filters({ filter, fields, equipment = false, onChange }: { filter: SistuFilter; fields: string[]; equipment?: boolean; onChange: (patch: Record<string, string>) => void }) {

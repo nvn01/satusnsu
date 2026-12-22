@@ -122,6 +122,7 @@ export function respondToFixture({ path, query, account }, send) {
     asOf: "2026-11-01", sharedRecords: 0, drafts: 0, partners: [], activities: [], terms: [],
     representationYears: [2026], representation: { memberships: [] },
   });
+  if (path === "/api/analytics/recalibration-calendar" && account.profile === "mrb") return send({ labs: [massaLab], items: [] });
   if (path === "/api/analytics/executive") return send(executive);
   if (path === "/api/certificates/history") return send({ years: [certificateYear] });
   if (path === "/api/sparta/insights") return send(sparta);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./ui/Dialog";
 import { Button } from "./ui/Button";
 import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, RotateCcw, Settings2, X } from "lucide-react";
@@ -25,11 +25,13 @@ export default function DashboardSettings({ groups, area = "home", title, flat =
   const [active, setActive] = useState<DashboardLayout>();
   const [notice, setNotice] = useState("");
   if (!user || !["mrb", "tk"].includes(user.profile) || !groups.length) return null;
+  const total = flat ? groups.length : groups.reduce((sum, group) => sum + group.items.length, 0);
   const hidden = flat ? groups.length - arrange(groups, user.dashboard?.panels[area], g => g.id).length
-    : groups.flatMap(g => g.items).length - visibleGroups(groups, user.dashboard?.panels ?? {}, area).flatMap(g => g.items).length;
+    : total - visibleGroups(groups, user.dashboard?.panels ?? {}, area).flatMap(g => g.items).length;
+  const summary = hidden === total && total > 0 ? "Semua widget disembunyikan" : hidden ? hidden + " widget disembunyikan" : "";
   return <div className={styles.bar}>
     {title && <h2>{title}</h2>}
-    <span className={styles.notice} role="status">{notice || (hidden ? hidden + " widget disembunyikan" : "")}</span>
+    <span className={styles.notice} role="status">{[notice, summary].filter(Boolean).join(" · ")}</span>
     <Button aria-haspopup="dialog" onClick={() => {
       if (!user.dashboard) { setNotice("Pengaturan belum dapat dimuat. Muat ulang halaman."); return; }
       setNotice(""); setActive(user.dashboard);
@@ -48,6 +50,7 @@ function Editor({ groups, area, flat, initial, close }: Required<Pick<Settings, 
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const titleId = useId();
+  const dragging = useRef<{ key: string; id: string } | null>(null);
   const scope = menu ? "menu" : area;
   const catalogue = menu ? menuGroups(user!.profile) : groups;
 
@@ -83,17 +86,24 @@ function Editor({ groups, area, flat, initial, close }: Required<Pick<Settings, 
       const more = child?.(item);
       return <li key={item.id}>
         <div className={styles.row} data-hidden={hidden} onDragOver={event => {
-          if (!busy && event.dataTransfer.types.includes("application/x-snsu-widget")) { event.preventDefault(); event.currentTarget.dataset.target = "true"; }
-        }} onDragLeave={event => { delete event.currentTarget.dataset.target; }}
+          if (!busy && dragging.current?.key === key && dragging.current.id !== item.id) {
+            event.preventDefault();
+            event.currentTarget.dataset.target = "true";
+          }
+        }} onDragLeave={event => {
+          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) delete event.currentTarget.dataset.target;
+        }}
           onDrop={event => {
             event.preventDefault(); delete event.currentTarget.dataset.target;
-            const [source, id] = event.dataTransfer.getData("application/x-snsu-widget").split("\n");
-            if (!busy && source === key) move(id, item.id);
+            const source = dragging.current;
+            dragging.current = null;
+            if (!busy && source?.key === key) move(source.id, item.id);
           }}>
           {sorted.length > 1 && <span className={styles.handle} aria-hidden draggable={!busy} onDragStart={e => {
-            e.dataTransfer.setData("application/x-snsu-widget", key + "\n" + item.id);
+            dragging.current = { key, id: item.id };
+            e.dataTransfer.setData("application/x-snsu-widget", item.id);
             e.dataTransfer.effectAllowed = "move";
-          }}><GripVertical size={18} /></span>}
+          }} onDragEnd={() => { dragging.current = null; }}><GripVertical size={18} /></span>}
           <div className={styles.label}>{item.label}{item.note && <small>{item.note}</small>}</div>
           {sorted.length > 1 && <>
             <Button variant="quiet" size="icon" aria-label={"Naikkan " + item.label} disabled={!index || busy} onClick={() => move(item.id, sorted[index-1].id)}><ChevronUp size={17} /></Button>

@@ -28,7 +28,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   if (section === "services" && slug === "manual-up") return <ManualUpWorkspace />;
   const unifiedYear = user.profile === "mrb" || user.profile === "deputy" || user.profile === "tk" && section === "financial" && page.slug === "pnbp";
   const effective = unifiedYear ? { ...initial, year: !initial.year && initial.cmc ? "0" : directorYear(initial.year) } : initial;
-  const frame = (content: ReactNode, beforeHistory?: ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year} deputy={user.profile === "deputy"} scope={scope} beforeHistory={beforeHistory}>{content}</DirectorAnalysisFrame> : content;
+  const frame = (content: ReactNode, renderCalendar?: (widgets: string[]) => ReactNode) => unifiedYear ? <DirectorAnalysisFrame page={page} year={effective.year} deputy={user.profile === "deputy"} scope={scope} renderCalendar={renderCalendar}>{content}</DirectorAnalysisFrame> : content;
   if (section === "customers" && slug === "cmc-coverage") return frame(<CustomerCmcCoverage key={JSON.stringify([effective.lab, effective.year, scope])} laboratoryId={effective.lab} year={effective.year || "2026"} directorate={scope} operational={user.profile === "lab"} />);
   if (section === "cooperation") return frame(user.profile === "cooperation" ? <CooperationWorkspace /> : <CooperationInsights key={JSON.stringify([slug,effective.year,effective.directorate])} slug={slug} unifiedYear={unifiedYear} />);
   if (section === "sistu") return frame(user.profile === "lab" ? <SistuWorkspace module={slug} /> : <SistuInsights key={JSON.stringify([effective.year,effective.lab])} unifiedYear={unifiedYear} />);
@@ -57,6 +57,6 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   }
   const recalibrationOverview = user.profile === "mrb" && section === "scientific" && page.slug === "recalibration" && !chart;
   return frame(<>
-    {chart ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} quickCustomerFilter={quickCustomerFilter} /> : <AnalysisOverview key={key} page={page} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={quickCustomerFilter ? customerTypeContext(params) : undefined} quickCustomerFilter={quickCustomerFilter} />}
-  </>, recalibrationOverview ? <RecalibrationCalendar /> : undefined);
+    {chart ? <AnalysisDetail key={key} page={page} initial={effective} unifiedYear={unifiedYear} quickCustomerFilter={quickCustomerFilter} /> : <AnalysisOverview key={key} page={page} layoutInFrame={recalibrationOverview} initialLab={effective.lab} initialYear={effective.year || "2026"} initialForm={effective.form} initialSelection={effective.explore} unifiedYear={unifiedYear} serviceContext={quickCustomerFilter ? customerTypeContext(params) : undefined} quickCustomerFilter={quickCustomerFilter} />}
+  </>, recalibrationOverview ? widgets => <RecalibrationCalendar widgets={widgets} /> : undefined);
 }

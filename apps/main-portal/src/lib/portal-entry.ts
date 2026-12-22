@@ -1,4 +1,5 @@
 import { workspaceRequest, workspaceSection } from "./sistu-register.ts";
+import { mrbHome, tkHome, usesPerformance, visibleGroups, type DashboardLayout } from "./dashboard-layout.ts";
 import { subscopeChoicesUrl } from "./sistu-subscopes.ts";
 import { executiveQuery, REPORTING_YEAR } from "./reporting-defaults.ts";
 import { feedbackAPIQuery, feedbackQuery } from "./feedback-followup.ts";
@@ -10,6 +11,7 @@ import type { PortalProfile } from "./executive-pages.ts";
 import { isLabIndexPath, portalHome, resolvePortalRoute, type RouteLab } from "./portal-routes.ts";
 
 export type Account = {
+  dashboard?: DashboardLayout;
   username: string; displayName: string; jobTitle?: string; role: string;
   roles?: { role: string; profile: PortalProfile; label: string }[];
   profile: PortalProfile; sessionExpiresAt: string; laboratories?: RouteLab[];
@@ -94,8 +96,15 @@ export function entryReads(path: string, account: Account): string[] {
     return [];
   }
   switch (account.profile) {
-    case "mrb": return [mrbPerformance, certificateHistory, spartaInsights];
-    case "tk": return ["/api/analytics/executive?" + executiveQuery("tk")];
+    case "mrb": {
+      const groups = visibleGroups(mrbHome, account.dashboard?.panels ?? {});
+      return [
+        ...(groups.some(usesPerformance) ? [mrbPerformance] : []),
+        ...(groups.some(g => g.id === "history") ? [certificateHistory] : []),
+        ...(groups.some(g => g.id === "volume") ? [spartaInsights] : []),
+      ];
+    }
+    case "tk": return visibleGroups(tkHome, account.dashboard?.panels ?? {}).length ? ["/api/analytics/executive?" + executiveQuery("tk")] : [];
     case "deputy": return ["/api/analytics/executive?" + executiveQuery("")];
     case "service": return ["/api/feedback-followup?" + feedbackAPIQuery(feedbackQuery({ year: REPORTING_YEAR, lab: "" }, "mrb"))];
     case "cooperation": return ["/api/cooperation/records?state=ALL"];

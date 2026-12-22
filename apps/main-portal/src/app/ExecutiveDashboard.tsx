@@ -2,7 +2,10 @@
 
 import { REPORTING_YEAR, executiveQuery } from "../lib/reporting-defaults";
 import { usePortalResource } from "../lib/use-portal-resource";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { visibleGroups, tkHome } from "../lib/dashboard-layout";
+import DashboardSettings from "./DashboardSettings";
+import { usePortalAccount } from "./PortalAccount";
 import Link from "./PortalRouting";
 import { ArrowRight, ChevronDown, Download, FileCheck2, Users, ClipboardList, Clock3 } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
@@ -21,7 +24,7 @@ const money = (value: number) => "Rp " + value.toLocaleString("id-ID", { maximum
 const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 function PlotCard({ plot, href }: { plot: MrbPlot; href: string; note?: string }) {
-  return <article className={styles.chart}><h3>{plot.title}</h3><div className={styles.visual}><MrbVisual plot={plot} overview /></div><Link href={href} className={styles.detail}>Lihat data<ArrowRight size={15} aria-hidden="true" /></Link></article>;
+  return <article className={styles.chart} data-chart={plot.id}><h3>{plot.title}</h3><div className={styles.visual}><MrbVisual plot={plot} overview /></div><Link href={href} className={styles.detail}>Lihat data<ArrowRight size={15} aria-hidden="true" /></Link></article>;
 }
 export default function ExecutiveDashboard(props: { profile: PortalProfile; initialScope?: Directorate; coverage?: boolean }) {
   return props.profile === "deputy" ? <DeputyDashboard initialScope={props.initialScope} coverage={props.coverage} /> : <DirectorDashboard {...props} />;
@@ -33,7 +36,9 @@ function DirectorDashboard({ profile, initialScope, coverage = false }: { profil
   const [exportError, setExportError] = useState("");
   const exportRef = useDismissibleDetails();
   const query = executiveQuery(scope, year);
-  const { data, error } = usePortalResource<Data>("/api/analytics/executive?" + query, 0, "Ringkasan belum tersedia");
+  const { user } = usePortalAccount();
+  const groups = visibleGroups(tkHome, coverage ? {} : user?.dashboard?.panels ?? {});
+  const { data, error } = usePortalResource<Data>(groups.length ? "/api/analytics/executive?" + query : null, 0, "Ringkasan belum tersedia");
   async function exportReport() {
     if (exporting) return;
     if (exportRef.current) exportRef.current.open = false;
@@ -60,25 +65,45 @@ function DirectorDashboard({ profile, initialScope, coverage = false }: { profil
     ...(!scope && rows.some(row => row.unmapped) ? [{ label: "Belum terpetakan", color: "8299a8", values: rows.map(row => monthly && data && Number(year) === Number(data.cutoff.slice(0, 4)) && row.year > Number(data.cutoff.slice(5, 7)) ? null : row.unmapped) }] : []),
   ];
   const simplePlot = (id: string, title: string, unit: string, points: Point[]): MrbPlot => ({ id, title, type: "column", unit, note: "", categories: points.map(point => point.label), series: [{ label: unit, color: "056992", values: points.map(point => point.count) }] });
+  function widget(id: string): ReactNode {
+    if (!data) return null;
+    const metrics = {
+      certificates: [FileCheck2, data.certificates, "Menurut tanggal pengesahan", detail("certificates", "Tahun")],
+      customers: [Users, data.customers, "Menurut nama pemilik", "/customers/portfolio?directorate=" + scope + "&year=" + year],
+      requests: [ClipboardList, data.requests, "Tahun daftar atau tahun sumber", detail("operations", "Jenis Layanan")],
+      queue: [Clock3, data.queue, "Permohonan periode " + year, detail("operations", "Status Analitik")],
+    } as const;
+    if (id === "annual" || id === "monthly") {
+      const monthly = id === "monthly";
+      return <PlotCard key={id} plot={{ id: "executive-" + id, title: monthly ? "Sertifikat per bulan · " + year : "Sertifikat disahkan menurut tahun", type: "line", unit: "sertifikat", note: "", categories: monthly ? months : data.annual.map(row => String(row.year)), series: series(monthly ? data.monthly : data.annual, monthly) }} href={detail("certificates", "Tahun")} />;
+    }
+    if (id === "table") return <div key={id} className={styles.tableScroll} data-chart="executive-table"><table>
+      <caption>Ringkasan direktorat · {year}</caption>
+      <thead><tr><th>Direktorat</th><th>Sertifikat</th><th>Pelanggan eksternal</th><th>Tagihan tercatat (Rp)</th><th>Permohonan</th></tr></thead>
+      <tbody>{data.directorates.map(row => <tr key={row.code}>
+        <th scope="row">{row.code.replace("SNSU_", "SNSU ")}</th>
+        <td>{count(row.certificates)}</td><td>{count(row.customers)}</td>
+        <td>{row.certificates === row.missingAmount ? "–" : money(row.amount)}{row.missingAmount > 0 && <small>{count(row.missingAmount)} nilai belum tersedia</small>}</td>
+        <td>{count(row.requests)}</td>
+      </tr>)}</tbody>
+    </table></div>;
+    if (id === "fields") return <PlotCard key={id} plot={simplePlot("executive-fields", "Sertifikat per laboratorium · " + year, "sertifikat", data.fields)} href={detail("certificates", "Bidang")} />;
+    if (id === "kinds") return <PlotCard key={id} plot={simplePlot("executive-kinds", "Jenis permohonan · " + year, "permohonan", data.kinds)} href={detail("operations", "Jenis Layanan")} />;
+    const [Icon, value, note, href] = metrics[id as keyof typeof metrics];
+    const label = tkHome[0].items.find(item => item.id === id)?.label;
+    return <Link href={href} className={styles.metric} key={id} data-chart={"executive-" + id}>
+      <Icon size={24} aria-hidden /><div><span>{label}</span><strong>{count(value)}</strong><small>{note}</small></div>
+    </Link>;
+  }
   return <section className={styles.page} aria-label={coverage ? "Rekap dan cakupan data" : "Ringkasan eksekutif"}>
     <div className={styles.heading}><h2>{coverage ? "Rekap & cakupan data" : "Ringkasan " + scopeLabel(scope)}</h2><details ref={exportRef} className={styles.export}><summary><Download size={17} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap SNSU"}<ChevronDown size={16} aria-hidden="true" /></summary><div><button type="button" onClick={exportReport} disabled={exporting}>Rekap {scopeLabel(scope)} · format Pak Kris</button></div></details></div>
     {exportError && <p role="alert">{exportError}</p>}
     <div className={styles.controls}>{profile === "deputy" && <label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => setScope(event.target.value as Directorate)}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}<label>Periode ringkasan<select aria-label="Tahun ringkasan" value={year} onChange={event => setYear(event.target.value)}>{Array.from({ length: 7 }, (_, i) => Number(REPORTING_YEAR) - i).map(y => <option value={y} key={y}>{y}{String(y) === REPORTING_YEAR ? " · berjalan" : ""}</option>)}</select></label></div>
-    {!data ? <div className={styles.loading} aria-busy={!error}><p role={error ? "alert" : "status"}>{error ?? "Memuat ringkasan dan diagram…"}</p>{!error && <div className={styles.skeleton} aria-hidden="true" />}</div> : <>
-      <div className={styles.metrics}>{[
-        [FileCheck2, "Sertifikat disahkan", data.certificates, "Menurut tanggal pengesahan", detail("certificates", "Tahun")],
-        [Users, "Pelanggan eksternal unik", data.customers, "Nama pemilik · lintas direktorat dideduplikasi", "/customers/portfolio?directorate=" + scope],
-        [ClipboardList, "Permohonan terdaftar", data.requests, "Tahun daftar atau tahun sumber", detail("operations", "Jenis Layanan")],
-        [Clock3, "Dalam proses pada snapshot", data.queue, "Permohonan periode " + year, detail("operations", "Status Analitik")],
-      ].map(([Icon, label, value, note, href]) => { const MetricIcon = Icon as typeof FileCheck2; return <Link href={String(href)} className={styles.metric} key={String(label)}><MetricIcon size={24} aria-hidden="true" /><div><span>{String(label)}</span><strong>{count(Number(value))}</strong><small>{String(note)}</small></div></Link>; })}</div>
-      <section className={styles.section}><h2>{scope ? "Perkembangan sertifikat" : "Perbandingan MRB dan TK"}</h2><div className={styles.grid}>
-        <PlotCard plot={{ id: "executive-annual", title: "Sertifikat disahkan menurut tahun", type: "line", unit: "sertifikat", note: "", categories: data.annual.map(row => String(row.year)), series: series(data.annual) }} href={detail("certificates", "Tahun")} note="2026 masih periode berjalan; dibandingkan tanpa menganggapnya tahun penuh." />
-        <PlotCard plot={{ id: "executive-monthly", title: "Sertifikat per bulan · " + year, type: "line", unit: "sertifikat", note: "", categories: months, series: series(data.monthly, true) }} href={detail("certificates", "Tahun")} note="Bulan setelah tanggal publikasi belum tersedia pada sumber." />
-      </div><div className={styles.tableScroll}><table><caption>Ringkasan direktorat · {year}</caption><thead><tr><th>Direktorat</th><th>Sertifikat</th><th>Pelanggan eksternal</th><th>Tagihan tercatat (Rp)</th><th>Permohonan</th></tr></thead><tbody>{data.directorates.map(row => <tr key={row.code}><th scope="row">{row.code.replace("SNSU_", "SNSU ")}</th><td>{count(row.certificates)}</td><td>{count(row.customers)}</td><td>{row.certificates === row.missingAmount ? "–" : money(row.amount)}{row.missingAmount > 0 && <small>{count(row.missingAmount)} nilai belum tersedia</small>}</td><td>{count(row.requests)}</td></tr>)}</tbody></table></div></section>
-      <section className={styles.section}><h2>Komposisi layanan</h2><div className={styles.grid}>
-        <PlotCard plot={simplePlot("executive-fields", "Sertifikat per laboratorium · " + year, "sertifikat", data.fields)} href={detail("certificates", "Bidang")} />
-        <PlotCard plot={simplePlot("executive-kinds", "Jenis permohonan · " + year, "permohonan", data.kinds)} href={detail("operations", "Jenis Layanan")} />
-      </div></section>
-    </>}
+    {!coverage && <DashboardSettings groups={tkHome} />}
+    {!groups.length ? <p>Tidak ada widget yang ditampilkan. Pilih Atur tampilan untuk mengembalikannya.</p> :
+      !data ? <div className={styles.loading} aria-busy={!error}><p role={error ? "alert" : "status"}>{error ?? "Memuat ringkasan dan diagram…"}</p>{!error && <div className={styles.skeleton} aria-hidden="true" />}</div> :
+      groups.map(group => group.id === "metrics"
+        ? <div className={styles.metrics} key={group.id}>{group.items.map(item => widget(item.id))}</div>
+        : <section key={group.id} className={styles.section}><h2>{group.label}</h2><div className={styles.grid}>{group.items.map(item => widget(item.id))}</div></section>)}
   </section>;
 }

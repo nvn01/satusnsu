@@ -7,6 +7,9 @@ import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
 import { type AnalysisOption, type AnalysisPage, analysisChartTitle, analysisDetailPath, analysisOverviewGroups, analysisPath, analysisSource, analysisYears, certificateAnalysisSource, isCertificatePage, serviceCertificateMetric, serviceRevisionMetric } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
 import { apiFetch } from "../lib/portal-api";
+import DashboardSettings from "./DashboardSettings";
+import { usePortalAccount } from "./PortalAccount";
+import { arrange, visibleGroups } from "../lib/dashboard-layout";
 import DashboardChartPreview from "./DashboardChartPreview";
 import ComparisonRegister from "./ComparisonRegister";
 import PostponementRegister from "./PostponementRegister";
@@ -99,9 +102,8 @@ function OverviewVisual({ chart }: { chart: Chart }) {
 type OverviewResult = { chart?: Chart; total?: number; period?: AnalysisPeriodData; comments?: RecordRow[]; records?: RecordRow[]; metrics?: { label: string; value: number }[]; customerReview?: { priceKnown: number; priceMissing: number; unmappedProvince: number }; serviceTimingReview?: ServiceTimingReview; error?: string };
 type OverviewScope = { page: AnalysisPage; lab: string; year: string; unifiedYear?: boolean; serviceContext?: Record<string, string> };
 
-function TimingOverview(scope: OverviewScope) {
+function TimingOverview({ options, ...scope }: OverviewScope & { options: AnalysisOption[] }) {
   const { page, lab, year, unifiedYear, serviceContext } = scope;
-  const options = page.charts.filter(option => option.source.metric === "service-timing");
   const first = options[0];
   if (!first) return null;
   const source = unifiedYear ? directorAnalysisSource(first, lab, year) : analysisSource(first, lab, year);
@@ -202,7 +204,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
     ? result.period?.lastDate
     : undefined;
   const wide = page.slug === "maintenance" || page.slug === "budget" || page.slug === "certificate-issued" && option.group === "Tahun" || pnbpReporting || customerOrders || scores || postponementRegister || comments || comparisonRegister || reason || ["bullet", "map"].includes(String(option.source.chartType)) || option.source.chartId === "mrq-province-map" || wideHeatmap;
-  return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={!chart && !result.error && !unsupportedTimingContext}>
+  return <article ref={root} data-chart={option.id} data-visual-type={empty ? "empty" : comparisonRegister || postponementRegister ? "register" : comments ? "comments" : metric ? "metric" : chart?.type} className={styles.overviewCard + (wide ? " " + styles.wideCard : "") + (postponementRegister ? " " + styles.postponementCard : "") + (reason ? " " + styles.reasonCard : "") + (empty || metric ? " " + styles.compactCard : "")} aria-label={title} aria-busy={ready && !chart && !result.error && !unsupportedTimingContext}>
     <h3><Link href={href}>{title}</Link></h3>
     {latestRecordDate && <p className={styles.cardNote}>{source.metric === serviceRevisionMetric ? "Revisi" : customerOrders ? "Pendaftaran" : "Pengesahan"} terakhir tercatat · <time dateTime={latestRecordDate}>{new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(latestRecordDate + "T00:00:00Z"))}</time></p>}
     {source.value === "amount" && !!result.customerReview?.priceMissing && <p className={styles.cardNote}>Tagihan belum tercatat pada {count(result.customerReview.priceMissing)} sertifikat pembentuk.</p>}
@@ -211,7 +213,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
     {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>{result.serviceTimingReview?.requests ? "Belum ada pasangan tanggal valid yang dapat ditampilkan." : "Belum ada catatan sumber untuk pilihan ini."}</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
       <div><strong>{String(row.cells[1])}</strong><time dateTime={String(row.cells[0] ?? "")}>{row.cells[0] ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(String(row.cells[0]) + "T00:00:00Z")) : "Tanpa tanggal"}</time><span>{String(row.cells[2])}</span></div>
       <div><blockquote>{String(row.cells[3])}</blockquote><span className={styles.feedbackTopics}>{String(row.cells[4])}</span></div>
-    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : postponementRegister ? <PostponementRegister rows={result.records ?? []} total={result.total ?? 0} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : "status"}>{result.error ?? (unsupportedTimingContext ? "Analisis durasi belum mendukung filter asal pelanggan ini." : "Memuat diagram…")}</p>}
+    </li>)}</ul> : comparisonRegister ? <ComparisonRegister records={result.records ?? []} /> : postponementRegister ? <PostponementRegister rows={result.records ?? []} total={result.total ?? 0} /> : <OverviewVisual chart={chart} />}</DashboardChartPreview> : <p className={styles.chartPlaceholder} role={result.error ? "alert" : ready ? "status" : undefined}>{result.error ?? (unsupportedTimingContext ? "Analisis durasi belum mendukung filter asal pelanggan ini." : "Memuat diagram…")}</p>}
     {result.serviceTimingReview && <p className={styles.cardNote} data-service-timing-review={String(source.timing)} data-timing-requests={result.serviceTimingReview.requests} data-timing-valid={result.serviceTimingReview.valid} data-timing-missing={result.serviceTimingReview.missing} data-timing-invalid={result.serviceTimingReview.invalid}>
       {count(result.serviceTimingReview.valid)} dari {count(result.serviceTimingReview.requests)} order memiliki pasangan tanggal valid; {count(result.serviceTimingReview.missing)} belum lengkap, {count(result.serviceTimingReview.invalid)} perlu diperiksa. {result.serviceTimingReview.yearBasis} · hari kalender.{source.timing === "target" ? " Persentase memakai target selesai tersimpan dan pengesahan yang dapat dibandingkan; bukan SLA resmi." : source.timing === "measurement" ? " Batang menghitung order dengan tanggal mulai–selesai yang valid." : " Tanggal kosong atau terbalik tidak dihitung sebagai durasi nol."}
     </p>}
@@ -233,7 +235,19 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
   const hasSubscope = !!(serviceContext?.subscope || serviceContext?.measurement);
   const massaBacklog = page.slug === "backlog-rate" && lab === "massa";
   const backlogAvailable = massaBacklog && !serviceContext?.customerType;
-  const groups = allGroups.map(group => ({ ...group, charts: group.charts.filter(chart => (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source))) })).filter(group => group.charts.length);
+  const available = allGroups.map(group => ({ ...group, charts: group.charts.filter(chart => (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source))) })).filter(group => group.charts.length);
+  const { user } = usePortalAccount();
+  const area = "view." + page.section + "." + page.slug;
+  const panels = user?.dashboard?.panels ?? {};
+  const groupKey = (group: { label: string }) => group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "charts";
+  const catalogue = available.map(group => ({
+    id: groupKey(group),
+    label: group.label,
+    items: group.charts.map(chart => ({ id: chart.id, label: chart.overviewTitle || chart.title })),
+  }));
+  const groups = arrange(available, panels[area], groupKey)
+    .map(group => ({ ...group, charts: arrange(group.charts, panels[area + "." + groupKey(group)], chart => chart.id) }))
+    .filter(group => group.charts.length);
   const scopedSources = page.charts.filter(chart => chart.overview === false && chart.source.metric !== "operations" && (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source)));
   const partialScope = hasSubscope && !(page.slug === "operations" && lab === "massa") && page.charts.some(chart => !serviceSubscopeSupported(chart.source));
   const pairedGroups = groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
@@ -264,16 +278,34 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
     for (const key of ["chart", "explore", "p", "page"]) query.delete(key);
     router.replace(analysisPath(page) + "?" + query, { scroll: false });
   }
-  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}>
-    <TurnaroundOverview page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} renderScopeFilters={renderScopeFilters} onScopeChange={(field, period) => { setLab(field); setYear(period); }} />
-    <section className={styles.overviewGroup} aria-label="Durasi dan target penyelesaian"><h2>Durasi dan target penyelesaian</h2>
-      <p className={styles.focusNote}>Mengikuti laboratorium, sublingkup, dan tahun yang dipilih. Pilihan pelaksana berlaku pada riwayat perubahan target di atas.</p>
-      <div className={`${styles.overviewGrid} ${styles.smallGrid}`}><TimingOverview page={page} lab={lab} year={year} unifiedYear={unifiedYear} serviceContext={serviceContext} /></div>
-    </section>
-  </section>;
+  if (page.slug === "turnaround-time" && page.charts.some(option => option.preview === "postponement-register")) {
+    const timing = page.charts.filter(option => option.source.metric === "service-timing");
+    const monitoring = [
+      ...(page.charts.some(option => option.source.metric === "service-standards") ? [{ id: "standards", label: "Tahap yang melewati target" }] : []),
+      { id: "executors", label: "Pengunduran menurut pelaksana" },
+    ];
+    const sections = [
+      { id: "monitoring", label: "Monitoring dan perubahan target", items: monitoring },
+      { id: "timing", label: "Durasi dan target penyelesaian", items: timing.map(option => ({ id: option.id, label: option.title })) },
+    ];
+    const visible = visibleGroups(sections, panels, area);
+    const display = (id: string) => visible.find(section => section.id === id)?.items.map(item => item.id) ?? [];
+    const displayTiming = display("timing").flatMap(id => timing.filter(option => option.id === id));
+    const durations = displayTiming.length ? <section className={styles.overviewGroup} aria-label="Durasi dan target penyelesaian"><h2>Durasi dan target penyelesaian</h2>
+      <p className={styles.focusNote}>Mengikuti laboratorium, sublingkup, dan tahun yang dipilih. Pilihan pelaksana hanya berlaku pada riwayat perubahan target.</p>
+      <div className={`${styles.overviewGrid} ${styles.smallGrid}`}><TimingOverview options={displayTiming} page={page} lab={lab} year={year} unifiedYear={unifiedYear} serviceContext={serviceContext} /></div>
+    </section> : null;
+    return <section className={styles.page} aria-label={page.label + " · " + scopeLabel(scope)}>
+      <DashboardSettings groups={sections} area={area} />
+      <TurnaroundOverview page={page} lab={lab} year={year} initialSelection={initialSelection} laboratories={mrbLaboratories} years={years} unifiedYear={unifiedYear} serviceContext={serviceContext} subscopeFilter={subscopeFilter} renderScopeFilters={renderScopeFilters} onScopeChange={(field, period) => { setLab(field); setYear(period); }}
+        widgets={display("monitoring")} before={visible[0]?.id === "timing" ? durations : null} />
+      {visible[0]?.id !== "timing" && durations}
+    </section>;
+  }
   if (page.slug === "maintenance") return <section className={styles.page} aria-label={"Ringkasan Maintenance · " + scopeLabel(scope)}><MaintenanceInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   if (page.slug === "budget") return <section className={styles.page} aria-label={"Ringkasan Budget · " + scopeLabel(scope)}><BudgetInsights page={page} year={year} onYearChange={setYear} unifiedYear={unifiedYear} /></section>;
   return <section className={styles.page} aria-label={"Ringkasan " + page.label + " · " + scopeLabel(scope)}>
+    <DashboardSettings groups={catalogue} area={area} />
     {page.pending ? <div className={styles.pending}><h2>Data belum tersedia</h2><p>{page.pending}</p></div> : <>
       {page.labEntry && serviceContext === undefined && <div className={styles.labPicker}><h2>Cakupan laboratorium</h2><div><button type="button" aria-pressed={!lab} onClick={() => chooseLab("")}><Layers3 size={20} aria-hidden="true" /><strong>Seluruh laboratorium · {scopeLabel(scope)}</strong><ArrowRight size={16} aria-hidden="true" /></button>{mrbLaboratories.map(item => <button type="button" key={item.field} aria-pressed={lab === item.field} onClick={() => chooseLab(item.field)}><Building2 size={20} aria-hidden="true" /><strong>{item.label}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div><p className={styles.cohortLabel}>{lab ? "Ringkasan laboratorium " + mrbLaboratories.find(item => item.field === lab)?.label : "Ringkasan gabungan " + mrbLaboratories.length + " laboratorium · " + scopeLabel(scope)}</p></div>}
       <>

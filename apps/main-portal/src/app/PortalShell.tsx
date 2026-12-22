@@ -7,6 +7,7 @@ import Link from "./PortalRouting";
 import { usePathname, useSearchParams, usePortalRoute } from "./PortalRouting";
 import { apiFetch } from "../lib/portal-api";
 import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
+import { arrange } from "../lib/dashboard-layout";
 import { navigationForProfile, pagesForProfile, visiblePagesForProfile, profileLabel } from "../lib/executive-pages";
 import { PortalControls } from "../lib/use-portal-resource";
 import { usePortalAccount } from "./PortalAccount";
@@ -107,7 +108,8 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const accountRef = useDismissibleDetails();
   const { user } = usePortalAccount();
   const profile = user?.profile;
-  const navigationGroups = profile ? navigationForProfile(profile, user?.laboratories) : [];
+  const panels = profile === "mrb" || profile === "tk" ? user?.dashboard?.panels : undefined;
+  const navigationGroups = arrange(profile ? navigationForProfile(profile, user?.laboratories) : [], panels?.menu, group => group.section);
   const analysisPages = profile ? visiblePagesForProfile(profile) : [];
   const [, routeSection, routeSlug] = pathname.split("/");
   const currentPage = profile ? analysisRoutePage(pagesForProfile(profile), routeSection, routeSlug) : undefined;
@@ -240,11 +242,13 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
             })}
           </div>);
           if (group.href) { const active = profile === "admin" ? pathname === group.href || group.href === "/admin-data" && pathname === "/" : profile === "up" ? pathname === group.href || pathname === "/" : group.section === "services" ? pathname === group.href : section === group.section; return <Link href={group.href} key={group.href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span></Link>; }
+          const links = arrange(analysisPages.filter(page => page.section === group.section), panels?.["menu." + group.section], page => page.slug);
+          if (!links.length) return null;
           const override = groupOverrides[group.section];
           const expanded = override?.path === pathname ? override.open : section === group.section || override?.open === true;
           return <div className="nav-group" key={group.section}>
             <button className={`nav-parent${section === group.section ? " active" : ""}`} type="button" aria-expanded={expanded} aria-controls={"nav-" + group.section} onClick={() => setGroupOverrides(previous => ({ ...previous, [group.section]: { open: !expanded, path: pathname } }))}><span className="nav-icon"><Icon name={group.icon} /></span><span>{group.label}</span><ChevronDown className="nav-chevron" size={16} aria-hidden="true" /></button>
-            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{analysisPages.filter(page => page.section === group.section).map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={currentPage === page ? "active" : undefined} aria-current={currentPage === page ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
+            <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{links.map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={currentPage?.section === page.section && currentPage.slug === page.slug ? "active" : undefined} aria-current={currentPage?.section === page.section && currentPage.slug === page.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
           </div>;
         })}
       </nav>

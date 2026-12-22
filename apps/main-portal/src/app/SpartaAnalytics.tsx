@@ -50,7 +50,7 @@ function RankedBars({ items, total, onSelect, label, color = "#dc5b41" }: { item
   </button>)}</div>;
 }
 
-export default function SpartaAnalytics({ summary = false, showKpis = true, showProcess = true }: { summary?: boolean; showKpis?: boolean; showProcess?: boolean }) {
+export default function SpartaAnalytics({ summary = false, showKpis = true, showProcess = true, widgets = ["sparta-months", "sparta-divisions"] }: { summary?: boolean; showKpis?: boolean; showProcess?: boolean; widgets?: string[] }) {
   const shortcut = useAnalysisShortcut();
   const { data, error } = usePortalResource<Insights>(spartaInsights, 0, "Data SPARTA belum dapat dimuat. Coba muat ulang halaman.");
   const [active, setActive] = useState<Drilldown | null>(null);
@@ -125,12 +125,13 @@ export default function SpartaAnalytics({ summary = false, showKpis = true, show
     <DashboardSection title="Volume layanan">
     <p className={styles.sectionMeta}>Sertifikat · {sourceDate}</p>
     <div className={styles.heroGrid}>
-      <Panel title="Sertifikat per bulan" chartId="sparta-months" kind="line" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")}>
+      {widgets.map(id => id === "sparta-months" ?
+      <Panel key={id} title="Sertifikat per bulan" chartId="sparta-months" kind="line" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")}>
         <MrbVisual overview compact plot={{ id: "sparta-months", title: "Sertifikat per bulan · 2026", type: "line", unit: "sertifikat", note: "Bulan setelah cutoff sumber tetap kosong.", categories: months, series: [{ label: "Sertifikat", color: "056992", values: coveredMonthlyValues(data.monthly, data.sourceAsOf, 2026) }] }} />
-      </Panel>
-      <Panel title="Menurut bidang MRB" chartId="sparta-divisions" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
+      </Panel> :
+      <Panel key={id} title="Menurut bidang MRB" chartId="sparta-divisions" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
         <RankedBars items={data.divisions} total={data.total} color="#dc5b41" label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />
-      </Panel>
+      </Panel>)}
     </div>
     </DashboardSection>
 

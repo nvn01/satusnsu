@@ -1,6 +1,7 @@
 "use client";
 import { usePortalResource } from "../lib/use-portal-resource";
 import { mrbPerformance } from "../lib/portal-entry";
+import type { WidgetGroup } from "../lib/dashboard-layout";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -32,11 +33,9 @@ function previewPlot(plot: MrbPlot): MrbPlot {
   if (["development", "recalibration", "maintenance"].includes(plot.id)) return { ...plot, series: plot.series.map(s => ({ ...s, color: s.label === "Selesai tercatat" ? "547D70" : s.label === "Status belum diisi" ? "80919F" : s.label === "Alat diterima" ? "7273A5" : s.label === "Pengiriman" ? "B77916" : "056992" })) };
   return plot;
 }
-const sections = [
-  { title: "Sumber daya manusia", layout: "people", ids: ["personnel", "gender", "education", "positions"] },
-  { title: "Keuangan & indikator kinerja", layout: "finance", ids: ["pnbp", "iku"] },
-  { title: "Kegiatan ilmiah", layout: "scientific", ids: ["cmc-count", "ilc", "guidelines", "development"] },
-];
+export function useMrbPerformance(visible: boolean) {
+  return usePortalResource<Data>(visible ? mrbPerformance : null, 0, "Rekap MRB belum tersedia");
+}
 
 function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot: MrbPlot, category?: string, series?: string) => void; widePreview: boolean }) {
   const openData = () => onOpen(plot);
@@ -49,10 +48,9 @@ function PlotCard({ plot, onOpen, widePreview }: { plot: MrbPlot; onOpen: (plot:
   </article>;
 }
 
-export default function MrbPerformance({ summary = false }: { summary?: boolean }) {
+export default function MrbPerformance({ group, data }: { group: WidgetGroup; data: Data }) {
   const shortcut = useAnalysisShortcut();
   const widePreview = useSyncExternalStore(subscribeWidePreview, widePreviewSnapshot, () => false);
-  const { data, error } = usePortalResource<Data>(mrbPerformance, 0, "Rekap MRB belum tersedia");
   const [active, setActive] = useState<Active | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -63,14 +61,12 @@ export default function MrbPerformance({ summary = false }: { summary?: boolean 
     document.addEventListener("keydown", handle); return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", handle); previous?.focus(); };
   }, [active]);
   function open(plot: MrbPlot, category?: string, series?: string) { if (shortcut({ view: "mrb", metric: plot.id, ...(category || series ? { year: category ?? series ?? 0 } : {}) })) return; const filters = { ...(category ? { Kategori: [category] } : {}), ...(series ? { Seri: [series] } : {}) }; setActive({ plot, filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined }); }
-  return <section className={styles.section} aria-label="Rekap capaian SNSU MRB">
-    {!summary && <div className={styles.heading}><h2>Rekap capaian SNSU MRB</h2></div>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    {!data && !error && <p role="status">Memuat rekap capaian…</p>}
-    {data && <>{sections.filter(group => !summary || group.layout === "finance").map(group => <DashboardSection key={group.layout} title={group.title}>
-      <div className={styles.grid} data-layout={group.layout}>{group.ids.map(id => data.charts.find(plot => plot.id === id)).filter((plot): plot is MrbPlot => !!plot).map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
-    </DashboardSection>)}
-    </>}
+  const plots = group.items.map(item => data.charts.find(plot => plot.id === item.id)).filter((plot): plot is MrbPlot => !!plot);
+  if (!plots.length) return null;
+  return <div className={styles.section}>
+    <DashboardSection title={group.label}>
+      <div className={styles.grid} data-layout={group.id}>{plots.map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
+    </DashboardSection>
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={sourceDataNote({ view: "mrb", metric: active.plot.id })} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
-  </section>;
+  </div>;
 }

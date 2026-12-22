@@ -87,6 +87,19 @@ test("partial sessions cannot render data or resume an open workspace", async t 
   for (const i of invalid.keys()) assert.deepEqual(await readSession(String(i)), { kind: "unavailable" });
 });
 
+test("hidden sources do not enter the server document, and arbitrary IDs never create reads", () => {
+  const dashboard = { revision: 3, panels: {
+    home: { order: ["https://other.invalid", "volume"], hidden: ["people", "finance", "scientific", "history"] },
+    "home.volume": { order: [], hidden: ["sparta-months", "sparta-divisions"] },
+  } };
+  const account = { ...accountFor("mrb"), dashboard };
+  assert.deepEqual(entryReads("/dashboard/mrb", account), []);
+  dashboard.panels["home.volume"].hidden.pop();
+  assert.deepEqual(entryReads("/dashboard/mrb", account), ["/api/sparta/insights?directorate=mrb"]);
+  dashboard.panels.home.hidden = ["metrics", "trend", "mix"];
+  assert.deepEqual(entryReads("/dashboard/tk", { ...accountFor("tk"), dashboard }), []);
+});
+
 test("published results must agree and failed reads never become empty business data", async t => {
   let version = "a";
   t.mock.method(globalThis, "fetch", async url => {

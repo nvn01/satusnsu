@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 import { X } from "lucide-react";
 import styles from "./sistu.module.css";
 
@@ -18,17 +19,6 @@ type Props = {
 export default function SistuModal({ title, busy, onClose, onCancel = onClose, children, closeLabel = "Tutup formulir", closeText, className }: Props) {
   const dialog = useRef<HTMLDialogElement>(null), titleID = useId();
   useEffect(() => {
-    const node = dialog.current, overflow = document.body.style.overflow;
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    document.body.style.overflow = "hidden";
-    node?.showModal();
-    return () => {
-      node?.close();
-      document.body.style.overflow = overflow;
-      if (trigger?.isConnected && trigger.getClientRects().length && !trigger.closest("[inert]")) trigger.focus({ preventScroll: true });
-    };
-  }, []);
-  useEffect(() => {
     const node = dialog.current;
     const scroll = node?.querySelector<HTMLElement>("[data-editor-scroll], [data-maintenance-scroll]");
     if (!node || !scroll) return;
@@ -38,11 +28,8 @@ export default function SistuModal({ title, busy, onClose, onCancel = onClose, c
     scroll.addEventListener("scroll", update, { passive: true }); update();
     return () => { resize.disconnect(); content.disconnect(); scroll.removeEventListener("scroll", update); };
   }, []);
-  return createPortal(<dialog className={[styles.dialog, className].filter(Boolean).join(" ")} ref={dialog} aria-labelledby={titleID} onCancel={event => {
-    event.preventDefault();
-    if (!busy) onCancel();
-  }}>
-    <div className={styles.dialogHeading}><div><h2 id={titleID}>{title}</h2><span className={styles.formScrollHint} aria-hidden="true">Masih ada isian di bawah ↓</span></div><button type="button" disabled={busy} onClick={onClose} aria-label={closeLabel}>{closeText || <X size={18} aria-hidden="true" />}</button></div>
+  return <Dialog className={[styles.dialog, className].filter(Boolean).join(" ")} dialogRef={dialog} titleId={titleID} busy={busy} onCancel={onCancel}>
+    <div className={styles.dialogHeading}><div><h2 id={titleID}>{title}</h2><span className={styles.formScrollHint} aria-hidden="true">Masih ada isian di bawah ↓</span></div><Button size={closeText ? "normal" : "icon"} disabled={busy} onClick={onClose} aria-label={closeLabel}>{closeText || <X size={18} aria-hidden="true" />}</Button></div>
     {children}
-  </dialog>, document.body);
+  </Dialog>;
 }

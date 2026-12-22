@@ -1,0 +1,16 @@
+.button[data-slot="button"] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: white; border: 1px solid var(--ui-line, #c4d6e4); color: #075e87;
+  border-radius: 7px; min-height: 40px; padding: 7px 12px;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.button[data-slot][data-size="icon"] { width: 40px; flex: 0 0 40px; padding: 0; }
+.button[data-slot][data-size="compact"] { min-height: 36px; padding: 5px 8px; font-size: 13px; }
+.button[data-slot][data-variant="quiet"] { border-color: transparent; background: transparent; color: #435f71; }
+.button[data-slot][data-variant="accent"] { border-color: transparent; color: #006b9a; background: #e9f6fc; }
+.button[data-slot][data-variant="primary"] { border-color: transparent; background: #006c98; color: white; }
+.button[data-slot]:not(:disabled):hover { background: #dfeff8; color: #094b69; }
+.button[data-slot][data-variant="primary"]:not(:disabled):hover { color: white; background: #075979; }
+.button[data-slot]:focus-visible { outline: 3px solid #1089bc; outline-offset: 1px; }
+.button[data-slot]:disabled { opacity: .4; cursor: default; }
+.button > svg { flex-shrink: 0; pointer-events: none; }

@@ -30,6 +30,7 @@ async function input(request) {
   return JSON.parse(result);
 }
 let sessionOutage = false;
+const dashboards = new Map();
 const mock = createServer(async (request, response) => {
   const url = new URL(request.url, api), path = url.pathname.replace(/^\/main-portal/, "");
   const cookies = Object.fromEntries((request.headers.cookie || "").split(/;\s*/).filter(Boolean).map(part => part.split("=")));
@@ -50,6 +51,17 @@ const mock = createServer(async (request, response) => {
     }
     if (path === "/api/telemetry/frontend" && request.method === "POST") return send({}, 202);
     if (!account) return send({ error: "Sesi fixture diperlukan" }, 401);
+    if (account.profile === "mrb" || account.profile === "tk") {
+      account.dashboard = dashboards.get(owner) ?? { revision: 0, panels: {} };
+      if (path === "/api/auth/dashboard" && request.method === "POST") {
+        const { username, role, panels, revision } = await input(request);
+        assert.equal(username, account.username);
+        assert.equal(role, account.role);
+        assert.equal(revision, account.dashboard.revision);
+        dashboards.set(owner, { panels, revision: revision + 1 });
+        return send(dashboards.get(owner));
+      }
+    }
     if (path === "/api/auth/me") return sessionOutage ? send({ error: "fixture outage" }, 503) : send(account);
     if (path === "/api/auth/context" && request.method === "POST") {
       const body = await input(request), selected = account.roles.find(item => item.role === body.role);
@@ -426,6 +438,41 @@ try {
       assert.ok(reads.filter(r => r.path === path).length <= 1, "Duplicate initial read " + path);
     }
     checkpoint("close browser context");
+    await context.close();
+  });
+
+  await scenario("director-preferences", async () => {
+    const { context, page } = await newPage("mrb", 1440);
+    await view(page, "/dashboard/mrb", "Riwayat sertifikat");
+    const button = name => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
+    await button("Atur tampilan").click();
+    await dialog.getByText("Volume layanan", { exact: true }).locator("..").locator("[draggable]").dragTo(dialog.getByText("Sumber daya manusia", { exact: true }));
+    await button("Sembunyikan Riwayat sertifikat").click();
+    await capture(page, "atur-tampilan-1440");
+    await button("Menu samping").click();
+    await dialog.getByText("Ilmiah", { exact: true }).locator("../..").locator("summary").click();
+    await button("Sembunyikan Peer Review").click();
+    await button("Simpan").click();
+    await dialog.waitFor({ state: "hidden" });
+    const start = requests.length;
+    await reload(page);
+    await page.getByRole("heading", { name: "Volume layanan" }).waitFor();
+    assert.equal(requests.slice(start).some(req => req.path === "/api/certificates/history"), false);
+    assert.equal(await page.locator('a[href*="/peer-review"]').count(), 0);
+    assert.equal(dashboards.get("mrb").panels.home.order[0], "volume");
+    await page.setViewportSize({ width: 390, height: 780 });
+    await button("Atur tampilan").click();
+    await button("Turunkan Volume layanan").click();
+    await capture(page, "atur-tampilan-390");
+    await button("Batal").click();
+    await button("Atur tampilan").click();
+    await button("Atur ulang").click();
+    await button("Menu samping").click();
+    await button("Atur ulang").click();
+    await button("Simpan").click();
+    await page.getByRole("heading", { name: "Riwayat sertifikat" }).waitFor();
+    assert.deepEqual(dashboards.get("mrb").panels, {});
     await context.close();
   });
 

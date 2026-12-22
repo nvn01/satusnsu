@@ -16,10 +16,13 @@ const cards = [
   return page && option ? [{ page, option, year: card.year }] : [];
 });
 
-export default function DashboardServiceFocus() {
+export default function DashboardServiceFocus({ widgets }: { widgets: string[] }) {
   return <DashboardSection title="Pemantauan layanan · 2026" className={styles.page}>
     <div className={`${styles.overviewGrid} ${styles.smallGrid}`}>
-      {cards.map(card => <OverviewChart key={card.option.id} {...card} lab="" eager />)}
+      {widgets.map(id => {
+        const card = cards.find(value => value.option.id === id);
+        return card && <OverviewChart key={id} {...card} lab="" />;
+      })}
     </div>
   </DashboardSection>;
 }

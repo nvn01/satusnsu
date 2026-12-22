@@ -2,9 +2,10 @@
 
 import { Activity, createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "../lib/portal-api";
+import type { DashboardLayout } from "../lib/dashboard-layout";
 import { isPortalAccount, samePortalAccess, sessionUnavailable, type Account, type PortalSession } from "../lib/portal-entry";
 
-const AccountContext = createContext<{ user: Account | null; error: string }>({ user: null, error: "" });
+const AccountContext = createContext<{ user: Account | null; error: string; onDashboardSaved?: (layout: DashboardLayout) => void }>({ user: null, error: "" });
 export const usePortalAccount = () => useContext(AccountContext);
 
 export function SessionUnavailable({ onRetry }: { onRetry?: () => void }) {
@@ -38,7 +39,8 @@ export default function PortalAccount({ children, session }: { children: ReactNo
           return;
         }
         active = account;
-        setUser(account);
+        setUser(current => current?.dashboard && (account.dashboard?.revision ?? -1) < current.dashboard.revision
+          ? { ...account, dashboard: current.dashboard } : account);
         setError("");
         schedule(account, Date.parse(response.headers.get("date") ?? "") || Date.now());
       } catch {
@@ -61,7 +63,10 @@ export default function PortalAccount({ children, session }: { children: ReactNo
     document.addEventListener("visibilitychange", checkWhenVisible);
     return () => { controller.abort(); window.clearTimeout(timer); window.removeEventListener("focus", checkWhenVisible); window.removeEventListener("online", checkWhenVisible); document.removeEventListener("visibilitychange", checkWhenVisible); };
   }, [session]);
-  return <AccountContext.Provider value={{ user, error }}>
+  function onDashboardSaved(layout: DashboardLayout) {
+    setUser(current => current && layout.revision > (current.dashboard?.revision ?? -1) ? { ...current, dashboard: layout } : current);
+  }
+  return <AccountContext.Provider value={{ user, error, onDashboardSaved }}>
     {error && <SessionUnavailable onRetry={() => retry.current?.()} />}
     <Activity mode={error ? "hidden" : "visible"}>{children}</Activity>
   </AccountContext.Provider>;

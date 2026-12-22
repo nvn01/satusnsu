@@ -20,6 +20,7 @@ import TurnaroundOverview from "./TurnaroundOverview";
 import type { RenderScopeFilters } from "./ServiceSubscopes";
 import MaintenanceInsights from "./MaintenanceInsights";
 import BudgetInsights from "./BudgetInsights";
+import { backlogAgeOption, backlogStatusOption } from "../lib/service-backlog";
 import BacklogMassaInsight from "./BacklogMassaInsight";
 import OperationsSourceNote from "./OperationsSourceNote";
 import SurveyScoreChart from "./SurveyScoreChart";
@@ -241,16 +242,22 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
   const panels = user?.dashboard?.panels ?? {};
   const groupKey = (group: { label: string }) => group.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "charts";
   const catalogue = available.map(group => ({
-    id: groupKey(group),
+    id: groupKey(group), // Stable across the active year and scope filters.
     label: group.label,
     items: group.charts.map(chart => ({ id: chart.id, label: chart.overviewTitle || chart.title })),
   }));
-  const groups = arrange(available, panels[area], groupKey)
-    .map(group => ({ ...group, charts: arrange(group.charts, panels[area + "." + groupKey(group)], chart => chart.id) }))
-    .filter(group => group.charts.length);
+  if (backlogAvailable) catalogue.push({
+    id: "backlog-massa", label: "Backlog Massa · SPARTA",
+    items: [{ id: backlogStatusOption.id, label: "Status pendaftaran" }, { id: backlogAgeOption.id, label: "Umur sejak daftar" }],
+  });
+  if (page.slug === "performance") catalogue.unshift({
+    id: "indicators", label: "Indikator PK MRB", items: [{ id: "sources", label: "Indikator PK MRB" }],
+  });
+  const visibleSections = visibleGroups(catalogue, panels, area);
+  const groups = available.map(group => ({ ...group, charts: arrange(group.charts, panels[area + "." + groupKey(group)], chart => chart.id) }));
   const scopedSources = page.charts.filter(chart => chart.overview === false && chart.source.metric !== "operations" && (!hasSubscope || serviceSubscopeSupported(chart.source)) && (!serviceContext?.customerType || customerTypeSupported(chart.source)));
   const partialScope = hasSubscope && !(page.slug === "operations" && lab === "massa") && page.charts.some(chart => !serviceSubscopeSupported(chart.source));
-  const pairedGroups = groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
+  const pairedGroups = visibleSections.length === 2 && groups.length === 2 && groups.every(group => group.charts.length === 1 && !["bullet", "heatmap", "map"].includes(String(group.charts[0].source.chartType)));
   const chooseLab = (field: string) => {
     setLab(field);
     const query = new URLSearchParams(params);
@@ -317,7 +324,6 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
         </div>}
         {page.slug === "satisfaction-score" && <Link className={styles.back} href={`/services/feedback-followup?${new URLSearchParams({ year, ...(lab ? { lab } : {}) })}`}>Lihat tindak lanjut masukan layanan<ArrowRight size={14} aria-hidden="true" /></Link>}
         {page.related && <Link href={page.related.href} className={styles.back}>{page.related.label}<ArrowRight size={14} aria-hidden="true" /></Link>}
-        {page.slug === "performance" && <div className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>}
         {page.slug === "operations" && <OperationsSourceNote lab={lab} year={year} filtered={hasSubscope || !!serviceContext?.customerType} />}
         {isCertificatePage(page) && lab === "massa" && <aside className={styles.dataNote} aria-label="Sumber data sertifikat Massa">
           <p>Grafik menghitung nomor sertifikat unik menurut tanggal pengesahan di data layanan. Cek status order, termasuk tanggal yang belum tercatat, di <Link href={"/services/operations?" + new URLSearchParams({ year, lab })}>Operasional Massa</Link>.</p>
@@ -329,8 +335,13 @@ export default function AnalysisOverview({ page, initialLab, initialYear = "2026
           <p>Permohonan mengikuti tahun daftar; sertifikat mengikuti tahun pengesahan. Nama pemilik dikelompokkan per tahun. Tagihan kosong tetap belum tercatat.</p>
         </aside>}
         {partialScope && <p className={styles.cohortLabel}>Sublingkup mengikuti pemetaan layanan. Rekap dan aktivitas yang belum mendukung pemetaan ini tidak ditampilkan selama filter aktif.</p>}
-        <div className={pairedGroups ? styles.pairedGroups : undefined}>{groups.map(group => <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(backlogAvailable || groups.length > 1 || group.label !== page.label) && <h2>{backlogAvailable ? "Antrean layanan tersimpan" : group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>)}</div>
-        {backlogAvailable && <BacklogMassaInsight key={year} page={page} year={year} unifiedYear={unifiedYear} serviceContext={serviceContext} />}
+        <div className={pairedGroups ? styles.pairedGroups : undefined}>{visibleSections.map(section => {
+          if (section.id === "backlog-massa") return <BacklogMassaInsight key={section.id + year} widgets={section.items.map(item => item.id)} page={page} year={year} unifiedYear={unifiedYear} serviceContext={serviceContext} />;
+          if (section.id === "indicators") return <div key={section.id} className={styles.pkTable}><h2>Indikator PK MRB</h2><table><thead><tr><th>Indikator</th><th>Status data</th><th>Rincian</th></tr></thead><tbody>{pkSources.map(([label, status, url]) => <tr key={label}><th scope="row">{label}</th><td>{status}</td><td><Link href={url}>Lihat data<ArrowRight size={14} aria-hidden="true" /></Link></td></tr>)}</tbody></table></div>;
+          const group = groups.find(entry => groupKey(entry) === section.id);
+          if (!group) return null;
+          return <section className={styles.overviewGroup} key={group.label + group.year} aria-label={group.label}>{(backlogAvailable || groups.length > 1 || group.label !== page.label) && <h2>{backlogAvailable ? "Antrean layanan tersimpan" : group.label}</h2>}<div className={styles.overviewGrid + (group.charts.length <= 4 ? " " + styles.smallGrid : "") + (page.slug === "turnaround-time" ? " " + styles.timingGrid : "") + (group.charts.length === 1 ? " " + styles.singleGrid : "")}>{group.charts.map(option => <OverviewChart key={option.id + lab + group.year} page={page} option={option} lab={scoped ? lab : ""} year={group.year} unifiedYear={unifiedYear} serviceContext={serviceContext} />)}</div></section>;
+        })}</div>
         {massaBacklog && !backlogAvailable && <p className={styles.focusNote}>Backlog Massa tersedia pada pilihan seluruh jenis pelanggan.</p>}
         {page.slug === "operations" && lab === "massa" && <details className={styles.sourceDetails}><summary>Rincian parameter kalibrasi</summary><div>{page.charts.filter(chart => chart.source.metric === "service-parameters").map(chart => <Link key={chart.id} href={withServiceContext(unifiedYear ? directorDetailPath(page,chart,lab,year) : analysisDetailPath(page,chart,lab,year),serviceContext)}>Parameter dan kaitan tarif sumber<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}
         {page.slug === "customers" && lab === "massa" && <details className={styles.sourceDetails}><summary>Arsip rekap pelanggan dan ekspor sertifikat</summary><div>{page.charts.filter(chart => ["history", "sparta", "recap"].includes(String(chart.source.view))).map(chart => <Link key={chart.id} href={withServiceContext((unifiedYear ? directorDetailPath(page, chart, lab, year) : analysisDetailPath(page, chart, lab, year)) + "&customerArchive=1" + (chart.source.view === "recap" ? "&snapshot=july" : ""), serviceContext)}>{chart.title}<ArrowRight size={14} aria-hidden="true" /></Link>)}</div></details>}

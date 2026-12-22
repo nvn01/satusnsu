@@ -31,7 +31,7 @@ export default function SistuTaskSearch({ lab, query }: { lab: string; query: st
     <div className={css.help}>
       <p>Ketik untuk menemukan fitur. Tekan Cari untuk menelusuri rekaman.</p>
       <button className={css.toggle} type="button" aria-expanded={all} aria-controls={list} onClick={() => setAll(!all)}>
-        {all ? "Tutup daftar fitur" : "Semua fitur lab"}<ChevronDown size={15} aria-hidden />
+        {all ? (filter ? "Kembali ke hasil pencarian" : "Tutup daftar fitur") : "Semua fitur lab"}<ChevronDown size={15} aria-hidden />
       </button>
     </div>
     <div id={list} hidden={!show}>

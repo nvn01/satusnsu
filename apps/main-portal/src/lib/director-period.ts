@@ -81,14 +81,19 @@ export function directorResponseYears(body: { period?: { years?: string[] }; yea
   return [...(body.period?.years ?? []), ...(body.years ?? []), ...(body.representationYears ?? []), ...(body.stock?.map(row => row.year) ?? [])];
 }
 
-// Read secondary TAT year sources one at a time, leaving capacity for the
-// visible insights and laboratory choices. Do not launch queued stale scopes.
-export async function directorTimingYearResults(urls: string[], load: (url: string) => Promise<(number | string)[]>, shouldContinue: () => boolean = () => true) {
+// Leave request capacity for the visible charts and scope selector. TAT uses
+// one slot, the other analysis pages use at most two. A stale route must not
+// start queued reads. Keep source order even when later requests finish first.
+export async function directorYearResults(urls: string[], load: (url: string) => Promise<(number | string)[]>, shouldContinue: () => boolean = () => true, parallel: 1 | 2 = 1) {
   const results: PromiseSettledResult<(number | string)[]>[] = [];
-  for (const url of urls) {
-    if (!shouldContinue()) break;
-    try { results.push({ status: "fulfilled", value: await load(url) }); }
-    catch (reason) { results.push({ status: "rejected", reason }); }
+  let cursor = 0;
+  async function readNext() {
+    while (cursor < urls.length && shouldContinue()) {
+      const index = cursor++;
+      try { results[index] = { status: "fulfilled", value: await load(urls[index]) }; }
+      catch (reason) { results[index] = { status: "rejected", reason }; }
+    }
   }
+  await Promise.all(Array.from({ length: Math.min(urls.length, parallel) }, readNext));
   return results;
 }

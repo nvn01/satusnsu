@@ -6,6 +6,7 @@ import { useRouter } from "./PortalRouting";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { apiFetch } from "../lib/portal-api";
 import { maintenanceAxis, maintenanceColors, maintenanceCoverage, maintenanceDetailHref, maintenanceMillions, maintenanceMoney, maintenanceNumber as count, maintenanceStatus, type MaintenanceFilters, type MaintenanceReview } from "../lib/maintenance-insights";
+import WidgetGrid from "./WidgetGrid";
 import InsightWidget from "./InsightWidget";
 import widgetStyles from "./analysis-detail.module.css";
 import styles from "./maintenance-insights.module.css";
@@ -119,7 +120,7 @@ export default function MaintenanceInsights({ page, year, onYearChange, unifiedY
     <header className={styles.heading}><div>{!unifiedYear && <h1>Pemeliharaan sarana dan prasarana</h1>}<p>Rekap tahunan · {year === "0" ? "Semua tahun" : year}</p></div>{!unifiedYear && <label>Tahun<select aria-label="Tahun ringkasan" value={year} onChange={event => chooseYear(event.target.value)}><option value="0">Semua tahun</option>{page.periodYears?.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}</header>
     {current?.error && <p role="alert" className={styles.note}>{current.error} <button type="button" onClick={() => setRevision(revision + 1)}>Coba lagi</button></p>}
     <dl className={styles.summary} aria-live="polite"><div><dt>{year === "0" ? `Catatan pekerjaan · ${review?.years.length ?? "…"} tahun` : "Pekerjaan tercatat"}</dt><dd>{review ? count(review.records) : "…"}</dd></div><div><dt>Estimasi diketahui{review && <span> · {review.known}/{review.records} terisi</span>}</dt><dd>{review ? maintenanceMoney(review.estimate) : "…"}</dd></div></dl>
-    <div className={`${widgetStyles.overviewGrid} ${widgetStyles.smallGrid} ${styles.widgets}`}>
+    <WidgetGrid area="view.financial.maintenance" className={`${widgetStyles.overviewGrid} ${widgetStyles.smallGrid} ${styles.widgets}`}>
       <InsightWidget title="Jumlah pekerjaan per status" href={href()} chart="maintenance-status" interactive>
         {review?.records ? <Bars paired currency={false} title="Jumlah pekerjaan menurut status" rows={review.statuses.map((row, i) => ({ key: row.label, label: row.label, value: row.records, color: maintenanceColors[i], href: href({ [maintenanceStatus]: [row.label] }) }))} /> : empty}
       </InsightWidget>
@@ -134,6 +135,6 @@ export default function MaintenanceInsights({ page, year, onYearChange, unifiedY
       <InsightWidget title="Rekap estimasi per tahun" href={href()} chart="maintenance-annual" interactive>
         {review?.years.length ? <Annual review={review} year={year} onChoose={chooseYear} /> : empty}
       </InsightWidget>
-    </div>
+    </WidgetGrid>
   </section>;
 }

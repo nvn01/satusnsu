@@ -352,7 +352,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
       </div>
     </details>}
     {!!calendar?.members?.length && (assetLinksEnabled ? <section className={styles.section} aria-label="Tautan anggota jadwal gabungan">
-      <h3 ref={memberHeading} tabIndex={-1}>Anggota jadwal gabungan ({calendar.members.length})</h3>
+      <h3 ref={memberHeading} tabIndex={-1} data-form-section="Anggota jadwal gabungan">Anggota jadwal gabungan ({calendar.members.length})</h3>
       <p className={styles.note}>Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.</p>
       {calendar.members.map((member, i) => <CalendarMemberFields key={i} member={member} index={i} assets={assets} assetLinksEnabled onChange={next => calendarField("members", calendar.members?.map((entry, j) => j === i ? next : entry))} />)}
     </section> : <details className={styles.recalibrationEvidence}><summary data-form-section="Anggota jadwal gabungan">Anggota jadwal gabungan ({calendar.members.length})</summary>

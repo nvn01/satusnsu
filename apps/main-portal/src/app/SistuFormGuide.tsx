@@ -71,8 +71,13 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
     const target = index === undefined ? missingFields(body)[0] : body.querySelectorAll<HTMLElement>(sectionSelector)[index];
     if (!target) return;
     reveal(target);
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: index === undefined ? "center" : "start", inline: "nearest" });
+    // Compact calibration hides its redundant first heading. Its first control
+    // is still visible and focusable, including at 390 × 500.
+    const anchor = target.getClientRects().length ? target
+      : target.closest("section")?.querySelector<HTMLElement>("input:enabled, select:enabled, textarea:enabled");
+    anchor?.focus({ preventScroll: true });
+    if (index === 0) body.scrollTop = 0;
+    else anchor?.scrollIntoView({ block: index === undefined ? "center" : "start", inline: "nearest" });
   }
 
   if (!guide?.scrollable) return null;

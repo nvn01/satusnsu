@@ -37,7 +37,8 @@ function DirectorDashboard({ profile, initialScope, coverage = false }: { profil
   const exportRef = useDismissibleDetails();
   const query = executiveQuery(scope, year);
   const { user } = usePortalAccount();
-  const groups = visibleGroups(tkHome, coverage ? {} : user?.dashboard?.panels ?? {});
+  const area = coverage ? "view.reports.coverage" : "home";
+  const groups = visibleGroups(tkHome, user?.dashboard?.panels ?? {}, area);
   const { data, error } = usePortalResource<Data>(groups.length ? "/api/analytics/executive?" + query : null, 0, "Ringkasan belum tersedia");
   async function exportReport() {
     if (exporting) return;
@@ -99,8 +100,8 @@ function DirectorDashboard({ profile, initialScope, coverage = false }: { profil
     <div className={styles.heading}><h2>{coverage ? "Rekap & cakupan data" : "Ringkasan " + scopeLabel(scope)}</h2><details ref={exportRef} className={styles.export}><summary><Download size={17} aria-hidden="true" />{exporting ? "Menyiapkan Excel…" : "Excel rekap SNSU"}<ChevronDown size={16} aria-hidden="true" /></summary><div><button type="button" onClick={exportReport} disabled={exporting}>Rekap {scopeLabel(scope)} · format Pak Kris</button></div></details></div>
     {exportError && <p role="alert">{exportError}</p>}
     <div className={styles.controls}>{profile === "deputy" && <label>Direktorat<select aria-label="Cakupan direktorat" value={scope} onChange={event => setScope(event.target.value as Directorate)}><option value="">Seluruh SNSU · MRB dan TK</option><option value="mrb">SNSU MRB</option><option value="tk">SNSU TK</option></select></label>}<label>Periode ringkasan<select aria-label="Tahun ringkasan" value={year} onChange={event => setYear(event.target.value)}>{Array.from({ length: 7 }, (_, i) => Number(REPORTING_YEAR) - i).map(y => <option value={y} key={y}>{y}{String(y) === REPORTING_YEAR ? " · berjalan" : ""}</option>)}</select></label></div>
-    {!coverage && <DashboardSettings groups={tkHome} />}
-    {!groups.length ? <p>Tidak ada widget yang ditampilkan. Pilih Atur tampilan untuk mengembalikannya.</p> :
+    <DashboardSettings groups={tkHome} area={area} />
+    {!groups.length ? <p>Tidak ada widget yang ditampilkan. Pilih {coverage ? "Atur widget" : "Atur tampilan"} untuk mengembalikannya.</p> :
       !data ? <div className={styles.loading} aria-busy={!error}><p role={error ? "alert" : "status"}>{error ?? "Memuat ringkasan dan diagram…"}</p>{!error && <div className={styles.skeleton} aria-hidden="true" />}</div> :
       groups.map(group => group.id === "metrics"
         ? <div className={styles.metrics} key={group.id}>{group.items.map(item => widget(item.id))}</div>

@@ -12,7 +12,7 @@ import styles from "./analysis-detail.module.css";
 
 const count = (value: number) => value.toLocaleString("id-ID");
 
-export default function BacklogMassaInsight({ page, year, unifiedYear, serviceContext }: { page: AnalysisPage; year: string; unifiedYear: boolean; serviceContext?: Record<string,string> }) {
+export default function BacklogMassaInsight({ page, year, unifiedYear, serviceContext, widgets }: { widgets: string[]; page: AnalysisPage; year: string; unifiedYear: boolean; serviceContext?: Record<string,string> }) {
   const query = new URLSearchParams({ view: "services", metric: backlogV2Metric, directorate: "mrb", field: "massa",
     ...directorPeriodSource(year), ...Object.fromEntries(Object.entries(serviceContext ?? {}).filter(([key])=>key === "subscope" || key === "measurement")), pageSize: "5" }).toString();
   const [result, setResult] = useState<{ key: string; data?: BacklogMassaReview; error?: string }>();
@@ -40,13 +40,13 @@ export default function BacklogMassaInsight({ page, year, unifiedYear, serviceCo
         : !current?.data ? <p className={styles.cohortLabel} role="status">Memuat Backlog Massa…</p>
           : !current.data.source ? <p className={styles.cohortLabel} role="status">Publikasi SPARTA belum tersedia.</p>
             : !current.data.orders ? <p className={styles.cohortLabel} role="status">Tidak ada pendaftaran Massa dalam tahun yang dipilih.</p>
-              : <BacklogMassaCards review={current.data} statusHref={withServiceContext(destination(page, backlogStatusOption, "massa", year),serviceContext)}
+              : <BacklogMassaCards widgets={widgets} review={current.data} statusHref={withServiceContext(destination(page, backlogStatusOption, "massa", year),serviceContext)}
                   ageHref={withServiceContext(destination(page, backlogAgeOption, "massa", year),serviceContext)} />}
     </section>
   );
 }
 
-export function BacklogMassaCards({ review, statusHref, ageHref }: { review: BacklogMassaReview; statusHref: string; ageHref: string }) {
+export function BacklogMassaCards({ widgets, review, statusHref, ageHref }: { widgets: string[]; review: BacklogMassaReview; statusHref: string; ageHref: string }) {
   const [scope, setScope] = useState<ReturnType<typeof backlogAgeScope>>("process");
   const { source } = review;
   if (!source) return null;
@@ -64,14 +64,13 @@ export function BacklogMassaCards({ review, statusHref, ageHref }: { review: Bac
   return <>
     <p className={styles.focusNote}>Revisi {source.revision} · Daftar terakhir Massa {sourceDate(source.lastMassaRegistration)} · Cutoff resmi {sourceDate(source.declaredCutoff).toLowerCase()}</p>
     <div className={styles.overviewGrid + " " + styles.smallGrid}>
-      <InsightWidget title="Status pendaftaran" chart={backlogStatusOption.id} href={statusDestination}>
+      {widgets.map(id => id === backlogStatusOption.id ? <InsightWidget key={id} title="Status pendaftaran" chart={backlogStatusOption.id} href={statusDestination}>
         <dl className={styles.insightMetrics + " " + styles.backlogMetrics}>
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{count(value)}</dd></div>)}
         </dl>
         <p className={styles.focusNote}>{count(groups["Batal / ditolak"] ?? 0)} batal atau ditolak{groups["Menunggu konfirmasi"] ? " · " + count(groups["Menunggu konfirmasi"]) + " menunggu konfirmasi" : ""}{groups["Status belum terpetakan"] ? " · " + count(groups["Status belum terpetakan"]) + " status belum terpetakan" : ""}.</p>
         <p className={styles.focusNote}>Pendaftaran dihitung lewat ID sumber. Definisi persentase Backlog Rate menunggu konfirmasi Lab Massa.</p>
-      </InsightWidget>
-      <InsightWidget title="Umur sejak daftar" chart={backlogAgeOption.id} href={ageDestination} interactive>
+      </InsightWidget> : <InsightWidget key={id} title="Umur sejak daftar" chart={backlogAgeOption.id} href={ageDestination} interactive>
         <label className={styles.backlogAgeFilter}>Cakupan umur
           <select value={scope} onChange={event => setScope(backlogAgeScope(event.target.value))}>
             {backlogAgeScopes.map(option => <option key={option.key} value={option.key}>{option.label} ({count(review.age[option.key].reduce((sum, row) => sum + row.count, 0))})</option>)}
@@ -83,7 +82,7 @@ export function BacklogMassaCards({ review, statusHref, ageHref }: { review: Bac
           </div>)}
         </div> : <p className={styles.emptyPreview} role="status">Tidak ada pendaftaran pada cakupan umur ini.</p>}
         <p className={styles.focusNote + " " + styles.backlogAgeNote}>Acuan umur {sourceDate(source.ageReference)}{source.declaredCutoff ? " · tanggal cutoff sumber" : source.ageReference ? " · tanggal daftar terakhir di publikasi aktif" : ""}. Umur dihitung dalam hari kalender.</p>
-      </InsightWidget>
+      </InsightWidget>)}
     </div>
     <details className={styles.dataNote + " " + styles.backlogSource}>
       <summary>Sumber dan kelengkapan data</summary>

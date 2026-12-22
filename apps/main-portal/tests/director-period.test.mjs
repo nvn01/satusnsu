@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analysisPages, analysisGroups, analysisOverviewGroups, findAnalysisPage, analysisSource, certificateAnalysisSource } from "../src/lib/analysis-pages.ts";
-import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears, directorTimingYearResults } from "../src/lib/director-period.ts";
+import { directorYear, directorYearOptions, directorSupportsYear, directorAnalysisSource, directorDetailPath, directorOverviewGroups, directorPeriodQuery, directorYearRequests, directorResponseYears, directorYearResults } from "../src/lib/director-period.ts";
 
 test("survey score and supporting detail links preserve multiple years and the overview pattern", () => {
   const page = findAnalysisPage("services", "satisfaction-score");
@@ -76,10 +76,27 @@ test("TAT year discovery shares authorization years and retains distinct registr
   assert.ok(requests.every(params => params.get("view") === "services" && params.get("year") === "0"));
 });
 
+test("year discovery never competes with visible charts beyond its two slots", async () => {
+  const pending = new Map(), started = [];
+  let active = true;
+  const result = directorYearResults(["one", "two", "three", "four"], url => new Promise(resolve => {
+    started.push(url); pending.set(url, resolve);
+  }), () => active, 2);
+  assert.deepEqual(started, ["one", "two"]);
+  pending.get("two")(["2025"]);
+  await Promise.resolve();
+  assert.deepEqual(started, ["one", "two", "three"]);
+  active = false;
+  pending.get("one")(["2024"]);
+  pending.get("three")(["2026"]);
+  assert.deepEqual((await result).map(item => item.value), [["2024"], ["2025"], ["2026"]]);
+  assert.equal(started.includes("four"), false);
+});
+
 test("secondary TAT year reads stay bounded and preserve partial source failures", async () => {
   const started = [], pending = new Map();
   let active = 0, peak = 0;
-  const done = directorTimingYearResults(["a", "b", "c", "d"], url => new Promise((resolve, reject) => {
+  const done = directorYearResults(["a", "b", "c", "d"], url => new Promise((resolve, reject) => {
     started.push(url); active++; peak = Math.max(peak, active);
     pending.set(url, { resolve: value => { active--; resolve(value); }, reject: error => { active--; reject(error); } });
   }));
@@ -107,7 +124,7 @@ test("secondary TAT year reads stay bounded and preserve partial source failures
 test("leaving a TAT scope stops queued metadata reads without aborting a shared cache entry", async () => {
   const started = [];
   let active = true, finish;
-  const done = directorTimingYearResults(["old-a", "old-b", "old-c"], url => {
+  const done = directorYearResults(["old-a", "old-b", "old-c"], url => {
     started.push(url);
     return new Promise(resolve => { finish = resolve; });
   }, () => active);

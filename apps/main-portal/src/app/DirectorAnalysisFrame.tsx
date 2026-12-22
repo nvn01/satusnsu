@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "./PortalRouting";
 import Link from "./PortalRouting";
 import { ArrowLeft } from "lucide-react";
 import { type AnalysisPage } from "../lib/analysis-pages";
-import { directorPeriodQuery, directorResponseYears, directorYearOptions, directorYearRequests, directorTimingYearResults } from "../lib/director-period";
+import { directorPeriodQuery, directorResponseYears, directorYearOptions, directorYearRequests, directorYearResults } from "../lib/director-period";
 import { apiFetch } from "../lib/portal-api";
 import styles from "./director-period.module.css";
 import YearFilter from "./YearFilter";
@@ -32,7 +32,7 @@ export default function DirectorAnalysisFrame({ page, year, children, deputy = f
   useEffect(() => {
     let active = true;
     const urls = JSON.parse(requests) as string[];
-    const loading = page.slug === "turnaround-time" ? directorTimingYearResults(urls, sourceYears, () => active) : Promise.allSettled(urls.map(sourceYears));
+    const loading = directorYearResults(urls, sourceYears, () => active, page.slug === "turnaround-time" ? 1 : 2);
     void loading.then(results => {
       if (active) setState({ key: requests, years: results.flatMap(result => result.status === "fulfilled" ? result.value : []), incomplete: results.some(result => result.status === "rejected") });
     });

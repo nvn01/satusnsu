@@ -15,7 +15,7 @@ function menuGroups(profile: PortalProfile): WidgetGroup[] {
   return navigationForProfile(profile).map(group => ({
     id: group.section, label: group.label,
     items: group.href ? [] : pages.filter(page => page.section === group.section)
-      .map(page => ({ id: page.slug, label: page.label, note: page.pending ? "Sumber belum tersedia" : undefined })),
+      .map(page => ({ id: page.slug, label: page.label, note: page.pending ? (page.slug === "crm" ? "Layanan tersedia di TK" : "Sumber belum tersedia") : undefined })),
   }));
 }
 
@@ -50,7 +50,6 @@ function Editor({ groups, area, flat, initial, close }: Required<Pick<Settings, 
   const titleId = useId();
   const scope = menu ? "menu" : area;
   const catalogue = menu ? menuGroups(user!.profile) : groups;
-
 
   async function save() {
     if (busy || !user) return;
@@ -124,7 +123,7 @@ function Editor({ groups, area, flat, initial, close }: Required<Pick<Settings, 
           const group = catalogue.find(g => g.id === item.id)!;
           const key = scope + "." + item.id;
           const count = arrange(group.items, draft[key], item => item.id).length;
-          if (!group.items.length || group.items.length === 1 && !menu && scope === "home") return null;
+          if (!group.items.length || (group.items.length === 1 && !menu && (scope === "home" || (group.items[0].label === group.label && count === 1)))) return null;
           return <details open={catalogue.length === 1 || undefined}><summary>{menu ? "Halaman" : "Widget"} · {count} dari {group.items.length} tampil</summary>{list(key, group.items)}</details>;
         })}
       </div>

@@ -484,6 +484,45 @@ try {
     await context.close();
   });
 
+  await scenario("director-page-widgets", async () => {
+    const { context, page } = await newPage("mrb", 1440);
+    await view(page, "/dashboard/mrb/cooperation/national-cooperation", "Mitra dan kelengkapan dokumen");
+    const button = name => page.getByRole("button", { name, exact: true });
+    await button("Atur widget").click();
+    await button("Sembunyikan Mitra dan kelengkapan dokumen").click();
+    await button("Simpan").click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await reload(page);
+    await page.getByRole("heading", { name: "Kegiatan yang dilaporkan" }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Mitra dan kelengkapan dokumen" }).count(), 0);
+    await page.getByText("Sumber dan cara membaca", { exact: true }).waitFor();
+    await button("Atur widget").click();
+    await button("Atur ulang").click();
+    await button("Simpan").click();
+    await page.getByRole("heading", { name: "Mitra dan kelengkapan dokumen" }).waitFor();
+    await context.close();
+  });
+
+  await scenario("director-tk-widgets", async () => {
+    const { context, page } = await newPage("tk", 390);
+    await view(page, "/dashboard/tk", "Ringkasan SNSU TK");
+    const button = name => page.getByRole("button", { name, exact: true });
+    await button("Atur tampilan").click();
+    for (const label of ["Angka utama", "Perkembangan sertifikat", "Komposisi layanan"]) await button("Sembunyikan " + label).click();
+    await button("Simpan").click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    const start = requests.length;
+    await reload(page);
+    await page.getByText(/Tidak ada widget yang ditampilkan/).waitFor();
+    assert.equal(requests.slice(start).some(r => r.path === "/api/analytics/executive"), false);
+    assert.deepEqual(dashboards.get("mrb").panels, {});
+    await button("Atur tampilan").click();
+    await button("Atur ulang").click();
+    await button("Simpan").click();
+    await page.getByRole("heading", { name: "Perkembangan sertifikat", exact: true }).waitFor();
+    await context.close();
+  });
+
   for (const width of [1440, 390]) await scenario("sistu-" + width, async () => {
     const { page, context } = await newPage("lab", width);
     await view(page, labPath, "Mulai kerja");

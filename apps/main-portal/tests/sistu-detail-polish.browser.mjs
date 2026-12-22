@@ -136,7 +136,16 @@ try{
     const facts = page.locator("#asset-panel-calibration article").first();
     assert.equal(await facts.getByText("2027", { exact: true }).count(), 1, "An identical source year is not repeated as a second fact");
   }
-  await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");if(strict&&height===500){assert.equal(await page.getByRole("combobox",{name:"Tanggal kalibrasi yang diketahui",exact:true}).evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-editor-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"Calibration date choice visible at 390x500");}await bottom();await shot("calibration-form-bottom");await close();
+  await page.getByRole("button",{name:"Catat kalibrasi",exact:true}).click();await shot("calibration-form-top");if(strict&&height===500){assert.equal(await page.getByRole("combobox",{name:"Tanggal kalibrasi yang diketahui",exact:true}).evaluate(n=>{const r=n.getBoundingClientRect(),b=n.closest("[data-editor-scroll]").getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;}),true,"Calibration date choice visible at 390x500");}await bottom();await shot("calibration-form-bottom");
+  if (strict && height === 500) {
+    const guide = page.getByRole("combobox", { name: "Lompat ke bagian formulir" });
+    await guide.selectOption("0");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "calibrationType");
+    assert.equal(await page.locator("[data-editor-scroll]").evaluate(node => node.scrollTop), 0);
+    await page.getByRole("button", { name: /Ke isian wajib yang kosong/ }).click();
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "source");
+  }
+  await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration");await page.getByRole("button",{name:"Buat rencana",exact:true}).waitFor();await shot("recalibration-register");
   await page.getByText("Ekspor & impor",{exact:true}).click();await shot("recalibration-utilities");
   if (strict && width === 390 && height === 844) {

@@ -20,12 +20,12 @@ export const labNavigation = [
 ] as const;
 
 export type LabDestination = typeof labNavigation[number]["links"][number];
-const destinations: readonly LabDestination[] = labNavigation.flatMap(group => group.links as readonly LabDestination[]);
+export const labDestinations = labNavigation.flatMap<LabDestination>(group => group.links);
 
 export function findLabTasks(value: string) {
   const words = value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   if (value.trim() && !words.length) return [];
-  return destinations.filter(({ label, description, terms }) => {
+  return labDestinations.filter(({ label, description, terms }) => {
     const index = [label, description, terms].join(" ").toLowerCase();
     return words.every(word => index.includes(word));
   });

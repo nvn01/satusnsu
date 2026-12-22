@@ -14,7 +14,7 @@ import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
-import { labNavigation, labTaskHref } from "../lib/sistu-navigation";
+import { labDestinations, labNavigation, labTaskHref } from "../lib/sistu-navigation";
 import { labIcons } from "./sistu-icons";
 import { defaultSistuLab } from "../lib/sistu";
 import { sistuScopeHref } from "../lib/sistu-subscopes";
@@ -200,7 +200,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
   const akipContext = section === "akip";
   const labHome = pathname === "/" || pathname === "/sistu/overview";
   const labRecap = searchParams.has("recap") || searchParams.get("view") === "recap";
-  const labSection = route?.label || (labHome ? labRecap ? "Rekap lab" : "Ruang kerja lab" : labNavigation.flatMap(group => group.links).find(item => pathname === "/sistu/" + item.path)?.label || title);
+  const labSection = route?.label || (labHome ? labRecap ? "Rekap lab" : "Ruang kerja lab" : labDestinations.find(item => pathname === "/sistu/" + item.path)?.label || title);
   const sistuOperations = profile === "lab" && (labHome || section === "sistu" && Boolean(currentPage));
   const compactDirector = akipContext || profile === "admin" || profile === "akip" || profile === "up" || (profile === "mrb" || profile === "deputy") && !!currentPage || profile === "deputy" && pathname === "/" || currentPage?.slug === "manual-up" || section === "reports" || profile === "tk" && currentPage?.section === "financial" && currentPage.slug === "pnbp";
   return <div ref={attachNavigation} data-executive-elements={pathname === "/" && (profile === "mrb" || profile === "tk" || profile === "deputy") ? "" : undefined} className={`app-shell${profile === "lab" ? " lab-shell" : ""}${akipContext ? " akip-shell" : ""}${akipContext || sistuOperations ? " operations-shell" : ""}${compactDirector ? " compact-director-shell" : ""}${desktopSidebarOpen ? "" : " sidebar-collapsed"}${mobileSidebarOpen ? " sidebar-mobile-open" : ""}`}>

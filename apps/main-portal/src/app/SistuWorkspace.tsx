@@ -72,7 +72,10 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
     filter, assets, documents, fields, total, page,
   } = useSistuWorkspace(module, lab, params, refresh, form?.type === "link");
   const canEdit = selectedLab?.canEdit ?? false;
-  const scopeLab = selectedLab && !showRecord && !sourceView && !folderView && !maintenanceView ? selectedLab.id : null;
+  // Match a current grant before scheduling the selector alongside the
+  // register. On hydration this also consumes the authorized entry read.
+  const granted = user?.laboratories?.find(item => item.id === lab || item.code === lab);
+  const scopeLab = !showRecord && !sourceView && !folderView && !maintenanceView ? granted?.id ?? null : null;
   const scopeChoices = useSubscopeChoices(scopeLab);
   const { anchor: registerRef, requestPageFocus } = useSistuRegisterFocus(page, Boolean(catalog.data) && !showRecord, JSON.stringify([module, lab, filter, showRecord, params.get("view")]));
   function changePage(next: number) { requestPageFocus(next); navigate({ p: String(next) }); }
@@ -120,7 +123,7 @@ function SistuWorkspaceBody({ module, equipmentModule }: { module: string; equip
           for (const key of ["due", "state"]) next.delete(key);
           router.replace(base + "?" + next, { scroll: false });
         }}><option value="" disabled>Pilih laboratorium</option>{catalog.data.laboratories.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
-        {scopeLab && <SubscopeContext lab={scopeLab} />}
+        {scopeLab && selectedLab?.id === scopeLab && <SubscopeContext lab={scopeLab} />}
       </>} />
     {notice && <p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
     {catalog.error ? <p className={styles.error} role="alert">

@@ -238,7 +238,7 @@ try {
     await proofSummary.click();
     await dialog.getByRole("button", { name: "Tambah bukti", exact: true }).click();
     await dialog.getByRole("combobox", { name: "Tanggal dokumen yang diketahui", exact: true }).selectOption("year");
-    const draftYear = dialog.getByRole("spinbutton", { name: "Tahun", exact: true });
+    const draftYear = dialog.getByRole("spinbutton", { name: "Tahun dokumen", exact: true });
     await draftYear.fill("1800");
     await proofSummary.click();
     await dialog.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Validasi draf bukti tertutup");
@@ -502,10 +502,10 @@ try {
         await actual.getByRole("combobox", { name: "Tanggal kalibrasi yang diketahui", exact: true }).selectOption("date");
         await actual.getByLabel("Kalibrasi", { exact: true }).fill("2026-11-25");
         await actual.getByRole("combobox", { name: "Jadwal berikutnya yang diketahui", exact: true }).selectOption("year");
-        await actual.getByRole("spinbutton", { name: "Tahun", exact: true }).fill("2027");
+        await actual.getByRole("spinbutton", { name: "Tahun jadwal berikutnya", exact: true }).fill("2027");
       } else if (type === "EXTERNAL") {
         await actual.getByRole("combobox", { name: "Tanggal kalibrasi yang diketahui", exact: true }).selectOption("year");
-        await actual.getByRole("spinbutton", { name: "Tahun", exact: true }).fill("2026");
+        await actual.getByRole("spinbutton", { name: "Tahun kalibrasi", exact: true }).fill("2026");
         await actual.getByRole("combobox", { name: "Jadwal berikutnya yang diketahui", exact: true }).selectOption("date");
         await actual.getByLabel("Jadwal", { exact: true }).fill("2027-11-25");
       }

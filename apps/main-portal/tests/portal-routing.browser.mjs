@@ -484,6 +484,23 @@ try {
     await context.close();
   });
 
+  await scenario("sistu-feature-vs-records", async () => {
+    const { context, page } = await newPage("lab", 390);
+    await view(page, labPath, "Mulai kerja");
+    const search = page.getByRole("search", { name: "Cari rekaman lab" });
+    const input = search.getByRole("searchbox");
+    await input.fill("alat");
+    await search.getByRole("region", { name: "Fitur lab" }).waitFor();
+    await input.press("Enter");
+    const results = page.getByRole("heading", { name: "Hasil pencarian “alat”", exact: true });
+    await results.waitFor();
+    assert.equal(await search.getByRole("region", { name: "Fitur lab" }).count(), 0);
+    assert.equal(await results.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight), true);
+    await search.getByRole("button", { name: "Semua fitur lab" }).click();
+    await search.getByRole("link", { name: /Inventaris alat/ }).waitFor();
+    await context.close();
+  });
+
   await scenario("sistu-kimia-capabilities", async () => {
     const { context, page } = await newPage("kimia", 390);
     const start = requests.length;
@@ -605,9 +622,15 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await capture(page, "sistu-tasks-" + width);
     assert.equal(requests.slice(beforeSearch).some(r => r.path.startsWith("/api/sistu/")), false, "Finding a task does not fetch records");
+    const inventoryStart = requests.length;
     await matches.getByRole("link", { name: /Inventaris alat/ }).click();
     await page.getByRole("heading", { name: "Inventaris alat", exact: true }).first().waitFor();
     pathIs(page, labPath + "/equipment");
+    // The heading can paint before the authorized Massa scope options arrive.
+    // Finish that read before opening a forbidden lab, then forbid *all* Sistu reads.
+    await page.getByRole("group", { name: "Cakupan sublingkup" }).locator("select:enabled").first().waitFor();
+    const options = requests.slice(inventoryStart).filter(r => r.path === "/api/sistu/summary" && r.query.projection === "options");
+    assert.deepEqual(options.map(r => r.query.lab), [massaLab.id]);
     await deny(page, "/labs/snsu-panjang/equipment", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     await deny(page, "/sistu/equipment?lab=SNSU-PANJANG", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     const asset = inventoryAssets[0], plan = originalPlans[0];

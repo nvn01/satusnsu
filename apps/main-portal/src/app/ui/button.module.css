@@ -11,6 +11,8 @@
 .button[data-slot][data-variant="primary"] { border-color: transparent; background: #006c98; color: white; }
 .button[data-slot]:not(:disabled):hover { background: #dfeff8; color: #094b69; }
 .button[data-slot][data-variant="primary"]:not(:disabled):hover { color: white; background: #075979; }
+.button[data-slot][data-variant="link"] { border-color: transparent; padding-inline: 0; color: #07658d; background: transparent; }
+.button[data-slot][data-variant="link"]:not(:disabled):hover { color: #094b69; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 .button[data-slot]:focus-visible { outline: 3px solid #1089bc; outline-offset: 1px; }
 .button[data-slot]:disabled { opacity: .4; cursor: default; }
 .button > svg { flex-shrink: 0; pointer-events: none; }

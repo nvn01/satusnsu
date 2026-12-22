@@ -315,9 +315,9 @@ function MaintenanceEditor({ item, history, lab, kind, focusTarget, canSchedule,
       <label>Jadwal yang diketahui<select value={precision} onChange={e => choosePrecision(e.target.value as Precision)}>
         <option value="none">Periode belum tercatat</option><option value="year">Tahun</option><option value="month">Bulan dan tahun</option><option value="date">Tanggal lengkap</option>
       </select></label>
-      {precision === "date" && <label>Tanggal rencana<input required type="date" min="1900-01-01" max="2200-12-31" value={data.dueAt} onChange={e => field("dueAt", e.target.value)} /></label>}
-      {(precision === "year" || precision === "month") && <label>Tahun rencana<input required type="number" min={1900} max={2200} value={data.dueYear || ""} onChange={e => field("dueYear", Number(e.target.value))} /></label>}
-      {precision === "month" && <label>Bulan rencana<select required value={calendar.month || ""} onChange={e => calendarField("month", Number(e.target.value))}>
+      {precision === "date" && <label><span>Tanggal rencana<RequiredField /></span><input aria-label="Tanggal rencana" required type="date" min="1900-01-01" max="2200-12-31" value={data.dueAt} onChange={e => field("dueAt", e.target.value)} /></label>}
+      {(precision === "year" || precision === "month") && <label><span>Tahun rencana<RequiredField /></span><input aria-label="Tahun rencana" required type="number" min={1900} max={2200} value={data.dueYear || ""} onChange={e => field("dueYear", Number(e.target.value))} /></label>}
+      {precision === "month" && <label><span>Bulan rencana<RequiredField /></span><select aria-label="Bulan rencana" required value={calendar.month || ""} onChange={e => calendarField("month", Number(e.target.value))}>
         <option value="">Pilih bulan</option>{scheduleMonths.map((month, i) => <option key={month} value={i + 1}>{month}</option>)}
       </select></label>}
     </> : <><label>Jatuh tempo tanggal pasti<input type="date" value={data.dueAt} disabled={!!data.dueYear} onChange={e => field("dueAt", e.target.value)} /></label><label>Atau hanya tahun jatuh tempo<input type="number" min={1900} max={2200} value={data.dueYear || ""} disabled={!!data.dueAt} onChange={e => field("dueYear", Number(e.target.value))} /></label></>}
@@ -448,7 +448,7 @@ function MaintenanceAssetPicker({ label, assets, value, source, onChange }: { la
 
 function CalendarMemberFields({ member, index, onChange, assets = [], assetLinksEnabled = false }: { member: RecalibrationMember; index: number; onChange: (value: RecalibrationMember) => void; assets?: LabAsset[]; assetLinksEnabled?: boolean }) {
   const sourceFields = <>
-    <label>{assetLinksEnabled ? "Nama pada sumber anggota" : "Nama"}<input required maxLength={500} value={member.name} onChange={e => onChange({ ...member, name: e.target.value })} /></label>
+    <label><span>{assetLinksEnabled ? "Nama pada sumber anggota" : "Nama"}<RequiredField /></span><input aria-label={assetLinksEnabled ? "Nama pada sumber anggota" : "Nama"} required maxLength={500} value={member.name} onChange={e => onChange({ ...member, name: e.target.value })} /></label>
     <label>Spesifikasi<input maxLength={2000} value={member.specification || ""} onChange={e => onChange({ ...member, specification: e.target.value })} /></label>
     <label>Merek<input maxLength={2000} value={member.manufacturer || ""} onChange={e => onChange({ ...member, manufacturer: e.target.value })} /></label>
     <label>Nomor seri<input maxLength={2000} value={member.serial || ""} onChange={e => onChange({ ...member, serial: e.target.value })} /></label>

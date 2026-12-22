@@ -58,6 +58,9 @@ The compiled browser suite exercises login/context boundaries, record links,
 filters, reload and Back in GitHub Actions. Read-only visual review uses the
 exact Actions artifact without rebuilding locally.
 
+See the [portal UI guide](docs/portal-ui.md) for personal layouts, shared controls,
+lab forms and verification of hidden widget requests.
+
 ## Reading portal data
 
 - Give a primary workspace a direct Next.js page. Import secondary tools

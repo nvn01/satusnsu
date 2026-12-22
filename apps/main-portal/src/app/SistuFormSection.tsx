@@ -3,10 +3,10 @@
 import { useId, useRef, type FormEvent, type ReactNode } from "react";
 import styles from "./sistu.module.css";
 
-export function SistuFormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export function SistuFormSection({ title, guideTitle = title, description, children }: { title: string; guideTitle?: string; description?: string; children: ReactNode }) {
   const id = useId();
   return <section className={styles.formSection} aria-labelledby={id}>
-    <header><h3 id={id} tabIndex={-1} data-form-section={title}>{title}</h3>{description && <p>{description}</p>}</header>
+    <header><h3 id={id} tabIndex={-1} data-form-section={guideTitle}>{title}</h3>{description && <p>{description}</p>}</header>
     {children}
   </section>;
 }

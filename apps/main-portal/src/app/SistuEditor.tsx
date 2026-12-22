@@ -47,12 +47,24 @@ function MetadataFields({ form, lab, state, onState }: { form: SistuForm; lab: S
       <label>Pabrikan<input name="manufacturer" defaultValue={a?.manufacturer} maxLength={240} /></label><label>Model<input name="model" defaultValue={a?.model} maxLength={240} /></label>
       <label>Nomor seri<input name="serial" defaultValue={a?.serial} maxLength={240} /></label><label>Lokasi / ruang<input name="location" defaultValue={a?.location} maxLength={240} /></label>
       <label>Kondisi yang tercatat<select name="condition" defaultValue={a?.condition || ""}><option value="">Belum diketahui</option>{Object.entries(conditionLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-    </> : <><label className={styles.spanAll}>Judul dokumen<input name="title" defaultValue={d?.title} maxLength={240} required /></label><label>Kode dokumen<input name="code" defaultValue={d?.code} maxLength={120} /></label><label>Jenis dokumen<select name="kind" defaultValue={d?.kind || "RECORD"}>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></>}
+    </> : <><label className={styles.spanAll}><span>Judul dokumen<RequiredField /></span><input aria-label="Judul dokumen" name="title" defaultValue={d?.title} maxLength={240} required /></label><label>Kode dokumen<input name="code" defaultValue={d?.code} maxLength={120} /></label><label>Jenis dokumen<select name="kind" defaultValue={d?.kind || "RECORD"}>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></>}
       <label>Status rekaman<select name="state" value={state} onChange={e => onState(e.target.value)}>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <div className={styles.spanAll}><fieldset className={styles.fields}><legend>Lingkup penggunaan</legend><SistuFieldChoices lab={lab} initial={a?.fields ?? d?.fields} /></fieldset></div>
     </div></SistuFormSection>
     {form.type === "asset" && <details className={styles.assetSpecs} open={!!a?.range || !!a?.assetCode}><summary data-form-section="Spesifikasi dan kode alat">Spesifikasi dan kode alat</summary><div className={styles.formGrid}><label>Kode alat<input name="assetCode" defaultValue={a?.assetCode} maxLength={64} placeholder="Dibuat otomatis jika kosong" /></label><label>Kategori<input name="category" defaultValue={a?.category} maxLength={128} /></label><label>Rentang pengukuran<input name="range" defaultValue={a?.range} maxLength={240} /></label><label>Satuan<input name="unit" defaultValue={a?.unit} maxLength={64} /></label></div></details>}
-    <SistuFormSection title="Sumber dan catatan"><div className={styles.formGrid}>{form.type === "asset" && <label className={styles.spanAll}>Referensi sumber<input name="source" defaultValue={a?.source} maxLength={2000} required={state === "RECORDED"} placeholder="Dokumen, tabel/baris, atau tautan sumber" /></label>}<label className={styles.spanAll}>{state === "ARCHIVED" ? "Catatan dan alasan pengarsipan" : "Catatan"}<textarea name="notes" defaultValue={a?.notes ?? d?.notes} maxLength={4000} required={state === "ARCHIVED"} rows={2} /></label></div><p className={styles.note}>“Dicatat” adalah status rekaman, bukan pengesahan teknis. Pengarsipan tetap menyimpan riwayat.</p></SistuFormSection>
+    <SistuFormSection title="Sumber dan catatan">
+      <div className={styles.formGrid}>
+        {form.type === "asset" && <label className={styles.spanAll}>
+          <span>Referensi sumber{state === "RECORDED" && <RequiredField />}</span>
+          <input name="source" aria-label="Referensi sumber" defaultValue={a?.source} maxLength={2000} required={state === "RECORDED"} placeholder="Dokumen, tabel/baris, atau tautan sumber" />
+        </label>}
+        <label className={styles.spanAll}>
+          <span>{state === "ARCHIVED" ? <>Catatan dan alasan pengarsipan<RequiredField /></> : "Catatan"}</span>
+          <textarea name="notes" defaultValue={a?.notes ?? d?.notes} maxLength={4000} required={state === "ARCHIVED"} rows={2} />
+        </label>
+      </div>
+      <p className={styles.note}>Status “Dicatat” menunjukkan bahwa data telah direkam. Pengesahan teknis mengikuti bukti yang berlaku. Riwayat tetap tersimpan saat diarsipkan.</p>
+    </SistuFormSection>
   </>;
 }
 

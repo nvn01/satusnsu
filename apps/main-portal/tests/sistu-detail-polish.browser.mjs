@@ -144,6 +144,17 @@ try{
     assert.equal(await page.locator("[data-editor-scroll]").evaluate(node => node.scrollTop), 0);
     await page.getByRole("button", { name: /Ke isian wajib yang kosong/ }).click();
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "source");
+    await page.getByRole("combobox", { name: "Tanggal kalibrasi yang diketahui", exact: true }).selectOption("year");
+    await page.getByRole("combobox", { name: "Jadwal berikutnya yang diketahui", exact: true }).selectOption("year");
+    const calibrated = page.getByRole("spinbutton", { name: "Tahun kalibrasi", exact: true });
+    const due = page.getByRole("spinbutton", { name: "Tahun jadwal berikutnya", exact: true });
+    await page.getByRole("button", { name: /Ke isian wajib yang kosong, 3 tersisa/ }).click();
+    assert.equal(await calibrated.evaluate(input => document.activeElement === input), true);
+    await calibrated.fill("2025");
+    await page.getByRole("button", { name: /Ke isian wajib yang kosong, 2 tersisa/ }).click();
+    assert.equal(await due.evaluate(input => document.activeElement === input), true);
+    assert.equal(await due.inputValue(), "", "Do not infer the next schedule from the calibration year");
+    await shot("calibration-form-years");
   }
   await close();
   await page.goto(origin+"/labs/snsu-massa/recalibration");await page.getByRole("button",{name:"Buat rencana",exact:true}).waitFor();await shot("recalibration-register");

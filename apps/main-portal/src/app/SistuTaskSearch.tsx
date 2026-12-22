@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowRight, ChevronDown, Search } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Search } from "lucide-react";
+import { Button } from "./ui/Button";
 import { labIcons } from "./sistu-icons";
 import { findLabTasks, labTaskHref } from "../lib/sistu-navigation";
 import { sistuScopeHref } from "../lib/sistu-subscopes";
@@ -16,9 +17,12 @@ export default function SistuTaskSearch({ lab, query }: { lab: string; query: st
   const list = useId();
   const filter = draft.trim();
   const matches = findLabTasks(all ? "" : filter);
-  const show = all || (filter.length >= 2 && matches.length > 0);
+  // After submitting, keep the record results directly below the search.
+  const suggesting = filter !== query && filter.length >= 2;
+  const show = all || (suggesting && matches.length > 0);
   return <form className={styles.homeSearch} role="search" aria-label="Cari rekaman lab" onSubmit={event => {
     event.preventDefault();
+    setAll(false);
     router.push(sistuScopeHref("overview", params, { lab, year: "", subscope: "", measurement: "", q: filter }), { scroll: false });
   }}>
     <label htmlFor="sistu-home-search">Cari fitur, dokumen, alat, atau kegiatan insitu</label>
@@ -30,9 +34,9 @@ export default function SistuTaskSearch({ lab, query }: { lab: string; query: st
     </div>
     <div className={css.help}>
       <p>Ketik untuk menemukan fitur. Tekan Cari untuk menelusuri rekaman.</p>
-      <button className={css.toggle} type="button" aria-expanded={all} aria-controls={list} onClick={() => setAll(!all)}>
-        {all ? (filter ? "Kembali ke hasil pencarian" : "Tutup daftar fitur") : "Semua fitur lab"}<ChevronDown size={15} aria-hidden />
-      </button>
+      <Button variant="link" size="compact" aria-expanded={all} aria-controls={list} onClick={() => setAll(!all)}>
+        {all ? (suggesting ? "Kembali ke hasil pencarian" : "Tutup daftar fitur") : "Semua fitur lab"}{all ? <ChevronUp size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}
+      </Button>
     </div>
     <div id={list} hidden={!show}>
       {show && <section aria-label="Fitur lab" className={css.results}>

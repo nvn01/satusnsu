@@ -4,7 +4,8 @@ import { useRouter, useSearchParams } from "./PortalRouting";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Download, Plus } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
-import { massaFields, sistuDate, stateLabels, type SistuLab } from "../lib/sistu";
+import SistuFieldChoices from "./SistuFieldChoices";
+import { sistuDate, stateLabels, type SistuLab } from "../lib/sistu";
 import { assuranceLabels, capabilityViews, methodSourceLabels, outcomeLabels, stageLabels, type Capability, type CapabilityDetail, type CapabilityKind, type CapabilityVersion } from "../lib/sistu-capabilities";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import CmcInsights from "./CmcInsights";
@@ -108,7 +109,7 @@ function CapabilityForm({ kind, lab, item, initial: v, onClose, onSaved }: { kin
  return <SistuModal title={item ? "Catat versi / perbaikan" : "Tambah " + (kind === "METHOD" ? "metode" : kind === "ASSURANCE" ? "hasil" : "lingkup KAN")} busy={busy} onClose={requestClose} className={styles.editorDialog}><form className={`${styles.form} ${styles.editorForm}`} onSubmit={submit} onChangeCapture={markChanged}><div className={styles.editorFields} data-editor-scroll><fieldset className={styles.editorControls} disabled={busy}>
  <SistuFormSection title={kind === "METHOD" ? "Identitas dan lingkup metode" : "Identitas dan lingkup rekaman"}><div className={styles.formGrid}>
   <label><span>Kode identitas<RequiredField /></span><input name="code" defaultValue={item?.code} maxLength={128} readOnly={!!item} required placeholder={kind === "METHOD" ? "Contoh: MET-01" : "Kode pada dokumen lab"} /><small>Gunakan kode yang dipakai pada dokumen lab.</small></label>{field("title", "Judul", true)}
-  <fieldset className={styles.fields + " " + styles.spanAll}><legend>Lingkup pengukuran</legend><div className={styles.checkboxes}>{[...new Set([...massaFields, ...v?.fields ?? []])].map(f => <label key={f}><input type="checkbox" name="fields" value={f} defaultChecked={v?.fields.includes(f)} />{f}</label>)}</div></fieldset>
+  <fieldset className={styles.fields + " " + styles.spanAll}><legend>Lingkup pengukuran</legend><SistuFieldChoices lab={lab} initial={v?.fields} /></fieldset>
  </div></SistuFormSection>
  <SistuFormSection title="Versi dan waktu sumber"><div className={styles.formGrid}>
   {field("label", "Versi / edisi pada dokumen")}<label>Status rekaman<select value={state} onChange={e => setState(e.target.value as typeof state)}>{Object.entries(stateLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>

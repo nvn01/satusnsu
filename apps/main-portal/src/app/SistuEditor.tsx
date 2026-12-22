@@ -2,7 +2,9 @@
 
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
-import { conditionLabels, documentKinds, massaFields, stateLabels, type LabAsset, type LabDocument, type SistuLab } from "../lib/sistu";
+import SistuFieldChoices from "./SistuFieldChoices";
+import { sistuLabFeatures } from "../lib/sistu-lab";
+import { conditionLabels, documentKinds, stateLabels, type LabAsset, type LabDocument, type SistuLab } from "../lib/sistu";
 import styles from "./sistu.module.css";
 import SistuDocumentPicker from "./SistuDocumentPicker";
 import SistuDocumentUpload, { SistuDatePart as DatePart } from "./SistuDocumentUpload";
@@ -37,10 +39,6 @@ function formTitle(form: SistuForm) {
   return { calibration: "Catat kalibrasi", version: "Tambah versi dokumen", link: "Tautkan dokumen" }[form.type];
 }
 
-function Fields({ lab, initial = [] }: { lab: SistuLab; initial?: string[] }) {
-  const choices = [...new Set([...(lab.code === "SNSU-MASSA" ? massaFields : [lab.name.replace(/^Laboratorium SNSU /, "")]), ...initial])];
-  return <fieldset className={styles.fields}><legend>Lingkup penggunaan</legend><div className={styles.checkboxes}>{choices.map(field => <label key={field}><input type="checkbox" name="fields" value={field} defaultChecked={initial.includes(field)} />{field}</label>)}</div></fieldset>;
-}
 function MetadataFields({ form, lab, state, onState }: { form: SistuForm; lab: SistuLab; state: string; onState: (state: string) => void }) {
   const a = form.asset, d = form.document;
   return <><SistuFormSection title={form.type === "asset" ? "Identitas alat" : "Identitas dokumen"}>
@@ -51,9 +49,9 @@ function MetadataFields({ form, lab, state, onState }: { form: SistuForm; lab: S
       <label>Kondisi yang tercatat<select name="condition" defaultValue={a?.condition || ""}><option value="">Belum diketahui</option>{Object.entries(conditionLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     </> : <><label className={styles.spanAll}>Judul dokumen<input name="title" defaultValue={d?.title} maxLength={240} required /></label><label>Kode dokumen<input name="code" defaultValue={d?.code} maxLength={120} /></label><label>Jenis dokumen<select name="kind" defaultValue={d?.kind || "RECORD"}>{Object.entries(documentKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></>}
       <label>Status rekaman<select name="state" value={state} onChange={e => onState(e.target.value)}>{Object.entries(stateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <div className={styles.spanAll}><Fields lab={lab} initial={a?.fields ?? d?.fields ?? []} /></div>
+      <div className={styles.spanAll}><fieldset className={styles.fields}><legend>Lingkup penggunaan</legend><SistuFieldChoices lab={lab} initial={a?.fields ?? d?.fields} /></fieldset></div>
     </div></SistuFormSection>
-    {form.type === "asset" && <details className={styles.assetSpecs} open={!!a?.range || !!a?.assetCode}><summary>Spesifikasi dan kode alat</summary><div className={styles.formGrid}><label>Kode alat<input name="assetCode" defaultValue={a?.assetCode} maxLength={64} placeholder="Dibuat otomatis jika kosong" /></label><label>Kategori<input name="category" defaultValue={a?.category} maxLength={128} /></label><label>Rentang pengukuran<input name="range" defaultValue={a?.range} maxLength={240} /></label><label>Satuan<input name="unit" defaultValue={a?.unit} maxLength={64} /></label></div></details>}
+    {form.type === "asset" && <details className={styles.assetSpecs} open={!!a?.range || !!a?.assetCode}><summary data-form-section="Spesifikasi dan kode alat">Spesifikasi dan kode alat</summary><div className={styles.formGrid}><label>Kode alat<input name="assetCode" defaultValue={a?.assetCode} maxLength={64} placeholder="Dibuat otomatis jika kosong" /></label><label>Kategori<input name="category" defaultValue={a?.category} maxLength={128} /></label><label>Rentang pengukuran<input name="range" defaultValue={a?.range} maxLength={240} /></label><label>Satuan<input name="unit" defaultValue={a?.unit} maxLength={64} /></label></div></details>}
     <SistuFormSection title="Sumber dan catatan"><div className={styles.formGrid}>{form.type === "asset" && <label className={styles.spanAll}>Referensi sumber<input name="source" defaultValue={a?.source} maxLength={2000} required={state === "RECORDED"} placeholder="Dokumen, tabel/baris, atau tautan sumber" /></label>}<label className={styles.spanAll}>{state === "ARCHIVED" ? "Catatan dan alasan pengarsipan" : "Catatan"}<textarea name="notes" defaultValue={a?.notes ?? d?.notes} maxLength={4000} required={state === "ARCHIVED"} rows={2} /></label></div><p className={styles.note}>“Dicatat” adalah status rekaman, bukan pengesahan teknis. Pengarsipan tetap menyimpan riwayat.</p></SistuFormSection>
   </>;
 }
@@ -65,7 +63,7 @@ export default function SistuEditor({ form, lab, documents, documentError, retry
     return documents.filter(d => d.laboratoryId === lab.id && d.state !== "ARCHIVED" && !linked.has(d.id));
   }, [documents, form.type, form.linked, lab.id]);
   const waitingForChoices = form.type === "link" && !linkOptions;
-  const massaPilot = lab.code === "SNSU-MASSA";
+  const { calibrationType: supportsCalibrationType } = sistuLabFeatures(lab);
   const { markChanged, requestClose } = useSistuFormGuard(onClose);
   const functionsID = useId();
   const sourceHintID = useId();
@@ -88,7 +86,7 @@ export default function SistuEditor({ form, lab, documents, documentError, retry
       } else if (form.type === "calibration") {
         path += "assets/" + form.asset!.id + "/calibrations";
         for (const field of ["function", "calibratedAt", "dueAt", "dueText", "certificate", "provider", "result", "source", "notes"]) payload[field] = str(data, field);
-        if (massaPilot) payload.calibrationType = str(data, "calibrationType") || "UNKNOWN";
+        if (supportsCalibrationType) payload.calibrationType = str(data, "calibrationType") || "UNKNOWN";
         payload.calibratedYear = number(data, "calibratedYear"); payload.dueYear = number(data, "dueYear");
       } else if (form.type === "link") { path += "assets/" + form.asset!.id + "/documents"; payload.documentId = str(data, "documentId"); }
       else {
@@ -114,8 +112,8 @@ export default function SistuEditor({ form, lab, documents, documentError, retry
     {form.type === "calibration" && <>
       <p className={styles.formContext}><strong>{form.asset?.name}</strong> <span>{form.asset?.serial ? "SN " + form.asset.serial : form.asset?.assetCode}</span></p>
       <SistuFormSection title="Kegiatan kalibrasi"><div className={styles.formGrid}>
-        {massaPilot && <label>Jenis pelaksanaan kalibrasi<select name="calibrationType" defaultValue="UNKNOWN">{Object.entries(calibrationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
-        <label className={massaPilot ? undefined : styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" list={functionsID} maxLength={240} placeholder={knownFunctions.length ? "Pilih atau ketik fungsi" : "Ketik fungsi atau parameter"} /></label>
+        {supportsCalibrationType && <label>Jenis pelaksanaan kalibrasi<select name="calibrationType" defaultValue="UNKNOWN">{Object.entries(calibrationTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
+        <label className={supportsCalibrationType ? undefined : styles.spanAll}>Fungsi / parameter yang dikalibrasi<input name="function" list={functionsID} maxLength={240} placeholder={knownFunctions.length ? "Pilih atau ketik fungsi" : "Ketik fungsi atau parameter"} /></label>
         <datalist id={functionsID}>{knownFunctions.map(name => <option key={name} value={name} />)}</datalist>
       </div></SistuFormSection>
       <SistuFormSection title="Tanggal dan jadwal">
@@ -131,7 +129,7 @@ export default function SistuEditor({ form, lab, documents, documentError, retry
         <label>Nomor sertifikat<input name="certificate" maxLength={240} /></label>
         <label>Penyedia<input name="provider" maxLength={240} /></label>
         <label className={styles.spanAll}>Hasil yang dilaporkan<textarea name="result" maxLength={4000} /></label>
-        <label className={styles.spanAll}><span>Referensi bukti<RequiredField /></span><input name="source" maxLength={2000} required aria-label="Referensi bukti" aria-describedby={sourceHintID} placeholder="Nomor sertifikat, dokumen, atau rekaman kalibrasi" /><small id={sourceHintID}>{massaPilot ? "Referensi SPARTA dapat dicantumkan bila tersedia." : "Sertakan sumber catatan kalibrasi ini."}</small></label>
+        <label className={styles.spanAll}><span>Referensi bukti<RequiredField /></span><input name="source" maxLength={2000} required aria-label="Referensi bukti" aria-describedby={sourceHintID} placeholder="Nomor sertifikat, dokumen, atau rekaman kalibrasi" /><small id={sourceHintID}>{supportsCalibrationType ? "Referensi SPARTA dapat dicantumkan bila tersedia." : "Sertakan sumber catatan kalibrasi ini."}</small></label>
         <label className={styles.spanAll}>Catatan<textarea name="notes" maxLength={4000} /></label>
       </div></SistuFormSection>
       <p className={styles.note}>Isi tanggal, tahun kalibrasi, atau nomor sertifikat yang diketahui. Sistem tidak menghitung jadwal dan hasil secara otomatis.</p>

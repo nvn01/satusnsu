@@ -1,14 +1,16 @@
 "use client";
 import Link from "./PortalRouting";
 import { useRouter, useSearchParams } from "./PortalRouting";
-import { useState, useTransition, type FormEvent } from "react";
-import { ArrowRight, ClipboardPen, FileText, FolderOpen, History, ListChecks, Search, Wrench } from "lucide-react";
+import { useState, useTransition } from "react";
+import { ArrowRight, ClipboardPen, FileText, FolderOpen, History, ListChecks, Wrench } from "lucide-react";
 import { defaultSistuLab, filterAssets, filterDocuments, parameterLabels, sistuDate, type SistuCatalog, type SistuLab } from "../lib/sistu";
 import { changeLabels, objectLabels, recentHref, type OverviewSummary, type Workbench } from "../lib/sistu-overview";
 import { changeSubscopeFilter, sistuScopeHref, scopeParameters } from "../lib/sistu-subscopes";
 import { inventoryReviewQuery, type WorkList } from "../lib/sistu-works";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import { usePortalAccount } from "./PortalAccount";
+import SistuTaskSearch from "./SistuTaskSearch";
+import { sistuLabFeatures } from "../lib/sistu-lab";
 import SistuRecap from "./SistuRecap";
 import SistuCalibrationOverview from "./SistuCalibrationOverview";
 import SistuInfo from "./SistuInfo";
@@ -42,32 +44,19 @@ export default function SistuOverview() {
     {workspaces.error ? <p className={styles.error} role="alert">{workspaces.error}</p> :
       !workspaces.data ? <p role="status">Memuat ruang kerja…</p> :
       !selected ? <p className={styles.empty}>{labs.length ? <>Laboratorium pada tautan ini tidak tersedia. <Link href={"/sistu/overview?" + new URLSearchParams({ lab: labs[0].id })}>Buka {labs[0].name} →</Link></> : "Belum ada ruang kerja lab yang dapat dikelola oleh akun ini."}</p> :
-      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} calibrationPilot={selected.code === "SNSU-MASSA"} />}
+      recap ? <LabRecap key={selected.id} lab={selected.id} /> : <LabHome key={selected.id} lab={selected.id} query={query} calibrationPilot={sistuLabFeatures(selected).externalRecalibration} />}
   </section>;
 }
 
 function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string; calibrationPilot: boolean }) {
-  const params = useSearchParams(), router = useRouter();
+  const params = useSearchParams();
   const [expanded, setExpanded] = useState(false);
   const bench = useSistuRequest<Workbench>(query ? null : "/api/sistu/workbench?" + new URLSearchParams({ lab }));
   const quality = useSistuRequest<WorkList>(query ? null : "/api/sistu/works?" + new URLSearchParams({ lab, kind: "QUALITY", q: inventoryReviewQuery }));
   const href = (module: string, patch: Record<string, string> = {}) => sistuScopeHref(module, params, { lab, year: "", subscope: "", measurement: "", ...patch });
 
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const q = String(new FormData(event.currentTarget).get("q") || "").trim();
-    router.push(href("overview", { q }), { scroll: false });
-  }
-
   return <>
-    <form className={styles.homeSearch} role="search" aria-label="Cari rekaman lab" key={query} onSubmit={search}>
-      <label htmlFor="sistu-home-search">Cari dokumen, alat, atau kegiatan insitu</label>
-      <div className={styles.homeSearchRow}>
-        <div><Search size={19} aria-hidden="true" /><input id="sistu-home-search" name="q" type="search" maxLength={200} defaultValue={query} placeholder="Berkas, nomor seri, atau order" /></div>
-        <button className={styles.primary}>Cari</button>
-      </div>
-      <p>Gunakan kode berkas, nomor seri alat, atau nomor berita acara.</p>
-    </form>
+    <SistuTaskSearch key={query} lab={lab} query={query} />
     {query ? <LabSearchResults lab={lab} query={query} /> : <>
       <section className={styles.homeTasks} aria-labelledby="sistu-tasks">
         <h2 id="sistu-tasks">Mulai kerja</h2>
@@ -75,7 +64,7 @@ function LabHome({ lab, query, calibrationPilot }: { lab: string; query: string;
           {[
             { label: "Catat kondisi ruangan", detail: "Isi waktu dan hasil ukur suhu, kelembapan, atau parameter lain.", hint: "Hasil pengamatan", icon: ClipboardPen, url: href("environment", { new: "1" }) },
             { label: "Cari alat & kalibrasi", detail: "Cek nomor seri, lokasi, jadwal, dan sertifikat alat.", hint: "Jadwal & bukti", icon: Wrench, url: href("equipment") },
-            { label: "Lanjutkan rekalibrasi", detail: "Buka rencana, perbarui tahap, dan periksa bukti kalibrasi.", hint: "Rencana & proses", icon: ListChecks, url: href("recalibration") },
+            { label: "Lanjutkan rekalibrasi", detail: calibrationPilot ? "Buka rencana, perbarui tahap, dan periksa bukti kalibrasi." : "Lihat jadwal, penyedia, dan catatan rencana kalibrasi.", hint: calibrationPilot ? "Rencana & proses" : "Rencana & jadwal", icon: ListChecks, url: href("recalibration") },
             { label: "Cari formulir & bukti", detail: "Telusuri nama berkas atau folder yang biasa Anda buka di Drive.", hint: "Folder & berkas", icon: FolderOpen, url: href("documents") },
           ].map(({ label, detail, hint, icon: TaskIcon, url }) => <Link key={label} href={url} className={styles.taskCard}>
             <span className={styles.taskIcon}><TaskIcon size={20} aria-hidden="true" /></span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, ShieldCheck, Thermometer, Users, Wrench, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, Wrench, X } from "lucide-react";
 import Image from "next/image";
 import Link from "./PortalRouting";
 import { usePathname, useSearchParams, usePortalRoute } from "./PortalRouting";
@@ -14,30 +14,14 @@ import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
+import { labNavigation, labTaskHref } from "../lib/sistu-navigation";
+import { labIcons } from "./sistu-icons";
 import { defaultSistuLab } from "../lib/sistu";
 import { sistuScopeHref } from "../lib/sistu-subscopes";
 import { reportUI } from "../lib/portal-observation";
 import { akipNavigationHref, type AkipSection } from "../lib/akip";
 
 type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial" | "reports" | "equipment";
-const labNavigation = [
-  { title: "Peralatan", links: [
-    { path: "equipment", label: "Inventaris alat", icon: Wrench },
-    { path: "recalibration", label: "Rekalibrasi", icon: ClipboardCheck },
-    { path: "insitu", label: "Alat keluar & kembali", icon: FolderOpen },
-    { path: "maintenance", label: "Pemeliharaan", icon: Wrench },
-  ] },
-  { title: "Rekaman lab", links: [
-    { path: "documents", label: "Dokumen & bukti", icon: FolderOpen },
-    { path: "environment", label: "Pengamatan ruangan", icon: Thermometer },
-    { path: "personnel", label: "Personel", icon: Users },
-  ] },
-  { title: "Mutu & pelaporan", links: [
-    { path: "quality", label: "Tindakan mutu", icon: ShieldCheck },
-    { path: "capabilities", label: "Metode & kapabilitas", icon: BookOpen },
-    { path: "overview", label: "Rekap lab", icon: ChartNoAxesColumn },
-  ] },
-];
 const subscribeDate = () => () => undefined;
 const currentDate = () => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Asia/Jakarta" }).format(new Date());
 const desktopNavigationQuery = "(min-width: 921px)";
@@ -234,10 +218,11 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
           })}</div>;
           if (profile === "lab" && group.section === "sistu") return labNavigation.map(({ title, links }) => <div key={title} className="nav-group">
             <p className="nav-label">{title}</p>
-            {links.map(({ path, label, icon: NavIcon }) => {
+            {links.map(({ path, label }) => {
+              const NavIcon = labIcons[path];
               const recap = path === "overview";
               const active = recap ? labHome && labRecap : pathname === "/sistu/" + path;
-              const href = sistuScopeHref(path, searchParams, { lab: labContext, ...(recap ? { view: "recap" } : { year: "", subscope: "", measurement: "" }) });
+              const href = labTaskHref(path, searchParams, labContext);
               return <Link key={path} href={href} className={`nav-parent${active ? " active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}><span className="nav-icon"><NavIcon size={20} strokeWidth={1.8} aria-hidden="true" /></span><span>{label}</span></Link>;
             })}
           </div>);

@@ -502,7 +502,14 @@ try {
     await customers.waitForURL(url => url.searchParams.get("lab") === "massa" && url.searchParams.get("chart") === "recap-frequency-count");
     await customers.getByRole("link", { name: "Ringkasan Pelanggan & instansi", exact: true }).click();
     await readyCards(customers, 12);
-    await apiResponse(customers,{metric:"customer-certificates",customerType:"internal"},()=>control(customers,"Asal pelanggan").selectOption("internal"));
+    // After filters remount a long overview, the certificate card can be below
+    // the initial viewport. Bring this specific card into the loading margin.
+    async function changeCustomerType(value) {
+      await control(customers, "Asal pelanggan").selectOption(value);
+      await customers.waitForURL(url => (url.searchParams.get("customerType") || "") === value);
+      await customers.locator('[data-chart="history-customer-relations"]').scrollIntoViewIfNeeded();
+    }
+    await apiResponse(customers,{metric:"customer-certificates",customerType:"internal"},()=>changeCustomerType("internal"));
     await readyCards(customers,12);
     for(const link of await customers.locator("article[data-chart]").getByRole("link",{name:/Lihat data/}).all()) assert.equal(new URL(await link.getAttribute("href"),appURL).searchParams.get("customerType"),"internal");
     await apiResponse(customers,{metric:"customer-orders",customerType:"internal"},()=>customers.locator('[data-chart="customer-orders"]').getByRole("link",{name:/Lihat data/}).click());
@@ -510,7 +517,7 @@ try {
     assert.ok(await customers.getByText("Alamat order Jakarta",{exact:true}).count()>0);
     await customers.getByRole("link",{name:"Ringkasan Pelanggan & instansi",exact:true}).click();
     await readyCards(customers,12);
-    await apiResponse(customers,{metric:"customer-certificates"},()=>control(customers,"Asal pelanggan").selectOption(""));
+    await apiResponse(customers,{metric:"customer-certificates"},()=>changeCustomerType(""));
     await readyCards(customers,12);
     await customers.getByText("Arsip rekap pelanggan dan ekspor sertifikat",{exact:true}).click();
     const archive=customers.locator('details a[href*="customerArchive=1"]').first();

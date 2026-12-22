@@ -6,7 +6,7 @@ import styles from "./sistu.module.css";
 export function SistuFormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   const id = useId();
   return <section className={styles.formSection} aria-labelledby={id}>
-    <header><h3 id={id}>{title}</h3>{description && <p>{description}</p>}</header>
+    <header><h3 id={id} tabIndex={-1} data-form-section={title}>{title}</h3>{description && <p>{description}</p>}</header>
     {children}
   </section>;
 }

@@ -18,11 +18,11 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
   function cost(key: ExternalCalibrationCost, next: number | null) { field("costs", { ...current.costs, [key]: next }); }
   const costField = (label: string, key: ExternalCalibrationCost) => <label>{label}<SistuRupiahInput aria-label={label} value={current.costs[key]} onChange={next => cost(key, next)} /></label>;
   return <section className={styles.externalProcess} aria-label="Proses rekalibrasi eksternal" data-external-calibration-stage={current.stage}>
-    <h3>Proses rekalibrasi</h3><fieldset className={styles.fields} disabled={disabled || proofBusy}><div className={styles.formGrid}>
+    <h3 tabIndex={-1} data-form-section="Proses rekalibrasi">Proses rekalibrasi</h3><fieldset className={styles.fields} disabled={disabled || proofBusy}><div className={styles.formGrid}>
       <label>Tahap rekalibrasi eksternal<select data-process-stage value={current.stage} onChange={event => field("stage", event.target.value as ExternalCalibration["stage"])}><option value="UNKNOWN">Tahap belum diketahui</option>{externalCalibrationStages.map(stage => <option key={stage.code} value={stage.code}>{stage.label}</option>)}</select></label>
       {selectedStage && <label>{selectedStage.label} · tanggal<input data-process-date={selectedStage.date} type="date" min="1900-01-01" max="2200-12-31" value={current.dates[selectedStage.date]} onChange={event => field("dates", { ...current.dates, [selectedStage.date]: event.target.value })} /></label>}
     </div>
-    <details className={styles.workSection}><summary>Tanggal dan pengiriman</summary>
+    <details className={styles.workSection}><summary data-form-section="Tanggal dan pengiriman">Tanggal dan pengiriman</summary>
       <div className={styles.formGrid}>
         {externalCalibrationStages.filter(stage => stage.code !== current.stage).map(stage => <label key={stage.code}>
           {stage.label}
@@ -33,7 +33,7 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
         <label>Forwarder pengiriman kembali<input value={current.returnForwarder} maxLength={240} onChange={event => field("returnForwarder", event.target.value)} /></label>
       </div>
     </details>
-    <details className={styles.workSection}><summary>Rincian biaya rupiah <span className={styles.processSectionMeta}>{knownActualCosts ? `${knownActualCosts}/3 biaya aktual dicatat` : "Belum ada biaya aktual"}</span></summary>
+    <details className={styles.workSection}><summary data-form-section="Rincian biaya">Rincian biaya rupiah <span className={styles.processSectionMeta}>{knownActualCosts ? `${knownActualCosts}/3 biaya aktual dicatat` : "Belum ada biaya aktual"}</span></summary>
       <div className={styles.formGrid}>
         {costField("Estimasi biaya rekalibrasi", "estimate")}{costField("Biaya pada penawaran", "quotation")}
       </div><h4 className={styles.costGroupHeading}>Biaya yang sudah terjadi</h4><div className={styles.formGrid}>
@@ -43,7 +43,7 @@ export default function SistuExternalCalibration({ lab, value, evidence = [], di
       <p className={styles.note}>Total kalibrasi dan pengiriman muncul setelah ketiga biaya aktual diisi. Masukkan 0 untuk biaya nihil dan kosongkan biaya yang belum diketahui. Estimasi, penawaran, dan biaya sumber tidak ikut dihitung.</p>
     </details>
     </fieldset>
-    <details className={styles.workSection} data-process-proofs open={openCertificate || undefined}><summary>Bukti penawaran dan sertifikat ({current.proofs.length})</summary>
+    <details className={styles.workSection} data-process-proofs open={openCertificate || undefined}><summary data-form-section="Bukti dan sertifikat">Bukti penawaran dan sertifikat ({current.proofs.length})</summary>
       <SistuCalibrationProofs lab={lab} proofs={current.proofs} evidence={[...evidence, ...addedEvidence]} disabled={disabled} initialPurpose={openCertificate ? "CERTIFICATE" : undefined} initiallyAdding={openCertificate} saveLabel={saveLabel} onBusy={busy => { setProofBusy(busy); onBusy(busy); }} onChange={(proofs, added) => { if (added) setAddedEvidence(items => [...items, added]); field("proofs", proofs); }} />
     </details>
   </section>;

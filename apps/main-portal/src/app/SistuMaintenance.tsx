@@ -304,10 +304,7 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     <label>Biaya rupiah · kosong bila belum diketahui<SistuRupiahInput aria-label="Biaya rupiah · kosong bila belum diketahui" value={data.costRupiah} onChange={value => field("costRupiah", value)} /></label>
   </>;
   const title = item ? kind === "RECALIBRATION_PLAN" ? "Edit rekalibrasi" : "Edit pemeliharaan" : kind === "RECALIBRATION_PLAN" ? "Buat rencana rekalibrasi" : "Tambah pemeliharaan";
-  return <SistuModal title={title} busy={busy || proofBusy} onClose={requestClose}><form className={`${styles.form} ${styles.maintenanceForm}`} data-editor-intent={externalPlan ? "recalibration" : "maintenance"} onSubmit={save} onChangeCapture={markChanged} onInvalidCapture={event => {
-    let ancestor = (event.target as HTMLElement).parentElement;
-    while (ancestor) { if (ancestor instanceof HTMLDetailsElement) ancestor.open = true; ancestor = ancestor.parentElement; }
-  }}><div ref={fields} className={styles.maintenanceFields} data-maintenance-scroll>
+  return <SistuModal title={title} busy={busy || proofBusy} onClose={requestClose}><form className={`${styles.form} ${styles.maintenanceForm}`} data-editor-intent={externalPlan ? "recalibration" : "maintenance"} onSubmit={save} onChangeCapture={markChanged}><div ref={fields} className={styles.maintenanceFields} data-maintenance-scroll>
     {assetLinksEnabled && !!calendar?.members?.length && <div className={styles.memberLinkSummary}>
       <div><strong>{data.name}</strong><p className={styles.note}>{calendar.members.length} anggota jadwal gabungan · {recalibrationLinkCoverage(data).linked} dari {recalibrationLinkCoverage(data).total} baris sumber ditautkan ke inventaris.</p></div>
       <button type="button" className={styles.quiet} onClick={() => { memberHeading.current?.focus({ preventScroll: true }); memberHeading.current?.scrollIntoView({ block: "start" }); }}>Tinjau tautan anggota →</button>
@@ -335,14 +332,14 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
     <label className={styles.spanAll}><span>Catatan{(data.state === "CANCELLED" || data.state === "ARCHIVED") && <RequiredField />}</span><textarea rows={2} required={data.state === "CANCELLED" || data.state === "ARCHIVED"} maxLength={6000} value={data.notes} onChange={e => field("notes", e.target.value)} />{(data.state === "CANCELLED" || data.state === "ARCHIVED") && <small>Jelaskan alasan pembatalan atau pengarsipan.</small>}</label></div></SistuFormSection>
     {assetLinksEnabled && !calendar?.members?.length && <section className={styles.linkedPlanAsset} aria-label="Alat inventaris terkait">
       <details className={styles.workSection} data-asset-link-editor open={assetLinkOpen} onToggle={event => setAssetLinkOpen(event.currentTarget.open)}>
-        <summary>{linkedAsset ? "Ubah tautan inventaris" : "Pilih alat inventaris"}</summary>
+        <summary data-form-section="Tautan inventaris">{linkedAsset ? "Ubah tautan inventaris" : "Pilih alat inventaris"}</summary>
         <MaintenanceAssetPicker label="Alat inventaris untuk jadwal" assets={assets} value={data.assetId} source={{ name: data.name, specification: data.specification, manufacturer: data.manufacturer, serial: calendar?.serial }} onChange={value => field("assetId", value)} />
       </details>
     </section>}
     {externalPlan && <SistuExternalCalibration lab={lab} value={data.externalCalibration} evidence={item?.workflowEvidence} disabled={busy} openCertificate={focusTarget === "certificate"} saveLabel={saveLabel} onChange={value => field("externalCalibration", value)} onBusy={setProofBusy} />}
-    {externalPlan && <details className={styles.recalibrationEvidence} data-historical-plan-fields><summary>Catatan pada sumber lama</summary><dl className={styles.facts}><div><dt>Status sumber</dt><dd>{maintenanceStatus(data)}</dd></div><div><dt>Biaya sumber</dt><dd>{recordedCost(data)} · {maintenanceCostKinds[data.costKind]}</dd></div><div><dt>Tanggal realisasi pada sumber</dt><dd>{data.at || "Belum tercatat"}</dd></div></dl><p className={styles.note}>Nilai sumber tetap disimpan. Perbarui tahap dan rincian biaya proses pada bagian di atas.</p></details>}
+    {externalPlan && <details className={styles.recalibrationEvidence} data-historical-plan-fields><summary data-form-section="Catatan pada sumber lama">Catatan pada sumber lama</summary><dl className={styles.facts}><div><dt>Status sumber</dt><dd>{maintenanceStatus(data)}</dd></div><div><dt>Biaya sumber</dt><dd>{recordedCost(data)} · {maintenanceCostKinds[data.costKind]}</dd></div><div><dt>Tanggal realisasi pada sumber</dt><dd>{data.at || "Belum tercatat"}</dd></div></dl><p className={styles.note}>Nilai sumber tetap disimpan. Perbarui tahap dan rincian biaya proses pada bagian di atas.</p></details>}
     {calendar && <p className={styles.note}>Jadwal yang disimpan tampil di kalender Direktur MRB.</p>}
-    {calendar && <details className={styles.recalibrationEvidence}><summary>{calendar.members?.length ? "Periode menurut sumber" : "Identitas alat dan periode sumber"}</summary>
+    {calendar && <details className={styles.recalibrationEvidence}><summary data-form-section="Periode sumber">{calendar.members?.length ? "Periode menurut sumber" : "Identitas alat dan periode sumber"}</summary>
       <div className={styles.formGrid}>
         {!calendar.members?.length && <>
           {!assetLinksEnabled && assetField}
@@ -358,10 +355,10 @@ function MaintenanceEditor({ item, lab, kind, focusTarget, canSchedule, assetLin
       <h3 ref={memberHeading} tabIndex={-1}>Anggota jadwal gabungan ({calendar.members.length})</h3>
       <p className={styles.note}>Pilih alat inventaris untuk setiap baris sumber. Jadwal dan biaya tetap satu rekaman untuk kelompok ini.</p>
       {calendar.members.map((member, i) => <CalendarMemberFields key={i} member={member} index={i} assets={assets} assetLinksEnabled onChange={next => calendarField("members", calendar.members?.map((entry, j) => j === i ? next : entry))} />)}
-    </section> : <details className={styles.recalibrationEvidence}><summary>Anggota jadwal gabungan ({calendar.members.length})</summary>
+    </section> : <details className={styles.recalibrationEvidence}><summary data-form-section="Anggota jadwal gabungan">Anggota jadwal gabungan ({calendar.members.length})</summary>
       {calendar.members.map((member, i) => <CalendarMemberFields key={i} member={member} index={i} onChange={next => calendarField("members", calendar.members?.map((entry, j) => j === i ? next : entry))} />)}
     </details>)}
-    {calendar?.source && <details className={styles.recalibrationEvidence}><summary>Sel sumber Excel</summary>
+    {calendar?.source && <details className={styles.recalibrationEvidence}><summary data-form-section="Sel sumber Excel">Sel sumber Excel</summary>
       <p>{calendar.source.workbook} · {data.sourceSheet}!{calendar.source.range || calendar.source.cell}</p>
       <p>{calendar.source.status || "Status belum ditandai"} · {calendar.source.value || "Nominal belum tercatat"}</p>
       {calendar.source.formula && <p>Rumus sumber <code>{calendar.source.formula}</code></p>}
@@ -463,7 +460,7 @@ function CalendarMemberFields({ member, index, onChange, assets = [], assetLinks
     <label>Interval (tahun)<input type="number" min={1} max={100} value={member.intervalYears || ""} onChange={e => onChange({ ...member, intervalYears: Number(e.target.value) })} /></label>
     <label>NMI / penyedia<input maxLength={2000} value={member.provider || ""} onChange={e => onChange({ ...member, provider: e.target.value })} /></label>
   </>;
-  return <fieldset className={assetLinksEnabled ? `${styles.fields} ${styles.formGrid} ${styles.workFieldset} ${styles.record}` : styles.formGrid} onInvalidCapture={event => (event.target as HTMLElement).closest("details")?.setAttribute("open", "")}>
+  return <fieldset className={assetLinksEnabled ? `${styles.fields} ${styles.formGrid} ${styles.workFieldset} ${styles.record}` : styles.formGrid}>
     <legend>Alat {index + 1}</legend>
     {assetLinksEnabled && <div className={styles.spanAll}><MaintenanceAssetPicker label={"Alat inventaris untuk anggota " + (index + 1)} assets={assets} value={member.assetId || ""} source={member} onChange={assetId => onChange({ ...member, assetId })} /></div>}
     {assetLinksEnabled ? <details className={`${styles.spanAll} ${styles.workSection}`}><summary>Data sumber anggota</summary><div className={styles.formGrid}>{sourceFields}</div></details> : sourceFields}

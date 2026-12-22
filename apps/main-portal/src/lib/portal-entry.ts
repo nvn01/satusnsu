@@ -1,3 +1,4 @@
+import { sistuLabFeatures } from "./sistu-lab.ts";
 import { workspaceRequest, workspaceSection } from "./sistu-register.ts";
 import { mrbHome, tkHome, usesPerformance, visibleGroups, type DashboardLayout } from "./dashboard-layout.ts";
 import { subscopeChoicesUrl } from "./sistu-subscopes.ts";
@@ -82,7 +83,7 @@ export function entryReads(path: string, account: Account): string[] {
     if (!route.home) return [];
     return [
       "/api/sistu/workspaces",
-      ...(route.laboratory.code === "SNSU-MASSA" ? ["/api/sistu/recalibration/overview?" + new URLSearchParams({ lab, projection: "preview" })] : []),
+      ...(sistuLabFeatures(route.laboratory).externalRecalibration ? ["/api/sistu/recalibration/overview?" + new URLSearchParams({ lab, projection: "preview" })] : []),
       "/api/sistu/workbench?" + new URLSearchParams({ lab }),
       "/api/sistu/works?" + new URLSearchParams({ lab, kind: "QUALITY", q: inventoryReviewQuery }),
     ];

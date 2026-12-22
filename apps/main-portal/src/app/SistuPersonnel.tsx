@@ -4,7 +4,8 @@ import { useRouter, useSearchParams } from "./PortalRouting";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Download, Plus } from "lucide-react";
 import { apiFetch } from "../lib/portal-api";
-import { competenceLabels, filterPersonnel, massaFields, sistuDate, stateLabels, type LabDocument, type Personnel, type PersonnelDetail, type SistuLab } from "../lib/sistu";
+import SistuFieldChoices from "./SistuFieldChoices";
+import { competenceLabels, filterPersonnel, sistuDate, stateLabels, type LabDocument, type Personnel, type PersonnelDetail, type SistuLab } from "../lib/sistu";
 import { sistuDownload, useSistuRequest } from "../lib/use-sistu";
 import SistuModal from "./SistuModal";
 import SistuDocumentPicker from "./SistuDocumentPicker";
@@ -93,7 +94,7 @@ function PersonnelForm({ type, person, lab, documents, onClose, onSaved }: { typ
       <div className={styles.editorFields} data-editor-scroll><fieldset disabled={busy} className={styles.editorControls}>
         {type === "person" ? <SistuFormSection title="Profil personel" description="Catat nama, peran, dan lingkup yang sudah diketahui.">
           <div className={styles.formGrid}><label><span>Nama personel<RequiredField /></span><input name="name" defaultValue={person?.name} maxLength={240} required /></label><label>Peran operasional tercatat<input name="role" defaultValue={person?.role} maxLength={240} placeholder="Kosong jika belum ditinjau" /></label></div>
-          <fieldset className={`${styles.fields} ${styles.scopeChoices}`}><legend>Lingkup yang tercatat</legend><div className={styles.checkboxes}>{[...new Set([...(lab.code === "SNSU-MASSA" ? massaFields : [lab.name]), ...person?.fields ?? []])].map(f => <label key={f}><input type="checkbox" name="fields" value={f} defaultChecked={person?.fields.includes(f)} />{f}</label>)}</div></fieldset>
+          <fieldset className={`${styles.fields} ${styles.scopeChoices}`}><legend>Lingkup yang tercatat</legend><SistuFieldChoices lab={lab} initial={person?.fields} /></fieldset>
         </SistuFormSection> : <>
           <p className={styles.formContext}>Personel: <strong>{person?.name}</strong></p>
           <SistuFormSection title="Kegiatan dan hasil">

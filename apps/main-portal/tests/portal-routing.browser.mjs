@@ -430,6 +430,14 @@ try {
     if (profile === "up") await page.getByText("Belum ada transaksi yang sesuai filter ini.", { exact: true }).waitFor();
     await capture(page, failureStep + "-1440", marker);
     const reads = requests.slice(start).filter(r => r.method === "GET");
+    if (profile === "mrb") {
+      const focus = page.locator('article[data-chart="postponed-Bidang"]');
+      assert.equal(await focus.getAttribute("data-deferred"), "true");
+      assert.equal(reads.some(r => r.path === "/api/table-view"), false, "Do not request off-screen analysis");
+      await focus.scrollIntoViewIfNeeded();
+      await page.locator('article[data-chart="postponed-Bidang"][aria-busy="false"]').waitFor();
+      assert.ok(requests.slice(start).some(r => r.path === "/api/table-view"));
+    }
     assert.equal(reads.filter(r => r.path === "/api/auth/me").length, 2, "One session check for the alias and one for the document");
     assert.deepEqual(await page.evaluate(() => performance.getEntriesByType("resource")
       .filter(e => new URL(e.name).pathname === "/api/auth/me").map(e => e.name)), [], "Hydration must not check the session again");
@@ -481,6 +489,23 @@ try {
     await view(page, labPath, "Mulai kerja");
     await page.locator("[data-calibration-overview]").getByRole("button", { name: "Lihat data jadwal", exact: true }).waitFor();
     await capture(page, "home-lab-" + width, "Mulai kerja");
+    const finder = page.getByRole("search", { name: "Cari rekaman lab" });
+    const input = finder.getByRole("searchbox"), matches = finder.getByRole("region", { name: "Fitur lab" });
+    const beforeSearch = requests.length;
+    await input.fill("pinjam alat");
+    const movement = matches.getByRole("link", { name: /Alat keluar/ });
+    await movement.waitFor();
+    assert.equal(new URL(await movement.getAttribute("href"), app).pathname, labPath + "/movements");
+    await input.fill("suhu");
+    await matches.getByRole("link", { name: /Pengamatan ruangan/ }).waitFor();
+    await finder.getByRole("button", { name: "Semua fitur lab" }).click();
+    assert.equal(await matches.getByRole("link").count(), 10);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await capture(page, "sistu-tasks-" + width);
+    assert.equal(requests.slice(beforeSearch).some(r => r.path.startsWith("/api/sistu/")), false, "Finding a task does not fetch records");
+    await matches.getByRole("link", { name: /Inventaris alat/ }).click();
+    await page.getByRole("heading", { name: "Inventaris alat", exact: true }).first().waitFor();
+    pathIs(page, labPath + "/equipment");
     await deny(page, "/labs/snsu-panjang/equipment", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     await deny(page, "/sistu/equipment?lab=SNSU-PANJANG", "Laboratorium tidak tersedia untuk akun ini", /^\/api\/sistu(?:\/|$)/);
     const asset = inventoryAssets[0], plan = originalPlans[0];
@@ -549,6 +574,14 @@ try {
       .filter(control => control instanceof HTMLButtonElement && control.type === "submit")
       .map(button => button.textContent.trim())), ["Simpan rekalibrasi"]);
     await capture(page, "sistu-plan-editor-" + width);
+    const jump = editor.getByRole("combobox", { name: "Lompat ke bagian formulir" });
+    await jump.selectOption({ label: await jump.locator("option").filter({ hasText: /\. Rincian biaya$/ }).innerText() });
+    const costHeading = form.locator('[data-form-section="Rincian biaya"]');
+    assert.equal(await costHeading.evaluate(summary => summary.parentElement.open && document.activeElement === summary), true);
+    await capture(page, "sistu-plan-costs-" + width);
+    await editor.getByRole("button", { name: /Ke isian wajib yang kosong/ }).click();
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Alasan perubahan");
+    assert.equal(writes.length, startWrites, "Moving between sections never saves a plan");
     await verifyMaintenanceFooter(page, editor, "Simpan rekalibrasi", "Alasan perubahan");
     await picker.locator("summary", { hasText: "Ubah tautan inventaris" }).click();
     const selected = picker.locator("[data-selected-identity]");

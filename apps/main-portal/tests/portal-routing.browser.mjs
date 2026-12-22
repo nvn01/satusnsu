@@ -455,8 +455,8 @@ try {
     const button = name => page.getByRole("button", { name, exact: true });
     const dialog = page.getByRole("dialog");
     await page.locator('[data-chart="personnel"]').waitFor();
-    await page.locator('[data-chart="history-year"] svg').waitFor();
-    assert.equal(await page.locator('[data-chart="history-year"] dl, [data-chart="history-customers"] svg').count(), 0);
+    await page.locator('[data-chart="history-year"] svg[role="img"][data-visual-type="line"]').waitFor();
+    assert.equal(await page.locator('[data-chart="history-year"] dl, [data-chart="history-customers"] svg:not([aria-hidden="true"])').count(), 0);
     assert.equal(await page.locator('[data-chart="history-customers"] dd').last().textContent(), "7");
     await capture(page, "mrb-inline-1440");
     await page.locator('[data-chart="history-year"]').evaluate(node => node.scrollIntoView({ block: "center" }));

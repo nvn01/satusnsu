@@ -71,7 +71,7 @@ export default function DirectorCmcPage({ lab, year = "2026", serviceContext }: 
         {!scoped && <InsightWidget title="Jumlah CMC per tahun" href={detail("mrb-cmc-count")} chart="mrb-cmc-count">
           {hasStock ? <MrbVisual overview plot={{
             ...stock, id: "mrb-cmc-count", title: "Jumlah CMC per tahun", note: "Tanda pisah berarti belum tercatat.",
-            unit: "CMC", type: stock.series.length > 1 ? "grouped-column" : "column", showMissing: true,
+            unit: "CMC", type: stock.series.length > 1 ? "grouped-column" : "column", showMissing: true, maxColumnWidth: 86,
           }} /> : <p className={grid.emptyPreview}>Jumlah CMC belum tercatat untuk pilihan ini.</p>}
         </InsightWidget>}
         <InsightWidget title="Status pengajuan CMC" href={detail("cmc-submissions")} chart="cmc-submissions">

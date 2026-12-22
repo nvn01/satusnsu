@@ -4,6 +4,7 @@ import { certificateHistory } from "../lib/portal-entry";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Table2 } from "lucide-react";
 import { RecordTable } from "./RecordTools";
 import DashboardChartPreview from "./DashboardChartPreview";
 import { WidgetTile } from "./DashboardSettings";
@@ -43,15 +44,13 @@ export default function CertificateHistory({ widgets }: { widgets: string[] }) {
             <DashboardChartPreview className={styles.trend} label="Sertifikat menurut tahun" kind="line" onOpen={open}>
               <MrbVisual overview plot={{ id, title: "Sertifikat menurut tahun", type: "line", note: "2026 masih periode parsial pada sumber.", unit: "sertifikat", categories: years.map(item => String(item.year)), series: [{ label: "Sertifikat", color: "119CD9", values: years.map(item => item.total) }] }} onPoint={open} />
             </DashboardChartPreview> :
-            <>
-              <dl className={styles.numbers}>
-                <div><dt>Eksternal</dt><dd>{format(external)}</dd></div>
-                <div><dt>Internal laboratorium</dt><dd>{format(internal)}</dd></div>
-                <div><dt>Antarlaboratorium</dt><dd>{format(interlab)}</dd></div>
-                <div><dt>Total seluruh tahun</dt><dd>{format(total)}</dd></div>
-              </dl>
-              <button type="button" className={styles.detail} onClick={open}>Lihat data →</button>
-            </>}
+            <dl className={styles.numbers}>
+              <div><dt>Eksternal</dt><dd>{format(external)}</dd></div>
+              <div><dt>Internal laboratorium</dt><dd>{format(internal)}</dd></div>
+              <div><dt>Antarlaboratorium</dt><dd>{format(interlab)}</dd></div>
+              <div><dt>Total seluruh tahun</dt><dd>{format(total)}</dd></div>
+            </dl>}
+          {years.length > 0 && <button type="button" className={styles.detail} onClick={open}><Table2 size={14} aria-hidden />Lihat data</button>}
         </article>
       </WidgetTile>)}
     </div>

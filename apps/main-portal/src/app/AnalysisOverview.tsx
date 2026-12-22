@@ -146,7 +146,6 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
   const [loaded, setResult] = useState<OverviewResult>({});
   const result = preview ?? loaded;
   const shared = preview !== undefined;
-  const customerSummary = page.slug === "customers" && lab === "massa" && ["customer-orders", "history-customer-relations"].includes(option.id);
   const comments = option.source.view === "survey" && option.source.metric === "comments";
   const comparisonRegister = option.preview === "comparison-register";
   const postponementRegister = option.preview === "postponement-register";
@@ -183,10 +182,10 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
     const controller = new AbortController();
     apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
-      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, customerReview: body.customerReview, serviceTimingReview: body.serviceTimingReview, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(scores || postponementRegister || customerSummary ? { metrics: body.metrics } : {}) }); })
+      .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, customerReview: body.customerReview, serviceTimingReview: body.serviceTimingReview, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(postponementRegister ? { metrics: body.metrics } : {}) }); })
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();
-  }, [ready, shared, queryString, comments, comparisonRegister, postponementRegister, scores, customerSummary, unsupportedTimingContext]);
+  }, [ready, shared, queryString, comments, comparisonRegister, postponementRegister, unsupportedTimingContext]);
   const title = analysisPeriodTitle(option.overviewTitle ?? analysisChartTitle(page, option, lab), result.period, String(source.year ?? "0"));
   const maintenanceEstimates = option.source.view === "mrb" && option.source.metric === "maintenance-estimates";
   const chart = result.chart ? { ...result.chart, title, ...(option.source.metric === "service-timing" ? { recordUnit: "order" } : {}), maintenanceEstimates, exactCurrencyLabels: option.source.view === "mrb" && option.source.metric === "pnbp", ...(maintenanceEstimates ? { type: "bar" } : {}), ...(option.source.view === "mrb" && option.source.metric === "pnbp" ? { type: "grouped-column" } : {}), ...(option.source.view === "mrb" && option.source.metric === "papers" && option.group === "Kategori" ? { type: "heatmap" } : {}) } : undefined;
@@ -210,7 +209,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
     {latestRecordDate && <p className={styles.cardNote}>{source.metric === serviceRevisionMetric ? "Revisi" : customerOrders ? "Pendaftaran" : "Pengesahan"} terakhir tercatat · <time dateTime={latestRecordDate}>{new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(latestRecordDate + "T00:00:00Z"))}</time></p>}
     {source.value === "amount" && !!result.customerReview?.priceMissing && <p className={styles.cardNote}>Tagihan belum tercatat pada {count(result.customerReview.priceMissing)} sertifikat pembentuk.</p>}
     {source.metric === "customer-locations" && !!result.customerReview?.unmappedProvince && <p className={styles.cardNote}>{count(result.customerReview.unmappedProvince)} permohonan belum dapat dipetakan dari alamat.</p>}
-    {result.metrics && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}
+    {postponementRegister && !!result.metrics?.length && <dl className={styles.insightMetrics}>{result.metrics.map(metric => <div key={metric.label}><dt>{metric.label}</dt><dd>{count(metric.value)}</dd></div>)}</dl>}
     {chart ? <DashboardChartPreview label={title} className={styles.overviewVisual} onOpen={() => { startPortalNavigation(href); router.push(href); }}>{empty ? <p className={styles.emptyPreview}>{result.serviceTimingReview?.requests ? "Belum ada pasangan tanggal valid yang dapat ditampilkan." : "Belum ada catatan sumber untuk pilihan ini."}</p> : comments ? <ul className={styles.feedbackList} aria-label="Cuplikan komentar pelanggan">{result.comments?.map(row => <li key={row.id}>
       <div><strong>{String(row.cells[1])}</strong><time dateTime={String(row.cells[0] ?? "")}>{row.cells[0] ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(String(row.cells[0]) + "T00:00:00Z")) : "Tanpa tanggal"}</time><span>{String(row.cells[2])}</span></div>
       <div><blockquote>{String(row.cells[3])}</blockquote><span className={styles.feedbackTopics}>{String(row.cells[4])}</span></div>

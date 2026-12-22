@@ -474,6 +474,8 @@ try {
     await button("Kelola halaman").click();
     await dialog.getByRole("searchbox", { name: "Cari halaman" }).fill("peer");
     await button("Sembunyikan Peer Review").click();
+    await dialog.getByRole("searchbox", { name: "Cari halaman" }).fill("CMC");
+    await button("Sembunyikan CMC").click();
     await capture(page, "kelola-halaman-1440");
     await button("Simpan").click();
     await dialog.waitFor({ state: "hidden" });
@@ -482,6 +484,13 @@ try {
     await page.getByRole("heading", { name: "Volume layanan" }).waitFor();
     assert.equal(requests.slice(start).some(req => req.path === "/api/certificates/history"), false);
     assert.equal(await page.locator('a[href*="/peer-review"]').count(), 0);
+    assert.equal(await page.locator('nav a[href*="/scientific/cmc"]').count(), 0);
+    await page.locator('.app-shell[data-interactive="true"]').waitFor();
+    await button("Cari insight").click();
+    await dialog.getByRole("searchbox", { name: "Cari insight" }).fill("CMC");
+    assert.equal(await dialog.locator('a[href*="/scientific/cmc"]').count(), 0);
+    await button("Tutup pencarian insight").click();
+    await dialog.waitFor({ state: "hidden" });
     assert.equal(dashboards.get("mrb").panels.home.order[0], "volume");
     await page.setViewportSize({ width: 390, height: 780 });
     await button("2 widget disembunyikan").click();
@@ -493,7 +502,7 @@ try {
     await button("Simpan").click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByRole("heading", { name: "Riwayat sertifikat" }).waitFor();
-    assert.deepEqual(dashboards.get("mrb").panels["menu.scientific"].hidden, ["peer-review"]);
+    assert.deepEqual(dashboards.get("mrb").panels["menu.scientific"].hidden, ["peer-review", "cmc"]);
     await button("Buka navigasi").click();
     await button("Kelola halaman").click();
     await capture(page, "kelola-halaman-390");
@@ -501,6 +510,7 @@ try {
     await button("Simpan").click();
     await dialog.waitFor({ state: "hidden" });
     assert.deepEqual(dashboards.get("mrb").panels, {});
+    await page.locator('nav a[href*="/scientific/cmc"]').first().waitFor({ state: "attached" });
     await context.close();
   });
 
@@ -520,6 +530,9 @@ try {
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 940 });
       await capture(page, "cmc-widgets-" + width);
+      const tick = annual.locator('svg[data-visual-type="column"] text').first();
+      assert.ok((await tick.boundingBox()).height >= 10, "Readable annual chart labels at " + width);
+      assert.equal((await annual.locator("svg text").allTextContents()).some(s => /^\d+,\d+$/.test(s)), false);
     }
     checkpoint("touch moves the chart without opening its data");
     await cmc.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 110));
@@ -601,6 +614,12 @@ try {
     await partner.getByRole("button", { name: /Pindahkan/ }).dragTo(activities);
     await page.waitForFunction(() => document.querySelector("[data-widget-id]")?.dataset.widgetId === "activities");
     await capture(page, "widget-cooperation-drag");
+    checkpoint("keep a widget visible when saving is not acknowledged");
+    await page.route("**/api/auth/dashboard", route => route.fulfill({ json: { error: "Tampilan belum tersimpan." } }), { times: 1 });
+    await button("Sembunyikan widget Mitra dan kelengkapan dokumen").click();
+    await page.getByRole("alert").filter({ hasText: "Tampilan belum tersimpan." }).waitFor();
+    assert.equal(await partner.isVisible(), true);
+    await button("Tutup pesan").click();
     await button("Sembunyikan widget Mitra dan kelengkapan dokumen").click();
     await partner.waitFor({ state: "detached" });
     await button("Urungkan").click();

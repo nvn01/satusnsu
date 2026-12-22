@@ -8,8 +8,8 @@
 .numbers > div:last-child { border: none; font-weight: 600; }
 .numbers dt { font-size: 14px; }
 .numbers dd { margin: 0; font-size: 18px; font-weight: 600; }
-.detail { align-self: flex-start; min-height: 34px; padding: 0; border: 0; background: transparent; color: #056992; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; }
-.detail:hover { text-decoration: underline; }
+.detail { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; margin: 8px -20px -18px; padding: 0; border: 0; border-top: 1px solid #e1ebf2; border-radius: 0 0 10px 10px; background: #f8fbfd; color: #17618b; cursor: pointer; font: inherit; font-size: 12px; }
+.detail:hover { background: #e6f3fc; }
 .message { padding: 20px; color: #557187; }
 .overlay{position:fixed;inset:0;z-index:120;overflow:auto;background:#eaf5fd}.overlay>header{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:15px 3vw;color:#fff;background:#188dd9}.overlay header small{font-size:10px;letter-spacing:.12em}.overlay header h2{margin:3px 0 0;font-size:21px}.overlay header button{font-size:28px;color:#fff;background:transparent;border:0;cursor:pointer}.dialogBody{padding:24px 3vw}
-@media (max-width: 950px) { .layout { grid-template-columns: 1fr; } .section { padding: 14px; } }
+@media (max-width: 950px) { .layout { grid-template-columns: 1fr; } .section { padding: 14px; } .detail { margin: 8px -14px -14px; } }

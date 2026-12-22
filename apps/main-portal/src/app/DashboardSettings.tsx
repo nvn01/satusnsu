@@ -77,7 +77,9 @@ export default function DashboardSettings({ groups, area = "home", title, flat =
   const hidden = flat ? groups.length - arrange(groups, panels[area], g => g.id).length
     : total - visibleGroups(groups, panels, area).flatMap(g => g.items).length;
   const summary = hidden === total && total > 0 ? "Semua widget disembunyikan" : hidden ? hidden + " widget disembunyikan" : "";
-  const configurable = hidden > 0 || (!flat && groups.length > 1) || Object.keys(panels).some(key => key === area || key.startsWith(area + "."));
+  // Keep the grid in place during a reorder. A list is only needed to
+  // restore hidden tiles or manage the order of multiple sections.
+  const configurable = hidden > 0 || (!flat && groups.length > 1);
   async function change(next: Panels, message: string, undo = false) {
     if (!layout || busy) return;
     setNotice(undefined);
@@ -230,7 +232,7 @@ function Editor({ groups, area: scope, flat, initial, close }: Settings & { init
     <div className={styles.frame}>
       <header>
         <div><h2 id={titleId}>{menu ? "Kelola halaman" : "Susunan widget"}</h2><Button size="icon" variant="quiet" aria-label="Tutup pengaturan" disabled={busy} onClick={() => close()}><X size={20} /></Button></div>
-        <p>{menu ? "Pilih halaman yang tampil di menu dan pencarian. Tautan langsung tetap bisa dibuka sesuai hak akses." : "Geser widget langsung di halaman atau gunakan panah di sini. Pilih ikon mata untuk menampilkan kembali."}</p>
+        <p>{menu ? "Pilih halaman yang tampil di menu dan pencarian. Tautan langsung tetap bisa dibuka sesuai hak akses." : "Seret widget di dalam bagiannya. Di sini, gunakan panah untuk mengubah urutan atau ikon mata untuk mengatur tampilan."}</p>
         {menu && <input className={styles.find} type="search" aria-label="Cari halaman" placeholder="Cari halaman" value={query} onChange={e => setQuery(e.target.value)} />}
       </header>
       <div className={styles.scroll} key={search}>

@@ -581,6 +581,9 @@ try {
   const cmc = await open(1440, "mrb", "/scientific/cmc?year=2026&lab=massa");
   await cmc.getByRole("heading", { name: "Jumlah CMC per tahun", exact: true }).waitFor();
   await cmc.locator('[data-chart="mrb-cmc-count"] svg[data-visual-type="column"]').waitFor();
+  const singleYearBar = cmc.locator('[data-chart="mrb-cmc-count"] svg g[data-chart-category="2026"] rect');
+  const width = Number(await singleYearBar.getAttribute("width"));
+  assert.ok(width > 0 && width <= 86, "One selected year has a bounded bar width");
   await cmc.locator('[data-chart="cmc-submissions"] svg[data-visual-type="bar"]').waitFor();
   assert.equal(await cmc.locator('[data-director-cmc] article :is(table,dl,strong)').count(), 0);
   await cmc.screenshot({ path: evidence + "/cmc-charts.png", animations: "disabled" });

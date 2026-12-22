@@ -2,9 +2,11 @@
 .grid { margin-top: 18px; }
 .grid > :only-child { grid-column: 1 / -1; }
 .grid [data-dashboard-chart-preview] { display: flex; flex-direction: column; justify-content: center; }
-.grid svg.status { max-width: 472px; color: #425f73; fill: currentColor; font-size: 14px; font-variant-numeric: tabular-nums; }
+.grid svg.status { max-width: 440px; color: #425f73; fill: currentColor; font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (max-width: 500px) { .grid svg.status { font-size: 15px; } }
 .meta, .snapshot { color: #506b7d; font-size: 13px; line-height: 1.55; }
 .snapshot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.snapshot a { color: #056992; text-underline-offset: 3px; }
 .snapshot strong { font-weight: 600; }
 .empty { padding: 24px 0; color: #506b7d; }
 .empty button { margin-left: 12px; }

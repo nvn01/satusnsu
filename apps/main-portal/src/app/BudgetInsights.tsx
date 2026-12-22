@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "./PortalRouting";
 import { analysisPath, analysisSource, type AnalysisPage } from "../lib/analysis-pages";
 import { apiFetch } from "../lib/portal-api";
-import { budgetDetailHref, budgetFocus, budgetMoney, budgetOutputFocus, budgetPercent, budgetRoUsageEstimate, budgetVisibleYears, type BudgetReview, type BudgetOutputs } from "../lib/budget-insights";
+import { budgetDetailHref, budgetFocus, budgetOutputFocus, budgetRoUsageEstimate, budgetVisibleYears, type BudgetReview, type BudgetOutputs } from "../lib/budget-insights";
 import { AnnualBudgetPlot, BudgetRoPlot } from "./BudgetPlots";
 import WidgetGrid, { useWidgetPanel } from "./WidgetGrid";
 import InsightWidget from "./InsightWidget";
@@ -55,8 +55,6 @@ export default function BudgetInsights({ page, year, onYearChange, unifiedYear =
     <WidgetGrid area={area} className={`${widgetStyles.overviewGrid} ${widgetStyles.smallGrid}`}>
       <InsightWidget title="Anggaran bersumber PNBP" href={budgetDetailHref(page,year)} chart="mrb-budget">
         {review ? <>
-          {estimate && <p className={styles.historyFinding}>Estimasi penggunaan {estimate.year}: <strong>{budgetMoney(estimate.usage)}</strong> · <strong>{budgetPercent(estimate.usagePercent)}</strong> dari pagu PNBP.</p>}
-          {!estimate && focus?.pairState === "complete" && focus.usagePercent !== null && <p className={styles.historyFinding}>{focus.year}: penggunaan <strong>{budgetMoney(focus.usage)}</strong> · <strong>{budgetPercent(focus.usagePercent)}</strong> dari pagu.</p>}
           {!estimate && year !== "0" && focus?.usage === null && <p className={styles.note}>{year === "2026" && !current ? "Memuat RO untuk estimasi penggunaan…" : `Penggunaan ${year} belum tersedia pada rekap PNBP.`}</p>}
           {visibleYears.length ? <AnnualBudgetPlot rows={visibleYears} estimate={estimate} /> : <p className={styles.note}>Rekap anggaran {year} belum tersedia.</p>}
           {estimate && <p className={styles.estimateNote} data-budget-estimate>Estimasi RO1–RO2: pagu × serapan yang dilaporkan; RO3 tidak termasuk. Angka ini bukan realisasi pembayaran.</p>}

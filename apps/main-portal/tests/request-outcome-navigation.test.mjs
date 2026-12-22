@@ -1,12 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
 import { REQUEST_OUTCOME_CHART, legacyRequestOutcomePath } from "../src/lib/request-outcomes.ts";
 import { analysisDetailPath, analysisSource } from "../src/lib/analysis-pages.ts";
 import { buildInsightCatalogue, searchInsights } from "../src/lib/insight-search.ts";
-const source = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages.ts"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
-const { pagesForProfile, laboratoriesFor } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
+import { pagesForProfile, laboratoriesFor } from "../src/lib/executive-pages.ts";
 
 test("MRB, TK and deputy have one dedicated outcome page and retain Operations charts", () => {
   for (const [profile, scope] of [["mrb", "mrb"], ["tk", "tk"], ["deputy", ""], ["deputy", "mrb"], ["deputy", "tk"]]) {

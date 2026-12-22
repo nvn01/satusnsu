@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
 
-const source = readFileSync(new URL("../src/lib/executive-pages.ts", import.meta.url), "utf8").replace('from "./analysis-pages.ts"', `from ${JSON.stringify(new URL("../src/lib/analysis-pages.ts", import.meta.url).href)}`);
-const { pagesForProfile, navigationForProfile } = await import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
+import { pagesForProfile, navigationForProfile } from "../src/lib/executive-pages.ts";
 
 test("AKIP has a dedicated workspace and does not acquire director or private laboratory pages", () => {
   assert.deepEqual(pagesForProfile("akip").map(p => [p.section,p.slug]), [...["overview", "indicators", "ro", "evidence", "documents", "imports"].map(slug => ["akip", slug]), ["services","manual-up"]]);

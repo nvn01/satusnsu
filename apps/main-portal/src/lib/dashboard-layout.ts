@@ -14,7 +14,7 @@ export const mrbHome = [
   group("people", "Sumber daya manusia", { personnel: "Jumlah personel per tim", gender: "Gender per tim", education: "Pendidikan", positions: "Jabatan" }),
   group("finance", "Keuangan & indikator kinerja", { pnbp: "PNBP", iku: "Indikator kinerja utama" }),
   group("scientific", "Kegiatan ilmiah", { "cmc-count": "Jumlah CMC", ilc: "Partisipasi perbandingan", guidelines: "Panduan SNSU", development: "Pengembangan kemampuan" }),
-  group("history", "Riwayat sertifikat", { "history-year": "Perkembangan dan jenis pelanggan" }),
+  group("history", "Riwayat sertifikat", { "history-year": "Sertifikat menurut tahun", "history-customers": "Sertifikat menurut jenis pelanggan" }),
   group("volume", "Volume layanan", { "sparta-months": "Sertifikat per bulan", "sparta-divisions": "Menurut bidang MRB" }),
   group("focus", "Pemantauan layanan", { "postponed-Bidang": "Perubahan target per bidang", "validated-revisi-lab": "Revisi sertifikat per laboratorium" }),
 ];

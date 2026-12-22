@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { RecordTable } from "./RecordTools";
 import DashboardChartPreview from "./DashboardChartPreview";
+import { WidgetTile } from "./DashboardSettings";
 import DashboardSection from "./DashboardSection";
 import MrbVisual from "./MrbVisual";
 import styles from "./certificate-history.module.css";
@@ -13,9 +14,8 @@ import { useAnalysisShortcut } from "./use-analysis-shortcut";
 
 type Year = { year: number; total: number; mrb: number; tk: number; massa: number; external: number; internal: number; interlab: number };
 const format = (value: number) => value.toLocaleString("id-ID");
-const relationShades = ["rgba(17, 156, 217, 0.28)", "rgba(17, 156, 217, 0.16)", "rgba(17, 156, 217, 0.08)"];
 
-export default function CertificateHistory() {
+export default function CertificateHistory({ widgets }: { widgets: string[] }) {
   const shortcut = useAnalysisShortcut();
   const { data, error } = usePortalResource<{ years: Year[] }>(certificateHistory, 0, "Riwayat sertifikat belum tersedia.");
   const years = data?.years;
@@ -35,19 +35,25 @@ export default function CertificateHistory() {
   const interlab = years.reduce((sum, item) => sum + item.interlab, 0);
   function open() { if (!shortcut({ view: "history", chartId: "history-year", year: 0 })) setIsOpen(true); }
   return <DashboardSection title="Riwayat sertifikat">
-    <div className={styles.section} data-chart="history-year" data-visual-type="line">
-    <div className={styles.heading}><h3>Perkembangan 2020–2026</h3><strong>{format(total)}<small> sertifikat</small></strong></div>
     <div className={styles.layout}>
-      <DashboardChartPreview className={styles.trend} label="Sertifikat menurut tahun" kind="line" onOpen={open}>
-        <MrbVisual overview plot={{ id: "history-year", title: "Sertifikat menurut tahun", type: "line", note: "2026 masih periode parsial pada sumber.", unit: "sertifikat", categories: years.map(item => String(item.year)), series: [{ label: "Sertifikat", color: "119CD9", values: years.map(item => item.total) }] }} onPoint={open} />
-      </DashboardChartPreview>
-      <div className={styles.side}>
-        <div className={styles.sideHeader}><span>Jenis pelanggan</span><span>Jumlah</span></div>
-        <p><span>Eksternal</span><strong style={{ background: relationShades[0] }}>{format(external)}</strong></p>
-        <p><span>Internal laboratorium</span><strong style={{ background: relationShades[1] }}>{format(internal)}</strong></p>
-        <p><span>Antarlaboratorium</span><strong style={{ background: relationShades[2] }}>{format(interlab)}</strong></p>
-      </div>
-    </div>
+      {widgets.map(id => <WidgetTile key={id} id={id}>
+        <article className={styles.section} data-chart={id} data-visual-type={id === "history-year" ? "line" : "metric"}>
+          <h3>{id === "history-year" ? "Sertifikat menurut tahun" : "Sertifikat menurut jenis pelanggan"}</h3>
+          {!years.length ? <p className={styles.message}>Riwayat sertifikat belum tersedia.</p> : id === "history-year" ?
+            <DashboardChartPreview className={styles.trend} label="Sertifikat menurut tahun" kind="line" onOpen={open}>
+              <MrbVisual overview plot={{ id, title: "Sertifikat menurut tahun", type: "line", note: "2026 masih periode parsial pada sumber.", unit: "sertifikat", categories: years.map(item => String(item.year)), series: [{ label: "Sertifikat", color: "119CD9", values: years.map(item => item.total) }] }} onPoint={open} />
+            </DashboardChartPreview> :
+            <>
+              <dl className={styles.numbers}>
+                <div><dt>Eksternal</dt><dd>{format(external)}</dd></div>
+                <div><dt>Internal laboratorium</dt><dd>{format(internal)}</dd></div>
+                <div><dt>Antarlaboratorium</dt><dd>{format(interlab)}</dd></div>
+                <div><dt>Total seluruh tahun</dt><dd>{format(total)}</dd></div>
+              </dl>
+              <button type="button" className={styles.detail} onClick={open}>Lihat data →</button>
+            </>}
+        </article>
+      </WidgetTile>)}
     </div>
     {isOpen && createPortal(<div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Sertifikat menurut tahun">
       <header><div><small>RINCIAN SERTIFIKAT</small><h2>Sertifikat menurut tahun</h2></div><button type="button" onClick={() => setIsOpen(false)} aria-label="Tutup">×</button></header>

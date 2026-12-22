@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Dialog } from "./ui/Dialog";
 import { Button } from "./ui/Button";
@@ -48,7 +48,10 @@ function useSaveLayout() {
 }
 
 type Settings = { groups: WidgetGroup[]; area: string; flat: boolean };
-type Board = Settings & { boardId: string; busy: boolean; panels: Panels; change: (panels: Panels, message: string) => void };
+type Board = Settings & { boardId: string; ready: boolean; busy: boolean; panels: Panels; change: (panels: Panels, message: string) => void };
+// The portal server-renders the charts. Expose drag targets only once their
+// pointer and keyboard handlers are attached in this board's client boundary.
+const subscribeReady = () => () => undefined;
 const BoardContext = createContext<Board | null>(null);
 type Notification = { text: string; error?: boolean; undo?: DashboardLayout };
 
@@ -58,6 +61,7 @@ export default function DashboardSettings({ groups, area = "home", title, flat =
   const { user } = usePortalAccount();
   const { busy, save } = useSaveLayout();
   const boardId = useId();
+  const ready = useSyncExternalStore(subscribeReady, () => true, () => false);
   const [active, setActive] = useState<DashboardLayout>();
   const [notice, setNotice] = useState<Notification>();
   const layout = user?.dashboard;
@@ -84,10 +88,10 @@ export default function DashboardSettings({ groups, area = "home", title, flat =
       setNotice({ text: cause instanceof Error ? cause.message : "Tampilan belum tersimpan. Coba lagi.", error: true });
     }
   }
-  return <BoardContext.Provider value={{ groups, area, flat, boardId, busy, panels, change }}>
+  return <BoardContext.Provider value={{ groups, area, flat, boardId, ready, busy, panels, change }}>
     {(title || configurable) && <div className={styles.bar}>
       {title && <h2>{title}</h2>}
-      {configurable && <button type="button" className={styles.manage} aria-haspopup="dialog" disabled={busy}
+      {configurable && <button type="button" className={styles.manage} aria-haspopup="dialog" disabled={!ready || busy}
         onClick={() => { setNotice(undefined); setActive(layout); }}>
         {hidden ? <EyeOff size={16} aria-hidden /> : <ListFilter size={16} aria-hidden />}
         {summary || "Susunan widget"}
@@ -131,14 +135,14 @@ export function WidgetTile({ id, group, wide, children, separate = false }: {
   }
   return <div className={styles.tile} data-widget-list={list} data-widget-id={item.id} data-wide={wide || undefined}
     data-separate={separate || undefined}>
-    <div className={styles.tools} data-chart-controls>
+    {board.ready && <div className={styles.tools} data-chart-controls>
       {visible.length > 1 && <MoveHandle list={list} label={item.label} busy={busy} move={move}
         previous={visible[index - 1]?.id} next={visible[index + 1]?.id} />}
       <button type="button" aria-label={"Sembunyikan widget " + item.label} title={"Sembunyikan " + item.label}
         disabled={busy} onClick={() => change({ ...panels, [key]: toggleItem(panel, item.id) }, item.label + " disembunyikan.")}>
         <EyeOff size={16} aria-hidden />
       </button>
-    </div>
+    </div>}
     {children}
   </div>;
 }

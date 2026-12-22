@@ -123,10 +123,26 @@ export function respondToFixture({ path, query, account }, send) {
     representationYears: [2026], representation: { memberships: [] },
   });
   if (path === "/api/analytics/recalibration-calendar" && account.profile === "mrb") return send({ labs: [massaLab], items: [] });
+  if (path === "/api/cmc/insights" && account.profile === "mrb") {
+    const laboratories = ["Akustik dan Vibrasi", "Biologi", "Massa", "Panjang", "Radiasi Pengion"]
+      .map((name, i) => ({ id: "lab-" + i, name, field: name.toLowerCase(), directorate: "SNSU_MRB" }));
+    const stock = [[17, 4, 22, 5, 1], [19, null, 28, 7, 0]].flatMap((values, index) => values.map((value, i) =>
+      ({ laboratoryId: laboratories[i].id, year: 2025 + index, value })));
+    const records = ["PUBLISHED", "PUBLISHED", "UNDER_REVIEW", "RMO_SUBMITTED", "RMO_SUBMITTED", "RMO_SUBMITTED", "TCQS_SUBMITTED"]
+      .map((status, i) => ({ id: "record-" + i, submissionYear: 2026, laboratoryId: laboratories[2].id, events: [{ setsCurrent: true, status }] }));
+    return send({ laboratories, years: [2025, 2026], stock, records, inventory: [{ identifier: "TEST" }], inventoryAsOf: "2026-10-21" });
+  }
   if (path === "/api/analytics/executive") return send(executive);
   if (path === "/api/certificates/history") return send({ years: [certificateYear] });
   if (path === "/api/sparta/insights") return send(sparta);
-  if (path === "/api/analytics/mrb-performance") return send({ charts: [], unavailable: [], checks: { personnelDetail: 0, educationManualSummary: 0, functionalDetail: 0 }, source: { label: "Fixture", sourceRows: 0, sheets: 0, cutoff } });
+  if (path === "/api/analytics/mrb-performance") return send({ charts: [
+    ["personnel", "Jumlah personel per tim", "column"], ["gender", "Gender per tim", "grouped-column"],
+    ["education", "Kualifikasi pendidikan", "pie"], ["positions", "Jabatan fungsional", "column"],
+  ].map(([id, title, type]) => ({
+    id, title, type, unit: "orang", note: "",
+    categories: id === "education" ? ["S1", "S2", "S3"] : id === "positions" ? ["Metrolog Utama", "Metrolog Madya", "Metrolog Muda"] : ["Massa", "Panjang", "Biologi"],
+    series: id === "gender" ? [{label:"Laki-laki",color:"056992",values:[2,4,3]}, {label:"Perempuan",color:"dc5b41",values:[2,3,1]}] : [{label:"Jumlah",color:"056992",values:[4,7,4]}],
+  })), unavailable: [], checks: { personnelDetail: 0, educationManualSummary: 0, functionalDetail: 0 }, source: { label: "Fixture", sourceRows: 0, sheets: 0, cutoff } });
   if (path === "/api/table-view") return send({ chart: { title: "Fixture CI", type: "bar", group: query.get("group"), points: [] }, period: { label: "Tahun sumber 2026", basis: "Tahun sumber", years: ["2026"] }, total: 0, records: [], metrics: [] });
   if (path === "/api/feedback-followup") {
     const field = query.get("field");

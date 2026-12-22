@@ -1,7 +1,7 @@
 "use client";
 import { mrbHome, usesPerformance, visibleGroups } from "../lib/dashboard-layout";
 import { usePortalAccount } from "./PortalAccount";
-import DashboardSettings, { WidgetTile } from "./DashboardSettings";
+import DashboardSettings from "./DashboardSettings";
 import MrbPerformance, { useMrbPerformance } from "./MrbPerformance";
 import CertificateHistory from "./CertificateHistory";
 import SpartaAnalytics from "./SpartaAnalytics";
@@ -17,7 +17,7 @@ export default function MrbDashboard() {
     {groups.some(usesPerformance) && (error ? <p role="alert">{error}</p> : !data && <p role="status">Memuat rekap capaian…</p>)}
     {groups.map(group => {
       const ids = group.items.map(item => item.id);
-      if (group.id === "history") return <WidgetTile id="history-year" key={group.id} separate><CertificateHistory /></WidgetTile>;
+      if (group.id === "history") return <CertificateHistory key={group.id} widgets={ids} />;
       if (group.id === "volume") return <SpartaAnalytics key={group.id} summary showKpis={false} showProcess={false} widgets={ids} />;
       if (group.id === "focus") return <DashboardServiceFocus key={group.id} widgets={ids} />;
       return data && <MrbPerformance key={group.id} group={group} data={data} />;

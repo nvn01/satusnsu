@@ -22,6 +22,10 @@
 @keyframes shimmer{to{background-position:-150% 0}}@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
 @media(max-width:680px){.page:has(.deputyPeriod) [data-director-period-header]{flex-wrap:wrap}.deputyPeriod{max-width:100%;flex-shrink:1;justify-content:flex-start}}
 .grid .tableScroll { margin-top: 0; }
+.grid .tableScroll caption { padding-inline-end: 85px; }
+.metrics .metric span { min-height: 36px; }
+.metrics .metric div { width: 100%; }
+@container(max-width: 490px) { .page .metrics { grid-template-columns: 1fr; } .metrics .metric span { min-height: auto; } }
 .grid .chart h3 { text-align: left; }
 .grid .noData { color: #516a7d; text-align: center; margin: auto; padding: 26px 12px 36px; font-size: 14px; }
 @container(max-width: 540px) {

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "./PortalRouting";
 import { ArrowRight, Building2, Layers3, Table2 } from "lucide-react";
 import { type AnalysisOption, type AnalysisPage, analysisChartTitle, analysisDetailPath, analysisOverviewGroups, analysisPath, analysisSource, analysisYears, certificateAnalysisSource, isCertificatePage, serviceCertificateMetric, serviceRevisionMetric } from "../lib/analysis-pages";
 import { laboratoriesFor, scopeLabel, type Directorate } from "../lib/executive-pages";
-import { apiFetch } from "../lib/portal-api";
+import { readOverviewTable } from "../lib/portal-api";
 import DashboardSettings, { WidgetTile } from "./DashboardSettings";
 import { usePortalAccount } from "./PortalAccount";
 import { visibleGroups } from "../lib/dashboard-layout";
@@ -122,12 +122,8 @@ function TimingCards({ query, options, scope }: { query: string; options: Analys
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
-    apiFetch("/api/table-view?" + query, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat.");
-        if (!controller.signal.aborted) setCards(body);
-      })
+    readOverviewTable(query, controller.signal)
+      .then(body => { if (!controller.signal.aborted) setCards(body); })
       .catch(cause => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
   }, [query]);
@@ -180,8 +176,7 @@ export function OverviewChart({ page, option, lab, year, eager = false, unifiedY
   useEffect(() => {
     if (!ready || shared || unsupportedTimingContext) return;
     const controller = new AbortController();
-    apiFetch("/api/table-view?" + queryString, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Diagram belum dapat dimuat."); return body; })
+    readOverviewTable(queryString, controller.signal)
       .then(body => { if (!controller.signal.aborted) setResult({ chart: body.chart, total: body.total, period: body.period, customerReview: body.customerReview, serviceTimingReview: body.serviceTimingReview, ...(comments ? { comments: surveyFeedbackPreview<RecordRow>(body.records) } : {}), ...(comparisonRegister || postponementRegister ? { records: body.records } : {}), ...(postponementRegister ? { metrics: body.metrics } : {}) }); })
       .catch(cause => { if (!controller.signal.aborted) setResult({ error: cause.message }); });
     return () => controller.abort();

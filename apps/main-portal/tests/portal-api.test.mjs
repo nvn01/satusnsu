@@ -9,8 +9,8 @@ async function withBrowser(path, response, run) {
   globalThis.window = { location: { pathname: url.pathname, search: url.search, origin: url.origin, replace: value => redirects.push(value) }, dispatchEvent: () => true };
   globalThis.fetch = async () => response;
   try {
-    const { apiFetch } = await import(`../src/lib/portal-api.ts?test=${Math.random()}`);
-    await run(apiFetch, redirects);
+    const { apiFetch, readOverviewTable } = await import(`../src/lib/portal-api.ts?test=${Math.random()}`);
+    await run(apiFetch, redirects, readOverviewTable);
   } finally {
     globalThis.window = previousWindow;
     globalThis.fetch = previousFetch;
@@ -109,5 +109,63 @@ test("an expired session redirects even after a publication changed", async () =
     globalThis.fetch = async () => new Response("expired", { status: 401 });
     await assert.rejects(apiFetch("/api/table-view"), { name: "AbortError" });
     assert.deepEqual(redirects, ["/login?" + new URLSearchParams({ next: destination })]);
+  });
+});
+
+test("overview retries one non-JSON proxy failure and keeps the same source and filters", async () => {
+  await withBrowser("/dashboard/mrb", null, async (_, redirects, readOverviewTable) => {
+    const calls = [];
+    const signal = new AbortController().signal;
+    globalThis.fetch = async (input, init) => {
+      if (input.includes("/telemetry/")) return new Response(null, { status: 202 });
+      calls.push([input, init.method ?? "GET", init.signal === signal, init.headers.get("X-Sparta-Publication")]);
+      return calls.length === 1 ? new Response("Internal Server Error", { status: 500, headers: { "X-Sparta-Publication": "a" } })
+        : Response.json({ total: 0 });
+    };
+    assert.deepEqual(await readOverviewTable("view=sparta&year=2026", signal), { total: 0 });
+    assert.deepEqual(calls, [
+      ["/api/table-view?view=sparta&year=2026", "GET", true, null],
+      ["/api/table-view?view=sparta&year=2026", "GET", true, "a"],
+    ]);
+    assert.deepEqual(redirects, []);
+  });
+});
+
+test("overview never replays API errors, rate limits, aborted reads or settings changes", async () => {
+  await withBrowser("/dashboard/tk", null, async (apiFetch, _, readOverviewTable) => {
+    let calls = 0;
+    let response;
+    globalThis.fetch = async input => {
+      if (input.includes("/telemetry/")) return new Response(null, { status: 202 });
+      calls++;
+      return response;
+    };
+    const controller = new AbortController();
+    response = Response.json({ error: "Pesan API" }, { status: 500 });
+    await assert.rejects(readOverviewTable("view=sparta", controller.signal), /Pesan API/);
+    response = new Response("Limit", { status: 429 });
+    await assert.rejects(readOverviewTable("view=sparta", controller.signal), /Diagram belum dapat dimuat/);
+    response = new Response("Busy", { status: 503, headers: { "Retry-After": "5" } });
+    await assert.rejects(readOverviewTable("view=sparta", controller.signal), /Diagram belum dapat dimuat/);
+    response = new Response("Bad gateway", { status: 502 });
+    assert.equal(await apiFetch("/api/auth/dashboard", { method: "POST" }), response);
+    const pending = readOverviewTable("view=sparta", controller.signal);
+    controller.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.equal(calls, 5);
+  });
+});
+
+test("a persistent proxy outage stops after two attempts with a readable chart message", async () => {
+  await withBrowser("/dashboard/mrb", null, async (_, redirects, readOverviewTable) => {
+    let attempts = 0;
+    globalThis.fetch = async input => {
+      if (input.includes("/telemetry/")) return new Response(null, { status: 202 });
+      attempts++;
+      return new Response("Internal Server Error", { status: 500 });
+    };
+    await assert.rejects(readOverviewTable("view=sparta", new AbortController().signal), /Diagram belum dapat dimuat/);
+    assert.equal(attempts, 2);
+    assert.deepEqual(redirects, []);
   });
 });

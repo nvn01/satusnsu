@@ -37,3 +37,25 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   }
   return response;
 }
+
+const diagramUnavailable = "Diagram belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.";
+
+// A reset between the portal and the API can return plain text instead of the
+// normal JSON error. Only this read may be replayed, never a preference save.
+export async function readOverviewTable(query: string, signal: AbortSignal) {
+  const read = () => apiFetch("/api/table-view?" + query, { credentials: "same-origin", cache: "no-store", signal });
+  let response = await read();
+  if ([500, 502, 503, 504].includes(response.status) && !response.headers.has("Retry-After")
+      && !response.headers.get("Content-Type")?.toLowerCase().includes("json")) {
+    await response.body?.cancel().catch(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    signal.throwIfAborted();
+    response = await read();
+  }
+  const body = await response.json().catch(cause => {
+    if (cause instanceof SyntaxError) throw new Error(diagramUnavailable);
+    throw cause;
+  });
+  if (!response.ok) throw new Error(body?.error || diagramUnavailable);
+  return body;
+}

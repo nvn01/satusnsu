@@ -484,6 +484,23 @@ try {
     await context.close();
   });
 
+  await scenario("sistu-kimia-capabilities", async () => {
+    const { context, page } = await newPage("kimia", 390);
+    const start = requests.length;
+    await view(page, "/labs/snsu-kimia", "Mulai kerja");
+    await page.getByRole("button", { name: "Semua fitur lab" }).click();
+    await page.getByRole("region", { name: "Fitur lab" }).getByRole("link", { name: /Metode & kapabilitas/ }).click();
+    await page.getByRole("button", { name: "Tambah metode" }).click();
+    const form = page.getByRole("dialog", { name: "Tambah metode" });
+    await form.getByRole("checkbox", { name: "Gas uji", exact: true }).waitFor();
+    assert.equal(await form.locator('input[name="fields"]').count(), 1);
+    const calls = requests.slice(start).filter(r => r.path.startsWith("/api/sistu/"));
+    assert.ok(calls.every(r => !r.query.lab || r.query.lab === kimia.id));
+    assert.equal(calls.some(r => r.path === "/api/sistu/recalibration/overview"), false);
+    await capture(page, "sistu-kimia-method-390");
+    await context.close();
+  });
+
   await scenario("director-page-widgets", async () => {
     const { context, page } = await newPage("mrb", 1440);
     await view(page, "/dashboard/mrb/cooperation/national-cooperation", "Mitra dan kelengkapan dokumen");
@@ -588,6 +605,7 @@ try {
     await capture(page, "sistu-plan-read-" + width);
     assert.equal(await page.getByRole("button", { name: /^(Perbarui proses|Edit rencana)$/ }).count(), 0, "Recalibration has one editing entry");
     const originalPlan = structuredClone(plan.data), startWrites = writes.length;
+    const detailReadCount = requests.length;
     await page.getByRole("button", { name: "Edit rekalibrasi", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Edit rekalibrasi", exact: true });
     const form = editor.locator('[data-editor-intent="recalibration"]');
@@ -613,6 +631,7 @@ try {
       .filter(control => control instanceof HTMLButtonElement && control.type === "submit")
       .map(button => button.textContent.trim())), ["Simpan rekalibrasi"]);
     await capture(page, "sistu-plan-editor-" + width);
+    assert.equal(requests.slice(detailReadCount).some(r => r.path === "/api/sistu/maintenance/" + plan.id), false, "Opening the editor reuses the authorized detail's version history");
     const jump = editor.getByRole("combobox", { name: "Lompat ke bagian formulir" });
     await jump.selectOption({ label: await jump.locator("option").filter({ hasText: /\. Rincian biaya$/ }).innerText() });
     const costHeading = form.locator('[data-form-section="Rincian biaya"]');

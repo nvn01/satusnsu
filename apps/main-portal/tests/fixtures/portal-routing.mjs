@@ -15,6 +15,7 @@ const roles = {
   tk: { profile: "tk", role: "snsu_tk_director", label: "Direktur TK" },
   deputy: { profile: "deputy", role: "snsu_deputy", label: "Deputi SNSU" },
   lab: { profile: "lab", role: "lab_staff", label: "PIC laboratorium" },
+  kimia: { profile: "lab", role: "lab_staff", label: "PIC Kimia" },
   service: { profile: "service", role: "service_followup_mrb", label: "Tim Layanan MRB" },
   cooperation: { profile: "cooperation", role: "cooperation_snsu", label: "Tim Kerja Sama" },
   cooperationMrb: { profile: "cooperation", role: "cooperation_mrb", label: "Tim Kerja Sama MRB" },
@@ -31,7 +32,7 @@ export function accountFor(owner, selectedRole) {
   const selected = granted.find(item => item.role === selectedRole) || granted[0];
   return {
     ...selected, username: "ci-routing-" + owner, displayName: "Fixture " + selected.label, jobTitle: selected.label,
-    laboratories: selected.profile === "lab" ? [massaLab] : selected.profile === "up" ? [kimia] : [],
+    laboratories: selected.profile === "up" || owner === "kimia" ? [kimia] : selected.profile === "lab" ? [massaLab] : [],
     roles: granted, sessionExpiresAt: "2099-12-31T00:00:00Z",
   };
 }
@@ -197,8 +198,11 @@ export function respondToFixture({ path, query, account }, send) {
     if (path.endsWith("/" + environmentSeries.id)) return send({ item: environmentSeries, points: [{ sequence: 1, at: "", label: "Pengamatan fixture", value: 22, derived: false, cell: "B2" }], history: [] });
     return send({ error: "Seri tidak ditemukan dalam akses akun" }, 404);
   }
-  if (path === "/api/sistu") return send({ laboratories: account.laboratories, assets: inventoryAssets.filter(item => item.laboratoryId === massaLab.id), documents: [] });
-  if (path === "/api/sistu/summary" && query.get("projection") === "options") return send({ laboratories: account.laboratories, subscopes: { options: [] } });
+  if (path === "/api/sistu") return send({ laboratories: account.laboratories, assets: inventoryAssets.filter(item => account.laboratories.some(lab => lab.id === item.laboratoryId)), documents: [] });
+  if (path === "/api/sistu/capabilities") return send({ items: [], fields: [], years: [], total: 0, page: 1, pages: 1 });
+  if (path === "/api/sistu/summary" && query.get("projection") === "options") return send({ laboratories: account.laboratories, subscopes: {
+    options: query.get("lab") === kimia.id ? [{ laboratoryId: kimia.id, code: "test-gas", name: "Gas uji", measurements: [] }] : [],
+  } });
   if (path === "/api/sistu/subscopes") return send({ options: [], selected: { subscope: "", measurement: "" }, rows: [], coverage: [], monthly: [], notes: [] });
   if (path === "/api/sistu/maintenance") return send({ items: originalPlans.filter(plan => plan.kind === query.get("kind")), assets: inventoryAssets, notes: [] });
   if (path.startsWith("/api/sistu/maintenance/")) {

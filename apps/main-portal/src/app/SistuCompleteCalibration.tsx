@@ -4,23 +4,21 @@ import Link from "./PortalRouting";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "../lib/portal-api";
 import { sistuDate, type AssetDetail, type LabAsset } from "../lib/sistu";
-import type { MaintenanceRecord } from "../lib/sistu-maintenance";
+import type { MaintenanceRecord, MaintenanceVersion } from "../lib/sistu-maintenance";
 import { completionEligibility, completionFunctions, completionLatestDate, completionProblems, initialCompletionRecords, type CalibrationCompletion, type CompletionRecordInput, type CompletionResponse } from "../lib/sistu-completion";
 import { evidenceDestination } from "../lib/sistu-capabilities";
 import { sistuScopeHref } from "../lib/sistu-subscopes";
-import { useSistuRequest } from "../lib/use-sistu";
-import { externalCalibrationStageLabel, type WorkflowEvidence } from "../lib/sistu-calibration-workflow";
+import { externalCalibrationStageLabel } from "../lib/sistu-calibration-workflow";
 import SistuModal from "./SistuModal";
 import SistuExternalCalibrationHistory from "./SistuExternalCalibrationHistory";
 import styles from "./sistu.module.css";
 
-type Props = { item: MaintenanceRecord; assets: LabAsset[]; onClose: () => void; onBack: () => void; onReload: () => void; onCompleted: (completion: CalibrationCompletion) => void };
+type Props = { item: MaintenanceRecord; history: MaintenanceVersion[]; assets: LabAsset[]; onClose: () => void; onBack: () => void; onReload: () => void; onCompleted: (completion: CalibrationCompletion) => void };
 type Draft = CompletionRecordInput & { key: string; choice: string };
-export default function SistuCompleteCalibration({ item, assets, onClose, onBack, onReload, onCompleted }: Props) {
+export default function SistuCompleteCalibration({ item, history, assets, onClose, onBack, onReload, onCompleted }: Props) {
   const eligibility = completionEligibility(item), assetKey = eligibility.assetIds.join(",");
   const [resource, setResource] = useState<{ key: string; details?: AssetDetail[]; error?: string }>({ key: "" }), [reload, setReload] = useState(0);
   const [receipt, setReceipt] = useState<CalibrationCompletion | null>(item.completion || null);
-  const history = useSistuRequest<{ history: { revision: number; reason: string; data: MaintenanceRecord["data"]; workflowEvidence?: WorkflowEvidence[] }[] }>(receipt ? "/api/sistu/maintenance/" + item.id : null);
   useEffect(() => {
     if (receipt || eligibility.issues.length) return;
     const controller = new AbortController();
@@ -56,7 +54,7 @@ export default function SistuCompleteCalibration({ item, assets, onClose, onBack
     </article>)}
     <p className={styles.note}>Biaya, jadwal sumber, dan catatan lama tetap pada rencana. Penyelesaian tidak menggandakan biaya.</p>
     <details className={styles.workSection}><summary>Rencana dan sumber tersimpan</summary><p>{item.data.source}</p><SistuExternalCalibrationHistory lab={item.laboratoryId} value={item.data.externalCalibration} evidence={item.workflowEvidence} /></details>
-    <details className={styles.workSection}><summary>Riwayat versi rencana</summary>{history.data?.history.map(version => <article className={styles.record} key={version.revision}><strong>Versi {version.revision} · {externalCalibrationStageLabel(version.data.externalCalibration?.stage)}</strong><p>{version.reason}</p><SistuExternalCalibrationHistory lab={item.laboratoryId} value={version.data.externalCalibration} evidence={version.workflowEvidence} /></article>)}{history.error && <p className={styles.error} role="alert">{history.error}</p>}{!history.data && !history.error && <p role="status">Memuat riwayat…</p>}</details>
+    <details className={styles.workSection}><summary>Riwayat versi rencana</summary>{history.map(version => <article className={styles.record} key={version.revision}><strong>Versi {version.revision} · {externalCalibrationStageLabel(version.data.externalCalibration?.stage)}</strong><p>{version.reason}</p><SistuExternalCalibrationHistory lab={item.laboratoryId} value={version.data.externalCalibration} evidence={version.workflowEvidence} /></article>)}</details>
     <div className={styles.actions}><button className={styles.primary} type="button" onClick={onClose}>Tutup</button></div>
   </div></SistuModal>;
   if (eligibility.issues.length) return <SistuModal title="Selesaikan dan catat kalibrasi" busy={false} onClose={onClose}><div className={styles.form}><ul>{eligibility.issues.map(issue => <li key={issue}>{issue}</li>)}</ul><button className={styles.button} type="button" onClick={onBack}>Kembali ke rencana</button></div></SistuModal>;

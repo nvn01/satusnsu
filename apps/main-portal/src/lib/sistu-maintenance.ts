@@ -3,6 +3,11 @@ import { sistuScopeHref } from "./sistu-subscopes.ts";
 import { externalCalibrationStageLabel, type ExternalCalibration, type ExternalCalibrationTotals, type WorkflowEvidence } from "./sistu-calibration-workflow.ts";
 import type { CalibrationCompletion } from "./sistu-completion.ts";
 
+export type MaintenanceVersion = {
+  revision: number; reason: string; data: MaintenanceData; recordedAt: string; workflowEvidence?: WorkflowEvidence[];
+};
+export type MaintenanceDetail = { item: MaintenanceRecord; history: MaintenanceVersion[] };
+
 export type RecalibrationMember = { name: string; assetId?: string; specification?: string; manufacturer?: string; serial?: string; intervalYears?: number; provider?: string };
 export type RecalibrationSource = { workbook: string; cell: string; range?: string; status?: string; fill?: string; value?: string; formula?: string; note?: string };
 export type RecalibrationDetails = { month?: number; serial?: string; intervalYears?: number; members?: RecalibrationMember[]; source?: RecalibrationSource };

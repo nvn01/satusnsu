@@ -670,6 +670,7 @@ try {
       await back(page);
       await page.getByText(plan.data.name, { exact: true }).waitFor();
       pathIs(page, register, listParams);
+      assert.equal(await page.locator(".navigation-feedback").count(), 0, "Back must not revive the previous navigation spinner");
     }
     await capture(page, "sistu-recalibration-register-" + width);
     const legacy = "/sistu/equipment?" + new URLSearchParams({ lab: massaLab.id, view: "maintenance", kind: "RECALIBRATION_PLAN", plan: singlePlanId, ...listParams });
@@ -717,8 +718,16 @@ try {
     await capture(page, "sistu-plan-costs-" + width);
     await editor.getByRole("button", { name: /Ke isian wajib yang kosong/ }).click();
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Alasan perubahan");
-    await page.waitForFunction(() => document.querySelector('dialog[open] [aria-label="Lompat ke bagian formulir"] option:checked')
-      ?.textContent?.endsWith("Sebelum menyimpan"));
+    const atSection = label => page.waitForFunction(name => document.querySelector('dialog[open] [aria-label="Lompat ke bagian formulir"] option:checked')
+      ?.textContent?.endsWith(name), label, { timeout: 5000 });
+    await atSection("Sebelum menyimpan");
+    assert.equal(await jump.evaluate(select => {
+      const style = getComputedStyle(select);
+      const context = document.createElement("canvas").getContext("2d");
+      context.font = style.font;
+      const width = context.measureText(select.selectedOptions[0].textContent).width;
+      return width <= select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    }), true, "The current section label fits alongside the required field shortcut");
     await capture(page, "sistu-plan-required-" + width);
     assert.equal(writes.length, startWrites, "Moving between sections never saves a plan");
     await verifyMaintenanceFooter(page, editor, "Simpan rekalibrasi", "Alasan perubahan");
@@ -750,7 +759,8 @@ try {
     await editor.getByRole("textbox", { name: "Alasan perubahan", exact: true }).fill("Draf pemeriksaan satu editor; tidak disimpan");
     assert.equal(await name.inputValue(), originalPlan.name);
     assert.equal(await editor.getByLabel("Dokumen acuan jadwal", { exact: true }).inputValue(), originalPlan.source);
-    await stage.scrollIntoViewIfNeeded();
+    await form.locator('[data-form-section="Proses rekalibrasi"]').evaluate(title => title.scrollIntoView({ block: "start" }));
+    await atSection("Proses rekalibrasi");
     await capture(page, "sistu-plan-process-" + width);
     assert.equal(writes.length, startWrites, "Equipment selection and stage changes do not auto-save a plan");
     checkpoint("discard one recalibration draft and return to filtered register");

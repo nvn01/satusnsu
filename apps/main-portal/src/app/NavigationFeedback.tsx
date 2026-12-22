@@ -11,8 +11,12 @@ export function startPortalNavigation(href: string) {
 export default function NavigationFeedback() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  const route = pathname + (search ? "?" + search : "");
-  const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
+  // A committed navigation must retire its spinner, even on an immediate Back.
+  return <RouteProgress key={pathname + "?" + search} />;
+}
+
+function RouteProgress() {
+  const [pending, setPending] = useState(false);
   useEffect(() => {
     let timeout: number | undefined;
     function start(href: string) {
@@ -20,9 +24,9 @@ export default function NavigationFeedback() {
       const from = window.location.pathname + window.location.search;
       const to = url.pathname + url.search;
       if (url.origin !== window.location.origin || from === to) return;
-      setPending({ from, to });
+      setPending(true);
       window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => setPending(null), 15_000);
+      timeout = window.setTimeout(() => setPending(false), 15_000);
     }
     const navigate = (event: Event) => start((event as CustomEvent<string>).detail);
     const click = (event: MouseEvent) => {
@@ -34,6 +38,6 @@ export default function NavigationFeedback() {
     document.addEventListener("click", click, true);
     return () => { window.clearTimeout(timeout); window.removeEventListener("portal-navigation", navigate); document.removeEventListener("click", click, true); };
   }, []);
-  if (!pending || route !== pending.from || route === pending.to) return null;
+  if (!pending) return null;
   return <div className="navigation-feedback" role="status"><LoaderCircle size={17} aria-hidden="true" /><span>Memuat halaman…</span></div>;
 }

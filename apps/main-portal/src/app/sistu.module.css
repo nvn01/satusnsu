@@ -972,11 +972,12 @@ form.filters { margin-bottom:16px; }
 
 /* One form rhythm shared by person, equipment, calibration and plan editors. */
 .dialog { width: min(800px, calc(100vw - 32px)); }
-.dialogHeading { padding: 17px 24px; background: #fff; gap: 16px; }
+.dialogHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 17px 24px; background: #fff; }
 .dialogHeading h2 { font-size: 20px; line-height: 1.4; }
-.dialogHeading > div { min-width: 0; flex: 1; }
+.dialogHeading > div { grid-column: 1; min-width: 0; }
+.dialogHeading > button { grid-area: 1 / 2; }
 .dialogHeading:has(select) { padding-block: 12px; }
-.dialogHeading:has(select) > button { align-self: flex-start; }
+.dialogHeading:has(> div) > button { grid-row: 1 / span 2; align-self: start; }
 .dialog [data-form-section]:focus-visible { outline: 2px solid #137faf; outline-offset: 2px; border-radius: 3px; }
 @media (max-height: 560px) {
   .dialog .dialogHeading:has(select) { padding-block: 7px; }
@@ -1082,6 +1083,9 @@ form.filters { margin-bottom:16px; }
   .dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
   .dialogHeading { padding: 14px 18px; }
   .dialogHeading h2 { font-size: 18px; }
+  .dialogHeading:has(select) { padding-block: 8px; }
+  .dialogHeading > div { grid-column: 1 / -1; }
+  .dialogHeading:has(> div) > button { grid-row: 1; }
   .editorFields { padding: 18px; }
   .dialog .formGrid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .dialog .calibrationDates { grid-template-columns: minmax(0,1fr); gap: 15px; }

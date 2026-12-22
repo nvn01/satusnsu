@@ -44,15 +44,26 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
     const node = dialog.current;
     if (!node) return;
     let frame = 0;
+    const readPosition = (body: HTMLElement, markers: HTMLElement[]) => {
+      const more = body.scrollHeight - body.clientHeight - body.scrollTop > 5;
+      node.toggleAttribute("data-more-form-fields", more);
+      return currentSection(body, markers);
+    };
+    // The browser already batches scroll events per frame. Track a manual
+    // scroll without waiting for another frame or revalidating every field.
+    const onScroll = (event: Event) => {
+      const body = event.target;
+      if (!(body instanceof HTMLElement) || !body.matches(scrollSelector)) return;
+      const current = readPosition(body, Array.from(body.querySelectorAll<HTMLElement>(sectionSelector)));
+      setGuide(previous => previous && previous.current !== current ? { ...previous, current } : previous);
+    };
     const update = () => {
       const body = node.querySelector<HTMLElement>(scrollSelector);
       if (!body) return;
       const markers = Array.from(body.querySelectorAll<HTMLElement>(sectionSelector));
       const sections = markers.map(marker => marker.dataset.formSection || "");
       const scrollable = body.scrollHeight - body.clientHeight > 5;
-      const more = body.scrollHeight - body.clientHeight - body.scrollTop > 5;
-      node.toggleAttribute("data-more-form-fields", more);
-      const current = currentSection(body, markers);
+      const current = readPosition(body, markers);
       const missing = missingFields(body).length;
       setGuide(previous => previous && previous.current === current && previous.missing === missing &&
         previous.scrollable === scrollable && previous.sections.length === sections.length &&
@@ -67,7 +78,7 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
     if (body) resize.observe(body);
     content.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "disabled", "required", "data-form-section"] });
     node.addEventListener("focusin", schedule, true);
-    node.addEventListener("scroll", schedule, true);
+    node.addEventListener("scroll", onScroll, true);
     node.addEventListener("input", schedule, true);
     node.addEventListener("change", schedule, true);
     node.addEventListener("invalid", invalid, true);
@@ -75,7 +86,7 @@ export default function SistuFormGuide({ dialog, busy }: { dialog: RefObject<HTM
     return () => {
       resize.disconnect(); content.disconnect(); cancelAnimationFrame(frame);
       node.removeEventListener("focusin", schedule, true);
-      node.removeEventListener("scroll", schedule, true);
+      node.removeEventListener("scroll", onScroll, true);
       node.removeEventListener("input", schedule, true);
       node.removeEventListener("change", schedule, true);
       node.removeEventListener("invalid", invalid, true);

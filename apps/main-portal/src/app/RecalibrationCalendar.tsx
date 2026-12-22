@@ -1,4 +1,5 @@
 "use client";
+import { WidgetTile } from "./DashboardSettings";
 
 import { useId, useRef, useState } from "react";
 import { CalendarRange, ChevronRight, Search, X } from "lucide-react";
@@ -101,7 +102,7 @@ export default function RecalibrationCalendar({ widgets }: { widgets: string[] }
           </button>)}
         </div>
         {hasUnscheduled && <button type="button" className={styles.unassigned} aria-pressed={year === 0} onClick={() => setYear(0)}>Periode belum tercatat <strong>{counts.get(0) ?? 0}</strong><ChevronRight size={14} aria-hidden="true" /></button>}
-        {widgets.map(widget => widget === "costs"
+        {widgets.map(widget => <WidgetTile key={widget} id={widget} separate>{widget === "costs"
           ? <RecalibrationCostSummary key={widget} items={items} year={year} />
           : <section className={styles.register} key={widget} aria-labelledby={title + "-year"}>
           <header className={styles.yearHeading}>
@@ -126,7 +127,7 @@ export default function RecalibrationCalendar({ widgets }: { widgets: string[] }
             </section>)}
           </> : <div className={styles.empty}><strong>{filtered ? "Tidak ada jadwal yang cocok dengan filter." : year ? "Belum ada jadwal tercatat untuk " + year + "." : "Belum ada jadwal dengan periode kosong."}</strong><p>{filtered ? "Ubah pilihan lab, status, atau pencarian untuk melihat jadwal lainnya." : otherYearsAvailable ? "Pilih tahun lain untuk melihat rencana yang sudah tercatat." : "Jadwal akan tampil setelah rencana dicatat melalui register lab."}</p></div>}
           <footer className={styles.footer}>Periode ditampilkan sesuai catatan lab: tahun, bulan, atau tanggal jika tersedia.</footer>
-        </section>)}
+        </section>}</WidgetTile>)}
       </>}
     </div>
     {detail && <ScheduleDetail item={detail} onClose={close} />}

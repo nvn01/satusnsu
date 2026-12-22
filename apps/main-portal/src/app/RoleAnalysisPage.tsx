@@ -7,6 +7,7 @@ import { usePortalAccount } from "./PortalAccount";
 import { REQUEST_OUTCOME_CHART } from "../lib/request-outcomes";
 import ServiceSubscopes from "./ServiceSubscopes";
 import DirectorAnalysisFrame from "./DirectorAnalysisFrame";
+import { TkPeoplePage } from "./TkPeople";
 import { directorYear } from "../lib/director-period";
 import { analysisPath, analysisRoutePage } from "../lib/analysis-pages";
 import { serviceAnalysisContext, serviceSubscopePage, serviceSubscopeSupported } from "../lib/service-subscopes";
@@ -25,6 +26,7 @@ export default function RoleAnalysisPage({ section, slug, initial }: { section: 
   const quickCustomerFilter = section === "services" && ["laboratories", "certificate-issued", "certificates", "customers"].includes(slug);
   const page = availablePage && quickCustomerFilter && slug !== "laboratories" ? { ...availablePage, labFilter: true } : availablePage;
   if (!page) return <section className={styles.page}><h2>Halaman tidak tersedia untuk akun ini</h2><Link href="/">Kembali ke dashboard</Link></section>;
+  if (user.profile === "tk" && section === "qms" && slug === "human-resources") return <TkPeoplePage />;
   if (section === "services" && slug === "manual-up") return <ManualUpWorkspace />;
   const unifiedYear = user.profile === "mrb" || user.profile === "deputy" || user.profile === "tk" && section === "financial" && page.slug === "pnbp";
   const effective = unifiedYear ? { ...initial, year: !initial.year && initial.cmc ? "0" : directorYear(initial.year) } : initial;

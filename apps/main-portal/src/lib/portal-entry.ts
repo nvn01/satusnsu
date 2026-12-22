@@ -105,7 +105,7 @@ export function entryReads(path: string, account: Account): string[] {
         ...(groups.some(g => g.id === "volume") ? [spartaInsights] : []),
       ];
     }
-    case "tk": return visibleGroups(tkHome, account.dashboard?.panels ?? {}).length ? ["/api/analytics/executive?" + executiveQuery("tk")] : [];
+    case "tk": return visibleGroups(tkHome, account.dashboard?.panels ?? {}).some(group => group.id !== "people") ? ["/api/analytics/executive?" + executiveQuery("tk")] : [];
     case "deputy": return ["/api/analytics/executive?" + executiveQuery("")];
     case "service": return ["/api/feedback-followup?" + feedbackAPIQuery(feedbackQuery({ year: REPORTING_YEAR, lab: "" }, "mrb"))];
     case "cooperation": return ["/api/cooperation/records?state=ALL"];

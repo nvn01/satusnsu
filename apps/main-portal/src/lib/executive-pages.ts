@@ -79,6 +79,7 @@ export function pagesForProfile(profile: PortalProfile, scope: Directorate = pro
   if (profile === "mrb") return [...analysisPages, customerCMC, sistuSummary, ...akip, followup, manualUPPage];
   return [
     ...executivePages,
+    ...(profile === "tk" ? [{ section: "qms", slug: "human-resources", label: "Human Resources", charts: [], pending: "Data SDM TK belum tersedia." }] : []),
     ...analysisPages.filter(page => page.section === "financial" && page.slug === "pnbp"),
     customerCMC,
     ...analysisPages.filter(page => page.section === "cooperation"),
@@ -117,6 +118,7 @@ export function navigationForProfile(profile: PortalProfile, laboratories: reado
   if (profile === "mrb") return [...navigationGroups, akip, { label: "Pelaporan", section: "reports", icon: "reports", href: "/reports/" }];
   return [
     ...(profile === "deputy" ? [{ label: "Ringkasan SNSU", section: "overview", icon: "financial" as const }] : []),
+    ...(profile === "tk" ? [{ label: "Sistem mutu", section: "qms", icon: "qms" as const }] : []),
     { label: "Layanan", section: "services", icon: "service" as const },
     { label: "Pelanggan", section: "customers", icon: "cooperation" as const },
     { label: "Kerja sama", section: "cooperation", icon: "cooperation" as const },

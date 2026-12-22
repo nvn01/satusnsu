@@ -42,7 +42,7 @@ const mock = createServer((request, response) => {
     response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     response.end(JSON.stringify(body));
   }
-  if (path === "/api/auth/me") return send({ username: "ci-filter", displayName: "Akun uji filter", role: profile === "tk" ? "snsu_tk_director" : "snsu_mrb_director", profile, sessionExpiresAt: "2099-12-31T00:00:00Z" });
+  if (path === "/api/auth/me") return send({ username: "ci-filter", dashboard: {revision: 0, panels: {}}, displayName: "Akun uji filter", role: profile === "tk" ? "snsu_tk_director" : "snsu_mrb_director", profile, sessionExpiresAt: "2099-12-31T00:00:00Z" });
   if (path === "/api/sistu/summary") {
     if (url.searchParams.get("projection") !== "options" || ["subscope", "measurement", "year"].some(key => url.searchParams.has(key))) {
       return send({ error: "Filter harus meminta pilihan tanpa memuat ringkasan" }, 400);
@@ -580,9 +580,16 @@ try {
   }
   const cmc = await open(1440, "mrb", "/scientific/cmc?year=2026&lab=massa");
   await cmc.getByRole("heading", { name: "Jumlah CMC per tahun", exact: true }).waitFor();
+  await cmc.locator('[data-chart="mrb-cmc-count"] svg[data-visual-type="column"]').waitFor();
+  await cmc.locator('[data-chart="cmc-submissions"] svg[data-visual-type="bar"]').waitFor();
+  assert.equal(await cmc.locator('[data-director-cmc] article :is(table,dl,strong)').count(), 0);
+  await cmc.screenshot({ path: evidence + "/cmc-charts.png", animations: "disabled" });
   await apiResponse(cmc, { lab: "massa", subscope: "gaya-torsi" }, () => control(cmc, "Sublingkup layanan").selectOption("gaya-torsi"), "/api/cmc/insights");
   await apiResponse(cmc, { lab: "massa", measurement: "torsi" }, () => control(cmc, "Detail pengukuran layanan").selectOption("torsi"), "/api/cmc/insights");
-  await cmc.getByText("2026 · 1 pengajuan", { exact: true }).waitFor();
+  const statusBars = cmc.locator('[data-chart="cmc-submissions"] svg[data-visual-type="bar"]');
+  await statusBars.waitFor();
+  assert.equal(await statusBars.locator('[data-chart-category="Published"] text').last().textContent(), "1");
+  assert.equal(await cmc.locator('[data-chart="cmc-submissions"] table').count(), 0);
   assert.equal(await cmc.getByRole("heading", { name: "Jumlah CMC per tahun", exact: true }).count(), 0);
   await settled(cmc);
   await cmc.screenshot({ path: evidence + "/cmc-desktop.png", fullPage: true, animations: "disabled" });

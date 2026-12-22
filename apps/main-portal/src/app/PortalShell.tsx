@@ -13,6 +13,7 @@ import { PortalControls } from "../lib/use-portal-resource";
 import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
+import { PageVisibility } from "./DashboardSettings";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { labDestinations, labNavigation, labServiceHref, labTaskHref } from "../lib/sistu-navigation";
 import { labIcons } from "./sistu-icons";
@@ -140,6 +141,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
     }
     focusFrame = window.requestAnimationFrame(focusNavigation);
     function handleNavigationKey(event: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         setMobileSidebarOpen(false);
@@ -237,6 +239,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
             <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{links.map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={currentPage?.section === page.section && currentPage.slug === page.slug ? "active" : undefined} aria-current={currentPage?.section === page.section && currentPage.slug === page.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
           </div>;
         })}
+        <PageVisibility />
       </nav>
     </aside>
     <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} />

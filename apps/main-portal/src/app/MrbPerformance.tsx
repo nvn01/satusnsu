@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Table2, X } from "lucide-react";
 import { RecordTable } from "./RecordTools";
+import { WidgetTile } from "./DashboardSettings";
 import DashboardChartPreview from "./DashboardChartPreview";
 import DashboardSection from "./DashboardSection";
 import MrbVisual, { type MrbPlot } from "./MrbVisual";
@@ -65,7 +66,7 @@ export default function MrbPerformance({ group, data }: { group: WidgetGroup; da
   if (!plots.length) return null;
   return <div className={styles.section}>
     <DashboardSection title={group.label}>
-      <div className={styles.grid} data-layout={group.id}>{plots.map(previewPlot).map(plot => <PlotCard plot={plot} key={plot.id} onOpen={open} widePreview={widePreview} />)}</div>
+      <div className={styles.grid} data-layout={group.id}>{plots.map(previewPlot).map(plot => <WidgetTile id={plot.id} key={plot.id} wide={plot.type === "bullet" || plot.id === "pnbp"}><PlotCard plot={plot} onOpen={open} widePreview={widePreview} /></WidgetTile>)}</div>
     </DashboardSection>
     {active && createPortal(<div className={detailStyles.overlay} role="dialog" aria-modal="true" aria-labelledby="mrb-detail-title" data-mrb-dialog><header className={detailStyles.detailTop}><h2 id="mrb-detail-title">{active.plot.title}</h2><button ref={closeRef} type="button" aria-label="Tutup data rekap MRB" onClick={() => setActive(null)}><X size={20} /></button></header><div className={detailStyles.detailBody}><RecordTable key={`${active.plot.id}-${active.filters}`} badge="Capaian MRB" description={sourceDataNote({ view: "mrb", metric: active.plot.id })} initialGroup="Kategori" source={{ view: "mrb", metric: active.plot.id, chartType: chartType(active.plot), ...(active.filters ? { filters: active.filters } : {}) }} /></div></div>, document.body)}
   </div>;

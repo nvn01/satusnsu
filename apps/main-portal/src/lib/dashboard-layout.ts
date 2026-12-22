@@ -19,10 +19,16 @@ export const mrbHome = [
   group("focus", "Pemantauan layanan", { "postponed-Bidang": "Perubahan target per bidang", "validated-revisi-lab": "Revisi sertifikat per laboratorium" }),
 ];
 
+// TK has its own catalogue. No MRB source or person-level records back these slots.
+export const tkPeople = group("people", "Sumber daya manusia", {
+  personnel: "Jumlah personel per tim", gender: "Gender per tim",
+  education: "Kualifikasi pendidikan", positions: "Jabatan fungsional",
+});
 export const tkHome = [
   group("metrics", "Angka utama", { certificates: "Sertifikat disahkan", customers: "Pelanggan eksternal unik", requests: "Permohonan terdaftar", queue: "Dalam proses pada snapshot" }),
   group("trend", "Perkembangan sertifikat", { annual: "Sertifikat disahkan menurut tahun", monthly: "Sertifikat per bulan", table: "Tabel ringkasan direktorat" }),
   group("mix", "Komposisi layanan", { fields: "Sertifikat per laboratorium", kinds: "Jenis permohonan" }),
+  tkPeople,
 ];
 
 export function arrange<T>(items: readonly T[], panel: Panel | undefined, id: (item: T) => string, includeHidden = false): T[] {

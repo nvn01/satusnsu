@@ -1,4 +1,5 @@
 "use client";
+import { WidgetTile } from "./DashboardSettings";
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "./PortalRouting";
@@ -90,7 +91,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
     {widgets.length > 0 && <section className={shared.overviewGroup} aria-label="Monitoring dan perubahan target">
     <h2>Monitoring dan perubahan target</h2>
     <div className={`${shared.overviewGrid} ${shared.smallGrid}`}>
-      {widgets.map(id => id === "standards" ? hasMonitoring && <ServiceStandardDelayInsight key={queryString} year={year} lab={lab}
+      {widgets.map(id => id === "standards" && !hasMonitoring ? null : <WidgetTile key={id} id={id}>{id === "standards" ? <ServiceStandardDelayInsight key={queryString} year={year} lab={lab}
         blocked={hasPostponementSelection(applied) ? "Monitoring belum mendukung pilihan pengunduran atau pelaksana ini." : context.customerType ? "Monitoring belum mendukung filter pelanggan ini." : ""} /> :
       <InsightWidget key={id} title={peopleTitle} href={detail("Pelaksana individu")} chart="postponed-executors" interactive>
         {people.length ? <><OverviewBars title={peopleTitle} points={peoplePoints} selected={applied.person} onChoose={id => choose({ ...applied, person: applied.person === id ? "" : id, executor: "", name: "" })} />
@@ -99,7 +100,7 @@ export default function PostponementExplorer({ page, lab, year, initialSelection
         {review && <><p className={styles.note} data-target-history-summary={review.events}><strong>{count(review.events)} kejadian</strong> pada {count(review.instruments)} entri alat; {count(review.repeatedInstruments)} entri berulang. Menurut tahun perubahan{year === "0" ? " (semua tahun)" : ` ${year}`}.</p>
           <p className={styles.note}>Satu kejadian dapat terkait beberapa pelaksana. Penugasan tidak menetapkan penyebab pengunduran.</p></>}
         {!!review?.unidentifiedEvents && <p className={styles.note}>{count(review.unidentifiedEvents)} kejadian tanpa identitas pelaksana.</p>}
-      </InsightWidget>)}
+      </InsightWidget>}</WidgetTile>)}
     </div>
     </section>}
   </section>;

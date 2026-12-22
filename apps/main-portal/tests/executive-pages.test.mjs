@@ -19,7 +19,14 @@ test("executive catalogues expose scoped reported PNBP to TK and deputy without 
       assert.ok(!["mrb", "mrq"].includes(chart.source.view) || page.section === "financial" && page.slug === "pnbp" && chart.source.view === "mrb");
       assert.equal(analysisSource(chart).directorate, scope);
     }
-    assert.ok(navigationForProfile(profile).every(group => !["scientific", "qms"].includes(group.section)));
+    assert.equal(navigationForProfile(profile).some(group => group.section === "scientific"), false);
+    assert.equal(navigationForProfile(profile).some(group => group.section === "qms"), profile === "tk");
+    const hr = pages.filter(page => page.section === "qms");
+    assert.deepEqual(hr.map(page => page.slug), profile === "tk" ? ["human-resources"] : []);
+    if (profile === "tk") {
+      assert.deepEqual(hr[0].charts, []);
+      assert.match(hr[0].pending, /belum tersedia/);
+    }
     assert.equal(navigationForProfile(profile).some(group => group.section === "financial"), true);
     assert.equal(pages.some(page => page.section === "financial" && page.slug === "pnbp"), true);
     assert.equal(navigationForProfile(profile).find(group => group.section === "reports").href, "/reports/", "Report composer must be reachable from the executive sidebar");

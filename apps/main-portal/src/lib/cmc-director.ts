@@ -1,4 +1,4 @@
-import { cmcCurrent, type CmcData, type CmcLab, type CmcRecord } from "./cmc-tracking.ts";
+import { cmcCurrent, cmcStatuses, type CmcData, type CmcLab, type CmcRecord } from "./cmc-tracking.ts";
 
 export type CmcStock = { laboratoryId: string; year: number; value: number | null; sourceRowId: string; sourceCell: string };
 export type PublishedCmc = {
@@ -27,6 +27,29 @@ export function cmcStatusCounts(records: CmcRecord[]) {
   records.forEach(record => { const status = cmcCurrent(record)?.status ?? "UNKNOWN"; counts[status] = (counts[status] ?? 0) + 1; });
   return counts;
 }
+// Filtered observations remain separate from the KCDB inventory and submissions.
+export function cmcAnnualPlot(labs: CmcLab[], stock: CmcStock[], years: number[]) {
+  const observation = (lab: CmcLab, year: number) =>
+    stock.find(row => row.laboratoryId === lab.id && row.year === year)?.value ?? null;
+  if (labs.length === 1) return {
+    categories: years.map(String),
+    series: [{ label: cmcLabName(labs[0]), color: "056992", values: years.map(year => observation(labs[0], year)) }],
+  };
+  const palette = ["056992", "547D70", "7273A5", "B77916", "80919F", "B95338"];
+  return {
+    categories: labs.map(cmcLabName),
+    series: years.map((year, i) => ({ label: String(year), color: palette[i % palette.length],
+      values: labs.map(lab => observation(lab, year)) })),
+  };
+}
+
+export function cmcStatusPoints(records: CmcRecord[]) {
+  const counts = cmcStatusCounts(records);
+  const stages = ["RMO_SUBMITTED", "TCQS_SUBMITTED", "UNDER_REVIEW", "JCRB_REVIEW", "REVISION_REQUESTED", "PUBLISHED", "WITHDRAWN", "UNKNOWN"];
+  return stages.filter(status => counts[status] || !["JCRB_REVIEW", "WITHDRAWN", "UNKNOWN"].includes(status))
+    .map(status => ({ label: cmcStatuses[status], value: counts[status] ?? 0 }));
+}
+
 // Only exact full official IDs link a public capability to local submission evidence.
 // Similar titles, base IDs or different versions do not establish identity.
 export function cmcLinkedSubmission(item: PublishedCmc, records: CmcRecord[]) {

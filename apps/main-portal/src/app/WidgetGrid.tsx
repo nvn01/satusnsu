@@ -3,7 +3,7 @@
 import { Children, isValidElement, type ReactElement } from "react";
 import { arrange, type Panel } from "../lib/dashboard-layout";
 import { usePortalAccount } from "./PortalAccount";
-import DashboardSettings from "./DashboardSettings";
+import DashboardSettings, { WidgetTile } from "./DashboardSettings";
 
 type Slot = ReactElement<{ title: string; chart: string }> | false | null;
 
@@ -21,8 +21,8 @@ export default function WidgetGrid({ area, className, children }: { area: string
       ? [{ id: child.props.chart, label: child.props.title, items: [], element: child }]
       : []);
   const visible = arrange(cards, panel, item => item.id);
-  return <>
-    <DashboardSettings groups={cards} area={area} flat />
-    {visible.length > 0 && <div className={className}>{visible.map(item => item.element)}</div>}
-  </>;
+  return <DashboardSettings groups={cards} area={area} flat>
+    {visible.length > 0 && <div className={className}>{visible.map(item =>
+      <WidgetTile key={item.id} id={item.id} wide={item.id === "terms"}>{item.element}</WidgetTile>)}</div>}
+  </DashboardSettings>;
 }

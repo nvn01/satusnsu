@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { RecordTable, SpartaActivities, ValidatedActivities } from "./RecordTools";
 import DashboardChartPreview from "./DashboardChartPreview";
+import { WidgetTile } from "./DashboardSettings";
 import DashboardSection from "./DashboardSection";
 import styles from "./sparta-analytics.module.css";
 import { useAnalysisShortcut } from "./use-analysis-shortcut";
@@ -125,13 +126,13 @@ export default function SpartaAnalytics({ summary = false, showKpis = true, show
     <DashboardSection title="Volume layanan">
     <p className={styles.sectionMeta}>Sertifikat · {sourceDate}</p>
     <div className={styles.heroGrid}>
-      {widgets.map(id => id === "sparta-months" ?
+      {widgets.map(id => <WidgetTile key={id} id={id}>{id === "sparta-months" ?
       <Panel key={id} title="Sertifikat per bulan" chartId="sparta-months" kind="line" kicker="TREN 2026" onOpen={() => open("all", "", "Sertifikat per bulan", "Sertifikat disahkan menurut bulan.", "Bulan")}>
         <MrbVisual overview compact plot={{ id: "sparta-months", title: "Sertifikat per bulan · 2026", type: "line", unit: "sertifikat", note: "Bulan setelah cutoff sumber tetap kosong.", categories: months, series: [{ label: "Sertifikat", color: "056992", values: coveredMonthlyValues(data.monthly, data.sourceAsOf, 2026) }] }} />
       </Panel> :
       <Panel key={id} title="Menurut bidang MRB" chartId="sparta-divisions" kicker="SEBARAN BIDANG" onOpen={showAll} note="Nama bidang mengikuti nilai pada ekspor SPARTA.">
         <RankedBars items={data.divisions} total={data.total} color="#dc5b41" label={displayDivision} onSelect={item => open("division", item.name, `Sertifikat ${displayDivision(item.name)}`, `Sertifikat bidang ${displayDivision(item.name)} pada ekspor 2026.`)} />
-      </Panel>)}
+      </Panel>}</WidgetTile>)}
     </div>
     </DashboardSection>
 

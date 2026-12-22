@@ -64,14 +64,13 @@ export default function DirectorAnalysisFrame({ page, year, children, deputy = f
       {stageDetail ? <div className={styles.headingGroup}><Link className={styles.stageBack} href={serviceStandardOverviewHref(params, year)}><ArrowLeft size={14} aria-hidden="true" />Ringkasan Turnaround Time</Link>{heading}</div> : heading}
       {!renderCalendar && controls}
     </header>
-    {renderCalendar ? <>
-      <DashboardSettings area={area} groups={calendarGroups} />
+    {renderCalendar ? <DashboardSettings area={area} groups={calendarGroups}>
       {visibleGroups(calendarGroups, panels, area).map(group => <Fragment key={group.id}>
         {group.id === "calendar" ? renderCalendar(group.items.map(item => item.id)) : <div className={styles.history}>
           <header className={styles.historyHeader} data-director-period-header><h2>{group.label}</h2>{controls}</header>
           {content}
         </div>}
       </Fragment>)}
-    </> : content}
+    </DashboardSettings> : content}
   </div>;
 }

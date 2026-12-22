@@ -1,4 +1,5 @@
 "use client";
+import { WidgetTile } from "./DashboardSettings";
 
 import { useEffect, useState } from "react";
 import { analysisDetailPath, type AnalysisPage } from "../lib/analysis-pages";
@@ -64,7 +65,7 @@ export function BacklogMassaCards({ widgets, review, statusHref, ageHref }: { wi
   return <>
     <p className={styles.focusNote}>Revisi {source.revision} · Daftar terakhir Massa {sourceDate(source.lastMassaRegistration)} · Cutoff resmi {sourceDate(source.declaredCutoff).toLowerCase()}</p>
     <div className={styles.overviewGrid + " " + styles.smallGrid}>
-      {widgets.map(id => id === backlogStatusOption.id ? <InsightWidget key={id} title="Status pendaftaran" chart={backlogStatusOption.id} href={statusDestination}>
+      {widgets.map(id => <WidgetTile key={id} id={id}>{id === backlogStatusOption.id ? <InsightWidget key={id} title="Status pendaftaran" chart={backlogStatusOption.id} href={statusDestination}>
         <dl className={styles.insightMetrics + " " + styles.backlogMetrics}>
           {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{count(value)}</dd></div>)}
         </dl>
@@ -82,7 +83,7 @@ export function BacklogMassaCards({ widgets, review, statusHref, ageHref }: { wi
           </div>)}
         </div> : <p className={styles.emptyPreview} role="status">Tidak ada pendaftaran pada cakupan umur ini.</p>}
         <p className={styles.focusNote + " " + styles.backlogAgeNote}>Acuan umur {sourceDate(source.ageReference)}{source.declaredCutoff ? " · tanggal cutoff sumber" : source.ageReference ? " · tanggal daftar terakhir di publikasi aktif" : ""}. Umur dihitung dalam hari kalender.</p>
-      </InsightWidget>)}
+      </InsightWidget>}</WidgetTile>)}
     </div>
     <details className={styles.dataNote + " " + styles.backlogSource}>
       <summary>Sumber dan kelengkapan data</summary>

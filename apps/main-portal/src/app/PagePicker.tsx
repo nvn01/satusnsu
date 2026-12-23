@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ArrowDownUp, ArrowLeft, Check, EyeOff, ListOrdered, RotateCcw, Search, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, Check, EyeOff, Files, ListOrdered, RotateCcw, Search, X } from "lucide-react";
 import { resetPanels, type DashboardLayout, type Panels } from "../lib/dashboard-layout";
 import { pageSections, togglePage, type PageSection } from "../lib/page-selection";
 import NavigationIcon from "./NavigationIcon";
@@ -26,18 +26,19 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const groups = pageSections(profile, draft);
+  const customized = Object.keys(draft).some(key => key === "menu" || key.startsWith("menu."));
   const visible = groups.reduce((sum, group) => sum + group.count, 0);
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   const ordering = !!sortKey;
   const search = ordering ? "" : query.trim().toLocaleLowerCase("id-ID");
-  const active = groups.find(group => group.id === selected) ?? groups[0];
+  const active = groups.find(group => group.id === selected);
   const hiddenOnly = !search && !ordering && selected === "hidden";
-  const current = sortKey || (search ? "" : hiddenOnly ? "hidden" : active.id);
+  const current = sortKey || (search ? "" : hiddenOnly ? "hidden" : active?.id ?? "all");
   const sortedGroup = groups.find(group => group.id === sortKey);
   const matches = (label: string) => label.toLocaleLowerCase("id-ID").includes(search);
   const results = groups.flatMap(group => {
     const items = search ? group.items.filter(item => matches(group.label) || matches(item.label))
-      : hiddenOnly ? group.items.filter(item => !item.visible) : group === active ? group.items : [];
+      : hiddenOnly ? group.items.filter(item => !item.visible) : !active || group === active ? group.items : [];
     return items.length ? [{ group, items }] : [];
   });
   const choices = groups.filter(group => !ordering || group.items.length > 1).map(group => ({
@@ -45,7 +46,10 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
     count: ordering ? "" : group.count + "/" + group.items.length,
   }));
   if (ordering) choices.unshift({ id: "menu", label: "Urutan bagian", icon: <ListOrdered aria-hidden />, count: "" });
-  else choices.push({ id: "hidden", label: "Tersembunyi", icon: <EyeOff aria-hidden />, count: String(total - visible) });
+  else choices.unshift(
+    { id: "all", label: "Semua halaman", icon: <Files aria-hidden />, count: String(total) },
+    { id: "hidden", label: "Tersembunyi", icon: <EyeOff aria-hidden />, count: String(total - visible) },
+  );
 
   function select(id: string) {
     if (ordering) setSortKey(id);
@@ -57,9 +61,9 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
     setError("");
   }
   function toggle(group: PageSection, pageId?: string) {
-    if (hiddenOnly) {
+    if (hiddenOnly && list.current) {
       // A restored row disappears from this view. Keep keyboard focus in the list.
-      const rows = [...list.current!.querySelectorAll("input")];
+      const rows = [...list.current.querySelectorAll("input")];
       const index = rows.findIndex(row => row === document.activeElement);
       (rows[index + 1] ?? rows[index - 1] ?? list.current)?.focus({ preventScroll: true });
     }
@@ -74,6 +78,12 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
     setQuery("");
     input.current?.focus();
   }
+  function sectionAction(group: PageSection) {
+    if (group.items.length < 2 || search || hiddenOnly || ordering) return null;
+    const label = group.count === group.items.length ? "Sembunyikan semua" : "Tampilkan semua";
+    return <Button variant="link" size="compact" disabled={busy} onClick={() => toggle(group)}
+      aria-label={active ? label : label + " di " + group.label}>{label}</Button>;
+  }
 
   return <Dialog titleId={titleId} className={styles.dialog} busy={busy} onCancel={close}>
     <div className={styles.frame}>
@@ -82,7 +92,7 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
           <h2 id={titleId}>Kelola halaman</h2>
           <Button size="icon" variant="quiet" aria-label="Tutup pengaturan" disabled={busy} onClick={close}><X size={20} /></Button>
         </div>
-        <p>Centang halaman yang ingin ditampilkan di menu dan pencarian Anda. Hak akses tetap sama.</p>
+        {!ordering && <p>Centang halaman yang ingin ditampilkan di menu dan pencarian Anda. Hak akses tetap sama.</p>}
         <div className={styles.tools}>
           {ordering ? <span>Seret atau gunakan panah untuk mengubah urutan.</span> :
             <div className={styles.search}>
@@ -98,9 +108,8 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
       </header>
       <div className={styles.body}>
         <div className={styles.sections} role="group" aria-label={ordering ? "Urutkan" : "Bagian menu"}>
-          <h3>{ordering ? "Urutkan" : "Bagian menu"}</h3>
           {choices.map(choice => <button type="button" key={choice.id} onClick={() => select(choice.id)}
-            aria-pressed={choice.id === current} disabled={busy} data-hidden-view={choice.id === "hidden" || undefined}>
+            aria-pressed={choice.id === current} disabled={busy} data-divider={choice.id === (ordering ? "menu" : "hidden") || undefined}>
             {choice.icon}<span>{choice.label}</span>{choice.count && <small>{choice.count}</small>}
           </button>)}
         </div>
@@ -108,14 +117,11 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
           <select aria-label={ordering ? "Urutkan" : "Bagian menu"} disabled={busy} value={current} onChange={e => select(e.target.value)}>
             {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}{choice.count && " (" + choice.count + ")"}</option>)}
           </select>
-          {!ordering && !hiddenOnly && active.items.length > 1 &&
-            <Button variant="link" size="compact" disabled={busy} onClick={() => toggle(active)}>
-              {active.count === active.items.length ? "Sembunyikan semua" : "Tampilkan semua"}
-            </Button>}
+          {active && sectionAction(active)}
         </div>}
         <div ref={list} className={styles.list} key={current + ":" + search} tabIndex={-1}>
           {ordering ? <>
-            <h3 className={styles.heading}>{sortedGroup ? "Halaman di " + sortedGroup.label : "Urutan bagian menu"}</h3>
+            <div className={styles.heading} data-single><h3>{sortedGroup ? "Halaman di " + sortedGroup.label : "Urutan bagian menu"}</h3></div>
             <div className={styles.order}>
               <SettingsList orderOnly panelKey={sortedGroup ? "menu." + sortedGroup.id : "menu"} items={sortedGroup?.items ?? groups}
                 draft={draft} busy={busy} update={update} />
@@ -125,20 +131,18 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
               {search ? <><Search size={24} aria-hidden /><strong>Halaman tidak ditemukan</strong>
                 <Button variant="link" onClick={clearSearch}>Bersihkan pencarian</Button></> :
                 <><Check size={24} aria-hidden /><strong>Semua halaman sudah tampil</strong>
-                  <Button variant="link" onClick={() => select(groups[0].id)}>Kembali ke daftar halaman</Button></>}
+                  <Button variant="link" onClick={() => select("all")}>Kembali ke daftar halaman</Button></>}
             </div>}
             {results.map(({ group, items }) => <section key={group.id} aria-label={group.label}>
-              <div className={styles.heading} data-single={!hiddenOnly && !search || undefined}>
+              <div className={styles.heading} data-single={!!active && !search || undefined}>
                 <h3>{group.direct ? "Tautan langsung" : group.label}</h3>
-                {!search && !hiddenOnly && group.items.length > 1 &&
-                  <Button variant="link" size="compact" disabled={busy} onClick={() => toggle(group)}>
-                    {group.count === group.items.length ? "Sembunyikan semua" : "Tampilkan semua"}
-                  </Button>}
+                {sectionAction(group)}
               </div>
               {items.map(item => <label className={styles.page} key={item.id}>
-                <input type="checkbox" checked={item.visible} aria-label={item.label} disabled={busy} onChange={() => toggle(group, item.id)} />
+                <input type="checkbox" checked={item.visible} aria-label={item.label} disabled={busy}
+                  aria-describedby={item.note ? titleId + group.id + "-" + item.id : undefined} onChange={() => toggle(group, item.id)} />
                 <span>{item.label}</span>
-                {item.note && <small>{item.note}</small>}
+                {item.note && <small id={titleId + group.id + "-" + item.id}>{item.note}</small>}
               </label>)}
             </section>)}
           </>}
@@ -146,7 +150,7 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
       </div>
       <footer className={styles.footer}>
         {error && <p role="alert">{error}</p>}
-        <Button size="compact" variant="quiet" disabled={busy} onClick={() => {
+        <Button size="compact" variant="quiet" disabled={busy || !customized} onClick={() => {
           update(resetPanels(draft, "menu"), "Susunan awal dipulihkan. Simpan untuk menerapkan.");
         }}><RotateCcw size={15} aria-hidden />Atur ulang</Button>
         <span role="status">{feedback || visible + " dari " + total + " halaman tampil"}</span>

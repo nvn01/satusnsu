@@ -474,6 +474,7 @@ try {
     await button("Kelola halaman").click();
     const option = name => dialog.getByRole("checkbox", { name, exact: true });
     assert.equal(await option("CMC").isChecked(), true);
+    assert.equal(await dialog.getByRole("checkbox").count(), 35);
     assert.equal(await dialog.locator("[draggable]").count(), 0);
     await capture(page, "pilih-halaman-mrb-1440");
     await dialog.getByRole("searchbox", { name: "Cari halaman" }).fill("peer");
@@ -538,6 +539,7 @@ try {
     await page.locator('.app-shell[data-interactive="true"]').waitFor();
     await open.click();
     await checkbox("Human Resources").waitFor();
+    assert.equal(await dialog.getByRole("checkbox").count(), 20);
     assert.equal(await dialog.getByText("Sumber belum tersedia").count(), 1);
     await capture(page, "pilih-halaman-tk-1440");
     await dialog.getByRole("button", { name: /^Layanan/ }).click();
@@ -577,6 +579,7 @@ try {
         [...el.querySelectorAll("footer button")].every(button => button.getBoundingClientRect().bottom <= innerHeight + 1)));
       await capture(page, "pilih-halaman-tk-" + width);
     }
+    await dialog.getByRole("combobox", { name: "Bagian menu" }).selectOption("services");
     await button("Tampilkan semua").click();
     assert.equal(await dialog.getByRole("checkbox", { checked: false }).count(), 0);
     await button("Atur ulang").click();

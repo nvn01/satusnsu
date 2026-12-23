@@ -60,7 +60,7 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
     setFeedback(message);
     setError("");
   }
-  function toggle(group: PageSection, pageId?: string) {
+  function toggle(group: PageSection, pageId: string) {
     if (hiddenOnly && list.current) {
       // A restored row disappears from this view. Keep keyboard focus in the list.
       const rows = [...list.current.querySelectorAll("input")];
@@ -81,7 +81,7 @@ export function PagePicker({ profile, section, initial, busy, save, close }: Pro
   function sectionAction(group: PageSection) {
     if (group.items.length < 2 || search || hiddenOnly || ordering) return null;
     const label = group.count === group.items.length ? "Sembunyikan semua" : "Tampilkan semua";
-    return <Button variant="link" size="compact" disabled={busy} onClick={() => toggle(group)}
+    return <Button variant="link" size="compact" disabled={busy} onClick={() => update(togglePage(draft, group))}
       aria-label={active ? label : label + " di " + group.label}>{label}</Button>;
   }
 

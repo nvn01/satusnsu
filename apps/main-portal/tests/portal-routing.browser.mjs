@@ -515,8 +515,9 @@ try {
     await dialog.getByRole("combobox", { name: "Bagian menu" }).selectOption("hidden");
     assert.equal(await dialog.getByRole("checkbox").count(), 2);
     await capture(page, "halaman-tersembunyi-390");
-    await option("CMC").click();
+    await option("CMC").press("Space");
     assert.equal(await dialog.getByRole("checkbox").count(), 1);
+    assert.ok(await option("Peer Review").evaluate(node => node === document.activeElement));
     await button("Batal").click();
     await dialog.waitFor({ state: "hidden" });
     assert.deepEqual(dashboards.get("mrb").panels["menu.scientific"].hidden, ["peer-review", "cmc"]);

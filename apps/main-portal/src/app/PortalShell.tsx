@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, Wrench, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardCheck, FileSpreadsheet, FolderOpen, LayoutDashboard, ListChecks, Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "./PortalRouting";
 import { usePathname, useSearchParams, usePortalRoute } from "./PortalRouting";
@@ -13,6 +13,7 @@ import { PortalControls } from "../lib/use-portal-resource";
 import { usePortalAccount } from "./PortalAccount";
 import NavigationFeedback from "./NavigationFeedback";
 import InsightSearch from "./InsightSearch";
+import Icon from "./NavigationIcon";
 import { PageVisibility } from "./DashboardSettings";
 import { useDismissibleDetails } from "../lib/use-dismissible-details";
 import { labDestinations, labNavigation, labServiceHref, labTaskHref } from "../lib/sistu-navigation";
@@ -22,7 +23,6 @@ import { sistuScopeHref } from "../lib/sistu-subscopes";
 import { reportUI } from "../lib/portal-observation";
 import { akipNavigationHref, type AkipSection } from "../lib/akip";
 
-type IconName = "dashboard" | "science" | "qms" | "service" | "cooperation" | "financial" | "reports" | "equipment";
 const subscribeDate = () => () => undefined;
 const currentDate = () => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Asia/Jakarta" }).format(new Date());
 const desktopNavigationQuery = "(min-width: 921px)";
@@ -51,18 +51,6 @@ const serverNavigationSnapshot = () => initialDrawer() ? desktopNavigationSnapsh
 
 function drawerGroups(path: string) {
   return Object.fromEntries(Object.entries(initialDrawer()?.groups ?? {}).map(([name, open]) => [name, { open, path }]));
-}
-
-function Icon({ name }: { name: IconName }) {
-  if (name === "equipment") return <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />;
-  const common = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
-  if (name === "dashboard") return <svg {...common}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>;
-  if (name === "science") return <svg {...common}><path d="M9 3h6" /><path d="M10 3v6l-5.2 8.4A2.3 2.3 0 0 0 6.8 21h10.4a2.3 2.3 0 0 0 2-3.6L14 9V3" /><path d="M7.4 16h9.2" /></svg>;
-  if (name === "qms") return <svg {...common}><path d="m12 3 7 3v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3Z" /><path d="m9 12 2 2 4-4" /></svg>;
-  if (name === "service") return <svg {...common}><path d="M4 5h16v14H4z" /><path d="M8 3v4M16 3v4M4 10h16" /><path d="m9 15 2 2 4-4" /></svg>;
-  if (name === "cooperation") return <svg {...common}><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c.5-4 2.2-6 5-6s4.5 2 5 6" /><path d="M14 15c3.5-.4 5.7 1.2 6.5 4.5" /></svg>;
-  if (name === "reports") return <svg {...common}><path d="M14 3H5v18h14V8z" /><path d="M14 3v5h5M8 12h8M8 16h8" /></svg>;
-  return <svg {...common}><path d="M4 20V10M9 20V4M15 20v-7M20 20V7" /><path d="M2 20h20" /></svg>;
 }
 
 export default function PortalShell({ children, title = "Dashboard Kinerja SNSU MRB", subtitle = "Rekap capaian, layanan, dan kegiatan laboratorium.", section }: { children: React.ReactNode; title?: string; subtitle?: string; section?: string }) {
@@ -239,7 +227,7 @@ export default function PortalShell({ children, title = "Dashboard Kinerja SNSU 
             <div className="nav-disclosure" id={"nav-" + group.section} data-expanded={expanded} aria-hidden={!expanded} inert={!expanded}><div className="nav-children"><div className="nav-links">{links.map(page => <Link href={page.section === "akip" ? akipNavigationHref(page.slug as AkipSection, searchParams) : analysisPath(page)} key={page.slug} className={currentPage?.section === page.section && currentPage.slug === page.slug ? "active" : undefined} aria-current={currentPage?.section === page.section && currentPage.slug === page.slug ? "page" : undefined} onClick={() => setMobileSidebarOpen(false)}>{page.label}</Link>)}</div></div></div>
           </div>;
         })}
-        <PageVisibility />
+        <PageVisibility section={section} />
       </nav>
     </aside>
     <button className="sidebar-scrim" type="button" aria-label="Tutup navigasi" tabIndex={-1} onClick={() => setMobileSidebarOpen(false)} />

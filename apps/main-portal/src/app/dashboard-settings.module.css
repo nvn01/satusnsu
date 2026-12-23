@@ -50,7 +50,6 @@
 .bar .manage:focus-visible, .tools button:focus-visible, .toast button:focus-visible { outline: 2px solid #1182bf; outline-offset: 1px; }
 .tools button:is(:disabled, [aria-disabled="true"]) { opacity: .45; cursor: default; }
 .frame header > p { margin-top: 9px; }
-.find { margin-top: 12px; width: 100%; font: inherit; font-size: 14px; min-height: 40px; padding: 8px 12px; border: 1px solid #bdcfdf; border-radius: 7px; }
 button.pages { margin-top: 14px; border-top: 1px solid #d8e5ee; border-radius: 0 0 8px 8px; }
 .tile { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; border-radius: 10px; }
 .tile[data-wide], .tile:only-child { grid-column: 1 / -1; }

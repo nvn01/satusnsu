@@ -4,22 +4,14 @@ import { createContext, useContext, useEffect, useId, useRef, useState, useSyncE
 import { createPortal } from "react-dom";
 import { Dialog } from "./ui/Dialog";
 import { Button } from "./ui/Button";
-import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, ListFilter, PanelsTopLeft, RotateCcw, X } from "lucide-react";
-import { arrange, moveItem, resetPanels, toggleItem, visibleGroups, type DashboardLayout, type Item, type Panels, type WidgetGroup } from "../lib/dashboard-layout";
-import { navigationForProfile, visiblePagesForProfile, type PortalProfile } from "../lib/executive-pages";
+import { EyeOff, ListFilter, PanelsTopLeft, RotateCcw, X } from "lucide-react";
+import { arrange, moveItem, resetPanels, toggleItem, visibleGroups, type DashboardLayout, type Panels, type WidgetGroup } from "../lib/dashboard-layout";
+import { PagePicker } from "./PagePicker";
+import { SettingsList } from "./SettingsList";
 import { apiFetch } from "../lib/portal-api";
 import { usePortalAccount } from "./PortalAccount";
 import { MoveHandle } from "./WidgetHandle";
 import styles from "./dashboard-settings.module.css";
-
-function menuGroups(profile: PortalProfile): WidgetGroup[] {
-  const pages = visiblePagesForProfile(profile);
-  return navigationForProfile(profile).map(group => ({
-    id: group.section, label: group.label,
-    items: group.href ? [] : pages.filter(page => page.section === group.section)
-      .map(page => ({ id: page.slug, label: page.label, note: page.pending ? (page.slug === "crm" ? "Layanan tersedia di TK" : "Sumber belum tersedia") : undefined })),
-  }));
-}
 
 function useSaveLayout() {
   const { user, onDashboardSaved } = usePortalAccount();
@@ -149,16 +141,18 @@ export function WidgetTile({ id, group, wide, children, separate = false }: {
   </div>;
 }
 
-export function PageVisibility() {
+export function PageVisibility({ section }: { section?: string }) {
+  const { busy, save } = useSaveLayout();
   const { user } = usePortalAccount();
   const [initial, setInitial] = useState<DashboardLayout>();
-  if (!user || !["mrb", "tk"].includes(user.profile)) return null;
+  if (!user || (user.profile !== "mrb" && user.profile !== "tk")) return null;
   return <>
     <button type="button" className={`nav-parent ${styles.pages}`} aria-haspopup="dialog" disabled={!user.dashboard}
       onClick={() => setInitial(user.dashboard)}>
       <span className="nav-icon"><PanelsTopLeft size={19} aria-hidden /></span><span>Kelola halaman</span>
     </button>
-    {initial && <Editor groups={menuGroups(user.profile)} area="menu" flat={false} initial={initial} close={() => setInitial(undefined)} />}
+    {initial && <PagePicker profile={user.profile} section={section} initial={initial} busy={busy}
+      save={panels => save(initial, panels)} close={() => setInitial(undefined)} />}
   </>;
 }
 
@@ -167,88 +161,39 @@ function Editor({ groups, area: scope, flat, initial, close }: Settings & { init
   const [draft, setDraft] = useState<Panels>(initial.panels);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [query, setQuery] = useState("");
   const titleId = useId();
-  const dragging = useRef<{ key: string; id: string } | null>(null);
-  const menu = scope === "menu";
-  const search = query.trim().toLocaleLowerCase("id-ID");
-  const matches = (item: Item) => item.label.toLocaleLowerCase("id-ID").includes(search);
-  const catalogue = search ? groups.filter(g => matches(g) || g.items.some(matches)) : groups;
+  function update(next: Panels, message: string) {
+    setDraft(next);
+    setFeedback(message);
+  }
   async function submit() {
     setError("");
     try { await save(initial, draft); close(true); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Tampilan belum tersimpan. Coba lagi."); }
   }
 
-  function list(key: string, items: Item[], child?: (item: Item) => ReactNode) {
-    const panel = draft[key] ?? { order: [], hidden: [] };
-    const sorted = arrange(items, panel, item => item.id, true);
-    function move(from: string, to: string) {
-      const result = moveItem(items, panel, from, to);
-      if (result === panel) return;
-      setDraft({ ...draft, [key]: result });
-      setFeedback(sorted.find(item => item.id === from)?.label + " pindah ke urutan " + (sorted.findIndex(item => item.id === to) + 1) + ".");
-    }
-    return <ol className={styles.list}>{sorted.map((item, index) => {
-      const hidden = panel.hidden.includes(item.id);
-      const action = hidden ? "Tampilkan " : "Sembunyikan ";
-      const more = child?.(item);
-      return <li key={item.id}>
-        <div className={styles.row} data-hidden={hidden} onDragOver={event => {
-          if (!search && !busy && dragging.current?.key === key && dragging.current.id !== item.id) {
-            event.preventDefault();
-            event.currentTarget.dataset.target = "true";
-          }
-        }} onDragLeave={event => {
-          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) delete event.currentTarget.dataset.target;
-        }}
-          onDrop={event => {
-            event.preventDefault(); delete event.currentTarget.dataset.target;
-            const source = dragging.current;
-            dragging.current = null;
-            if (!busy && source?.key === key) move(source.id, item.id);
-          }}>
-          {!search && sorted.length > 1 && <span className={styles.handle} aria-hidden draggable={!busy} onDragStart={e => {
-            dragging.current = { key, id: item.id };
-            e.dataTransfer.setData("application/x-snsu-widget", item.id);
-            e.dataTransfer.effectAllowed = "move";
-          }} onDragEnd={() => { dragging.current = null; }}><GripVertical size={18} /></span>}
-          <div className={styles.label}>{item.label}{item.note && <small>{item.note}</small>}</div>
-          {!search && sorted.length > 1 && <>
-            <Button variant="quiet" size="icon" aria-label={"Naikkan " + item.label} disabled={!index || busy} onClick={() => move(item.id, sorted[index-1].id)}><ChevronUp size={17} /></Button>
-            <Button variant="quiet" size="icon" aria-label={"Turunkan " + item.label} disabled={index === sorted.length - 1 || busy} onClick={() => move(item.id, sorted[index+1].id)}><ChevronDown size={17} /></Button>
-          </>}
-          <Button variant={hidden ? "quiet" : "accent"} size="icon" title={action + item.label} aria-label={action + item.label} disabled={busy} onClick={() => {
-            setDraft({ ...draft, [key]: toggleItem(panel, item.id) });
-            setFeedback(item.label + (hidden ? " ditampilkan." : " disembunyikan."));
-          }}>{hidden ? <EyeOff size={17} /> : <Eye size={17} />}</Button>
-        </div>
-        {!hidden && more}
-      </li>;
-    })}</ol>;
-  }
-
   return <Dialog titleId={titleId} className={styles.dialog} busy={busy} onCancel={() => close()}>
     <div className={styles.frame}>
       <header>
-        <div><h2 id={titleId}>{menu ? "Kelola halaman" : "Susunan widget"}</h2><Button size="icon" variant="quiet" aria-label="Tutup pengaturan" disabled={busy} onClick={() => close()}><X size={20} /></Button></div>
-        <p>{menu ? "Pilih halaman yang tampil di menu dan pencarian. Tautan langsung tetap bisa dibuka sesuai hak akses." : "Seret widget di dalam bagiannya. Di sini, gunakan panah untuk mengubah urutan atau ikon mata untuk mengatur tampilan."}</p>
-        {menu && <input className={styles.find} type="search" aria-label="Cari halaman" placeholder="Cari halaman" value={query} onChange={e => setQuery(e.target.value)} />}
+        <div><h2 id={titleId}>Susunan widget</h2><Button size="icon" variant="quiet" aria-label="Tutup pengaturan" disabled={busy} onClick={() => close()}><X size={20} /></Button></div>
+        <p>Seret widget di dalam bagiannya. Di sini, gunakan panah untuk mengubah urutan atau ikon mata untuk mengatur tampilan.</p>
       </header>
-      <div className={styles.scroll} key={search}>
-        {!catalogue.length && <p role="status">Halaman tidak ditemukan.</p>}
-        {list(scope, catalogue, flat && !menu ? undefined : item => {
-          const group = catalogue.find(g => g.id === item.id)!;
+      <div className={styles.scroll}>
+        <SettingsList panelKey={scope} items={groups} draft={draft} busy={busy} update={update} child={flat ? undefined : item => {
+          const group = groups.find(g => g.id === item.id)!;
           const key = scope + "." + item.id;
           const count = arrange(group.items, draft[key], item => item.id).length;
-          if (!group.items.length || (group.items.length === 1 && !menu && count === 1)) return null;
-          return <details open={!!search || catalogue.length === 1 || !!draft[key]?.hidden.length || undefined}><summary>{menu ? "Halaman" : "Widget"} · {count} dari {group.items.length} tampil</summary>{list(key, search && !matches(group) ? group.items.filter(matches) : group.items)}</details>;
-        })}
+          if (!group.items.length || (group.items.length === 1 && count === 1)) return null;
+          return <details open={groups.length === 1 || !!draft[key]?.hidden.length || undefined}>
+            <summary>Widget · {count} dari {group.items.length} tampil</summary>
+            <SettingsList panelKey={key} items={group.items} draft={draft} busy={busy} update={update} />
+          </details>;
+        }} />
       </div>
       <footer>
         {error ? <p role="alert">{error}</p> : <p role="status">{feedback || "Perubahan hanya berlaku untuk akun dan direktorat Anda."}</p>}
         <div>
-          <Button variant="quiet" size="compact" disabled={busy} onClick={() => { setDraft(resetPanels(draft, scope)); setFeedback((menu ? "Menu" : "Widget") + " kembali ke susunan awal. Simpan untuk menerapkan."); }}><RotateCcw size={15} />Atur ulang</Button>
+          <Button variant="quiet" size="compact" disabled={busy} onClick={() => { setDraft(resetPanels(draft, scope)); setFeedback("Widget kembali ke susunan awal. Simpan untuk menerapkan."); }}><RotateCcw size={15} />Atur ulang</Button>
           <Button disabled={busy} onClick={() => close()}>Batal</Button>
           <Button variant="primary" disabled={busy} onClick={() => void submit()}>{busy ? "Menyimpan…" : "Simpan"}</Button>
         </div>
